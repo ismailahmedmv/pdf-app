@@ -105,70 +105,82 @@ class _SignaturePageState extends State<SignaturePage> {
           alignment: Alignment.topCenter,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 600),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: Column(
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.info_outline, size: 20, color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'This is a picture of a signature, not a certificate signature.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                Expanded(
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(Icons.info_outline, size: 20, color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'This is a picture of a signature, not a certificate signature.',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      if (earlier != null) ...[
+                        _EarlierSignature(
+                          art: earlier,
+                          onUse: () => Navigator.pop(context, earlier),
+                          onDelete: _remembered == null ? null : _forget,
                         ),
+                        const SizedBox(height: 24),
+                        Text('Or make a new one', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 8),
+                      ],
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (final way in _Way.values)
+                            ChoiceChip(
+                              label: Text(way.label),
+                              avatar: Icon(way.icon),
+                              showCheckmark: false,
+                              materialTapTargetSize: MaterialTapTargetSize.padded,
+                              selected: _way == way,
+                              onSelected: (_) => setState(() => _way = way),
+                            ),
+                        ],
                       ),
+                      const SizedBox(height: 12),
+                      ...switch (_way) {
+                        _Way.draw => _drawing(),
+                        _Way.type => _typing(),
+                        _Way.picture => _pictureChoice(),
+                      },
+                      if (signatureStore.isAvailable) ...[
+                        const SizedBox(height: 8),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: const Text('Remember on this device'),
+                          subtitle: const Text('Kept only inside this app. You can delete it here.'),
+                          value: _remember,
+                          onChanged: (value) => setState(() => _remember = value ?? false),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                // Outside the list, so that the keyboard cannot cover it.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: art == null ? null : () => _use(art),
+                      child: const Text('Use this signature'),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (earlier != null) ...[
-                  _EarlierSignature(
-                    art: earlier,
-                    onUse: () => Navigator.pop(context, earlier),
-                    onDelete: _remembered == null ? null : _forget,
                   ),
-                  const SizedBox(height: 24),
-                  Text('Or make a new one', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                ],
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final way in _Way.values)
-                      ChoiceChip(
-                        label: Text(way.label),
-                        avatar: Icon(way.icon),
-                        showCheckmark: false,
-                        materialTapTargetSize: MaterialTapTargetSize.padded,
-                        selected: _way == way,
-                        onSelected: (_) => setState(() => _way = way),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                ...switch (_way) {
-                  _Way.draw => _drawing(),
-                  _Way.type => _typing(),
-                  _Way.picture => _pictureChoice(),
-                },
-                if (signatureStore.isAvailable) ...[
-                  const SizedBox(height: 8),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    title: const Text('Remember on this device'),
-                    subtitle: const Text('Kept only inside this app. You can delete it here.'),
-                    value: _remember,
-                    onChanged: (value) => setState(() => _remember = value ?? false),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: art == null ? null : () => _use(art),
-                  child: const Text('Use this signature'),
                 ),
               ],
             ),

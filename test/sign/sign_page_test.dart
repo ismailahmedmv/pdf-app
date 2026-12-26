@@ -274,7 +274,6 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Remember on this device'));
     await tester.pump();
-    await tester.ensureVisible(use);
     await tester.tap(use);
     await settle(tester);
     expect(File('${folder.path}/signature.json').existsSync(), isTrue);
@@ -303,10 +302,23 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Ali');
     await tester.pump();
     final use = find.widgetWithText(FilledButton, 'Use this signature');
-    await tester.ensureVisible(use);
     await tester.tap(use);
     await settle(tester);
     expect(folder.listSync(), isEmpty);
+    expect(find.text('Tap the page where the signature goes'), findsOneWidget);
+  });
+
+  testWidgets('a typed signature can be used while the keyboard is open', (tester) async {
+    await open(tester, FakeEditor(), fixture: 'beta.pdf', size: const Size(375, 667));
+    await tapTool(tester, 'Add a signature');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.tap(find.text('Type'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Ali');
+    await settle(tester);
+    await tester.tap(find.text('Use this signature').hitTestable());
+    tester.view.viewInsets = FakeViewPadding.zero;
+    await settle(tester);
     expect(find.text('Tap the page where the signature goes'), findsOneWidget);
   });
 
@@ -355,7 +367,12 @@ void main() {
   testWidgets('saving stays in sight in a small window', (tester) async {
     for (final (size, textScale) in [(const Size(800, 600), 1.0), (const Size(844, 390), 2.0)]) {
       files.saved = null;
-      await open(tester, FakeEditor(fields: formFields), size: size, textScale: textScale);
+      await open(
+        tester,
+        FakeEditor(fields: formFields),
+        size: size,
+        textScale: textScale,
+      );
       expect(find.text('Share').hitTestable(), findsOneWidget);
       await tester.tap(find.text('Save a copy').hitTestable());
       await settle(tester);

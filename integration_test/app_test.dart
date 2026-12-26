@@ -68,7 +68,6 @@ void main() {
     await _tap(tester, find.widgetWithText(ChoiceChip, 'Type'));
     await tester.enterText(find.byType(TextField), 'Aishath');
     await tester.pump();
-    await tester.ensureVisible(find.text('Use this signature'));
     await _tap(tester, find.text('Use this signature'));
     await _until(tester, 'the page is back', () async => page.evaluate().isNotEmpty);
     await tester.tapAt(onPage(200, 230));
