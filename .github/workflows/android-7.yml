@@ -1,0 +1,51 @@
+name: Android 7 check
+on:
+  push:
+    branches: [android-7-check]
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  android:
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [24, 25, 26]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-flutter
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
+      - run: flutter build apk --debug --target-platform android-x64 -t integration_test/app_test.dart
+      - name: Try the ways to install
+        run: |
+          set +e
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > emulator.log 2>&1 &
+          adb="$ANDROID_HOME/platform-tools/adb"; "$adb" version
+          timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          apk=build/app/outputs/flutter-apk/app-debug.apk; ls -la $apk
+          "$adb" shell df
+          echo "== streamed"; time timeout 120 "$adb" install -t -r $apk; echo "exit $?"
+          echo "== not streamed"; time timeout 240 "$adb" install --no-streaming -t -r $apk; echo "exit $?"
+          "$adb" shell pm list packages | grep pdfapp
+          "$adb" logcat -d -t 80 | cut -c1-200
+          echo "== flutter test"; time timeout 500 flutter test integration_test -d emulator-5554 --verbose 2>&1 | tail -n 60 | cut -c1-250
+          "$adb" logcat -d | grep -iE "flutter|pdfium|AndroidRuntime|DEBUG|vulkan" | tail -n 60 | cut -c1-220
