@@ -45,6 +45,10 @@ jobs:
         run: |
           image="system-images;android-${{ matrix.api }};google_apis;x86_64"
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # The two tools look in different places unless they are told where.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
       - name: Try the app
