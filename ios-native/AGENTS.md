@@ -56,3 +56,24 @@ grep -o 'PACK:.*' log.txt | sed 's/PACK://' | base64 -d | tar xz
 ```
 
 Without a Mac, `swiftc -frontend -parse` in the `swift` image from Docker finds spelling mistakes in the code only.
+
+## Known limits
+
+- **A whole PDF is held in memory while it is changed.** Very large scans, of several hundred MB, may be too much for an
+  old device. Writing to files instead of `Data` in `PDFWork` would solve it.
+- **PDFKit rewrites the whole file**, so a certificate signature is lost in the changed copy. The app warns about it.
+- **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
+- **Cropping hides, it doesn't remove.** The crop screen says so.
+- **Bookmarks are kept in the app**, not in the PDF.
+- **Dark pages turn photos into negatives.**
+- **There is no Dhivehi voice in iOS as far as we know**, so Read aloud skips those pages and says so.
+
+## What is left
+
+1. Try it on a real iPhone and iPad: finger and pencil drawing, the scanner, printing, sharing, VoiceOver, a large file.
+   None of this can be tested in a simulator or was tried yet.
+2. Open saved files in other PDF apps on other systems.
+3. Try the oldest system it supports, iOS 16.4. GitHub's Macs only have newer ones.
+4. App Store: a developer account, signing, screenshots, texts and a privacy page. All need the owner.
+
+Changes to what the app does need the owner's yes first. So do merging, releases and anything that costs money.
