@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
 import 'field_box.dart';
-import 'page_gestures.dart';
+import '../workspace/page_gestures.dart';
 import 'placed_item.dart';
 import 'sign_session.dart';
 import 'text_direction.dart';

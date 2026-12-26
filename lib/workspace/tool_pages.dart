@@ -1,0 +1,113 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../reader/even_width_layout.dart';
+import 'pages_handle.dart';
+import 'view_place.dart';
+import 'working_file.dart';
+
+/// The pages of the open file below a tool, one below the other, with a layer of the tool over each.
+///
+/// They start at the place where the last view of the file was. Pages are white here, also while reading dark ones.
+class ToolPages extends StatefulWidget {
+  const ToolPages({
+    super.key,
+    required this.file,
+    required this.pages,
+    required this.layer,
+    this.over,
+    this.focusNode,
+    this.onKey,
+    this.onTapOutside,
+    this.onViewSizeChanged,
+    this.textSelection = const PdfTextSelectionParams(enabled: false),
+  });
+  final WorkingFile file;
+  final PagesHandle pages;
+
+  /// Lies over a page, counted from 0, and gets all touches first. `scale` is how many pixels one point has.
+  final Widget Function(BuildContext context, int page, double scale) layer;
+
+  /// Lies over the whole view and does not move with the pages.
+  final List<Widget> Function(BuildContext context, Size size)? over;
+
+  /// Has the focus while nothing in a layer has it.
+  final FocusNode? focusNode;
+
+  /// See [PdfViewerParams.onKey].
+  final PdfViewerOnKeyCallback? onKey;
+
+  /// A tap beside the pages, or one that no layer has used.
+  final VoidCallback? onTapOutside;
+  final VoidCallback? onViewSizeChanged;
+  final PdfTextSelectionParams textSelection;
+
+  @override
+  State<ToolPages> createState() => _ToolPagesState();
+}
+
+class _ToolPagesState extends State<ToolPages> {
+  PagesHandle get _pages => widget.pages;
+
+  @override
+  void initState() {
+    super.initState();
+    _pages.viewer.addListener(_notePlace);
+  }
+
+  @override
+  void dispose() {
+    _pages.viewer.removeListener(_notePlace);
+    super.dispose();
+  }
+
+  bool _isReady = false;
+
+  void _notePlace() {
+    if (_isReady) widget.file.place = ViewPlace.of(_pages.viewer) ?? widget.file.place;
+  }
+
+  @override
+  Widget build(BuildContext context) => PdfViewer(
+    // The same file may be open in another view, so this one needs its own key.
+    PdfDocumentRefDirect(
+      _pages.document,
+      autoDispose: false,
+      key: PdfDocumentRefKey(_pages.document.sourceName, [this]),
+    ),
+    controller: _pages.viewer,
+    initialPageNumber: _pages.page.value,
+    params: PdfViewerParams(
+      layoutStrategy: const EvenWidthLayout(),
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+      pageDropShadow: const BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1)),
+      boundaryMargin: const EdgeInsets.only(bottom: 24),
+      // As in the reader.
+      sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
+        useAlternativeFitScaleAsMinScale: false,
+        minScale: 0.25,
+        calculateInitialZoom: (_, viewer, _, _) => viewer.viewSize.width / viewer.documentSize.width,
+      ),
+      textSelectionParams: widget.textSelection,
+      buildContextMenu: (context, _) => null,
+      onGeneralTap: (_, _, _) {
+        widget.onTapOutside?.call();
+        return widget.onTapOutside != null;
+      },
+      keyHandlerParams: PdfViewerKeyHandlerParams(focusNode: widget.focusNode, autofocus: true),
+      onKey: widget.onKey,
+      onPageChanged: (page) {
+        if (page != null) widget.file.reading.page = _pages.page.value = page;
+      },
+      onViewSizeChanged: (_, _, _) => widget.onViewSizeChanged?.call(),
+      onViewerReady: (_, viewer) {
+        _isReady = true;
+        widget.file.place?.show(viewer);
+      },
+      pageOverlaysBuilder: (context, rect, page) => [
+        Positioned.fill(child: widget.layer(context, page.pageNumber - 1, rect.width / page.width)),
+      ],
+      viewerOverlayBuilder: widget.over == null ? null : (context, size, _) => widget.over!(context, size),
+    ),
+  );
+}
