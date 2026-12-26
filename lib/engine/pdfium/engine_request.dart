@@ -12,7 +12,7 @@ import 'picture_shrinker.dart';
 ///
 /// Requests and answers hold only numbers, strings, lists, maps and bytes, so
 /// they can travel to another isolate or to a web worker. An answer has either
-/// `value` or, for problems the person can be told about, `error` and `fieldId`.
+/// `value` or, for problems the person can be told about, `error`, `reason` and `fieldIds`.
 Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<Object?, Object?> request) {
   try {
     final value = switch (method) {
@@ -59,6 +59,6 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
     };
     return {'value': value};
   } on EngineFailure catch (failure) {
-    return {'error': failure.message, 'fieldId': failure.fieldId};
+    return {'error': failure.message, 'reason': failure.reason, 'fieldIds': failure.fieldIds};
   }
 }

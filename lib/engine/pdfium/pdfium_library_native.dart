@@ -299,4 +299,8 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _pdfium.FPDFAnnot_IsOptionSelected(_p(form), _p(annotation), index);
+
+  @override
+  int fieldFontSize(int form, int annotation, int value) =>
+      _pdfium.FPDFAnnot_GetFontSize(_p(form), _p(annotation), _p(value));
 }

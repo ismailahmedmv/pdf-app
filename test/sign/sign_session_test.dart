@@ -127,6 +127,101 @@ void main() {
     });
   });
 
+  group('text moved from fields to the page', () {
+    PdfField box(String id, Rect rect, {String? name, String value = '', bool lines = false, double? size}) =>
+        PdfField(
+          id: id,
+          name: name ?? id,
+          kind: PdfFieldKind.text,
+          page: 0,
+          rect: rect,
+          value: value,
+          isMultiline: lines,
+          fontSize: size,
+        );
+    const wide = Rect.fromLTWH(20, 50, 200, 20);
+
+    test('is one step to undo, for all fields together', () {
+      final a = box('a', wide);
+      final b = box('b', wide.translate(0, 40), value: 'old');
+      final c = box('c', wide.translate(0, 80));
+      final s = session([a, b, c])
+        ..setText(a, 'ދިވެހި')
+        ..setText(b, 'عربي')
+        ..setText(c, 'plain');
+      expect(s.moveToPage(['a', 'b']), isNull);
+      expect(values(s), ['b=', 'c=plain']);
+      expect([for (final item in s.items) (item as TextItem).text], ['ދިވެހި', 'عربي']);
+      s.undo();
+      expect(s.items, isEmpty);
+      expect([s.textOf(a), s.textOf(b)], ['ދިވެހި', 'عربي']);
+      s.redo();
+      expect([s.textOf(a), s.textOf(b), s.textOf(c)], ['', '', 'plain']);
+      s
+        ..select(s.items.first.id)
+        ..moveSelectedTo(const Offset(5, 200))
+        ..startEditing(s.items.first.id)
+        ..editText('ދި');
+      expect((s.items.first as TextItem).text, 'ދި');
+    });
+
+    test('goes over every box of a field', () {
+      final a = box('a', wide, name: 'n');
+      final b = box('b', wide.translate(0, 40), name: 'n');
+      final s = session([a, b])..setText(a, 'ދި');
+      s.moveToPage(['a', 'b']);
+      expect([for (final item in s.items) item.rect.center.dy], [closeTo(60, 0.01), closeTo(100, 0.01)]);
+      expect(values(s), isEmpty);
+    });
+
+    test('starts where it did in the field, in the same size', () {
+      for (final (text, field, size) in [
+        ('ދިވެ', box('a', wide, size: 10), 10.0),
+        ('Łódź', box('a', wide, size: 10), 10.0),
+        ('ދިވެ', box('a', wide), 12.0),
+        ('Łódź', box('a', const Rect.fromLTWH(20, 50, 200, 13), size: 40), 10.0),
+        ('ދިވެ', box('a', const Rect.fromLTWH(20, 50, 200, 90), lines: true, size: 9), 9.0),
+      ]) {
+        final s = session([field])..setText(field, text);
+        expect(s.moveToPage(['a']), isNull);
+        final item = s.items.single as TextItem;
+        expect(item.fontSize, closeTo(size, 0.01));
+        if (directionOf(text) == TextDirection.rtl) {
+          expect(item.rect.right, closeTo(field.rect.right - 1, 0.01));
+        } else {
+          expect(item.rect.left, closeTo(field.rect.left + 1, 0.01));
+        }
+        final lines = item.rect.deflate(TextItem.padding);
+        expect(field.rect.expandToInclude(lines), field.rect);
+        if (field.isMultiline) expect(item.rect.top, field.rect.top);
+      }
+    });
+
+    test('wraps in a field with several lines, and gets smaller to fit', () {
+      final notes = box('a', const Rect.fromLTWH(20, 50, 120, 60), lines: true, size: 12);
+      final line = box('b', const Rect.fromLTWH(20, 150, 120, 20), size: 12);
+      final s = session([notes, line])
+        ..setText(notes, 'ދިވެހި ބަސް ' * 3)
+        ..setText(line, 'ދިވެހި ބަސް');
+      expect(s.moveToPage(['a', 'b']), isNull);
+      for (final (index, field) in [notes, line].indexed) {
+        final item = s.items[index] as TextItem;
+        expect(item.fontSize, inInclusiveRange(TextItem.minFontSize, 11.5));
+        expect(field.rect.expandToInclude(item.rect), field.rect);
+      }
+      expect(s.items.first.size.height, greaterThan(30));
+    });
+
+    test('stays readable and on the page when it is too long', () {
+      final small = box('a', const Rect.fromLTWH(20, 50, 40, 14));
+      final s = session([small])..setText(small, 'ދިވެހިރާއްޖެ' * 2);
+      final item = s.moveToPage(['a'])!;
+      expect(item.fontSize, TextItem.minFontSize);
+      expect((Offset.zero & page).expandToInclude(item.rect), Offset.zero & page);
+      expect(item.splitsWords, isFalse);
+    });
+  });
+
   group('placed items', () {
     test('ticks can be placed one after another and stay on the page', () {
       final s = session()..chooseTool(SignTool.tick);

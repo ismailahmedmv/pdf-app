@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -7,6 +8,7 @@ import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/sign_session.dart';
+import 'package:pdf_app/sign/stamp_drawing.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -35,6 +37,16 @@ Matcher closeColour(Color wanted) => predicate<Color>(
   ].every((difference) => difference.abs() < 0.03),
   'close to $wanted',
 );
+
+/// The problem that saving [values] runs into.
+Future<PdfEditException> problemWith(PdfFile file, List<FieldValue> values) async {
+  try {
+    await pdfEditor.fill(file, values: values);
+  } on PdfEditException catch (problem) {
+    return problem;
+  }
+  throw TestFailure('There was no problem.');
+}
 
 PictureStamp stampAt(double x, double y) =>
     PictureStamp(page: 0, rect: Rect.fromLTWH(x, y, 20, 20), picture: quarters());
@@ -120,6 +132,8 @@ void main() {
       expect(found[8].value, 'Kulhudhuffushi');
       expect(found[9].options, ['Fish', 'Rice', 'Roshi']);
       expect(found[9].value, 'Fish');
+      expect(found.map((field) => field.fontSize), [12, 12, 12, null, null, null, null, null, 12, 12, 12]);
+      expect((await pdfEditor.readFields(fixture('engine/covered.pdf'))).first.fontSize, isNull);
       expect(await pdfEditor.readFields(fixture('beta.pdf')), isEmpty);
     });
 
@@ -177,6 +191,11 @@ void main() {
       final file = await fill(form, values: const [FieldValue.text('0:0', '“O’Brien” – ok…')]);
       expect((await fieldsById(file))['0:0']!.value, '"O\'Brien" - ok...');
       expect(latin1.decode(file.bytes), isNot(contains('GBK-EUC')));
+      final copied = await fill(
+        form,
+        values: const [FieldValue.text('0:0', '\u202a+960 7771234\u202c\u200f')],
+      );
+      expect((await fieldsById(copied))['0:0']!.value, '+960 7771234');
     });
 
     test('are the only answers left when the form is there twice', () async {
@@ -308,6 +327,90 @@ void main() {
     });
   });
 
+  group('text that fields cannot show', () {
+    const dhivehi = 'އިސްމާޢީލް އަޙްމަދު', arabic = 'محمد عبد الله';
+
+    setUpAll(() async {
+      for (final script in ['Thaana', 'Arabic']) {
+        final font = File('assets/fonts/NotoSans$script-Regular.ttf').readAsBytesSync();
+        await loadFontFromList(font, fontFamily: 'Noto Sans $script');
+      }
+    });
+
+    test('is found in all of them at once', () async {
+      final problem = await problemWith(fields, const [
+        FieldValue.text('0:0', dhivehi),
+        FieldValue.checked('0:3', false),
+        FieldValue.text('0:2', 'plain'),
+        FieldValue.text('1:0', '中文'),
+      ]);
+      expect(problem.reason, PdfEditReason.letters);
+      expect(problem.fieldIds, ['0:0', '1:0']);
+    });
+
+    test('is told apart from other problems, which come first', () async {
+      for (final (value, id) in [
+        (const FieldValue.text('0:1', 'read-only'), '0:1'),
+        (const FieldValue.text('0:0', 'too long'), '0:0'),
+        (const FieldValue.text('0:8', arabic), '0:8'),
+      ]) {
+        final problem = await problemWith(fields, [const FieldValue.text('0:2', dhivehi), value]);
+        expect((problem.reason, problem.fieldIds.single), (null, id));
+      }
+    });
+
+    test('goes on the page over the field, which is then empty', () async {
+      for (final name in ['fields', 'cropped_form', 'covered', 'turned', 'shared']) {
+        final file = fixture('engine/$name.pdf');
+        final found = await fieldsById(file);
+        final pages = await sizes(file);
+        final session = SignSession(fields: [...found.values], pageSize: (page) => pages[page]);
+        for (final field in session.editableFields) {
+          if (field.kind != PdfFieldKind.text || field.name.startsWith('group')) continue;
+          session.setText(field, field.page.isEven ? dhivehi : arabic);
+        }
+        final typed = session.content.texts.keys.toSet();
+        final problem = await problemWith(file, SignSession.fieldValues(session.content));
+        expect(problem.fieldIds.toSet(), typed, reason: name);
+        expect(session.moveToPage(problem.fieldIds), isNull, reason: name);
+        final filled = await fill(
+          file,
+          values: SignSession.fieldValues(session.content),
+          stamps: [for (final item in session.items) await drawStamp(item)],
+        );
+
+        final after = await fieldsById(filled);
+        for (final id in typed) {
+          expect(after[id]?.value ?? '', '', reason: '$name $id');
+        }
+        for (var page = 0; page < pages.length; page++) {
+          final before = await draw(file, page), drawing = await draw(filled, page);
+          final placed = [
+            for (final item in session.items)
+              if (item.page == page) item.rect,
+          ];
+          for (final rect in placed) {
+            // Small letters are thin, and so not all dark.
+            expect(drawing.ink(rect), greaterThan(3), reason: '$name page $page');
+          }
+          // Nothing else has changed, not even the look of the field around the text.
+          final changed = [
+            ...placed,
+            for (final field in found.values)
+              if (field.page == page && typed.contains(field.id) && field.value.isNotEmpty) field.rect,
+          ];
+          for (var y = 0; y < drawing.height; y++) {
+            for (var x = 0; x < drawing.width; x++) {
+              final point = Offset(x + 0.5, y + 0.5);
+              if (changed.any((rect) => rect.inflate(1).contains(point))) continue;
+              if (drawing.at(x, y) != before.at(x, y)) fail('$name page $page at $point');
+            }
+          }
+        }
+      }
+    });
+  });
+
   group('stamps', () {
     const red = Color(0xffff0000),
         green = Color(0xff00ff00),
@@ -377,11 +480,17 @@ void main() {
       expect((await draw(copied)).at(400 - 80, 65), red);
     });
 
-    test('tell which field is in the way', () async {
-      await expectLater(
-        fill(form, values: const [FieldValue.text('0:0', 'ދިވެހި')]),
-        throwsA(isA<PdfEditException>().having((error) => error.fieldId, 'fieldId', '0:0')),
+    test('leave the fields around them in the form, and what is in the field below', () async {
+      final file = await fill(
+        form,
+        values: const [FieldValue.text('0:0', 'Ibrahim')],
+        stamps: [stampAt(290, 139)],
       );
+      final drawing = await draw(file);
+      expect(drawing.at(295, 144), red);
+      expect(drawing.ink(const Rect.fromLTWH(74, 137, 60, 23)), greaterThan(30));
+      final again = await fill(file, values: const [FieldValue.checked('0:1', true)]);
+      expect((await fieldsById(again))['0:1']!.isChecked, isTrue);
     });
 
     test('blend with what is below', () async {

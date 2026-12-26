@@ -51,6 +51,9 @@ class TextItem extends PlacedItem {
   static const minFontSize = 6.0;
   static const maxFontSize = 72.0;
 
+  /// Compared to the size of the letters.
+  static const lineHeight = 1.3;
+
   /// Raised when the system gets a new font, because text sizes then change.
   static int fontGeneration = 0;
 
@@ -72,7 +75,7 @@ class TextItem extends PlacedItem {
     color: ink.color,
     fontSize: fontSize,
     fontFamilyFallback: scriptFonts,
-    height: 1.3,
+    height: lineHeight,
     leadingDistribution: TextLeadingDistribution.even,
     textBaseline: TextBaseline.alphabetic,
   );
@@ -92,6 +95,9 @@ class TextItem extends PlacedItem {
 
   @override
   Size get size => Size(_layout.width + padding * 2, _layout.height + padding * 2);
+
+  /// Whether a word is wider than its line, which splits letters that belong together.
+  bool get splitsWords => _layout.minIntrinsicWidth > _layout.width;
 
   @override
   String get label => '${isDate ? 'Date' : 'Text'}: $text';

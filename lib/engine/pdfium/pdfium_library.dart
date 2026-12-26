@@ -92,6 +92,7 @@ abstract class PdfiumLibrary {
   int optionCount(int form, int annotation);
   int optionLabel(int form, int annotation, int index, int buffer, int size);
   int optionIsSelected(int form, int annotation, int index);
+  int fieldFontSize(int form, int annotation, int value);
 }
 
 extension PdfiumMemory on PdfiumLibrary {

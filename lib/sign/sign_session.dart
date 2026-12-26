@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import '../engine/pdf_editor.dart';
+import 'field_text.dart';
 import 'ink_color.dart';
 import 'placed_item.dart';
 import 'signature_art.dart';
@@ -148,6 +149,35 @@ class SignSession extends ChangeNotifier {
       set(other, goesAlong && isTicked);
     }
     _change(SignContent(items: items, texts: _content.texts, checks: checks));
+  }
+
+  /// Takes what is typed in the fields with these ids out of them and puts it
+  /// on the page in the same places, as one step to undo.
+  ///
+  /// Returns an item that is too long for its field, if there is one.
+  TextItem? moveToPage(List<String> fieldIds) {
+    final texts = {..._content.texts};
+    final placed = <TextItem>[];
+    TextItem? tooLong;
+    for (final field in fieldIds.map((id) => _fieldsById[id]!)) {
+      final (item, :fits) = textOver(
+        field,
+        textOf(field),
+        id: _nextId++,
+        pageWidth: pageSize(field.page).width,
+      );
+      placed.add(_inside(item) as TextItem);
+      if (!fits) tooLong ??= placed.last;
+      if (field.value.isEmpty) {
+        texts.remove(field.id);
+      } else {
+        texts[field.id] = '';
+      }
+    }
+    _change(
+      SignContent(items: List.unmodifiable([...items, ...placed]), texts: texts, checks: _content.checks),
+    );
+    return tooLong;
   }
 
   /// The changed fields. Cleared boxes come first, so that a newly chosen

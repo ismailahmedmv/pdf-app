@@ -312,4 +312,8 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _call('FPDFAnnot_IsOptionSelected', [form, annotation, index]);
+
+  @override
+  int fieldFontSize(int form, int annotation, int value) =>
+      _call('FPDFAnnot_GetFontSize', [form, annotation, value]);
 }

@@ -50,8 +50,8 @@ upgrading Flutter.
 
 A change to a PDF goes from a screen to `pdfEditor`, then as plain numbers, text and bytes to another isolate, or to a web
 worker in the browser. `engine_request.dart` runs it there and returns new bytes or a message fit to show. A problem with
-one form field also carries that field's id, but no reason code, so a screen that must tell two problems apart needs one
-added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
+form fields also carries their ids. A problem that a screen can solve carries a `PdfEditReason`, which the engine gives by
+its name in `EngineFailure`.
 
 ## Rules that are easy to break
 
@@ -60,8 +60,11 @@ added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
 - **After any change in `lib/engine/pdfium`, run `dart run tool/build_engine_worker.dart`** and commit
   `web/engine_worker.js`. A test fails if you forget.
 - **Placed text is a picture.** Flutter shapes Dhivehi and Arabic correctly and PDFium does not, so text goes on the page
-  as a picture. Form fields have the same limit: people can type anything, but saving stops at a field that cannot show
-  its letters and says so. The check is in `lib/engine/pdfium/form_filler.dart`.
+  as a picture. Form fields have the same limit: people can type anything, but saving stops when fields cannot show the
+  letters, and the app offers to move the text onto the page. The check is in `lib/engine/pdfium/form_filler.dart`, and
+  `lib/sign/field_text.dart` works out the place and size.
+- **A field with a solid background covers what is on the page.** When something is placed over one, saving draws the
+  field's look on the page and hides the field, so other apps no longer offer it for filling in.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
 - **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
@@ -111,14 +114,12 @@ on Android 7 before its first test. It has not happened since, and the reason is
 
 A review of the first version also suggested these changes, the most useful first. The owner has not chosen any yet.
 
-1. When a form field cannot show Dhivehi or Arabic, offer to put the text on the page over the field. Start at
-   `_makeCopy` in `lib/sign/sign_page.dart`, which shows the message today.
-2. Undo typing in smaller steps.
-3. Place text, ticks and signatures with a keyboard or a screen reader.
-4. Offer to open the signed copy straight after saving it.
-5. Open a PDF that is dropped onto the window on computers.
-6. Warn when a form has sums that the app does not work out.
-7. Let the owner of a restricted file enter the owner password to lift its limits.
-8. On Windows, add the app to the "Open with" list. This needs an installer or the Microsoft Store.
+1. Undo typing in smaller steps.
+2. Place text, ticks and signatures with a keyboard or a screen reader.
+3. Offer to open the signed copy straight after saving it.
+4. Open a PDF that is dropped onto the window on computers.
+5. Warn when a form has sums that the app does not work out.
+6. Let the owner of a restricted file enter the owner password to lift its limits.
+7. On Windows, add the app to the "Open with" list. This needs an installer or the Microsoft Store.
 
 Changes to what the app does need the owner's yes first. So do releases and anything that costs money.

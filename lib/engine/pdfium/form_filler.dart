@@ -15,6 +15,9 @@ const _editableCombo = 1 << 18;
 const _multiSelect = 1 << 21;
 const _doNotScroll = 1 << 23;
 
+/// The name of `PdfEditReason.letters`.
+const _letters = 'letters';
+
 class FieldChange {
   const FieldChange(this.id, this.text, this.isChecked);
 
@@ -107,6 +110,12 @@ class _Widget {
     return _pdfium.readUtf16((buffer, size) => _pdfium.fieldValue(pdf.form, annotation, buffer, size));
   }
 
+  double? get fontSize => _pdfium.withMemory(4, (number) {
+    if (_pdfium.fieldFontSize(pdf.form, annotation, number) == 0) return null;
+    final size = _pdfium.readFloats(number, 1).single;
+    return size > 0 ? size : null;
+  });
+
   bool _hasKey(String key) =>
       _pdfium.withUtf8(key, (address) => _pdfium.annotationHasKey(annotation, address)) != 0;
 
@@ -194,12 +203,16 @@ class _Widget {
   void _setText(String text) {
     final clean = _plainPunctuation(text).replaceAll(RegExp(r'\r\n|\r|\n'), isMultiline ? '\r' : ' ');
     if (value == clean) return;
+    // Comes before the length, which does not matter for text on the page.
+    if (!_canShow(clean)) {
+      throw EngineFailure(
+        'The field "$name" cannot show these letters. Put the text on the page instead.',
+        reason: isChoice ? null : _letters,
+      );
+    }
     final limit = _ownMaxLength;
     if (limit != null && clean.runes.length > limit) {
       throw EngineFailure('The field "$name" has room for only $limit characters.');
-    }
-    if (!_canShow(clean)) {
-      throw EngineFailure('The field "$name" cannot show these letters. Put the text on the page instead.');
     }
     _type(clean);
     _pdfium.killFocus(pdf.form);
@@ -208,14 +221,15 @@ class _Widget {
     }
   }
 
-  /// Phones type curly quotes and long dashes by themselves. Fields can rarely
-  /// show those, so they get the plain ones.
+  /// Phones type curly quotes and long dashes by themselves, and copied text
+  /// can hold marks that only tell its direction. Fields can rarely show those,
+  /// so they get the plain ones and no marks.
   static String _plainPunctuation(String text) => text
       .replaceAll(RegExp('[\u2018\u2019\u201a\u2032]'), "'")
       .replaceAll(RegExp('[\u201c\u201d\u201e\u2033]'), '"')
       .replaceAll(RegExp('[\u2010-\u2015\u2212]'), '-')
       .replaceAll(RegExp('[\u00a0\u2000-\u200a\u202f]'), ' ')
-      .replaceAll(RegExp('[\u00ad\u200b\ufeff]'), '')
+      .replaceAll(RegExp('[\u00ad\u200b\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]'), '')
       .replaceAll('\u2026', '...');
 
   /// Whether the text will be visible in every reader. For letters beyond those
@@ -295,6 +309,7 @@ List<Map<String, Object?>> readFields(PdfiumLibrary pdfium, PdfSource source) =>
               'options': widget.options,
               'isReadOnly': widget.isReadOnly,
               'isMultiline': widget.isMultiline,
+              'fontSize': widget.fontSize,
             });
           });
         });
@@ -329,6 +344,7 @@ void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
   if (!pdf.hasForm) throw const EngineFailure('This PDF has no fields to fill in.');
   final remaining = {for (final change in changes) change.id: change};
   final pages = {for (final id in remaining.keys) int.tryParse(id.split(':').first)};
+  final unshown = <String, EngineFailure>{};
   // Ticking one radio button clears the others, so clearing comes last.
   for (final isClearing in [false, true]) {
     for (var index = 0; index < pdf.pageCount; index++) {
@@ -340,7 +356,9 @@ void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
           try {
             widget.change(change);
           } on EngineFailure catch (failure) {
-            throw EngineFailure(failure.message, fieldId: widget.id);
+            // These are all found first, so that they can be solved in one go.
+            if (failure.reason != _letters) throw EngineFailure(failure.message, fieldIds: [widget.id]);
+            unshown[widget.id] = failure;
           }
           remaining.remove(widget.id);
         });
@@ -348,6 +366,9 @@ void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
     }
   }
   if (remaining.isNotEmpty) throw const EngineFailure('A field to fill in is not in this PDF.');
+  if (unshown.isNotEmpty) {
+    throw EngineFailure(unshown.values.first.message, reason: _letters, fieldIds: [...unshown.keys]);
+  }
 }
 
 void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps) {
@@ -373,13 +394,10 @@ void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps) {
 
   // Fields with a solid background cover what is below them, which would be
   // saved without anyone seeing it.
-  if (_coveredStamps(pdf, index, geometry, before, stamps, hideFields: true).isNotEmpty) {
-    final covered = _coveredStamps(pdf, index, geometry, before, stamps);
-    if (covered.isNotEmpty) {
-      pdf.endForm();
-      flattenFields(pdf, index);
-      insert(covered, onTop: false);
-    }
+  final (covered, fields) = _coveredStamps(pdf, index, geometry, before, stamps);
+  if (covered.isNotEmpty) {
+    flattenFields(pdf, index, only: fields);
+    insert(covered, onTop: false);
   }
 
   // A page can also end with an area outside of which nothing more is drawn.
@@ -409,45 +427,28 @@ Uint8List _drawAfresh(OpenPdf pdf, int index) {
   return drawing;
 }
 
-/// The stamps that a field covers, even if only in part.
-///
-/// With [hideFields], such fields are taken out of view when they are empty.
-List<Stamp> _coveredStamps(
+/// The stamps that a field covers, even if only in part, and the numbers of those fields on the page.
+(List<Stamp>, Set<int>) _coveredStamps(
   OpenPdf pdf,
   int index,
   PageGeometry geometry,
   Uint8List before,
-  List<Stamp> stamps, {
-  bool hideFields = false,
-}) {
+  List<Stamp> stamps,
+) {
   final after = _drawAfresh(pdf, index);
-  const hidden = 0x2;
   final covered = <Stamp>[];
+  final fields = <int>{};
   pdf.withPage(index, (page) {
-    final pdfium = pdf.pdfium;
     for (final stamp in stamps) {
-      final under = _annotationsUnder(pdfium, page, geometry, stamp.rect, widgets: true).where((field) {
-        final (_, overlap) = field;
-        return stamp.hasInkIn(overlap) && !_differs(before, after, geometry, overlap);
-      }).toList();
-      if (under.isEmpty) continue;
-      covered.add(stamp);
-      if (!hideFields) continue;
-      for (final (i, _) in under) {
-        final annotation = pdfium.annotationAt(page, i);
-        try {
-          final field = _Widget(pdf, page, index, i, annotation);
-          if (_fieldKinds.containsKey(field.type) && field.value.isEmpty && !field.isChecked) {
-            pdfium.setAnnotationFlags(annotation, pdfium.annotationFlags(annotation) | hidden);
-          }
-        } finally {
-          pdfium.closeAnnotation(annotation);
-        }
-      }
+      final over = [
+        for (final (i, overlap) in _annotationsUnder(pdf.pdfium, page, geometry, stamp.rect, widgets: true))
+          if (stamp.hasInkIn(overlap) && !_differs(before, after, geometry, overlap)) i,
+      ];
+      if (over.isNotEmpty) covered.add(stamp);
+      fields.addAll(over);
     }
   });
-  pdf.endForm();
-  return covered;
+  return (covered, fields);
 }
 
 /// The fields, or else the notes and the like, that [rect] touches: each with

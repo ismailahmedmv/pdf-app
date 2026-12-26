@@ -270,15 +270,20 @@ def clipped():
 
 
 def covered():
-    """A field with a solid background."""
+    """A field with a solid background, on an upright page and in the same place on a turned one."""
+    drawing = "/Type /XObject /Subtype /Form /BBox [0 0 {} {}] "
     raw_pdf(
         [
-            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R] >> >>",
-            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [4 0 R 7 0 R] >> >>",
+            "<< /Type /Pages /Kids [3 0 R 6 0 R] /Count 2 >>",
             "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Annots [4 0 R] >>",
             "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /Rect [50 300 250 330] /F 4 /P 3 0 R "
             "/MK << /BG [1 1 0] >> /AP << /N 5 0 R >> >>",
-            stream("1 1 0 rg 0 0 200 30 re f", "/Type /XObject /Subtype /Form /BBox [0 0 200 30] "),
+            stream("1 1 0 rg 0 0 200 30 re f", drawing.format(200, 30)),
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Rotate 90 /Annots [7 0 R] >>",
+            "<< /Type /Annot /Subtype /Widget /FT /Tx /T (turned) /Rect [70 50 100 250] /F 4 /P 6 0 R "
+            "/MK << /R 90 /BG [1 1 0] >> /AP << /N 8 0 R >> >>",
+            stream("1 1 0 rg 0 0 30 200 re f", drawing.format(30, 200)),
         ],
         "covered.pdf",
     )

@@ -10,6 +10,8 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:web/web.dart' as web;
 
+import 'field_checks.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
@@ -176,6 +178,8 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
       [0, 0, 1],
     ],
   );
+
+  await runFieldChecks(check, _fixture, _result);
 
   // Larger than the memory PDFium starts with, several at once.
   const side = 3000;
