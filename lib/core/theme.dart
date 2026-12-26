@@ -39,6 +39,8 @@ ThemeData buildTheme(Brightness brightness) {
     fontFamilyFallback: scriptFonts,
     appBarTheme: AppBarTheme(backgroundColor: colors.surface, scrolledUnderElevation: 1),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    // A question on a wide window is easier to read when its lines are short.
+    dialogTheme: const DialogThemeData(constraints: BoxConstraints(minWidth: 280, maxWidth: 560)),
     // Desktop systems shrink buttons by default, but many of their screens are touch screens.
     visualDensity: VisualDensity.standard,
     materialTapTargetSize: MaterialTapTargetSize.padded,

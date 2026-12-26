@@ -106,6 +106,7 @@ class _FileViewState extends State<FileView> implements FileController {
     file.reading.addListener(_update);
     widget.tab
       ..mayClose = _mayClose
+      ..hasUnsavedWork = _hasUnsavedWork
       ..openTool = open
       ..goBack = _goBack;
     if (widget.tab.firstTool case final first?) {
@@ -118,6 +119,7 @@ class _FileViewState extends State<FileView> implements FileController {
   void dispose() {
     widget.tab
       ..mayClose = null
+      ..hasUnsavedWork = null
       ..openTool = null
       ..goBack = null;
     work?.removeListener(_update);
@@ -548,8 +550,10 @@ class _FileViewState extends State<FileView> implements FileController {
     return await _alone(_askToClose) ?? false;
   }().whenComplete(() => _answer = null);
 
+  bool _hasUnsavedWork() => file.isChanged || (work?.hasChanges ?? false);
+
   Future<bool> _askToClose() async {
-    if (!file.isChanged && !(work?.hasChanges ?? false)) return true;
+    if (!_hasUnsavedWork()) return true;
     // So that the person sees which file the question is about.
     widget.workspace.show(widget.tab);
     final answer = await showDialog<_Leave>(

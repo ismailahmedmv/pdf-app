@@ -77,6 +77,9 @@ class _ToolFrameState extends State<ToolFrame> {
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
+    final title = _FittingTitle(widget.title);
+    // Beside the buttons, which grow with the letters.
+    final hasRoom = MediaQuery.sizeOf(context).width >= 200 + MediaQuery.textScalerOf(context).scale(150);
     return Scaffold(
       appBar: isComputer
           ? null
@@ -87,7 +90,8 @@ class _ToolFrameState extends State<ToolFrame> {
                 onPressed: controller.dropTool,
               ),
               titleSpacing: 4,
-              title: FittedBox(fit: BoxFit.scaleDown, child: Text(widget.title)),
+              title: hasRoom ? title : null,
+              bottom: hasRoom ? null : _TitleLine(title: title),
               actions: [
                 IconButton(
                   tooltip: 'Undo',
@@ -198,7 +202,7 @@ class PanelTool extends StatelessWidget {
             icon: const Icon(Icons.close),
             onPressed: controller.dropTool,
           ),
-          title: Text(title),
+          title: _FittingTitle(title),
         ),
         body: body,
         bottomNavigationBar: Builder(
@@ -263,4 +267,35 @@ class PanelTool extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Smaller rather than cut off where a phone is narrow.
+class _FittingTitle extends StatelessWidget {
+  const _FittingTitle(this.title);
+  final String title;
+
+  @override
+  Widget build(BuildContext context) =>
+      FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(title));
+}
+
+/// The title on a line of its own, below the buttons.
+class _TitleLine extends StatelessWidget implements PreferredSizeWidget {
+  const _TitleLine({required this.title});
+  final Widget title;
+
+  @override
+  Size get preferredSize => const Size.fromHeight(44);
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: preferredSize.height,
+    alignment: AlignmentDirectional.centerStart,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    // As in the bar itself, where letters stop growing at some size.
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.34,
+      child: DefaultTextStyle(style: Theme.of(context).textTheme.titleLarge!, child: title),
+    ),
+  );
 }

@@ -47,6 +47,7 @@ class FileService {
   Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
     final extension = p.extension(name).substring(1).toLowerCase();
     final saved = await FilePicker.saveFile(
+      dialogTitle: 'Save a copy',
       fileName: name,
       bytes: bytes,
       mimeType: mimeType,

@@ -12,6 +12,7 @@ import 'package:pdf_app/sign/sign_page.dart';
 import 'package:pdf_app/sign/signature_page.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/workspace/quick_bar.dart';
 
 import '../app_tester.dart';
 import 'fakes.dart';
@@ -214,6 +215,22 @@ void main() {
     expect(item, findsNothing);
     await app.tapButton('Undo');
     expect(item, findsOneWidget);
+  });
+
+  testWidgets('a finger on the middle of a small tick moves it', (tester) async {
+    await open(tester, FakeEditor(), fixture: 'beta.pdf', size: smallPhone);
+    await app.tapText('Tick');
+    await tapPage(tester, const Offset(300, 200));
+    await app.tapButton('Stop adding');
+    await tapPage(tester, const Offset(300, 200));
+    final item = find.byKey(const ValueKey('item 1'));
+    final before = tester.getRect(item);
+    expect(before.width, lessThan(20));
+    await tester.dragFrom(before.center, const Offset(40, 50));
+    await app.settle();
+    final after = tester.getRect(item);
+    expect((after.center - before.center - const Offset(40, 50)).distance, lessThan(1));
+    expect(after.width, closeTo(before.width, 0.1));
   });
 
   testWidgets('a finger dragged across a field scrolls the page', (tester) async {
@@ -507,7 +524,8 @@ void main() {
     expect(find.text('Tap the page where the text goes'), findsOneWidget);
     await app.tapButton('Close without keeping');
 
-    await app.tapText('Fill in');
+    // Not the button in the note about the form.
+    await app.tap(find.descendant(of: find.byType(QuickBar), matching: find.text('Fill in')));
     expect(find.widgetWithText(AppBar, 'Fill in and sign'), findsOneWidget);
     expect(find.textContaining('1 of 6'), findsOneWidget);
     expect(tester.testTextInput.hasAnyClients, isTrue);

@@ -14,6 +14,7 @@ import '../home/home_page.dart';
 import '../reader/dark_pages.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
+import 'leave_page.dart';
 import 'workspace.dart';
 
 /// The whole app: the home screen and the open files.
@@ -32,6 +33,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   /// For a computer, where the person closes the window of the app.
   late final _lifecycle = AppLifecycleListener(onExitRequested: _mayExit);
+  late final _stopAsking = askBeforeLeaving(() => _workspace.hasUnsavedWork);
 
   Workspace get _workspace => widget.workspace;
 
@@ -39,6 +41,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
   void initState() {
     super.initState();
     _lifecycle;
+    _stopAsking;
     _incoming = widget.incomingFiles.files.listen(
       _receive,
       onError: (Object error) {
@@ -51,6 +54,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
   void dispose() {
     _incoming?.cancel();
     _lifecycle.dispose();
+    _stopAsking();
     _homeView.dispose();
     super.dispose();
   }

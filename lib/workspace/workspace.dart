@@ -19,6 +19,9 @@ class WorkspaceTab {
   /// Asks about unsaved changes, for whoever wants to close the file. Set by the view, like the others below.
   Future<bool> Function()? mayClose;
 
+  /// Whether closing would ask. For a browser, which has a question of its own.
+  bool Function()? hasUnsavedWork;
+
   /// Opens a tool on a file that is in view already.
   Future<void> Function(DocumentTool tool)? openTool;
 
@@ -123,6 +126,8 @@ class Workspace extends ChangeNotifier {
     }
     return true;
   }
+
+  bool get hasUnsavedWork => _tabs.any((tab) => tab.hasUnsavedWork?.call() ?? false);
 
   /// Closes a file. Asks first when it has changes that are not saved.
   Future<bool> close(WorkspaceTab tab) async {
