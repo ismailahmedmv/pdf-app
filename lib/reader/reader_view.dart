@@ -13,6 +13,7 @@ import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../files/reading_memory.dart';
 import '../read_aloud/read_aloud_bar.dart';
+import '../read_aloud/spoken_mark.dart';
 import '../tools/document_tools.dart';
 import 'bookmark_list.dart';
 import 'contents_list.dart';
@@ -54,6 +55,7 @@ class _ReaderViewState extends State<ReaderView> {
   final _lightPages = LightPages();
   final _searchFocus = FocusNode(debugLabel: 'Search');
   final _menuKey = GlobalKey();
+  final _spokenMark = SpokenMark();
 
   late final _documentRef = PdfDocumentRefDirect(
     widget.document,
@@ -689,7 +691,11 @@ class _ReaderViewState extends State<ReaderView> {
       // Clear enough on white and on dark pages.
       matchTextColor: const Color(0x66FFD400),
       activeMatchTextColor: const Color(0x99FF7A00),
-      pagePaintCallbacks: [if (dark) _lightPages.paint, _searcher.pageTextMatchPaintCallback],
+      pagePaintCallbacks: [
+        if (dark) _lightPages.paint,
+        _searcher.pageTextMatchPaintCallback,
+        _spokenMark.paint,
+      ],
       linkHandlerParams: PdfLinkHandlerParams(
         onLinkTap: _onLinkTap,
         linkColor: dark ? const Color(0x337FE0D8) : const Color(0x220B6E69),
@@ -754,10 +760,17 @@ class _ReaderViewState extends State<ReaderView> {
                 ),
               ),
               if (_isReadingAloud)
-                ReadAloudBar(
-                  document: widget.document,
-                  controller: _controller,
-                  onClose: () => setState(() => _isReadingAloud = false),
+                MediaQuery.removePadding(
+                  key: const ValueKey('read aloud'),
+                  context: context,
+                  // The tools below it make room for the edge of the screen themselves.
+                  removeBottom: !wide && !_searching,
+                  child: ReadAloudBar(
+                    document: widget.document,
+                    controller: _controller,
+                    mark: _spokenMark,
+                    onClose: () => setState(() => _isReadingAloud = false),
+                  ),
                 ),
               if (!wide && !_searching) _buildPhoneTools(),
             ],

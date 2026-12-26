@@ -7,10 +7,12 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var incomingFiles: IncomingFiles? = null
+    private var paperScanner: PaperScanner? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         incomingFiles = IncomingFiles(this, flutterEngine.dartExecutor.binaryMessenger)
+        paperScanner = PaperScanner(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -25,9 +27,16 @@ class MainActivity : FlutterActivity() {
         incomingFiles?.receive(intent)
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (paperScanner?.receive(requestCode, resultCode, data) == true) return
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onDestroy() {
         incomingFiles?.close()
         incomingFiles = null
+        paperScanner?.close()
+        paperScanner = null
         super.onDestroy()
     }
 }
