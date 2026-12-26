@@ -1,0 +1,203 @@
+// Uses the real app and the real PDF engine on whatever device it runs on:
+//
+//   flutter test integration_test -d <device>
+//
+// Only the system's own windows for choosing and saving files are left out,
+// because a test cannot press their buttons.
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/engine/editor_provider.dart';
+import 'package:pdf_app/files/file_service.dart';
+import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/recent_files.dart';
+import 'package:pdf_app/main.dart';
+import 'package:pdf_app/sign/page_overlay.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+void main() {
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  late _Files files;
+  late RecentFiles recentFiles;
+
+  setUpAll(pdfrxFlutterInitialize);
+  setUp(() async {
+    fileService = files = _Files(PdfFile(name: 'lease.pdf', bytes: _lease()));
+    // Beside the app's own list, which stays as it is.
+    final folder = Directory(p.join((await getApplicationSupportDirectory()).path, 'try_out'));
+    recentFiles = RecentFiles(directory: await folder.create(recursive: true));
+    addTearDown(() => folder.delete(recursive: true));
+  });
+
+  testWidgets('shows a PDF and remembers it', (tester) async {
+    await _start(tester, recentFiles);
+    await _tap(tester, find.text('Open a PDF'));
+    await _until(tester, 'the page is drawn', () async => await _redShare(tester) > 0.01);
+    await _until(tester, 'the page count shows', () async => find.text('1 / 2').evaluate().isNotEmpty);
+
+    await _tap(tester, find.byTooltip('Back'));
+    await _until(tester, 'the file is in the list', () async => find.text('lease.pdf').evaluate().isNotEmpty);
+    final copy = await recentFiles.open(recentFiles.files.single);
+    expect(copy!.bytes, files.toOpen.bytes);
+  });
+
+  testWidgets('fills in and signs a PDF', (tester) async {
+    await _start(tester, recentFiles);
+    await _tap(tester, find.text('Fill in and sign'));
+    final page = find.byType(PageOverlay);
+    await _until(tester, 'the page is ready', () async => page.evaluate().isNotEmpty);
+    Offset onPage(double x, double y) =>
+        tester.getTopLeft(page.first) + Offset(x, y) * tester.widget<PageOverlay>(page.first).scale;
+
+    await tester.tapAt(onPage(200, 130));
+    await _until(tester, 'typing starts', () async => find.byType(EditableText).evaluate().isNotEmpty);
+    await tester.enterText(find.byType(EditableText).first, 'Aishath');
+    await tester.pump();
+    await _tap(tester, find.text('Done'));
+
+    await _tap(tester, find.byTooltip('Add a signature'), orElse: find.text('Signature'));
+    await _tap(tester, find.widgetWithText(ChoiceChip, 'Type'));
+    await tester.enterText(find.byType(TextField), 'Aishath');
+    await tester.pump();
+    await tester.ensureVisible(find.text('Use this signature'));
+    await _tap(tester, find.text('Use this signature'));
+    await _until(tester, 'the page is back', () async => page.evaluate().isNotEmpty);
+    await tester.tapAt(onPage(200, 230));
+    await _until(tester, 'the signature is placed', () async {
+      return find.byKey(const ValueKey('item 1')).evaluate().isNotEmpty;
+    });
+
+    if (find.text('Save').evaluate().isNotEmpty) await _tap(tester, find.text('Save'));
+    await _tap(tester, find.text('Save a copy'));
+    await _until(tester, 'the copy is saved', () async => files.saved != null);
+    final saved = files.saved!;
+    expect((await pdfEditor.readFields(saved)).single.value, 'Aishath');
+    expect(await _ink(files.toOpen, const Rect.fromLTRB(100, 180, 300, 280)), 0);
+    expect(await _ink(saved, const Rect.fromLTRB(100, 180, 300, 280)), greaterThan(50));
+  });
+
+  testWidgets('turns and deletes pages', (tester) async {
+    await _start(tester, recentFiles);
+    await _tap(tester, find.text('Arrange pages'));
+    await _tap(tester, find.bySemanticsLabel('Page 1'));
+    await _tap(tester, find.byTooltip('Turn right'), orElse: find.text('Turn right'));
+    await _tap(tester, find.bySemanticsLabel('Page 1'));
+    await _tap(tester, find.bySemanticsLabel('Page 2'));
+    await _tap(tester, find.byTooltip('Delete'), orElse: find.text('Delete'));
+    await _tap(tester, find.byTooltip('Save a copy'), orElse: find.text('Save a copy'));
+    await _until(tester, 'the copy is saved', () async => files.saved != null);
+    final document = await PdfDocument.openData(files.saved!.bytes);
+    expect([for (final page in document.pages) page.size], [const Size(500, 400)]);
+    await document.dispose();
+  });
+}
+
+class _Files extends FileService {
+  _Files(this.toOpen);
+  final PdfFile toOpen;
+  PdfFile? saved;
+
+  @override
+  Future<List<PdfFile>> pickPdfs({bool allowMultiple = true}) async => [toOpen];
+
+  @override
+  Future<bool> saveCopy(PdfFile file) async {
+    saved = file;
+    return true;
+  }
+}
+
+Future<void> _start(WidgetTester tester, RecentFiles recentFiles) async {
+  // Whatever an earlier test left open goes away with its key.
+  await tester.pumpWidget(PdfApp(key: UniqueKey(), recentFiles: recentFiles, incomingFiles: IncomingFiles()));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _until(WidgetTester tester, String what, Future<bool> Function() isTrue) async {
+  final watch = Stopwatch()..start();
+  while (!await isTrue()) {
+    if (watch.elapsed > const Duration(seconds: 60)) fail('Waited a minute for this: $what');
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// Taps the first of [finder], or of [orElse] where a wide screen has another control.
+Future<void> _tap(WidgetTester tester, Finder finder, {Finder? orElse}) async {
+  Finder? shown() => [
+    finder.hitTestable(),
+    ?orElse?.hitTestable(),
+  ].where((finder) => finder.evaluate().isNotEmpty).firstOrNull;
+  await _until(tester, '$finder can be tapped', () async => shown() != null);
+  await tester.tap(shown()!.first);
+  // Long enough for a page to slide in and for a tap not to count as a double tap.
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+/// The part of the screen that has the colour of the box on the first page.
+Future<double> _redShare(WidgetTester tester) async {
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer! as OffsetLayer;
+  final image = await layer.toImage(view.paintBounds);
+  final pixels = (await image.toByteData(format: ui.ImageByteFormat.rawRgba))!.buffer.asUint8List();
+  image.dispose();
+  var red = 0;
+  for (var i = 0; i < pixels.length; i += 4) {
+    if (pixels[i] > 200 && pixels[i + 1] < 60 && pixels[i + 2] < 60) red++;
+  }
+  return red / (pixels.length / 4);
+}
+
+/// How many dark pixels the first page has in [area], in points from its top left.
+Future<int> _ink(PdfFile file, Rect area) async {
+  final document = await PdfDocument.openData(file.bytes);
+  final image = (await document.pages.first.render(backgroundColor: 0xffffffff))!;
+  var count = 0;
+  for (var y = area.top.toInt(); y < area.bottom; y++) {
+    for (var x = area.left.toInt(); x < area.right; x++) {
+      final i = (y * image.width + x) * 4;
+      if (image.pixels[i] + image.pixels[i + 1] + image.pixels[i + 2] < 300) count++;
+    }
+  }
+  image.dispose();
+  await document.dispose();
+  return count;
+}
+
+/// Two pages of 400 by 500 points. The first has a field called "name" and a red box at the top.
+Uint8List _lease() {
+  String stream(String text) => '<</Length ${text.length}>>stream\n$text\nendstream';
+  final objects = [
+    '<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[5 0 R]/DR<</Font<</Helv 6 0 R>>>>/DA(/Helv 12 Tf 0 g)>>>>',
+    '<</Type/Pages/Count 2/Kids[3 0 R 4 0 R]/MediaBox[0 0 400 500]/Resources<</Font<</Helv 6 0 R>>>>>>',
+    '<</Type/Page/Parent 2 0 R/Contents 7 0 R/Annots[5 0 R]>>',
+    '<</Type/Page/Parent 2 0 R/Contents 8 0 R>>',
+    '<</Type/Annot/Subtype/Widget/FT/Tx/T(name)/F 4/P 3 0 R/Rect[100 360 300 380]/DA(/Helv 12 Tf 0 g)>>',
+    '<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>',
+    stream('BT /Helv 20 Tf 50 440 Td (Lease) Tj ET 1 0 0 rg 20 465 360 25 re f'),
+    stream('BT /Helv 20 Tf 50 440 Td (Second page) Tj ET'),
+  ];
+  final text = StringBuffer('%PDF-1.7\n');
+  final offsets = <int>[];
+  for (final (i, object) in objects.indexed) {
+    offsets.add(text.length);
+    text.write('${i + 1} 0 obj\n$object\nendobj\n');
+  }
+  final table = text.length;
+  text.write('xref\n0 ${objects.length + 1}\n0000000000 65535 f \n');
+  for (final offset in offsets) {
+    text.write('${'$offset'.padLeft(10, '0')} 00000 n \n');
+  }
+  text.write('trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n$table\n%%EOF\n');
+  return ascii.encode(text.toString());
+}

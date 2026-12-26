@@ -60,6 +60,9 @@ to `~/.local/share`, and put `pdf_app` on your `PATH`, to get the app in the men
 After a change in `lib/engine/pdfium`, run `dart run tool/build_engine_worker.dart`. It builds the same code for the web.
 `test/engine_web/run.mjs` tests it in Chrome.
 
+`flutter test integration_test -d <device>` uses the real app on a phone, simulator or computer. GitHub does this on
+every system for each change.
+
 `tool/icon/make_icons.py` draws every app icon again from the SVG files beside it.
 
 ## Parts made by others
