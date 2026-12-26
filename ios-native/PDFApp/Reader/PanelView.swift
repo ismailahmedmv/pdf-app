@@ -54,6 +54,7 @@ private struct CommentsList: View {
                     Button {
                         picked()
                         model.show(entry)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { model.sheet = .comment(entry) }
                     } label: {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: Comments.symbol(for: entry.annotation)).foregroundStyle(Color.accentColor).frame(width: 24)

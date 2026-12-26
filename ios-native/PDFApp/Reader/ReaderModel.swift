@@ -198,6 +198,7 @@ final class ReaderModel: ObservableObject {
     /// Goes up with every change, so that lists of comments are made again.
     @Published private(set) var revision = 0
     private var answers: [ObjectIdentifier: String] = [:]
+    private var undoCountAtToolStart = 0
 
     // MARK: Search
 
@@ -264,7 +265,16 @@ final class ReaderModel: ObservableObject {
         deselect()
         rubbing = false
         noteAnswers()
+        if old == .reading { undoCountAtToolStart = undoList.count }
         screen?.applyMode()
+    }
+
+    /// Whether anything was done since the tool was opened.
+    var toolHasWork: Bool { undoList.count > undoCountAtToolStart }
+
+    func undoToolWork() {
+        noteAnswers()
+        while toolHasWork { undo() }
     }
 
     func open(_ cover: ReaderCover) {

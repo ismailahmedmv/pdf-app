@@ -6,6 +6,7 @@ struct ReaderView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.horizontalSizeClass) private var width
     @State private var pageNumber = ""
+    @State private var droppingWork = false
 
     private var wide: Bool { width == .regular }
 
@@ -159,7 +160,18 @@ struct ReaderView: View {
         ZStack {
             Text(model.mode.title).font(.headline)
             HStack(spacing: 0) {
-                IconButton(name: "Close", symbol: "xmark") { finishTool() }
+                IconButton(name: "Close", symbol: "xmark") {
+                    endTyping()
+                    model.noteAnswers()
+                    if model.toolHasWork { droppingWork = true } else { model.mode = .reading }
+                }
+                .confirmationDialog("Keep what you did here?", isPresented: $droppingWork, titleVisibility: .visible) {
+                    Button("Keep it") { model.mode = .reading }
+                    Button("Undo it", role: .destructive) {
+                        model.undoToolWork()
+                        model.mode = .reading
+                    }
+                }
                 Spacer()
                 undoButtons
                 Button("Done") { finishTool() }.fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
@@ -169,8 +181,12 @@ struct ReaderView: View {
 
     /// Changes stay on the page. Leaving the PDF asks to save them.
     private func finishTool() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        endTyping()
         model.mode = .reading
+    }
+
+    private func endTyping() {
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Bottom

@@ -1,0 +1,58 @@
+# Guide to the native iPhone and iPad app
+
+Written for a developer or a coding agent who starts here. The rules for the whole project are in the main folder: all
+work on the device, no server, no account, few parts to maintain, our own words and artwork, and the placeholder name.
+
+**Keep this file true.** Update it in the same pull request as the code.
+
+## How it is laid out
+
+| Folder | What it holds |
+| --- | --- |
+| `Config` | The name people see, the version and the app id (`App.xcconfig`), and `Info.plist` |
+| `PDFApp/App` | Start, `AppState` (tabs, opening files, starting tools), colours and small shared views |
+| `PDFApp/Files` | The app's folder, recent files, reading files from other apps, and Apple's own windows |
+| `PDFApp/Home` | The four tabs, and the windows that open from them |
+| `PDFApp/Reader` | `ReaderModel` holds one open PDF, its changes and undo. `PDFScreen` holds Apple's PDF view and the gestures |
+| `PDFApp/Marks` | Comments, placed text and ticks, signatures |
+| `PDFApp/Tools` | Arrange, crop, combine, make smaller, password, save as pictures or text |
+| `PDFApp/Engine` | `PDFWork`: everything that makes a new PDF. Plain functions without screen code |
+
+Xcode picks up new files in these folders by itself. The project file doesn't list them.
+
+## Layout of the screens
+
+- **Phone:** Home, Files, Tools and Search at the bottom, with a plus button in the middle. While reading, a bar at the
+  top and a quick bar at the bottom. A tap on the page hides both.
+- **iPad:** the tabs are at the left. While reading, the quick bar floats at the left, All tools opens a panel at the
+  left, and Comments, Contents, Pages and Bookmarks open a panel at the right.
+- **A tool** replaces both bars. Done keeps the work. Close asks whether to keep or undo it. Leaving the PDF asks to save.
+
+## Rules that are easy to break
+
+- **The original is never changed.** `FileReading.workingCopy` copies every file first. Only "Replace", which the person
+  must confirm, writes over a file, and only over one of the app's own.
+- **Placed text is a `PlacedItem`**, which draws itself with Core Text, so that Dhivehi and Arabic are shaped correctly.
+  After saving and opening again it is an ordinary stamp that can be deleted but not edited.
+- **Never save while dark pages are on.** `DarkPage` turns the colours round as the page is drawn. Use
+  `DarkPage.withoutDark` around anything that makes a file or a picture.
+- **To make PDFKit draw an annotation again, take it off the page and put it back.** `ReaderModel.change` does this.
+- **`PDFWork.arrange` moves pages out of the documents it is given.** Give it fresh copies.
+- **One finger marks and two fingers scroll** in Highlight and Draw. `setScrollTouches` arranges this on the scroll view
+  inside Apple's PDF view. If a new iOS changes that view, look there first.
+- **A window can open only after the one before it has closed.** That is why some actions wait about half a second.
+
+## Checking a change
+
+```sh
+xcodebuild test -project PDFApp.xcodeproj -scheme PDFApp -destination 'platform=iOS Simulator,name=iPhone 17'
+```
+
+On GitHub, `ios-native.yml` does this on an iPhone and an iPad. The try-out keeps a picture of every screen, and the unit
+tests keep the PDFs that they make. Both are printed in the log as lines that start with `PACK:`. To unpack them:
+
+```sh
+grep -o 'PACK:.*' log.txt | sed 's/PACK://' | base64 -d | tar xz
+```
+
+Without a Mac, `swiftc -frontend -parse` in the `swift` image from Docker finds spelling mistakes in the code only.
