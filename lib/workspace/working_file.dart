@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -36,13 +39,14 @@ class WorkingFile extends ChangeNotifier {
   static Future<PdfFacts?> _inspect(PdfFile file) async {
     try {
       return await pdfEditor.inspect(file);
-    } on PdfEditException {
+    } on Object {
       return null;
     }
   }
 
   /// Together, the older versions may take this much memory. There is always one.
-  static const _roomForVersions = 300 * 1024 * 1024;
+  @visibleForTesting
+  static int roomForVersions = 300 * 1024 * 1024;
 
   /// The page in view, bookmarks and how pages are shown.
   final ReadingSession reading;
@@ -66,6 +70,12 @@ class WorkingFile extends ChangeNotifier {
   /// With everything that was done so far, under the name it was opened with.
   PdfFile get file => _now.file;
 
+  /// What was opened, or the last copy that was saved. Null while there is nothing on disk.
+  PdfFile? get saved => _saved;
+
+  /// Whether [other] is the file that this one shows, apart from changes that are not saved.
+  bool isFrom(PdfFile other) => _saved?.name == other.name && listEquals(_saved?.bytes, other.bytes);
+
   /// What the author allows, and more.
   PdfFacts? get facts => _facts;
 
@@ -74,20 +84,26 @@ class WorkingFile extends ChangeNotifier {
   bool get canRedo => _after.isNotEmpty;
 
   /// What to save or share: the file with a name that says what was done.
-  PdfFile get copy => isChanged && _now.changes.isNotEmpty ? nameCopy(file, _now.changes) : file;
+  PdfFile get copy {
+    if (!isChanged || _now.changes.isEmpty) return file;
+    final named = nameCopy(file, _now.changes);
+    // After going back from a saved copy and changing something else.
+    return named.name == _saved?.name ? nameCopy(named, _now.changes) : named;
+  }
 
   /// Makes [changed] the state of this file. [change] says in one or two words what was done, such as 'signed'.
   Future<void> keep(PdfFile changed, String change) async {
     final last = _now;
-    await _show((
+    final isShown = await _show((
       file: PdfFile(name: file.name, bytes: changed.bytes, password: changed.password),
       changes: {..._now.changes, change},
     ));
+    if (!isShown) return;
     _before.add(last);
     _after.clear();
     var size = 0;
     final kept = _before.reversed
-        .takeWhile((old) => (size += old.file.bytes.length) < _roomForVersions)
+        .takeWhile((old) => (size += old.file.bytes.length) < roomForVersions)
         .length;
     if (kept < _before.length) _before.removeRange(0, _before.length - (kept == 0 ? 1 : kept));
     notifyListeners();
@@ -99,7 +115,7 @@ class WorkingFile extends ChangeNotifier {
   Future<void> _step(List<_Version> from, List<_Version> to) async {
     if (from.isEmpty) return;
     final last = _now;
-    await _show(from.last);
+    if (!await _show(from.last)) return;
     from.removeLast();
     to.add(last);
     notifyListeners();
@@ -108,17 +124,18 @@ class WorkingFile extends ChangeNotifier {
   /// The person has saved [saved], a copy of this file. It is the open file from now on.
   Future<void> markSaved(PdfFile saved) async {
     if (!identical(saved.bytes, file.bytes)) {
-      await _show((file: saved, changes: const {}));
+      if (!await _show((file: saved, changes: const {}))) return;
       _before.clear();
       _after.clear();
     }
-    _now = (file: saved, changes: const {});
-    _saved = saved;
+    _now = (file: saved.withPassword(file.password), changes: const {});
+    _saved = _now.file;
+    unawaited(reading.goOnWith(saved));
     notifyListeners();
   }
 
-  /// Opens [version] and puts it in the place of what is there now.
-  Future<void> _show(_Version version) async {
+  /// Opens [version] and puts it in the place of what is there now. False when this file was closed meanwhile.
+  Future<bool> _show(_Version version) async {
     final password = version.file.password;
     var asked = 0;
     final opened = await PdfDocument.openData(
@@ -129,16 +146,18 @@ class WorkingFile extends ChangeNotifier {
     final facts = await _inspect(version.file);
     if (_isClosed) {
       await opened.dispose();
-      return;
+      return false;
     }
     final last = _document;
     _document = opened;
     _facts = facts;
-    _now = version;
+    // A tool may have taken the password away.
+    _now = (file: version.file.withPassword(asked == 0 ? null : password), changes: version.changes);
     // The views of the last one go away with the next frame.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => last.dispose())
       ..ensureVisualUpdate();
+    return true;
   }
 
   @override
@@ -155,8 +174,8 @@ class WorkingFile extends ChangeNotifier {
 PdfFile nameCopy(PdfFile file, Set<String> changes) {
   final change = changes.length == 1 ? changes.first : 'changed';
   final name = file.nameWithoutExtension;
-  final again = RegExp(' ${RegExp.escape(change)}(?: (\\d+))?\$').firstMatch(name);
-  if (again == null) return file.copyWith(name: copyName(file.name, change));
+  final again = RegExp(' ${RegExp.escape(change)}(?: (\\d{1,9}))?\$').firstMatch(name);
+  if (again == null) return file.copyWith(name: copyName('$name.pdf', change));
   final number = int.parse(again[1] ?? '1') + 1;
   return file.copyWith(name: copyName('${name.substring(0, again.start)}.pdf', '$change $number'));
 }

@@ -5,7 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../core/theme.dart';
 
-/// Takes the place of the app bar while searching.
+/// The field to search in, with the way from match to match.
 class ReaderSearchBar extends StatefulWidget {
   const ReaderSearchBar({
     super.key,
@@ -101,108 +101,142 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final field = Expanded(
-      child: CallbackShortcuts(
-        bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: true): _previous},
-        child: TextField(
-          controller: _text,
-          focusNode: widget.focusNode,
-          textAlignVertical: TextAlignVertical.center,
-          textInputAction: TextInputAction.search,
-          onChanged: _onChanged,
-          // Replacing the default keeps the keyboard focus here, ready for the next match.
-          onEditingComplete: () {
-            final isPhone =
-                defaultTargetPlatform == TargetPlatform.android ||
-                defaultTargetPlatform == TargetPlatform.iOS;
-            if (_pattern != null) _next();
-            if (isPhone) widget.focusNode.unfocus();
-          },
-          decoration: InputDecoration(
-            hintText: 'Search this file',
-            border: InputBorder.none,
-            suffixIcon: _text.text.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear',
-                    icon: const Icon(Icons.backspace_outlined),
-                    onPressed: () {
-                      _text.clear();
-                      _onChanged('');
-                      widget.focusNode.requestFocus();
-                    },
-                  ),
+  Widget build(BuildContext context) => Material(
+    color: Theme.of(context).colorScheme.surfaceContainer,
+    child: SafeArea(
+      bottom: false,
+      child: ListenableBuilder(
+        listenable: _searcher,
+        builder: (context, _) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            isWideLayout(context) ? _buildWide(context) : LayoutBuilder(builder: _buildNarrow),
+            SizedBox(
+              height: 2,
+              child: _isWaiting || _searcher.isSearching
+                  ? LinearProgressIndicator(value: _isWaiting ? null : _searcher.searchProgress)
+                  : null,
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// Below the bar of the file, at the side of its search button.
+  Widget _buildWide(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          Flexible(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: 320 * scale),
+              child: _buildField(
+                InputDecoration(
+                  isDense: true,
+                  filled: true,
+                  fillColor: Theme.of(context).colorScheme.surface,
+                  prefixIcon: const Icon(Icons.search),
+                  border: const OutlineInputBorder(borderRadius: BorderRadius.all(Radius.circular(28))),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          _buildStatus(),
+          ..._buildSteps(),
+          IconButton(tooltip: 'Close search', icon: const Icon(Icons.close), onPressed: widget.onClose),
+        ],
+      ),
+    );
+  }
+
+  /// In the place of the bar of the file. Small screens and large letters need a second row.
+  Widget _buildNarrow(BuildContext context, BoxConstraints constraints) {
+    final close = IconButton(
+      tooltip: 'Close search',
+      icon: const Icon(Icons.arrow_back),
+      onPressed: widget.onClose,
+    );
+    final field = Expanded(child: _buildField(const InputDecoration(border: InputBorder.none)));
+    final forText = constraints.maxWidth - 4 * kMinInteractiveDimension;
+    final isOneRow = forText >= MediaQuery.textScalerOf(context).scale(150);
+    return Column(
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: kToolbarHeight),
+          child: Row(
+            children: [
+              close,
+              field,
+              if (isOneRow && _pattern != null) ...[_buildStatus(), ..._buildSteps()],
+            ],
           ),
         ),
-      ),
-    );
-    return Material(
-      color: colors.surfaceContainer,
-      child: SafeArea(
-        bottom: false,
-        child: ListenableBuilder(
-          listenable: _searcher,
-          builder: (context, _) {
-            final canStep = _searcher.matches.isNotEmpty && !_isWaiting;
-            final close = IconButton(
-              tooltip: 'Close search',
-              icon: const Icon(Icons.arrow_back),
-              onPressed: widget.onClose,
-            );
-            final status = Semantics(liveRegion: true, child: Text(_status));
-            final steps = [
-              IconButton(
-                tooltip: 'Previous match',
-                icon: const Icon(Icons.keyboard_arrow_up),
-                onPressed: canStep ? _previous : null,
-              ),
-              IconButton(
-                tooltip: 'Next match',
-                icon: const Icon(Icons.keyboard_arrow_down),
-                onPressed: canStep ? _next : null,
-              ),
-            ];
-            return Column(
-              mainAxisSize: MainAxisSize.min,
+        if (!isOneRow && _pattern != null)
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: Row(
               children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: kToolbarHeight),
-                  child: isWideLayout(context)
-                      ? Row(
-                          children: [
-                            close,
-                            field,
-                            status,
-                            const SizedBox(width: 8),
-                            ...steps,
-                            const SizedBox(width: 8),
-                          ],
-                        )
-                      : Row(children: [close, field]),
-                ),
-                if (!isWideLayout(context) && _pattern != null)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16),
-                    child: Row(
-                      children: [
-                        Expanded(child: status),
-                        ...steps,
-                      ],
-                    ),
-                  ),
-                SizedBox(
-                  height: 2,
-                  child: _isWaiting || _searcher.isSearching
-                      ? LinearProgressIndicator(value: _isWaiting ? null : _searcher.searchProgress)
-                      : null,
-                ),
+                Expanded(child: _buildStatus()),
+                ..._buildSteps(),
               ],
-            );
-          },
-        ),
-      ),
+            ),
+          ),
+      ],
     );
+  }
+
+  Widget _buildField(InputDecoration decoration) => CallbackShortcuts(
+    bindings: {const SingleActivator(LogicalKeyboardKey.enter, shift: true): _previous},
+    child: TextField(
+      controller: _text,
+      focusNode: widget.focusNode,
+      textAlignVertical: TextAlignVertical.center,
+      textInputAction: TextInputAction.search,
+      onChanged: _onChanged,
+      // Replacing the default keeps the keyboard focus here, ready for the next match.
+      onEditingComplete: () {
+        final isPhone =
+            defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS;
+        if (_pattern != null) _next();
+        if (isPhone) widget.focusNode.unfocus();
+      },
+      decoration: decoration.copyWith(
+        hintText: 'Search this file',
+        suffixIcon: _text.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.backspace_outlined),
+                onPressed: () {
+                  _text.clear();
+                  _onChanged('');
+                  widget.focusNode.requestFocus();
+                },
+              ),
+      ),
+    ),
+  );
+
+  Widget _buildStatus() => Semantics(container: true, liveRegion: true, child: Text(_status));
+
+  List<Widget> _buildSteps() {
+    final canStep = _searcher.matches.isNotEmpty && !_isWaiting;
+    return [
+      IconButton(
+        tooltip: 'Previous match',
+        icon: const Icon(Icons.keyboard_arrow_up),
+        onPressed: canStep ? _previous : null,
+      ),
+      IconButton(
+        tooltip: 'Next match',
+        icon: const Icon(Icons.keyboard_arrow_down),
+        onPressed: canStep ? _next : null,
+      ),
+    ];
   }
 }

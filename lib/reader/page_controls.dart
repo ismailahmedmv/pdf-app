@@ -17,6 +17,8 @@ class PageHandle extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: page,
       builder: (context, page, _) => Semantics(
+        // Without this, the button would be the whole screen for a screen reader.
+        container: true,
         button: true,
         label: 'Page $page of $pageCount. Go to a page',
         excludeSemantics: true,
@@ -70,6 +72,8 @@ class PageTurner extends StatelessWidget {
         valueListenable: pages.page,
         builder: (context, page, _) => Row(
           mainAxisSize: MainAxisSize.min,
+          // Pages follow each other to the right on every system.
+          textDirection: TextDirection.ltr,
           children: [
             IconButton(
               tooltip: 'Previous page',
@@ -115,21 +119,23 @@ class PageScrollHandle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isMirrored = Directionality.of(context) == TextDirection.rtl;
     return PdfViewerScrollThumb(
       controller: controller,
+      orientation: isMirrored ? ScrollbarOrientation.left : ScrollbarOrientation.right,
       thumbSize: const Size.square(48),
       margin: 0,
       thumbBuilder: (context, size, page, controller) => ExcludeSemantics(
         child: ColoredBox(
           color: Colors.transparent,
           child: Align(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             child: Container(
               width: 20,
               height: 44,
               decoration: BoxDecoration(
                 color: colors.surfaceContainerHigh,
-                borderRadius: const BorderRadius.horizontal(left: Radius.circular(10)),
+                borderRadius: const BorderRadiusDirectional.horizontal(start: Radius.circular(10)),
                 boxShadow: kElevationToShadow[2],
               ),
               child: Icon(Icons.unfold_more, size: 18, color: colors.onSurfaceVariant),

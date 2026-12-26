@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../files/file_service.dart';
 import '../files/incoming_files.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
+import '../reader/dark_pages.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
 import 'workspace.dart';
@@ -27,11 +29,15 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage> {
   StreamSubscription<PdfFile>? _incoming;
 
+  /// For a computer, where the person closes the window of the app.
+  late final _lifecycle = AppLifecycleListener(onExitRequested: _mayExit);
+
   Workspace get _workspace => widget.workspace;
 
   @override
   void initState() {
     super.initState();
+    _lifecycle;
     _incoming = widget.incomingFiles.files.listen(
       _receive,
       onError: (Object error) {
@@ -43,19 +49,21 @@ class _WorkspacePageState extends State<WorkspacePage> {
   @override
   void dispose() {
     _incoming?.cancel();
+    _lifecycle.dispose();
     super.dispose();
   }
 
+  Future<AppExitResponse> _mayExit() async =>
+      await _workspace.mayClose(_workspace.tabs) ? AppExitResponse.exit : AppExitResponse.cancel;
+
   Future<void> _receive(PdfFile file) async {
     if (!mounted) return;
+    // What is open over the files would hide the new one. Whoever has opened it learns first that it is gone.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
     // A phone and a tablet show one file at a time.
-    if (ScreenKind.of(context) != ScreenKind.computer) {
-      for (final tab in _workspace.tabs) {
-        if (!await _workspace.close(tab)) return;
-      }
-      if (!mounted) return;
-    }
-    await _workspace.open(context, file);
+    await _workspace.open(context, file, closesOthers: ScreenKind.of(context) != ScreenKind.computer);
   }
 
   Future<void> _open() async {
@@ -66,6 +74,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
       if (mounted) showMessage(context, 'That file could not be read.');
     }
   }
+
+  /// As dark as the file in sight.
+  Widget _buildTabs(WorkspaceTab? active) => ListenableBuilder(
+    listenable: Listenable.merge([active?.file.reading]),
+    builder: (context, _) => Theme(
+      data: active?.file.reading.darkPages ?? false ? darkReaderTheme() : Theme.of(context),
+      child: SafeArea(
+        bottom: false,
+        child: FileTabs(workspace: _workspace, onOpen: _open),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -110,11 +130,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
           child: Material(
             child: Column(
               children: [
-                if (isComputer)
-                  SafeArea(
-                    bottom: false,
-                    child: FileTabs(workspace: _workspace, onOpen: _open),
-                  ),
+                if (isComputer) _buildTabs(active),
                 Expanded(key: const ValueKey('content'), child: content),
               ],
             ),
@@ -126,14 +142,48 @@ class _WorkspacePageState extends State<WorkspacePage> {
 }
 
 /// Keeps what is behind the page in sight from taking the keyboard, moving, or being read out.
-class _Page extends StatelessWidget {
+class _Page extends StatefulWidget {
   const _Page({super.key, required this.isShown, required this.child});
   final bool isShown;
   final Widget child;
 
   @override
+  State<_Page> createState() => _PageState();
+}
+
+class _PageState extends State<_Page> {
+  /// Knows which part of the page had the focus.
+  final _focus = FocusScopeNode(debugLabel: 'Page', traversalEdgeBehavior: TraversalEdgeBehavior.parentScope);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.isShown) _takeFocus();
+  }
+
+  @override
+  void didUpdateWidget(_Page old) {
+    super.didUpdateWidget(old);
+    if (widget.isShown && !old.isShown) _takeFocus();
+  }
+
+  /// So that the keyboard works without a click on the page. A question over it keeps the focus.
+  void _takeFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && widget.isShown) _focus.enclosingScope?.setFirstFocus(_focus);
+  });
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => TickerMode(
-    enabled: isShown,
-    child: ExcludeFocus(excluding: !isShown, child: child),
+    enabled: widget.isShown,
+    child: ExcludeFocus(
+      excluding: !widget.isShown,
+      child: FocusScope(node: _focus, child: widget.child),
+    ),
   );
 }

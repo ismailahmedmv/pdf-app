@@ -9,15 +9,20 @@ import '../files/reading_memory.dart';
 /// Reading one file: where the person is, their bookmarks, and how pages are shown. Keeps all of it in a
 /// [ReadingMemory].
 class ReadingSession extends ChangeNotifier {
-  ReadingSession._(this._memory, this._key, this._settings, this._notes) : _page = _notes.page;
+  ReadingSession._(this._memory, this._key, this._settings, this._notes) : _page = _notes.page {
+    _settings.addListener(notifyListeners);
+  }
+
+  /// The choices are the same for all open files, so they change together.
+  static final _shared = Expando<ValueNotifier<ReadingSettings>>();
 
   /// Starts with nothing remembered when the memory does not work, because reading matters more.
   static Future<ReadingSession> start(ReadingMemory memory, PdfFile file) async {
     final key = await contentKey(file.bytes);
-    var settings = const ReadingSettings();
+    final settings = _shared[memory] ??= ValueNotifier(const ReadingSettings());
     var notes = const ReadingNotes();
     try {
-      settings = await memory.settings();
+      settings.value = await memory.settings();
       notes = await memory.notesOf(key);
     } on Object {
       // See above.
@@ -29,14 +34,14 @@ class ReadingSession extends ChangeNotifier {
   static const _pause = Duration(milliseconds: 500);
 
   final ReadingMemory _memory;
-  final String _key;
-  ReadingSettings _settings;
+  final ValueNotifier<ReadingSettings> _settings;
+  String _key;
   ReadingNotes _notes;
   int _page;
   Timer? _timer;
 
-  bool get darkPages => _settings.darkPages;
-  bool get onePage => _settings.onePage;
+  bool get darkPages => _settings.value.darkPages;
+  bool get onePage => _settings.value.onePage;
 
   /// The page in view, counted from 1. At the start, the one where the person stopped last time.
   int get page => _page;
@@ -46,6 +51,7 @@ class ReadingSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _settings.removeListener(notifyListeners);
     unawaited(savePage());
     super.dispose();
   }
@@ -66,6 +72,17 @@ class ReadingSession extends ChangeNotifier {
       await _changeNotes((notes) => notes.withPage(page));
     } on Object {
       // The person can still find the page by its number.
+    }
+  }
+
+  /// From now on the person reads [copy], which starts with the same page and bookmarks.
+  Future<void> goOnWith(PdfFile copy) async {
+    await savePage();
+    try {
+      _key = await contentKey(copy.bytes);
+      await _changeNotes((_) => _notes);
+    } on Object {
+      // As in [savePage].
     }
   }
 
@@ -95,8 +112,7 @@ class ReadingSession extends ChangeNotifier {
   }
 
   Future<void> _changeSettings(ReadingSettings Function(ReadingSettings old) change) async {
-    _settings = change(_settings);
-    notifyListeners();
+    _settings.value = change(_settings.value);
     try {
       await _memory.changeSettings(change);
     } on Object {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../files/file_service.dart';
 import '../reader/reader_menu.dart';
 import '../tools/document_tools.dart';
+import 'button_in_use.dart';
 import 'file_controller.dart';
 
 /// The bar above an open file on a computer.
@@ -20,12 +21,8 @@ class ComputerBar extends StatelessWidget {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     final hasLabels = MediaQuery.sizeOf(context).width >= _roomForLabels * scale;
     Widget tool(IconData icon, String label, bool isOpen, VoidCallback onPressed) {
-      final style = isOpen
-          ? TextButton.styleFrom(
-              backgroundColor: colors.secondaryContainer,
-              foregroundColor: colors.onSecondaryContainer,
-            )
-          : TextButton.styleFrom(foregroundColor: colors.onSurface);
+      final style =
+          styleInUse(context, isInUse: isOpen) ?? TextButton.styleFrom(foregroundColor: colors.onSurface);
       return Semantics(
         selected: isOpen,
         child: hasLabels
@@ -81,7 +78,7 @@ class ComputerBar extends StatelessWidget {
                     icon: const Icon(Icons.save_alt),
                     label: save,
                   ),
-            MoreButton(reader: controller.reader),
+            const MoreButton(),
           ],
         ),
       ),

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'button_in_use.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
 
@@ -15,6 +16,7 @@ class SideStrip extends StatelessWidget {
     final controller = FileController.of(context);
     return Material(
       color: colors.surfaceContainerLow,
+      shape: BorderDirectional(start: BorderSide(color: colors.outlineVariant)),
       child: SizedBox(
         width: 56,
         child: LayoutBuilder(
@@ -32,12 +34,7 @@ class SideStrip extends StatelessWidget {
                           tooltip: list.label,
                           icon: Icon(list.icon),
                           isSelected: controller.sideList == list,
-                          style: controller.sideList == list
-                              ? IconButton.styleFrom(
-                                  backgroundColor: colors.secondaryContainer,
-                                  foregroundColor: colors.onSecondaryContainer,
-                                )
-                              : null,
+                          style: styleInUse(context, isInUse: controller.sideList == list),
                           onPressed: () => controller.showSideList(controller.sideList == list ? null : list),
                         ),
                     ],
@@ -55,6 +52,9 @@ class SideStrip extends StatelessWidget {
     );
   }
 
+  /// The strip is narrow, and does not grow with the letters.
+  static Widget _fit(Widget text) => FittedBox(fit: BoxFit.scaleDown, child: text);
+
   Widget _buildPlace(BuildContext context) {
     final text = Theme.of(context).textTheme.labelMedium;
     final page = pages.page.value;
@@ -70,11 +70,11 @@ class SideStrip extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: onAskForPage,
-            child: Text('$page', semanticsLabel: 'Page $page of ${pages.pageCount}. Go to a page'),
+            child: _fit(Text('$page', semanticsLabel: 'Page $page of ${pages.pageCount}. Go to a page')),
           ),
         ),
         const SizedBox(height: 4),
-        ExcludeSemantics(child: Text('of ${pages.pageCount}', style: text)),
+        ExcludeSemantics(child: _fit(Text('of ${pages.pageCount}', style: text))),
         IconButton(
           tooltip: 'Previous page',
           icon: const Icon(Icons.keyboard_arrow_up),
@@ -87,7 +87,7 @@ class SideStrip extends StatelessWidget {
         ),
         const Divider(indent: 12, endIndent: 12, height: 8),
         IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: pages.zoomIn),
-        if (pages.percent case final percent?) Text('$percent%', style: text),
+        if (pages.percent case final percent?) _fit(Text('$percent%', style: text)),
         IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: pages.zoomOut),
         IconButton(
           tooltip: 'Fit to width',

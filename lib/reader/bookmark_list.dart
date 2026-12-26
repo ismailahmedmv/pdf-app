@@ -4,9 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../files/reading_memory.dart';
 import 'reading_session.dart';
 
-const bookmarksNote = kIsWeb
-    ? 'Bookmarks are kept in this browser, not in the PDF.'
-    : 'Bookmarks are kept in this app, not in the PDF.';
+const bookmarksNote =
+    'Bookmarks are kept in this ${kIsWeb ? 'browser' : 'app'}. They do not travel with the file.';
 
 /// The person's own bookmarks, and a button for the page in view.
 class BookmarkList extends StatelessWidget {
@@ -16,6 +15,7 @@ class BookmarkList extends StatelessWidget {
     required this.currentPage,
     required this.onOpen,
     required this.onEdit,
+    required this.onRemove,
   });
 
   final ReadingSession session;
@@ -24,6 +24,7 @@ class BookmarkList extends StatelessWidget {
 
   /// Adds or changes the bookmark on a page.
   final ValueChanged<int> onEdit;
+  final ValueChanged<int> onRemove;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -31,37 +32,36 @@ class BookmarkList extends StatelessWidget {
     builder: (context, _) {
       final page = currentPage.value;
       final hasBookmark = session.bookmarkOn(page) != null;
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: FilledButton.tonalIcon(
-              onPressed: () => onEdit(page),
-              icon: Icon(hasBookmark ? Icons.edit_outlined : Icons.bookmark_add_outlined),
-              label: Text(hasBookmark ? 'Change this bookmark' : 'Bookmark page $page'),
+          for (final bookmark in session.bookmarks) _buildRow(context, bookmark),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: OutlinedButton.icon(
+                onPressed: () => onEdit(page),
+                icon: Icon(hasBookmark ? Icons.bookmark : Icons.bookmark_add_outlined),
+                label: Text(hasBookmark ? 'Change this bookmark' : 'Bookmark page $page'),
+              ),
             ),
           ),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              children: [
-                const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 8), child: Text(bookmarksNote)),
-                for (final bookmark in session.bookmarks) _buildRow(bookmark, isHere: bookmark.page == page),
-              ],
-            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Text(bookmarksNote, style: Theme.of(context).textTheme.bodySmall),
           ),
         ],
       );
     },
   );
 
-  Widget _buildRow(Bookmark bookmark, {required bool isHere}) {
+  Widget _buildRow(BuildContext context, Bookmark bookmark) {
     final label = 'Page ${bookmark.page}';
     return ListTile(
       minTileHeight: 48,
-      contentPadding: const EdgeInsets.only(left: 16, right: 4),
-      selected: isHere,
+      contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+      leading: Icon(Icons.bookmark, color: Theme.of(context).colorScheme.primary),
       title: Text(
         bookmark.name.isEmpty ? label : bookmark.name,
         maxLines: 3,
@@ -69,10 +69,13 @@ class BookmarkList extends StatelessWidget {
       ),
       subtitle: bookmark.name.isEmpty ? null : Text(label),
       onTap: () => onOpen(bookmark.page),
-      trailing: IconButton(
+      trailing: PopupMenuButton<ValueChanged<int>>(
         tooltip: 'Change bookmark on page ${bookmark.page}',
-        icon: const Icon(Icons.edit_outlined),
-        onPressed: () => onEdit(bookmark.page),
+        onSelected: (change) => change(bookmark.page),
+        itemBuilder: (_) => [
+          PopupMenuItem(value: onEdit, child: const Text('Rename')),
+          PopupMenuItem(value: onRemove, child: const Text('Remove')),
+        ],
       ),
     );
   }

@@ -46,7 +46,11 @@ class _SideListViewState extends State<SideListView> {
     final file = FileController.of(context).file;
     final pages = widget.pages;
     return switch (widget.list) {
-      SideList.contents => ContentsList(outline: _outline, onOpen: _then(pages.goToDest)),
+      SideList.contents => ContentsList(
+        outline: _outline,
+        currentPage: pages.page,
+        onOpen: _then(pages.goToDest),
+      ),
       SideList.pages => PageThumbnails(
         document: pages.document,
         currentPage: pages.page,
@@ -58,6 +62,7 @@ class _SideListViewState extends State<SideListView> {
         currentPage: pages.page,
         onOpen: _then(pages.goToPage),
         onEdit: (page) => editBookmark(context, file, page),
+        onRemove: (page) => _keepBookmark(context, () => file.reading.removeBookmark(page)),
       ),
       SideList.comments => CommentList(
         file: file,
@@ -74,9 +79,16 @@ Future<void> editBookmark(BuildContext context, WorkingFile file, int page) asyn
     context: context,
     builder: (context) => BookmarkDialog(page: page, name: reading.bookmarkOn(page)?.name),
   );
-  if (answer == null) return;
+  if (answer == null || !context.mounted) return;
+  await _keepBookmark(
+    context,
+    () => answer is String ? reading.setBookmark(Bookmark(page, answer)) : reading.removeBookmark(page),
+  );
+}
+
+Future<void> _keepBookmark(BuildContext context, Future<void> Function() change) async {
   try {
-    await (answer is String ? reading.setBookmark(Bookmark(page, answer)) : reading.removeBookmark(page));
+    await change();
   } on Object {
     if (context.mounted) {
       showMessage(context, 'This change to your bookmarks could not be kept for next time.');

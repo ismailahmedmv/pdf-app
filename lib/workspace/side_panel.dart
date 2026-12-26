@@ -22,11 +22,15 @@ class SidePanel extends StatelessWidget {
   final List<Widget> actions;
   final double width;
 
+  /// How wide a panel is, with room for large letters.
+  static double widthOf(BuildContext context, [double width = 280]) =>
+      MediaQuery.textScalerOf(context).scale(width).clamp(width, 400);
+
   @override
   Widget build(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainerLow,
     child: SizedBox(
-      width: MediaQuery.textScalerOf(context).scale(width).clamp(width, 400),
+      width: widthOf(context, width),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

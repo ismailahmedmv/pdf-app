@@ -30,11 +30,19 @@ import 'reading_session.dart';
 ///
 /// It is made anew when the file has changed, and starts at the place where the last view was.
 class ReaderView extends StatefulWidget {
-  const ReaderView({super.key, required this.file, this.left});
+  const ReaderView({super.key, required this.file, this.left, this.note, this.onTapPage});
   final WorkingFile file;
 
   /// A panel at the left of the pages on a wide screen.
   final Widget? left;
+
+  /// Something to know about the file, between the pages and the quick bar. It goes away together with the bars, and
+  /// while the person searches or listens.
+  final Widget? note;
+
+  /// Gets a tap on a page that no link has used: the page, counted from 0, and the point on it, measured like
+  /// `PdfComment.rect`. Returns whether it has used the tap. Otherwise the bars come or go.
+  final bool Function(int page, Offset point)? onTapPage;
 
   @override
   State<ReaderView> createState() => _ReaderViewState();
@@ -66,8 +74,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   bool _ready = false;
   bool _searching = false;
 
-  /// Off while a phone shows nothing but the pages.
+  /// Off while a phone or a tablet shows nothing but the pages.
   bool _showsBars = true;
+
+  /// Whether the person has been told how the bars come back.
+  bool _knowsBars = false;
+
+  /// On until the person asks for the full width. See [PagesHandle.startZoom].
+  bool _isAtStart = true;
   bool _fits = true;
   Size? _viewSize;
 
@@ -87,6 +101,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    pages.fitOn(ScreenKind.of(context));
     if (_controller != null) return;
     _controller = FileController.of(context)
       ..reader = this
@@ -115,25 +130,38 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     if (_ready) _viewer.invalidate();
   }
 
-  /// The system's way back first ends a search, then brings back the bars.
+  /// The system's way back first ends a search, then brings back the bars. On a tablet, the panel of a tool is over
+  /// both.
   bool _goBack() {
+    if (_controller!.tool != null && ScreenKind.of(context) == ScreenKind.tablet) return false;
     if (_searching) {
       _closeSearch();
     } else if (!_showsBars) {
-      setState(() => _showsBars = true);
+      _toggleBars();
     } else {
       return false;
     }
     return true;
   }
 
+  void _toggleBars() {
+    setState(() => _showsBars = !_showsBars);
+    if (_showsBars) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    } else if (!_knowsBars) {
+      _knowsBars = true;
+      _tell('Tap the page to bring the bars back.');
+    }
+  }
+
   // Zoom and position
 
   /// Shows the full width while scrolling, or the whole page with one page at a time.
-  double get _fitZoom => _reading.onePage ? _viewer.coverScale : _widthZoom(_viewer);
-
-  static double _widthZoom(PdfViewerController controller) =>
-      controller.viewSize.width / controller.documentSize.width;
+  double get _fitZoom => _reading.onePage
+      ? _viewer.coverScale
+      : _isAtStart
+      ? pages.startZoom
+      : pages.widthZoom;
 
   void _noteView() {
     // While the view is changing size the zoom has not caught up yet.
@@ -150,7 +178,10 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   }
 
   @override
-  void fit() => _reading.onePage ? _fitPage() : _fitWidth();
+  void fit() {
+    _isAtStart = false;
+    _reading.onePage ? _fitPage() : _fitWidth();
+  }
 
   void _fitPage() {
     if (!_ready) return;
@@ -218,8 +249,16 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     if (!_searching) return;
     _searcher.resetTextSearch();
     setState(() => _searching = false);
+    takeFocus();
+  }
+
+  @override
+  void takeFocus() {
     if (_ready) _viewer.requestFocus();
   }
+
+  @override
+  LightPages? get lightPages => _reading.darkPages ? _lightPages : null;
 
   /// Scrolls a match clear of the edges and the page controls without changing the zoom.
   Future<void> _showMatch(PdfViewerController controller, PdfTextSearchResult match) async {
@@ -290,8 +329,6 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, control: !apple, meta: apple, shift: shift);
     return {
-      command(LogicalKeyboardKey.keyF): search,
-      const SingleActivator(LogicalKeyboardKey.escape): _closeSearch,
       for (final key in [LogicalKeyboardKey.equal, LogicalKeyboardKey.add]) ...{
         command(key): pages.zoomIn,
         command(key, shift: true): pages.zoomIn,
@@ -310,8 +347,10 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final colors = Theme.of(context).colorScheme;
     final isDark = colors.brightness == Brightness.dark;
     final background = isDark ? colors.surfaceContainerLowest : colors.surfaceContainerHighest;
-    final isComputer = ScreenKind.of(context) == ScreenKind.computer;
+    final kind = ScreenKind.of(context);
+    final isComputer = kind == ScreenKind.computer;
     final onePage = _reading.onePage;
+    final hidesPlace = !_showsBars || kind == ScreenKind.phone && isReadingAloud;
     return ColoredBox(
       color: background,
       child: Column(
@@ -319,13 +358,19 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
           Expanded(
             child: Stack(
               children: [
-                PdfViewer(
-                  _documentRef,
-                  controller: _viewer,
-                  initialPageNumber: _page.value,
-                  params: _viewerParams(background),
+                Padding(
+                  // A page that is in view as a whole must not be below the quick bar.
+                  padding: EdgeInsets.symmetric(
+                    horizontal: onePage && kind != ScreenKind.phone ? PagesHandle.roomForQuickBar : 0,
+                  ),
+                  child: PdfViewer(
+                    _documentRef,
+                    controller: _viewer,
+                    initialPageNumber: _page.value,
+                    params: _viewerParams(background),
+                  ),
                 ),
-                if (!isComputer && _showsBars && _pageCount > 1)
+                if (!isComputer && !onePage && !hidesPlace && _pageCount > 1)
                   PositionedDirectional(
                     end: 0,
                     top: 0,
@@ -358,6 +403,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final dark = _reading.darkPages;
     final onePage = _reading.onePage;
     return PdfViewerParams(
+      // The pictures of a file behind another one would only take memory.
+      isVisible: TickerMode.valuesOf(context).enabled,
       layoutStrategy: onePage ? onePageLayout : const EvenWidthLayout(),
       paging: onePage ? const PdfPaging() : null,
       // The wheel turns pages in both directions of swiping.
@@ -365,6 +412,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       backgroundColor: background,
       pageDropShadow: BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 4),
       boundaryMargin: onePage ? null : const EdgeInsets.only(bottom: 24),
+      underflowAnchor: onePage ? null : PdfPageAnchor.topCenter,
       sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
         // A fixed limit. The default depends on the view's height and would change the
         // zoom whenever the on-screen keyboard opens.
@@ -404,8 +452,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     );
   }
 
-  static double _initialZoom(PdfDocument _, PdfViewerController controller, double _, double coverScale) =>
-      controller.layout.fitMode == PdfFitMode.fit ? coverScale : _widthZoom(controller);
+  double _initialZoom(PdfDocument _, PdfViewerController controller, double _, double coverScale) =>
+      controller.layout.fitMode == PdfFitMode.fit ? coverScale : pages.startZoom;
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
     if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
@@ -414,63 +462,79 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
 
   bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;
 
-  /// On a phone and a tablet, a tap hides the bars or brings them back.
-  bool _onTap(BuildContext _, PdfViewerController _, PdfViewerGeneralTapHandlerDetails details) {
-    final isPlain =
-        details.type == PdfViewerGeneralTapType.tap &&
-        details.tapOn != PdfViewerPart.selectedText &&
-        !_searching;
-    if (!isPlain || _isComputerScreen) return false;
-    setState(() => _showsBars = !_showsBars);
+  /// On a phone and a tablet, a tap that has nothing else to do hides the bars or brings them back.
+  bool _onTap(BuildContext _, PdfViewerController viewer, PdfViewerGeneralTapHandlerDetails details) {
+    final isTap = details.type == PdfViewerGeneralTapType.tap;
+    if (!isTap || viewer.textSelectionDelegate.hasSelectedText) return false;
+    if (_pointAt(details.documentPosition) case (final page, final point)?) {
+      if (widget.onTapPage?.call(page, point) ?? false) return true;
+    }
+    if (_searching || _alwaysShowsBars) return false;
+    _toggleBars();
     return true;
   }
+
+  /// The page and the place on it, for [ReaderView.onTapPage]. Null between the pages.
+  (int, Offset)? _pointAt(Offset position) {
+    final index = _viewer.layout.pageLayouts.indexWhere((page) => page.contains(position));
+    if (index < 0) return null;
+    final place = _viewer.layout.pageLayouts[index];
+    return (index, (position - place.topLeft) * _document.pages[index].width / place.width);
+  }
+
+  /// A computer has room for them. With a screen reader they would be hard to bring back.
+  bool get _alwaysShowsBars => _isComputerScreen || MediaQuery.accessibleNavigationOf(context);
 
   @override
   Widget build(BuildContext context) {
     final kind = ScreenKind.of(context);
-    final showsBars = _showsBars || kind == ScreenKind.computer;
+    final isPhone = kind == ScreenKind.phone;
+    final showsBars = _showsBars || _alwaysShowsBars;
+    // Searching and listening have bars of their own, and a phone has room for no more.
+    final showsTools = showsBars && !_searching && !isReadingAloud;
     return CallbackShortcuts(
       bindings: _shortcuts,
       child: Scaffold(
-        appBar: _searching || !showsBars || kind == ScreenKind.computer
+        appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
             ? null
-            : ReaderBar(reader: this, lightPages: _lightPages),
-        body: Column(
-          children: [
-            if (_searching)
-              ReaderSearchBar(
-                key: const ValueKey('search'),
-                searcher: _searcher,
-                focusNode: _searchFocus,
-                currentPage: _page,
-                onClose: _closeSearch,
+            : ReaderBar(reader: this),
+        body: SafeArea(
+          // Nothing is over the pages then.
+          top: !showsBars,
+          bottom: false,
+          child: Column(
+            children: [
+              if (_searching)
+                ReaderSearchBar(
+                  key: const ValueKey('search'),
+                  searcher: _searcher,
+                  focusNode: _searchFocus,
+                  currentPage: _page,
+                  onClose: _closeSearch,
+                ),
+              Expanded(
+                key: const ValueKey('body'),
+                child: PagesFrame(
+                  pages: pages,
+                  left: widget.left,
+                  lightPages: lightPages,
+                  hasQuickBar: showsBars,
+                  child: _buildViewer(),
+                ),
               ),
-            Expanded(
-              key: const ValueKey('body'),
-              child: PagesFrame(
-                pages: pages,
-                left: widget.left,
-                lightPages: _reading.darkPages ? _lightPages : null,
-                hasQuickBar: showsBars,
-                child: _buildViewer(),
-              ),
-            ),
-            if (isReadingAloud)
-              MediaQuery.removePadding(
-                key: const ValueKey('read aloud'),
-                context: context,
-                // The tools below it make room for the edge of the screen themselves.
-                removeBottom: kind == ScreenKind.phone && showsBars && !_searching,
-                child: ReadAloudBar(
+              if (showsTools) ?widget.note,
+              if (isReadingAloud)
+                ReadAloudBar(
+                  key: const ValueKey('read aloud'),
                   document: _document,
                   controller: _viewer,
                   mark: _spokenMark,
                   onClose: toggleReadAloud,
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
-        bottomNavigationBar: kind == ScreenKind.phone && showsBars && !_searching ? const QuickBar() : null,
+        bottomNavigationBar: isPhone && showsTools ? const QuickBar() : null,
       ),
     );
   }
