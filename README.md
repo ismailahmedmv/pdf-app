@@ -3,7 +3,11 @@
 A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web. Read PDFs, fill in and sign them, and
 arrange their pages.
 
-The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes it on all systems at once.
+The iPhone and iPad app is written in Swift and lives in [`ios-native`](ios-native/README.md). The other systems share one
+Flutter app, which the rest of this page is about.
+
+The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes it in the Flutter app, and
+`ios-native/Config/App.xcconfig` holds it for iPhone and iPad.
 
 ## Privacy
 
@@ -40,7 +44,7 @@ flutter run
 | System | Command | Needs |
 | --- | --- | --- |
 | Android | `flutter build apk` | Android SDK |
-| iPhone and iPad | `flutter build ipa` | a Mac with Xcode, and an Apple developer account |
+| iPhone and iPad | See [`ios-native`](ios-native/README.md) | a Mac with Xcode, and an Apple developer account |
 | Mac | `flutter build macos` | a Mac with Xcode |
 | Windows | `flutter build windows` | Visual Studio with "Desktop development with C++" |
 | Linux | `flutter build linux` | `clang cmake ninja-build pkg-config libgtk-3-dev` |

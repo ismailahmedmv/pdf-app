@@ -6,7 +6,10 @@ name: Try out
 on:
   push:
     branches: [main]
+    # The Swift app has its own build.
+    paths-ignore: [ios-native/**, .github/workflows/ios-native.yml]
   pull_request:
+    paths-ignore: [ios-native/**, .github/workflows/ios-native.yml]
   workflow_dispatch:
 
 permissions:
