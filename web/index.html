@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- `flutter build web --base-href` fills this in. -->
+  <base href="$FLUTTER_BASE_HREF">
+
+  <meta charset="UTF-8">
+  <!--
+    The browser itself blocks every request to another website, so an opened PDF
+    cannot leave the device even by mistake. Printing needs inline scripts and
+    eval; both can only use code that is already on this site.
+  -->
+  <meta http-equiv="Content-Security-Policy" content="
+    default-src 'self';
+    script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob:;
+    worker-src 'self' blob:;
+    connect-src 'self' blob: data:;
+    style-src 'self' 'unsafe-inline';
+    font-src 'self' blob: data:;
+    img-src 'self' blob: data:;
+    frame-src 'self' blob:;
+    object-src 'none';
+    base-uri 'self';
+    form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Read, fill in and sign, and arrange PDFs. Everything stays on your device.">
+  <meta name="theme-color" content="#0B6E69">
+
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PDF App">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="favicon.png">
+
+  <title>PDF App</title>
+  <link rel="manifest" href="manifest.json">
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=PDF App
+GenericName=PDF reader
+Comment=Read, fill in and sign, and arrange PDFs on your own device
+Exec=pdf_app %f
+Icon=io.github.ismailahmedmv.pdfapp
+Terminal=false
+Categories=Office;Viewer;
+MimeType=application/pdf;
+StartupWMClass=io.github.ismailahmedmv.pdfapp

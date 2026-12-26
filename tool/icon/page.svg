@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- A sheet with a folded corner, two lines of text and a marked place to sign. -->
+  <g transform="translate(-1.5 0)">
+    <path fill="#FFFFFF" d="M40 27h20l15 15v35a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4V31a4 4 0 0 1 4-4z"/>
+    <path fill="#9BD3CD" d="M60 27v11a4 4 0 0 0 4 4h11z"/>
+    <path fill="#0B6E69" d="M44.5 47h22a2 2 0 0 1 0 4h-22a2 2 0 0 1 0-4zM44.5 56h15a2 2 0 0 1 0 4h-15a2 2 0 0 1 0-4z"/>
+    <path fill="#F4B740" d="M45.5 67h20a3 3 0 0 1 0 6h-20a3 3 0 0 1 0-6z"/>
+  </g>
+</svg>

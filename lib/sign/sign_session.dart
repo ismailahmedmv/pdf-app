@@ -1,0 +1,439 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:flutter/foundation.dart';
+
+import '../engine/pdf_editor.dart';
+import 'ink_color.dart';
+import 'placed_item.dart';
+import 'signature_art.dart';
+import 'text_direction.dart';
+
+enum SignTool { text, tick, cross, date, signature }
+
+/// Everything that would be saved. A new one is made for every change.
+@immutable
+class SignContent {
+  const SignContent({this.items = const [], this.texts = const {}, this.checks = const {}});
+
+  /// Bottom first.
+  final List<PlacedItem> items;
+
+  /// Field values that differ from the file, by field id.
+  final Map<String, String> texts;
+  final Map<String, bool> checks;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SignContent &&
+      listEquals(other.items, items) &&
+      mapEquals(other.texts, texts) &&
+      mapEquals(other.checks, checks);
+
+  @override
+  int get hashCode => Object.hash(items.length, texts.length, checks.length);
+}
+
+/// The work on one file: what is filled in and placed, what is selected, and
+/// the history to undo and redo.
+class SignSession extends ChangeNotifier {
+  SignSession({required this.pageSize, this.fields = const []});
+
+  /// Size in points of a page, counting from 0.
+  final Size Function(int page) pageSize;
+  final List<PdfField> fields;
+
+  late final Map<String, PdfField> _fieldsById = {for (final field in fields) field.id: field};
+
+  /// The fields that can be filled in, in the order to step through them.
+  late final List<PdfField> editableFields = [
+    for (final field in fields)
+      if (!field.isReadOnly) field,
+  ];
+
+  SignContent _content = const SignContent();
+  SignContent _saved = const SignContent();
+  final _undo = <SignContent>[];
+  final _redo = <SignContent>[];
+
+  /// Changes made one after another with the same key are undone together.
+  String? _mergeKey;
+  int _nextId = 1;
+
+  SignContent get content => _content;
+  List<PlacedItem> get items => _content.items;
+  bool get canUndo => _undo.isNotEmpty;
+  bool get canRedo => _redo.isNotEmpty;
+  bool get hasUnsavedChanges => _content != _saved;
+  bool get isEmpty => _content == const SignContent();
+
+  /// The content must be the one that was saved, as it may have changed since.
+  void markSaved(SignContent content) {
+    _saved = content;
+    notifyListeners();
+  }
+
+  void _change(SignContent next, {String? mergeKey}) {
+    if (next == _content) return;
+    final merges = mergeKey != null && mergeKey == _mergeKey && _undo.isNotEmpty;
+    if (!merges) _undo.add(_content);
+    _redo.clear();
+    _content = next;
+    _mergeKey = mergeKey;
+    if (merges && _undo.last == next) {
+      _undo.removeLast();
+      _mergeKey = null;
+    }
+    notifyListeners();
+  }
+
+  void undo() => _step(_undo, _redo);
+  void redo() => _step(_redo, _undo);
+
+  void _step(List<SignContent> from, List<SignContent> to) {
+    if (from.isEmpty) return;
+    to.add(_content);
+    _content = from.removeLast();
+    _mergeKey = null;
+    _editingId = null;
+    if (selected == null) _selectedId = null;
+    notifyListeners();
+  }
+
+  // Form fields
+
+  String textOf(PdfField field) => _content.texts[field.id] ?? field.value;
+  bool isChecked(PdfField field) => _content.checks[field.id] ?? field.isChecked;
+
+  /// The boxes that are one field with [field], which is itself among them.
+  Iterable<PdfField> _sameField(PdfField field) => fields.where(
+    (other) =>
+        other.id == field.id ||
+        (field.name.isNotEmpty && other.name == field.name && other.kind == field.kind),
+  );
+
+  /// Boxes with the same name show the same value, as they are one field.
+  void setText(PdfField field, String text) {
+    if (field.isReadOnly) return;
+    final texts = {..._content.texts};
+    for (final same in _sameField(field)) {
+      if (text == same.value) {
+        texts.remove(same.id);
+      } else {
+        texts[same.id] = text;
+      }
+    }
+    _change(
+      SignContent(items: items, texts: texts, checks: _content.checks),
+      mergeKey: field.kind == PdfFieldKind.text ? 'field ${field.id}' : null,
+    );
+  }
+
+  /// Switches a tick box and those that are one with it, or chooses a radio button and clears its group.
+  void toggle(PdfField field) {
+    if (field.isReadOnly) return;
+    final checks = {..._content.checks};
+    void set(PdfField target, bool value) {
+      if (value == target.isChecked) {
+        checks.remove(target.id);
+      } else {
+        checks[target.id] = value;
+      }
+    }
+
+    final isRadio = field.kind == PdfFieldKind.radioButton;
+    final isTicked = isRadio || !isChecked(field);
+    for (final other in _sameField(field)) {
+      final goesAlong = other.id == field.id || (!isRadio && other.tickValue == field.tickValue);
+      set(other, goesAlong && isTicked);
+    }
+    _change(SignContent(items: items, texts: _content.texts, checks: checks));
+  }
+
+  /// The changed fields. Cleared boxes come first, so that a newly chosen
+  /// radio button is the last word on its group.
+  static List<FieldValue> fieldValues(SignContent content) => [
+    for (final MapEntry(:key, :value) in content.texts.entries) FieldValue.text(key, value),
+    for (final wanted in [false, true])
+      for (final MapEntry(:key, :value) in content.checks.entries)
+        if (value == wanted) FieldValue.checked(key, value),
+  ];
+
+  // Which field is being filled in
+
+  String? _activeFieldId;
+  PdfField? get activeField => _fieldsById[_activeFieldId];
+
+  void activateField(PdfField? field) {
+    if (field?.isReadOnly ?? false) return;
+    if (field?.id == _activeFieldId && _selectedId == null && _tool == null) return;
+    if (field != null) {
+      _finishEditing();
+      _selectedId = null;
+      _tool = null;
+    }
+    _mergeKey = null;
+    _activeFieldId = field?.id;
+    notifyListeners();
+  }
+
+  int? get activeFieldNumber {
+    final index = editableFields.indexWhere((field) => field.id == _activeFieldId);
+    return index < 0 ? null : index + 1;
+  }
+
+  /// The field [step] places on from the active one, or null past the ends.
+  PdfField? neighbourField(int step) {
+    final current = activeFieldNumber;
+    if (current == null) return editableFields.firstOrNull;
+    final index = current - 1 + step;
+    return index >= 0 && index < editableFields.length ? editableFields[index] : null;
+  }
+
+  // Tools and style
+
+  SignTool? _tool;
+  SignatureArt? _signature;
+  InkColor _ink = InkColor.black;
+  double _fontSize = 12;
+
+  SignTool? get tool => _tool;
+  SignatureArt? get signature => _signature;
+  InkColor get ink => _ink;
+  double get fontSize => _fontSize;
+
+  void chooseTool(SignTool? tool) {
+    _finishEditing();
+    _tool = tool;
+    _selectedId = null;
+    _activeFieldId = null;
+    _mergeKey = null;
+    notifyListeners();
+  }
+
+  void chooseSignature(SignatureArt art) {
+    _signature = art;
+    _ink = art.ink ?? _ink;
+    chooseTool(SignTool.signature);
+  }
+
+  /// Colours the selected item, or else what is placed next.
+  void setInk(InkColor ink) {
+    _ink = ink;
+    final item = selected;
+    if (item != null) {
+      _replace(item.withInk(ink), mergeKey: _styleKey(item));
+    } else if (_tool == SignTool.signature) {
+      _signature = _signature?.withInk(ink);
+    }
+    notifyListeners();
+  }
+
+  /// Styling a text before typing in it belongs to placing it.
+  String? _styleKey(PlacedItem item) => item is TextItem && item.text.isEmpty ? _mergeKey : null;
+
+  void setFontSize(double size) {
+    final wanted = size.clamp(TextItem.minFontSize, TextItem.maxFontSize);
+    final item = selected;
+    if (item is TextItem) {
+      final resized = item.copyWith(fontSize: wanted);
+      if (!_fits(resized)) return;
+      _replace(_inside(_keepStart(item, resized)), mergeKey: _styleKey(item) ?? 'size ${item.id}');
+    }
+    _fontSize = wanted;
+    notifyListeners();
+  }
+
+  // Placed items
+
+  int? _selectedId;
+  int? _editingId;
+
+  PlacedItem? get selected => _selectedId == null ? null : itemById(_selectedId!);
+
+  /// The text being typed in on the page.
+  TextItem? get editing => _editingId == null ? null : itemById(_editingId!) as TextItem?;
+
+  PlacedItem? itemById(int id) => items.where((item) => item.id == id).firstOrNull;
+
+  void select(int? id) {
+    if (id == _selectedId && _editingId == null) return;
+    _finishEditing();
+    _selectedId = id;
+    if (id != null) {
+      _activeFieldId = null;
+      final item = selected;
+      _ink = item?.ink ?? _ink;
+      if (item is TextItem) _fontSize = item.fontSize;
+    }
+    _mergeKey = null;
+    notifyListeners();
+  }
+
+  /// The topmost item at [point], allowing for touches up to [slop] points off.
+  PlacedItem? itemAt(int page, Offset point, {double slop = 0}) {
+    final onPage = items.reversed.where((item) => item.page == page);
+    return onPage.where((item) => item.rect.contains(point)).firstOrNull ??
+        onPage.where((item) => item.rect.inflate(slop).contains(point)).firstOrNull;
+  }
+
+  /// Uses the chosen tool at [point]. Ticks and crosses stay chosen, as a form
+  /// often needs several. [today] is the text for the date tool.
+  void placeAt(int page, Offset point, {String today = ''}) {
+    final tool = _tool;
+    if (tool == null) return;
+    final id = _nextId++;
+    final limit = pageSize(page);
+    switch (tool) {
+      case SignTool.tick || SignTool.cross:
+        final side = min(14.0, limit.shortestSide);
+        final mark = MarkItem(
+          id: id,
+          page: page,
+          position: point - Offset(side / 2, side / 2),
+          mark: tool == SignTool.tick ? Mark.tick : Mark.cross,
+          side: side,
+          ink: _ink,
+        );
+        _add(mark);
+      case SignTool.text || SignTool.date:
+        var item = TextItem(
+          id: id,
+          page: page,
+          position: point,
+          text: tool == SignTool.date ? today : '',
+          fontSize: _fontSize,
+          ink: _ink,
+          maxWidth: limit.width,
+          isDate: tool == SignTool.date,
+        );
+        while (!_fits(item) && item.fontSize > 2) {
+          item = item.copyWith(fontSize: item.fontSize - 1);
+        }
+        item = item.movedTo(point - Offset(TextItem.padding, item.size.height / 2));
+        _tool = null;
+        _selectedId = id;
+        if (tool == SignTool.text) _editingId = id;
+        _add(item, mergeKey: 'item $id');
+      case SignTool.signature:
+        final art = _signature;
+        if (art == null) return;
+        final item = SignatureItem(
+          id: id,
+          page: page,
+          position: Offset.zero,
+          art: art,
+          width: 1,
+        ).resizedTo(_signatureSize(art), Size(limit.width * 0.8, min(60, limit.height * 0.8)));
+        _tool = null;
+        _selectedId = id;
+        _add(item.movedTo(point - item.size.center(Offset.zero)));
+    }
+  }
+
+  static Size _signatureSize(SignatureArt art) => Size(150, min(150 / art.size.aspectRatio, 60));
+
+  void _add(PlacedItem item, {String? mergeKey}) => _setItems([...items, _inside(item)], mergeKey: mergeKey);
+
+  void _setItems(List<PlacedItem> next, {String? mergeKey}) => _change(
+    SignContent(items: List.unmodifiable(next), texts: _content.texts, checks: _content.checks),
+    mergeKey: mergeKey,
+  );
+
+  void _replace(PlacedItem item, {String? mergeKey}) =>
+      _setItems([for (final old in items) old.id == item.id ? item : old], mergeKey: mergeKey);
+
+  bool _fits(PlacedItem item) {
+    final limit = pageSize(item.page);
+    return item.size.width <= limit.width + 0.01 && item.size.height <= limit.height + 0.01;
+  }
+
+  /// Moves [item] back onto its page where it sticks out.
+  PlacedItem _inside(PlacedItem item) {
+    final limit = pageSize(item.page);
+    final size = item.size;
+    return item.movedTo(
+      Offset(
+        item.position.dx.clamp(0, max(0, limit.width - size.width)),
+        item.position.dy.clamp(0, max(0, limit.height - size.height)),
+      ),
+    );
+  }
+
+  /// Moves the selected item. Moves of one drag are undone together, until
+  /// [endGesture].
+  void moveSelectedTo(Offset position) {
+    final item = selected;
+    if (item == null) return;
+    _replace(_inside(item.movedTo(position)), mergeKey: 'move ${item.id}');
+  }
+
+  void resizeSelectedTo(Size wanted) {
+    final item = selected;
+    if (item == null) return;
+    final limit = pageSize(item.page);
+    final resized = item.resizedTo(
+      wanted,
+      Size(limit.width - item.position.dx, limit.height - item.position.dy),
+    );
+    if (!_fits(resized)) return;
+    _replace(_inside(resized), mergeKey: 'resize ${item.id}');
+  }
+
+  void endGesture() => _mergeKey = null;
+
+  void deleteSelected() {
+    final id = _selectedId;
+    if (id == null) return;
+    _selectedId = null;
+    _editingId = null;
+    _setItems([...items.where((item) => item.id != id)]);
+  }
+
+  void startEditing(int id) {
+    if (itemById(id) is! TextItem) return;
+    select(id);
+    _editingId = id;
+    notifyListeners();
+  }
+
+  /// Whether the page has room for [text] in the item being edited.
+  bool hasRoomFor(String text) {
+    final item = editing;
+    return item == null || _fits(item.copyWith(text: text));
+  }
+
+  /// Text grows away from where it starts: to the left for Dhivehi and Arabic.
+  static TextItem _keepStart(TextItem old, TextItem changed) => directionOf(changed.text) == TextDirection.rtl
+      ? changed.movedTo(changed.position + Offset(old.size.width - changed.size.width, 0))
+      : changed;
+
+  void editText(String text) {
+    final item = editing;
+    if (item == null || text == item.text) return;
+    _replace(_inside(_keepStart(item, item.copyWith(text: text))), mergeKey: 'item ${item.id}');
+  }
+
+  void finishEditing() {
+    _finishEditing();
+    notifyListeners();
+  }
+
+  /// A text left empty is removed, and leaves no trace in the history when it
+  /// was only just placed.
+  void _finishEditing() {
+    final item = editing;
+    _editingId = null;
+    if (item != null && item.text.trim().isEmpty) {
+      _selectedId = null;
+      _setItems([...items.where((other) => other.id != item.id)], mergeKey: 'item ${item.id}');
+    }
+    _mergeKey = null;
+  }
+
+  /// Call when the system's fonts change, which changes the size of text.
+  void fontsChanged() {
+    TextItem.fontGeneration++;
+    notifyListeners();
+  }
+}

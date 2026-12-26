@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- For Android's themed icons, which use only the shape. -->
+  <g transform="translate(-1.5 0)">
+    <path fill="#FFFFFF" fill-rule="evenodd" d="M40 27h18v13a4 4 0 0 0 4 4h13v33a4 4 0 0 1-4 4H40a4 4 0 0 1-4-4V31a4 4 0 0 1 4-4zM44.5 47h12a2 2 0 0 1 0 4h-12a2 2 0 0 1 0-4zM44.5 56h22a2 2 0 0 1 0 4h-22a2 2 0 0 1 0-4zM45.5 67h20a3 3 0 0 1 0 6h-20a3 3 0 0 1 0-6zM61 27.5L74.5 41H62a1 1 0 0 1-1-1z"/>
+  </g>
+</svg>

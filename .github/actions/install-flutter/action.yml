@@ -1,0 +1,55 @@
+name: Install Flutter
+description: Downloads one exact Flutter version from Google, checks it, and gets the app's packages.
+
+runs:
+  using: composite
+  steps:
+    # The checksums come from https://storage.googleapis.com/flutter_infra_release/releases/releases_<system>.json
+    - name: Download and check Flutter
+      shell: bash
+      env:
+        VERSION: 3.50.4
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)
+            archive="linux/flutter_linux_$VERSION-stable.tar.xz"
+            sha256=42e2c5ae1fb14b1653570b17d5f7b30d11cc3fb412d03e695ef8150bb8abf468 ;;
+          macOS-ARM64)
+            archive="macos/flutter_macos_arm64_$VERSION-stable.zip"
+            sha256=1a2b7f8d79929ac65234d9e779f88be6f7ef94b1244abd694637c371ed72f8ed ;;
+          Windows-X64)
+            archive="windows/flutter_windows_$VERSION-stable.zip"
+            sha256=e0a7cffff696d6ecb906d4d67b1366a2b35889927f833c47aa994266693bece2 ;;
+          *)
+            echo "No Flutter archive is set for $RUNNER_OS-$RUNNER_ARCH"
+            exit 1 ;;
+        esac
+        # Next to the project, which keeps paths short enough for Windows.
+        cd "$GITHUB_WORKSPACE/.."
+        file="$(basename "$archive")"
+        curl --fail --silent --show-error --location --retry 3 --output "$file" \
+          "https://storage.googleapis.com/flutter_infra_release/releases/stable/$archive"
+        if [ "$RUNNER_OS" = macOS ]; then
+          echo "$sha256  $file" | shasum -a 256 --check
+        else
+          echo "$sha256  $file" | sha256sum --check
+        fi
+        case "$RUNNER_OS" in
+          Linux) tar -xf "$file" ;;
+          macOS) unzip -q "$file" ;;
+          Windows) 7z x -y -bso0 -bsp0 "$file" ;;
+        esac
+        rm "$file"
+        folder="$PWD/flutter"
+        if [ "$RUNNER_OS" = Windows ]; then
+          folder="$(cygpath --windows "$folder")\\bin"
+        else
+          folder="$folder/bin"
+        fi
+        echo "$folder" >> "$GITHUB_PATH"
+
+    - name: Get packages
+      shell: bash
+      run: |
+        flutter --disable-analytics
+        flutter pub get --enforce-lockfile

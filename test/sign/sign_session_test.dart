@@ -1,0 +1,282 @@
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/sign/date_text.dart';
+import 'package:pdf_app/sign/ink_color.dart';
+import 'package:pdf_app/sign/placed_item.dart';
+import 'package:pdf_app/sign/sign_session.dart';
+import 'package:pdf_app/sign/signature_art.dart';
+import 'package:pdf_app/sign/text_direction.dart';
+
+const page = Size(300, 400);
+
+PdfField field(
+  String id,
+  PdfFieldKind kind, {
+  String? name,
+  bool on = false,
+  String value = '',
+  bool ro = false,
+}) => PdfField(
+  id: id,
+  name: name ?? id,
+  kind: kind,
+  page: 0,
+  rect: const Rect.fromLTWH(10, 10, 100, 20),
+  isChecked: on,
+  value: value,
+  isReadOnly: ro,
+);
+
+const drawing = DrawnSignature(
+  size: Size(200, 50),
+  ink: InkColor.blue,
+  strokes: [
+    [Offset(5, 5), Offset(100, 40), Offset(195, 10)],
+  ],
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  SignSession session([List<PdfField> fields = const []]) =>
+      SignSession(pageSize: (_) => page, fields: fields);
+  List<String> values(SignSession s) => [
+    for (final v in SignSession.fieldValues(s.content)) '${v.fieldId}=${v.text ?? v.isChecked}',
+  ];
+
+  group('fields', () {
+    test('typing in one field is one step to undo', () {
+      final a = field('a', PdfFieldKind.text);
+      final b = field('b', PdfFieldKind.text, value: 'old');
+      final s = session([a, b]);
+      s.setText(a, 'H');
+      s.setText(a, 'Hi');
+      s.setText(b, 'new');
+      expect(values(s), ['a=Hi', 'b=new']);
+      s.undo();
+      expect(s.textOf(b), 'old');
+      s.undo();
+      expect(s.textOf(a), '');
+      expect(s.canUndo, isFalse);
+      expect(s.hasUnsavedChanges, isFalse);
+      s.redo();
+      expect(s.textOf(a), 'Hi');
+    });
+
+    test('typing again after leaving the field is a new step', () {
+      final a = field('a', PdfFieldKind.text);
+      final s = session([a])..setText(a, 'one');
+      s.endGesture();
+      s.setText(a, 'one two');
+      s.undo();
+      expect(s.textOf(a), 'one');
+    });
+
+    test('typing and deleting it again leaves nothing to undo or save', () {
+      final a = field('a', PdfFieldKind.text, value: 'x');
+      final s = session([a])
+        ..setText(a, 'xy')
+        ..setText(a, 'x');
+      expect(s.canUndo, isFalse);
+      expect(s.hasUnsavedChanges, isFalse);
+      expect(values(s), isEmpty);
+    });
+
+    test('a radio button clears the others in its group only', () {
+      final r1 = field('r1', PdfFieldKind.radioButton, name: 'g', on: true);
+      final r2 = field('r2', PdfFieldKind.radioButton, name: 'g');
+      final other = field('r3', PdfFieldKind.radioButton, name: 'h', on: true);
+      final s = session([r1, r2, other])..toggle(r2);
+      expect([s.isChecked(r1), s.isChecked(r2), s.isChecked(other)], [false, true, true]);
+      expect(values(s), ['r1=false', 'r2=true']);
+      s.toggle(r2);
+      expect(s.isChecked(r2), isTrue);
+      s.undo();
+      expect(s.isChecked(r1), isTrue);
+    });
+
+    test('tick boxes switch on and off, read-only ones do not', () {
+      final a = field('a', PdfFieldKind.checkBox);
+      final b = field('b', PdfFieldKind.checkBox, ro: true);
+      final s = session([a, b])
+        ..toggle(a)
+        ..toggle(b);
+      expect(values(s), ['a=true']);
+      s.toggle(a);
+      expect(values(s), isEmpty);
+    });
+
+    test('text boxes that share a name share their text', () {
+      final a = field('a', PdfFieldKind.text, name: 'n');
+      final b = field('b', PdfFieldKind.text, name: 'n');
+      final s = session([a, b])..setText(a, 'x');
+      expect(s.textOf(b), 'x');
+    });
+
+    test('stepping skips read-only fields and stops at the ends', () {
+      final a = field('a', PdfFieldKind.text);
+      final c = field('c', PdfFieldKind.text);
+      final s = session([a, field('b', PdfFieldKind.text, ro: true), c]);
+      expect(s.neighbourField(1), a);
+      s.activateField(a);
+      expect(s.neighbourField(-1), isNull);
+      expect(s.neighbourField(1), c);
+      expect(s.activeFieldNumber, 1);
+    });
+  });
+
+  group('placed items', () {
+    test('ticks can be placed one after another and stay on the page', () {
+      final s = session()..chooseTool(SignTool.tick);
+      s.placeAt(0, const Offset(1, 1));
+      s.placeAt(0, const Offset(299, 399));
+      expect(s.tool, SignTool.tick);
+      expect(s.items.length, 2);
+      for (final item in s.items) {
+        expect((Offset.zero & page).expandToInclude(item.rect), Offset.zero & page);
+      }
+    });
+
+    test('placing and typing a text is one step', () {
+      final s = session()..chooseTool(SignTool.text);
+      s.placeAt(0, const Offset(50, 50));
+      expect(s.editing, isNotNull);
+      s.setInk(InkColor.red);
+      s.editText('Hel');
+      s.editText('Hello');
+      s.finishEditing();
+      expect((s.items.single as TextItem).ink, InkColor.red);
+      s.undo();
+      expect(s.items, isEmpty);
+      expect(s.canUndo, isFalse);
+      s.redo();
+      expect((s.items.single as TextItem).text, 'Hello');
+    });
+
+    test('a text left empty disappears without a trace', () {
+      final s = session()..chooseTool(SignTool.text);
+      s.placeAt(0, const Offset(50, 50));
+      s.finishEditing();
+      expect(s.items, isEmpty);
+      expect(s.canUndo, isFalse);
+    });
+
+    test('a long text wraps at the page and stops when the page is full', () {
+      final s = session()..chooseTool(SignTool.text);
+      s.placeAt(0, const Offset(250, 380));
+      s.editText('many words ' * 20);
+      final rect = s.items.single.rect;
+      expect(rect.right, lessThanOrEqualTo(300));
+      expect(rect.bottom, lessThanOrEqualTo(400));
+      expect(rect.height, greaterThan(30));
+      expect(s.hasRoomFor('line\n' * 100), isFalse);
+    });
+
+    test('a drag is one step, and cannot leave the page', () {
+      final s = session()..chooseTool(SignTool.date);
+      s.placeAt(0, const Offset(50, 50), today: '26/12/2026');
+      final start = s.items.single.position;
+      s.moveSelectedTo(const Offset(80, 80));
+      s.moveSelectedTo(const Offset(-50, 900));
+      s.endGesture();
+      expect(s.selected!.rect.left, 0);
+      expect(s.selected!.rect.bottom, closeTo(400, 0.01));
+      s.undo();
+      expect(s.items.single.position, start);
+    });
+
+    test('signatures keep their shape when resized', () {
+      final s = session()..chooseSignature(drawing);
+      expect(s.ink, InkColor.blue);
+      s.placeAt(0, const Offset(150, 200));
+      final item = s.selected!;
+      expect(item.size.aspectRatio, closeTo(4, 0.001));
+      expect(item.rect.center.dx, closeTo(150, 0.01));
+      s.resizeSelectedTo(const Size(5000, 10));
+      expect(s.selected!.rect.right, lessThanOrEqualTo(300.001));
+      expect(s.selected!.size.aspectRatio, closeTo(4, 0.001));
+      s.resizeSelectedTo(Size.zero);
+      expect(s.selected!.size.shortestSide, closeTo(6, 0.001));
+    });
+
+    test('resizing a text wraps it', () {
+      final s = session()..chooseTool(SignTool.date);
+      s.placeAt(0, const Offset(20, 50), today: 'one two three');
+      final before = s.selected!.size;
+      s.resizeSelectedTo(Size(before.width / 2, before.height));
+      expect(s.selected!.size.width, closeTo(before.width / 2, 0.01));
+      expect(s.selected!.size.height, greaterThan(before.height));
+    });
+
+    test('colour, size and delete can be undone', () {
+      final s = session()..chooseTool(SignTool.date);
+      s.placeAt(0, const Offset(50, 50), today: 'd');
+      s.setInk(InkColor.blue);
+      s.setFontSize(20);
+      s.deleteSelected();
+      expect(s.items, isEmpty);
+      s.undo();
+      expect((s.items.single as TextItem).fontSize, 20);
+      s.undo();
+      expect((s.items.single as TextItem).fontSize, 12);
+      s.undo();
+      expect(s.items.single.ink, InkColor.black);
+    });
+
+    test('taps find the topmost item, then one close by', () {
+      final s = session()..chooseTool(SignTool.tick);
+      s.placeAt(0, const Offset(50, 50));
+      s.placeAt(0, const Offset(54, 50));
+      expect(s.itemAt(0, const Offset(52, 50)), s.items[1]);
+      expect(s.itemAt(0, const Offset(80, 50)), isNull);
+      expect(s.itemAt(0, const Offset(70, 50), slop: 10), s.items[1]);
+      expect(s.itemAt(1, const Offset(52, 50)), isNull);
+    });
+  });
+
+  test('only work since the last save counts as unsaved', () {
+    final s = session()..chooseTool(SignTool.tick);
+    s.placeAt(0, const Offset(50, 50));
+    s.markSaved(s.content);
+    expect(s.hasUnsavedChanges, isFalse);
+    s.placeAt(0, const Offset(90, 50));
+    expect(s.hasUnsavedChanges, isTrue);
+    s.undo();
+    expect(s.hasUnsavedChanges, isFalse);
+    s.undo();
+    expect(s.hasUnsavedChanges, isTrue);
+  });
+
+  test('text direction follows the first letter', () {
+    expect(directionOf('12 ދިވެހި'), TextDirection.rtl);
+    expect(directionOf('مرحبا'), TextDirection.rtl);
+    expect(directionOf('Ali ދިވެހި'), TextDirection.ltr);
+    expect(directionOf('٣'), TextDirection.ltr);
+    expect(directionOf(''), TextDirection.ltr);
+  });
+
+  test('dates follow the country', () {
+    final date = DateTime(2026, 2, 5);
+    expect(dateText(date, const Locale('dv', 'MV')), '05/02/2026');
+    expect(dateText(date, const Locale('en', 'US')), '02/05/2026');
+    expect(dateText(date, const Locale('de', 'DE')), '05.02.2026');
+    expect(dateText(date, const Locale('sv', 'SE')), '2026-02-05');
+    expect(dateText(date, const Locale('ja', 'JP')), '2026/02/05');
+  });
+
+  test('text that runs to the left keeps its right edge', () {
+    final s = session([])
+      ..chooseTool(SignTool.text)
+      ..placeAt(0, const Offset(300, 100));
+    final right = s.editing!.rect.right;
+    for (final text in ['ދި', 'ދިވެހި ބަސް']) {
+      s.editText(text);
+      expect(s.editing!.rect.right, closeTo(right, 0.01));
+    }
+    final left = s.editing!.rect.left;
+    s.editText('Male');
+    expect(s.editing!.rect.left, closeTo(left, 0.01));
+  });
+}

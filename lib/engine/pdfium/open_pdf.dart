@@ -1,0 +1,199 @@
+import 'dart:typed_data';
+
+import 'page_geometry.dart';
+import 'pdfium_library.dart';
+
+/// A change that cannot be made, with a reason fit to show.
+class EngineFailure implements Exception {
+  const EngineFailure(this.message, {this.fieldId});
+  final String message;
+
+  /// The form field that is in the way, if it is one.
+  final String? fieldId;
+  @override
+  String toString() => message;
+}
+
+class PdfSource {
+  const PdfSource(this.bytes, this.password);
+
+  factory PdfSource.fromRequest(Object? request) {
+    final map = request! as Map;
+    return PdfSource(map['bytes']! as Uint8List, map['password'] as String?);
+  }
+
+  final Uint8List bytes;
+  final String? password;
+}
+
+/// A document in PDFium's memory. [close] releases everything it uses.
+class OpenPdf {
+  OpenPdf._(this.pdfium, this.document, this._data);
+
+  factory OpenPdf.empty(PdfiumLibrary pdfium) {
+    final document = pdfium.createDocument();
+    if (document == 0) throw const EngineFailure('Could not make a new PDF.');
+    return OpenPdf._(pdfium, document, 0);
+  }
+
+  factory OpenPdf.open(PdfiumLibrary pdfium, PdfSource source) {
+    final bytes = source.bytes;
+    if (bytes.isEmpty) throw const EngineFailure('This file is empty.');
+    final data = pdfium.allocate(bytes.length);
+    pdfium.view(data, bytes.length).setAll(0, bytes);
+    final password = source.password;
+    final document = password == null
+        ? pdfium.loadDocument(data, bytes.length, 0)
+        : pdfium.withUtf8(password, (address) => pdfium.loadDocument(data, bytes.length, address));
+    if (document == 0) {
+      final error = pdfium.lastError();
+      pdfium.free(data);
+      throw EngineFailure(switch (error) {
+        4 => password == null ? 'This PDF needs a password.' : 'The password is not correct.',
+        5 => 'This PDF uses a kind of protection that is not supported.',
+        _ => 'This file is not a PDF, or it is damaged.',
+      });
+    }
+    return OpenPdf._(pdfium, document, data);
+  }
+
+  final PdfiumLibrary pdfium;
+  final int document;
+  final int _data;
+  int _form = 0;
+
+  int get pageCount => pdfium.pageCount(document);
+  bool get hasForm => pdfium.formType(document) != 0;
+
+  /// Whether the pages are only a stand-in, with the real form in an old format
+  /// called XFA. Changes to such a file would be lost or break the form.
+  bool get isDynamicForm => pdfium.formType(document) == 2;
+
+  /// Whether the form is there twice: as ordinary fields, and as XFA.
+  bool get _hasSecondForm => pdfium.formType(document) == 3;
+
+  /// The form filling handle, started when first needed.
+  int get form {
+    if (_form == 0) {
+      _form = pdfium.openForm(document);
+      if (_form == 0) throw const EngineFailure('The form in this PDF could not be opened.');
+    }
+    return _form;
+  }
+
+  void endForm() {
+    if (_form != 0) pdfium.closeForm(_form);
+    _form = 0;
+  }
+
+  void checkPage(int index) {
+    if (index < 0 || index >= pageCount) throw EngineFailure('There is no page ${index + 1} in this PDF.');
+  }
+
+  T withPage<T>(int index, T Function(int page) action) {
+    final page = pdfium.loadPage(document, index);
+    if (page == 0) throw EngineFailure('Page ${index + 1} is damaged.');
+    try {
+      return action(page);
+    } finally {
+      pdfium.closePage(page);
+    }
+  }
+
+  Uint8List save() {
+    final bytes = pdfium.save(document);
+    if (bytes == null) throw const EngineFailure('The changed PDF could not be written.');
+    if (_hasSecondForm && !_hideSecondForm(bytes)) {
+      throw const EngineFailure('The form in this PDF is of a kind that cannot be changed.');
+    }
+    return bytes;
+  }
+
+  void close() {
+    endForm();
+    pdfium.closeDocument(document);
+    if (_data != 0) pdfium.free(_data);
+  }
+}
+
+/// Renames the entry that points to the XFA form, so that every reader uses the
+/// ordinary fields. Some prefer the XFA form, which still has the old answers.
+///
+/// PDFium cannot remove the entry, but always writes it in the same plain form.
+/// The new name is as long as the old one, so nothing in the file moves.
+bool _hideSecondForm(Uint8List bytes) {
+  var isHidden = false;
+  for (var at = indexOfText(bytes, '/XFA', 0); at >= 0; at = indexOfText(bytes, '/XFA', at + 4)) {
+    if (at + 4 >= bytes.length || !' [<'.codeUnits.contains(bytes[at + 4])) continue;
+    final start = _lastIndexOfText(bytes, ' obj', at);
+    final fields = start < 0 ? -1 : indexOfText(bytes, '/Fields', start);
+    if (fields < 0 || fields > at) continue;
+    bytes[at + 3] = 0x78;
+    isHidden = true;
+  }
+  return isHidden;
+}
+
+/// Where [text] starts at or after [from], or -1.
+int indexOfText(Uint8List bytes, String text, int from) {
+  final wanted = text.codeUnits, last = bytes.length - wanted.length;
+  for (var i = from; i <= last; i++) {
+    if (bytes[i] == wanted[0] && _isTextAt(bytes, wanted, i)) return i;
+  }
+  return -1;
+}
+
+int _lastIndexOfText(Uint8List bytes, String text, int before) {
+  final wanted = text.codeUnits;
+  for (var i = before - wanted.length; i >= 0; i--) {
+    if (bytes[i] == wanted[0] && _isTextAt(bytes, wanted, i)) return i;
+  }
+  return -1;
+}
+
+bool _isTextAt(Uint8List bytes, List<int> wanted, int at) {
+  for (var i = 0; i < wanted.length; i++) {
+    if (bytes[at + i] != wanted[i]) return false;
+  }
+  return true;
+}
+
+T using<T>(OpenPdf pdf, T Function(OpenPdf pdf) action) {
+  try {
+    return action(pdf);
+  } finally {
+    pdf.close();
+  }
+}
+
+PageGeometry readGeometry(PdfiumLibrary pdfium, int page) => pdfium.withMemory(16, (rect) {
+  if (pdfium.pageBounds(page, rect) == 0) throw const EngineFailure('A page has no size.');
+  final [left, top, right, bottom] = pdfium.readFloats(rect, 4);
+  return PageGeometry(
+    left: left,
+    bottom: bottom,
+    right: right,
+    top: top,
+    quarterTurns: pdfium.rotation(page) % 4,
+  );
+});
+
+Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
+    using(OpenPdf.open(pdfium, source), (pdf) {
+      final revision = pdfium.securityRevision(pdf.document);
+      final isEncrypted = revision >= 0;
+      final permissions = pdfium.permissions(pdf.document);
+      bool allows(int bits) => !isEncrypted || permissions & bits != 0;
+      const print = 0x4, modify = 0x8, copy = 0x10, annotate = 0x20, fillForms = 0x100, assemble = 0x400;
+      return {
+        'pageCount': pdf.pageCount,
+        'isEncrypted': isEncrypted,
+        'isDynamicForm': pdf.isDynamicForm,
+        'certificateSignatures': pdfium.signatureCount(pdf.document).clamp(0, 1 << 20),
+        // The two finer permissions only have a meaning from revision 3.
+        'allowsArranging': allows(revision >= 3 ? modify | assemble : modify),
+        'allowsFilling': allows(revision >= 3 ? annotate | fillForms : annotate),
+        'allowsPrinting': allows(print),
+        'allowsCopying': allows(copy),
+      };
+    });
