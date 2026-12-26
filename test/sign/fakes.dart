@@ -4,9 +4,8 @@ import 'dart:ui';
 
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
-import 'package:pdf_app/files/file_service.dart';
 
-/// Remembers what it was asked to fill in, and returns the file unchanged.
+/// Remembers what it was asked to fill in, and returns the file as it was.
 class FakeEditor implements PdfEditor {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
@@ -16,6 +15,7 @@ class FakeEditor implements PdfEditor {
   final List<PdfField> fields;
   final bool allowsFilling;
   final int certificateSignatures;
+  int timesRead = 0;
   bool fails = false;
   String? failingField;
 
@@ -35,7 +35,10 @@ class FakeEditor implements PdfEditor {
   );
 
   @override
-  Future<List<PdfField>> readFields(PdfFile file) async => fields;
+  Future<List<PdfField>> readFields(PdfFile file) async {
+    timesRead++;
+    return fields;
+  }
 
   @override
   Future<Uint8List> fill(
@@ -59,41 +62,8 @@ class FakeEditor implements PdfEditor {
     filledFile = file;
     this.values = values;
     this.stamps = stamps;
-    return file.bytes;
+    return Uint8List.fromList(file.bytes);
   }
-
-  @override
-  Future<Uint8List> arrange({
-    required List<PdfFile> sources,
-    required List<PagePick> pages,
-    bool keepDocument = true,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>
-      throw UnimplementedError();
-}
-
-class FakeFiles extends FileService {
-  @override
-  bool canShare = true;
-  PdfFile? saved;
-  PdfFile? shared;
-  bool cancels = false;
-  List<PdfFile> pictures = [];
-
-  @override
-  Future<bool> saveCopy(PdfFile file) async {
-    if (cancels) return false;
-    saved = file;
-    return true;
-  }
-
-  @override
-  Future<void> share(PdfFile file, {Rect? origin}) async => shared = file;
-
-  @override
-  Future<List<PdfFile>> pickPictures() async => pictures;
 }
 
 /// The two real fields of `form.pdf`, and some that it does not have.

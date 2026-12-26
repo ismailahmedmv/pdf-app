@@ -166,7 +166,14 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<void> open(DocumentTool tool, {QuickTool? start}) async {
     if (_busy != null || !mounted) return;
     if (this.tool == tool) {
-      setState(() => _start = start ?? _start);
+      if (start == null) return;
+      if (start == _start && start != quickTool) {
+        // The tool has gone on to something else, and would not notice the same start again.
+        setState(() => _start = quickTool);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted || this.tool != tool) return;
+      }
+      setState(() => _start = start);
       return;
     }
     if (!await finishTool() || !mounted || !await _mayUse(tool) || !mounted) return;
