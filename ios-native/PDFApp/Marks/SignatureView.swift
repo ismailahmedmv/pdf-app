@@ -171,7 +171,7 @@ private struct DrawingPad: View {
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { drag in
-                    if drawing { strokes[strokes.count - 1].append(drag.location) } else {
+                    if drawing, !strokes.isEmpty { strokes[strokes.count - 1].append(drag.location) } else {
                         drawing = true
                         strokes.append([drag.location])
                     }

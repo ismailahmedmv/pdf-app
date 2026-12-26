@@ -13,6 +13,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     private var strokePage: PDFPage?
     private var stroke: [CGPoint] = []
     private var firstLayout = true
+    private var shownLayout: PageLayout?
     private var redrawing = false
 
     init(model: ReaderModel) {
@@ -89,6 +90,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     func showDocument() {
         let page = model.pageIndex
         pdfView.document = model.document
+        shownLayout = nil
         applyLayout()
         if !firstLayout, let page = model.document.page(at: page) { pdfView.go(to: page) }
         selectionChanged()
@@ -98,6 +100,9 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     func applyLayout() {
         let page = pdfView.currentPage
         let layout = model.mode == .reading ? model.layout : .continuous
+        // A tool that opens or closes must not move or zoom the page.
+        guard layout != shownLayout else { return setScrollTouches() }
+        shownLayout = layout
         let turner = layout == .single
         if pdfView.isUsingPageViewController != turner { pdfView.usePageViewController(turner, withViewOptions: nil) }
         switch layout {

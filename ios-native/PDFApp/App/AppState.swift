@@ -137,8 +137,8 @@ final class AppState: ObservableObject {
     func open(_ url: URL, with tool: Tool? = nil) {
         if let reader {
             if reader.cover != nil {
-                reader.toast = nil
-                message = "Finish what you are doing first, then open “\(url.lastPathComponent)” again."
+                // Opens when the person has finished there.
+                waiting = (url, tool)
                 return
             }
             // Give the person the chance to save first.
@@ -239,6 +239,8 @@ final class AppState: ObservableObject {
         }
     }
 
+    var isWaiting: Bool { waiting != nil }
+
     func stopWaiting() { waiting = nil }
 
     // MARK: Unsaved work
@@ -249,6 +251,7 @@ final class AppState: ObservableObject {
     func leftTheScreen() {
         guard let reader else { return }
         reader.rememberPlace()
+        reader.noteAnswers()
         guard reader.isChanged, let data = try? reader.currentData() else { return }
         try? FileManager.default.createDirectory(at: Self.draft, withIntermediateDirectories: true)
         let name = FileNames.clean(FileNames.base(reader.name) + " recovered")

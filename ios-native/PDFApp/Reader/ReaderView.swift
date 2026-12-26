@@ -51,6 +51,11 @@ struct ReaderView: View {
         // Both panels together leave too little for the page on a small iPad.
         .onChange(of: model.allToolsShown) { if $0, room < 1000 { model.sidePanelShown = false } }
         .onChange(of: model.sidePanelShown) { if $0, room < 1000 { model.allToolsShown = false } }
+        .onChange(of: room) { if $0 < 1000, model.allToolsShown, model.sidePanelShown { model.allToolsShown = false } }
+        .onChange(of: model.cover) { cover in
+            // A file that came from another app while pages were being arranged or cropped.
+            if cover == nil, app.isWaiting { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if app.isWaiting, app.reader === model { model.close() } } }
+        }
         .onChange(of: model.askBeforeLeaving) { asking in
             // Closed without leaving or saving: nothing else should open later.
             if !asking { DispatchQueue.main.async { if model.sheet == nil, app.reader === model { app.stopWaiting() } } }

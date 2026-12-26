@@ -139,7 +139,7 @@ private struct SaveView: View {
                     Section { Label("This PDF was signed with a certificate. The changed copy no longer counts as signed.", systemImage: "exclamationmark.triangle") }
                 }
                 Section {
-                    Toggle("Make the changes permanent", isOn: $final)
+                    Toggle("Make the changes permanent", isOn: $final).disabled(!PDFWork.mayChangeProtection(model.document))
                 } footer: {
                     Text("Notes, answers and signatures become part of the page. No one can move or remove them, and a form can no longer be filled in.")
                 }

@@ -334,6 +334,8 @@ final class PDFWorkTests: XCTestCase {
         let limited = try sample("restricted")
         print("LIMITS encrypted \(limited.isEncrypted) status \(limited.permissionsStatus.rawValue) change \(limited.allowsDocumentChanges) copy \(limited.allowsCopying) assemble \(limited.allowsDocumentAssembly) comment \(limited.allowsCommenting) fill \(limited.allowsFormFieldEntry)")
         XCTAssertThrowsError(try PDFWork.unlocked(limited))
+        XCTAssertThrowsError(try PDFWork.flattened(limited))
+        XCTAssertThrowsError(try PDFWork.smaller(limited, level: .strong))
     }
 
     func testBrokenFilesAreRefused() {

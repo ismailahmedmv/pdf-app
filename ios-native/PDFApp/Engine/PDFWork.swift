@@ -61,7 +61,8 @@ enum PDFWork {
 
     /// Makes comments and answers part of the page, so that they can't be moved or changed.
     static func flattened(_ document: PDFDocument, password: String? = nil) throws -> Data {
-        try write(document, options: protecting(document, password, [.burnInAnnotationsOption: true]))
+        guard mayChangeProtection(document) else { throw PDFProblem.restricted }
+        return try write(document, options: protecting(document, password, [.burnInAnnotationsOption: true]))
     }
 
     /// Writing with options could drop the password, so it is set again.
@@ -70,8 +71,9 @@ enum PDFWork {
         return options.merging([.userPasswordOption: password, .ownerPasswordOption: password]) { old, _ in old }
     }
 
-    /// Some files have an owner's password but no limits. Those are free to change.
-    private static func mayChangeProtection(_ document: PDFDocument) -> Bool {
+    /// Some files have an owner's password but no limits. Those are free to change. A copy made with
+    /// `protecting` has no limits, so a file with limits can't become one.
+    static func mayChangeProtection(_ document: PDFDocument) -> Bool {
         !document.isEncrypted || document.permissionsStatus == .owner
             || (document.allowsDocumentChanges && document.allowsDocumentAssembly && document.allowsCopying && document.allowsPrinting)
     }
@@ -198,7 +200,7 @@ enum PDFWork {
 
     /// Saves pictures again at a lower quality. Words stay words.
     static func smaller(_ document: PDFDocument, level: SmallerLevel, password: String? = nil) throws -> Data {
-        guard document.allowsDocumentChanges else { throw PDFProblem.restricted }
+        guard mayChangeProtection(document) else { throw PDFProblem.restricted }
         var options: [PDFDocumentWriteOption: Any] = [.saveImagesAsJPEGOption: true]
         if level == .strong { options[.optimizeImagesForScreenOption] = true }
         return try write(document, options: protecting(document, password, options))
