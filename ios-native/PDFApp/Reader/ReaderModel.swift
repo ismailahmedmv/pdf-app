@@ -319,7 +319,7 @@ final class ReaderModel: ObservableObject {
 
     func go(to index: Int) {
         guard let page = document.page(at: min(max(index, 0), pageCount - 1)) else { return }
-        screen?.pdfView.go(to: page)
+        screen?.show(page)
     }
 
     func go(to destination: PDFDestination) { screen?.pdfView.go(to: destination) }

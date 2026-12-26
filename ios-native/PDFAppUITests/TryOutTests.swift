@@ -91,6 +91,7 @@ final class TryOutTests: XCTestCase {
         shot("13-more")
         tap("Dark pages")
         shot("14-dark")
+        XCTAssertTrue(app.buttons["Page 1 of 12"].exists, "The page stays where it was")
         tap("More")
         tap("Dark pages")
         tap("More")
@@ -112,7 +113,7 @@ final class TryOutTests: XCTestCase {
         shot("19-home")
     }
 
-    func test03Comments() {
+    func test03Comments() throws {
         start(open: "guide.pdf")
         waitForReader()
         tap("Highlight")
@@ -139,7 +140,9 @@ final class TryOutTests: XCTestCase {
         tap("Back")
         XCTAssertTrue(app.buttons["Leave without saving"].waitForExistence(timeout: 5))
         shot("25-leaving")
-        tap("Save")
+        // The bar has a Save button too, at the top.
+        let save = app.buttons.matching(identifier: "Save").allElementsBoundByIndex.first { $0.frame.midY > 130 }
+        try XCTUnwrap(save).tap()
         XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5))
         shot("26-save")
         tap("Save a copy in the app")
@@ -238,6 +241,7 @@ final class TryOutTests: XCTestCase {
         start(open: "turned.pdf")
         waitForReader()
         tap("Text")
+        Thread.sleep(forTimeInterval: 1)
         place(0.5, 0.4).tap()
         XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
         app.typeText("Upright text")
@@ -273,12 +277,14 @@ final class TryOutTests: XCTestCase {
         for _ in 0..<2 {
             Thread.sleep(forTimeInterval: 1)
             tap("Add a recent file")
+            Thread.sleep(forTimeInterval: 1)
+            shot("73-choose-recent")
             tap("guide")
         }
-        shot("73-combine")
+        shot("74-combine")
         tap("Combine")
         XCTAssertTrue(app.buttons["Page 1 of 24"].waitForExistence(timeout: 10))
-        shot("74-combined")
+        shot("75-combined")
     }
 
     func test09ToolFromHome() {
@@ -314,8 +320,13 @@ final class TryOutTests: XCTestCase {
     private func openTool(_ name: String) {
         tap("All tools")
         let row = app.buttons["tool-\(name)"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
-        if !row.isHittable { app.swipeUp() }
+        Thread.sleep(forTimeInterval: 1)
+        // Rows that are out of sight aren't made yet.
+        for _ in 0..<5 where !(row.exists && row.isHittable) {
+            place(isPad ? 0.12 : 0.5, 0.85).press(forDuration: 0.05, thenDragTo: place(isPad ? 0.12 : 0.5, 0.45))
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.exists, "No tool \(name)")
         row.tap()
         Thread.sleep(forTimeInterval: 1.2)
     }

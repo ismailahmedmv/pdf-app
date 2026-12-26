@@ -69,7 +69,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             let start = model.pageIndex
             DispatchQueue.main.async { [weak self] in
                 guard let self, let page = self.model.document.page(at: start) else { return }
-                if start > 0 { self.pdfView.go(to: page) }
+                if start > 0 { self.show(page) }
             }
         }
     }
@@ -92,7 +92,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.document = model.document
         shownLayout = nil
         applyLayout()
-        if !firstLayout, let page = model.document.page(at: page) { pdfView.go(to: page) }
+        if !firstLayout, let page = model.document.page(at: page) { show(page) }
         selectionChanged()
     }
 
@@ -112,7 +112,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         }
         pdfView.displayDirection = layout == .single ? .horizontal : .vertical
         fit()
-        if let page { pdfView.go(to: page) }
+        if let page { show(page) }
         setScrollTouches()
     }
 
@@ -126,16 +126,35 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.autoScales = true
     }
 
+    private var scroller: UIScrollView? {
+        func find(_ view: UIView) -> UIScrollView? {
+            for part in view.subviews { if let found = part as? UIScrollView ?? find(part) { return found } }
+            return nil
+        }
+        return find(pdfView)
+    }
+
+    /// Shows a page from its top. PDFKit's own way can stop half a page away when the pages differ in size.
+    func show(_ page: PDFPage) {
+        guard !pdfView.isUsingPageViewController, let scroller else { return pdfView.go(to: page) }
+        pdfView.layoutDocumentView()
+        let top = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page).minY
+        let lowest = scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height
+        let y = min(scroller.contentOffset.y + top - 6, lowest)
+        scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: max(y, -scroller.adjustedContentInset.top)), animated: false)
+    }
+
     func redraw() {
         // Pages that were drawn already are kept, so show them again from the start.
-        if let destination = pdfView.currentDestination, let document = pdfView.document {
-            let scale = pdfView.scaleFactor
+        if let page = pdfView.currentPage, let document = pdfView.document {
+            let scale = pdfView.scaleFactor, fits = pdfView.autoScales, place = scroller?.contentOffset
             redrawing = true
             defer { redrawing = false }
             pdfView.document = nil
             pdfView.document = document
-            pdfView.scaleFactor = scale
-            pdfView.go(to: destination)
+            if fits { pdfView.autoScales = true } else { pdfView.scaleFactor = scale }
+            pdfView.layoutDocumentView()
+            if pdfView.isUsingPageViewController { pdfView.go(to: page) } else if let place { scroller?.setContentOffset(place, animated: false) }
             setScrollTouches()
         }
     }

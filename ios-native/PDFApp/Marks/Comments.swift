@@ -97,7 +97,13 @@ enum Comments {
         }
         for index in 1..<(points.count - 1) {
             let middle = CGPoint(x: (points[index].x + points[index + 1].x) / 2, y: (points[index].y + points[index + 1].y) / 2)
-            path.addQuadCurve(to: middle, controlPoint: points[index])
+            // Short lines instead of a curve: PDFKit writes only the end points of curves in the list of
+            // points that other apps and the eraser use.
+            let start = path.currentPoint, control = points[index]
+            for step in 1...4 {
+                let t = CGFloat(step) / 4, a = (1 - t) * (1 - t), b = 2 * t * (1 - t), c = t * t
+                path.addLine(to: CGPoint(x: a * start.x + b * control.x + c * middle.x, y: a * start.y + b * control.y + c * middle.y))
+            }
         }
         path.addLine(to: points[points.count - 1])
         return path
