@@ -1,0 +1,315 @@
+import PDFKit
+import PhotosUI
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The order of the pages, what is chosen, and undo. No screen code, so it can be tested.
+struct ArrangeModel {
+    struct Page: Identifiable, Equatable {
+        let id: UUID
+        let file: Int
+        let index: Int
+        var turn = 0
+    }
+
+    private(set) var pages: [Page]
+    var chosen: Set<UUID> = []
+    private var past: [[Page]] = []
+    private var future: [[Page]] = []
+    private let start: [Page]
+
+    init(pageCount: Int) {
+        pages = (0..<pageCount).map { Page(id: UUID(), file: 0, index: $0) }
+        start = pages
+    }
+
+    var isChanged: Bool { pages != start }
+    var canUndo: Bool { !past.isEmpty }
+    var canRedo: Bool { !future.isEmpty }
+    var sources: [PageSource] { pages.map { PageSource(file: $0.file, page: $0.index, turn: $0.turn) } }
+    /// In page order, whatever the order they were tapped in.
+    var chosenPlaces: [Int] { pages.indices.filter { chosen.contains(pages[$0].id) } }
+
+    private mutating func change(_ work: (inout [Page]) -> Void) {
+        var next = pages
+        work(&next)
+        guard next != pages else { return }
+        past.append(pages)
+        future = []
+        pages = next
+        tidy()
+    }
+
+    private mutating func tidy() { chosen.formIntersection(pages.map(\.id)) }
+
+    mutating func undo() {
+        guard let last = past.popLast() else { return }
+        future.append(pages)
+        pages = last
+        tidy()
+    }
+
+    mutating func redo() {
+        guard let next = future.popLast() else { return }
+        past.append(pages)
+        pages = next
+        tidy()
+    }
+
+    mutating func toggle(_ id: UUID) { if chosen.remove(id) == nil { chosen.insert(id) } }
+    mutating func chooseAll() { chosen = chosen.count == pages.count ? [] : Set(pages.map(\.id)) }
+
+    mutating func turn(_ degrees: Int) {
+        let chosen = chosen
+        change { pages in
+            for index in pages.indices where chosen.contains(pages[index].id) {
+                pages[index].turn = (pages[index].turn + degrees + 360) % 360
+            }
+        }
+    }
+
+    mutating func delete() {
+        let chosen = chosen
+        change { $0.removeAll { chosen.contains($0.id) } }
+    }
+
+    /// Moves a page, or all chosen pages when it is one of them, to where another page is.
+    mutating func move(_ id: UUID, onto target: UUID) {
+        let group = chosen.contains(id) ? chosen : [id]
+        guard !group.contains(target) else { return }
+        change { pages in
+            guard let from = pages.firstIndex(where: { $0.id == id }), let to = pages.firstIndex(where: { $0.id == target }) else { return }
+            let moving = pages.filter { group.contains($0.id) }
+            pages.removeAll { group.contains($0.id) }
+            guard let place = pages.firstIndex(where: { $0.id == target }) else { return }
+            pages.insert(contentsOf: moving, at: from < to ? place + 1 : place)
+        }
+    }
+
+    mutating func step(_ id: UUID, by offset: Int) {
+        change { pages in
+            guard let from = pages.firstIndex(where: { $0.id == id }) else { return }
+            let to = min(max(from + offset, 0), pages.count - 1)
+            pages.insert(pages.remove(at: from), at: to)
+        }
+    }
+
+    /// New pages go after the last chosen page, or at the end.
+    mutating func add(file: Int, pageCount: Int) {
+        let place = chosenPlaces.last.map { $0 + 1 } ?? pages.count
+        let new = (0..<pageCount).map { Page(id: UUID(), file: file, index: $0) }
+        change { $0.insert(contentsOf: new, at: place) }
+    }
+}
+
+struct ArrangeView: View {
+    @ObservedObject var model: ReaderModel
+    @EnvironmentObject private var library: Library
+    @Environment(\.dismiss) private var dismiss
+    @State private var arrange = ArrangeModel(pageCount: 0)
+    @State private var files: [PDFDocument] = []
+    @State private var addingFile = false
+    @State private var addingPictures = false
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var leaving = false
+    @State private var busy = false
+    @State private var message: String?
+    @State private var toast: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            top
+            Divider()
+            grid
+            Divider()
+            bottom
+        }
+        .background(Color(.systemBackground).ignoresSafeArea())
+        .overlay { if busy { ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
+        .disabled(busy)
+        .onAppear {
+            guard files.isEmpty else { return }
+            do {
+                files = [try model.workingCopy()]
+                arrange = ArrangeModel(pageCount: files[0].pageCount)
+            } catch { message = error.localizedDescription }
+        }
+        .fileImporter(isPresented: $addingFile, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { add(urls) }
+        }
+        .photosPicker(isPresented: $addingPictures, selection: $photos, selectionBehavior: .ordered, matching: .images)
+        .onChange(of: photos) { chosen in
+            guard !chosen.isEmpty else { return }
+            photos = []
+            busy = true
+            Task {
+                defer { busy = false }
+                let pictures = await chosen.loadPictures()
+                do { append(try PDFWork.open(PDFWork.fromPictures(pictures))) } catch { message = error.localizedDescription }
+            }
+        }
+        .confirmationDialog("Leave without these changes?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Leave without them", role: .destructive) { dismiss() }
+            Button("Keep working", role: .cancel) {}
+        }
+        .problem($message)
+        .toast($toast, bottom: 90)
+    }
+
+    private var top: some View {
+        ZStack {
+            Text(arrange.chosen.isEmpty ? "Arrange pages" : "\(arrange.chosen.count) chosen").font(.headline)
+            HStack(spacing: 0) {
+                IconButton(name: "Close", symbol: "xmark") { if arrange.isChanged { leaving = true } else { dismiss() } }
+                Spacer()
+                IconButton(name: "Undo", symbol: "arrow.uturn.backward") { arrange.undo() }.disabled(!arrange.canUndo)
+                IconButton(name: "Redo", symbol: "arrow.uturn.forward") { arrange.redo() }.disabled(!arrange.canRedo)
+                Button("Done", action: finish).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 6)
+        .frame(height: 52)
+    }
+
+    private var grid: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 14)], spacing: 18) {
+                ForEach(Array(arrange.pages.enumerated()), id: \.element.id) { place, page in tile(page, place: place) }
+            }
+            .padding(16)
+            .animation(.easeOut(duration: 0.2), value: arrange.pages)
+        }
+        .background(Color(.secondarySystemBackground))
+    }
+
+    private func tile(_ page: ArrangeModel.Page, place: Int) -> some View {
+        let chosen = arrange.chosen.contains(page.id)
+        let source = files.indices.contains(page.file) ? files[page.file].page(at: page.index) : nil
+        return Button { arrange.toggle(page.id) } label: {
+            VStack(spacing: 6) {
+                PagePicture(page: source, turn: page.turn)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 134)
+                    .padding(6)
+                    .background(chosen ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                    .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accentColor, lineWidth: chosen ? 2.5 : 0))
+                    .overlay(alignment: .topTrailing) {
+                        Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                            .symbolRenderingMode(.palette)
+                            .foregroundStyle(chosen ? .white : .gray, chosen ? Color.accentColor : .clear)
+                            .background(Circle().fill(.white).padding(2))
+                            .font(.title3)
+                            .padding(8)
+                    }
+                Text("\(place + 1)").font(.caption.monospacedDigit())
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .draggable(page.id.uuidString)
+        .dropDestination(for: String.self) { items, _ in
+            guard let id = items.first.flatMap(UUID.init(uuidString:)) else { return false }
+            arrange.move(id, onto: page.id)
+            return true
+        }
+        .accessibilityLabel("Page \(place + 1)")
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityAction(named: "Move earlier") { arrange.step(page.id, by: -1) }
+        .accessibilityAction(named: "Move later") { arrange.step(page.id, by: 1) }
+    }
+
+    private var bottom: some View {
+        let nothing = arrange.chosen.isEmpty
+        return VStack(spacing: 0) {
+            Text(nothing ? "Tap pages to choose them. Hold and drag to move them." : "Hold a chosen page to move all of them.")
+                .font(.caption).foregroundStyle(.secondary).padding(.top, 6)
+            HStack(spacing: 0) {
+                Menu {
+                    Button { addingFile = true } label: { Label("Pages from a PDF", systemImage: "doc") }
+                    Button { addingPictures = true } label: { Label("Pictures", systemImage: "photo") }
+                } label: { barLabel("Add", "plus.rectangle.on.rectangle") }
+                BarButton(name: arrange.chosen.count == arrange.pages.count && !nothing ? "None" : "All", symbol: "checklist") { arrange.chooseAll() }
+                BarButton(name: "Turn left", symbol: "rotate.left") { arrange.turn(-90) }.disabled(nothing)
+                BarButton(name: "Turn right", symbol: "rotate.right") { arrange.turn(90) }.disabled(nothing)
+                BarButton(name: "Extract", symbol: "arrow.up.doc", action: extract).disabled(nothing)
+                BarButton(name: "Delete", symbol: "trash", action: delete).disabled(nothing)
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 5)
+            .frame(maxWidth: 700)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func barLabel(_ name: String, _ symbol: String) -> some View {
+        VStack(spacing: 3) {
+            Image(systemName: symbol).font(.system(size: 19)).frame(height: 24)
+            Text(name).font(.caption2)
+        }
+        .foregroundStyle(.primary)
+        .frame(maxWidth: .infinity, minHeight: 50)
+        .contentShape(Rectangle())
+    }
+
+    private func delete() {
+        if arrange.chosen.count == arrange.pages.count { message = PDFProblem.noPagesLeft.errorDescription; return }
+        let count = arrange.chosen.count
+        arrange.delete()
+        toast = count == 1 ? "1 page deleted" : "\(count) pages deleted"
+    }
+
+    private func add(_ urls: [URL]) {
+        busy = true
+        Task {
+            defer { busy = false }
+            for url in urls {
+                do {
+                    let copy = try await FileReading.workingCopy(of: url)
+                    guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
+                    if document.isLocked { throw PDFProblem.locked(url.lastPathComponent) }
+                    guard document.allowsDocumentAssembly else { throw PDFProblem.restricted }
+                    append(document)
+                } catch { message = error.localizedDescription }
+            }
+        }
+    }
+
+    private func append(_ document: PDFDocument) {
+        files.append(document)
+        arrange.add(file: files.count - 1, pageCount: document.pageCount)
+    }
+
+    /// Always starts from fresh copies, because building a file moves pages out of their old one.
+    private func freshFiles() throws -> [PDFDocument] {
+        try [model.workingCopy()] + files.dropFirst().map { try PDFWork.open(PDFWork.write($0)) }
+    }
+
+    private func extract() {
+        let places = arrange.chosenPlaces.map { arrange.sources[$0] }
+        run { files in try PDFWork.arrange(files, pages: places) } done: { data in
+            let url = try library.save(data, name: FileNames.base(model.name) + " pages")
+            toast = "Saved as \(url.lastPathComponent)"
+        }
+    }
+
+    private func finish() {
+        guard arrange.isChanged else { dismiss(); return }
+        let sources = arrange.sources
+        run { files in try PDFWork.arrange(files, pages: sources) } done: { data in
+            model.replace(with: data)
+            dismiss()
+        }
+    }
+
+    private func run(_ work: @escaping ([PDFDocument]) throws -> Data, done: @escaping (Data) throws -> Void) {
+        do {
+            let files = try freshFiles()
+            busy = true
+            Task {
+                let result = await Task.detached { Result { try work(files) } }.value
+                busy = false
+                do { try done(result.get()) } catch { message = error.localizedDescription }
+            }
+        } catch { message = error.localizedDescription }
+    }
+}

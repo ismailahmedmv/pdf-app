@@ -1,0 +1,69 @@
+name: Native iPhone and iPad app
+
+# Builds the Swift app in ios-native and tries it on an iPhone and an iPad.
+# The condition at the start of the job is explained in build.yml.
+
+on:
+  push:
+    branches: [main, native-ios]
+    paths: [ios-native/**, .github/workflows/ios-native.yml]
+  pull_request:
+    paths: [ios-native/**, .github/workflows/ios-native.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ios-native
+
+jobs:
+  test:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          xcodebuild -version
+          set -o pipefail
+          xcodebuild build-for-testing -project PDFApp.xcodeproj -scheme PDFApp -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | grep -E 'error|warning: (unused|var|result|call|initial)|BUILD|failed' | sort -u | head -80
+      - name: Try it on an iPhone and an iPad
+        run: |
+          status=0
+          for name in iPhone iPad; do
+            id="$(xcrun simctl list devices available --json |
+              jq --raw-output --arg name "$name" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($name))] | last.udid')"
+            xcrun simctl list devices | grep "$id"
+            xcrun simctl bootstatus "$id" -b > /dev/null
+            xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+            xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
+              > "/tmp/$name.log" 2>&1 || status=1
+            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120
+            xcrun simctl shutdown "$id"
+          done
+          exit $status
+      # Pictures of the screens and the made files, as text, because people and
+      # agents without access to GitHub's storage can still read the log.
+      - name: Show the pictures and files
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p /tmp/shots /tmp/made
+          tar -cz -C /tmp shots made | base64 -b 4000 | sed 's/^/PACK:/'
+      - name: Build for real devices
+        run: |
+          xcodebuild build -project PDFApp.xcodeproj -scheme PDFApp -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          app=build/Build/Products/Release-iphoneos/PDFApp.app
+          plutil -lint "$app/PrivacyInfo.xcprivacy" "$app/Info.plist"
+          du -sh "$app"

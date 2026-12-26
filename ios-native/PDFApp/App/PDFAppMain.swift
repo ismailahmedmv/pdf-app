@@ -1,0 +1,23 @@
+import SwiftUI
+
+@main
+struct PDFAppMain: App {
+    @StateObject private var app = AppState()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(app)
+                .environmentObject(app.library)
+                .onOpenURL { app.open($0) }
+                #if DEBUG
+                .task { app.openForTests() }
+                #endif
+        }
+    }
+}
+
+enum AppInfo {
+    static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "PDF App"
+    static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+}

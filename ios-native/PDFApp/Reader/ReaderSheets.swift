@@ -1,0 +1,169 @@
+import PDFKit
+import SwiftUI
+
+struct ReaderSheetView: View {
+    let sheet: ReaderSheet
+    @ObservedObject var model: ReaderModel
+
+    var body: some View {
+        switch sheet {
+        case .newNote(let spot):
+            WordsView(title: "New note", words: "", action: "Add") { model.addNote($0, at: spot) }
+        case .comment(let entry): CommentView(model: model, entry: entry)
+        case .newText(let spot):
+            WordsView(title: "Add text", words: "", action: "Place") { words in
+                if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model.place(.text(words), at: spot) }
+            }
+        case .editText(let item):
+            WordsView(title: "Change the words", words: item.contents ?? "", action: "Done") { model.setText($0, on: item) }
+        case .signature(let spot): SignatureView(model: model, spot: spot)
+        case .panel: PanelView(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
+        case .allTools: AllToolsList(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
+        case .save: SaveView(model: model)
+        case .share(let items): ShareSheet(items: items).presentationDetents([.medium, .large])
+        case .elsewhere(let files):
+            SaveElsewhere(files: files) { places in
+                model.sheet = nil
+                if !places.isEmpty { model.markSaved(); model.toast = places.count == 1 ? "Saved as \(places[0].lastPathComponent)" : "Saved \(places.count) files" }
+            }
+            .ignoresSafeArea()
+        case .password: PasswordView(model: model)
+        case .smaller: SmallerView(model: model)
+        case .export: ExportView(model: model)
+        }
+    }
+}
+
+/// A small window for typing. The keyboard decides the direction of Dhivehi and Arabic.
+struct WordsView: View {
+    let title: String
+    @State var words: String
+    let action: String
+    let done: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        NavigationStack {
+            TextEditor(text: $words)
+                .focused($typing)
+                .font(.body)
+                .padding(12)
+                .accessibilityIdentifier("words")
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button(action) {
+                            dismiss()
+                            done(words)
+                        }
+                    }
+                }
+        }
+        .onAppear { typing = true }
+        .presentationDetents([.height(260), .medium])
+    }
+}
+
+private struct CommentView: View {
+    @ObservedObject var model: ReaderModel
+    let entry: CommentEntry
+    @State private var words = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let marked = Comments.markedText(entry.annotation), !marked.isEmpty {
+                    Section { Text("“\(marked)”").foregroundStyle(.secondary) }
+                }
+                if Comments.takesNote(entry.annotation) {
+                    Section("Note") { TextField("Write something", text: $words, axis: .vertical).lineLimit(3...8).disabled(!model.mayComment) }
+                    if model.mayComment {
+                        Section("Colour") {
+                            ColorDots(choices: entry.annotation.type == "Ink" ? Palette.pens : Palette.marks, chosen: entry.annotation.color) {
+                                model.setColor($0.color, on: entry.annotation)
+                            }
+                        }
+                    }
+                }
+                if model.mayComment {
+                    Button("Delete", role: .destructive) {
+                        dismiss()
+                        model.remove(entry.annotation)
+                    }
+                }
+            }
+            .navigationTitle(Comments.name(for: entry.annotation))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") {
+                        if Comments.takesNote(entry.annotation) { model.setNote(words, on: entry.annotation) }
+                        dismiss()
+                    }
+                }
+            }
+        }
+        .onAppear { words = entry.annotation.contents ?? "" }
+        .presentationDetents([.medium, .large])
+    }
+}
+
+/// One place for every way to keep or send the changed PDF.
+private struct SaveView: View {
+    @ObservedObject var model: ReaderModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = ""
+    @State private var final = false
+    @State private var replacing = false
+    @State private var acting = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Name") {
+                    TextField("Name", text: $name).autocorrectionDisabled().accessibilityIdentifier("file-name")
+                }
+                Section {
+                    Toggle("Make the changes permanent", isOn: $final)
+                } footer: {
+                    Text("Notes, answers and signatures become part of the page. No one can move or remove them, and a form can no longer be filled in.")
+                }
+                Section {
+                    Button { finish { model.save(as: name, final: final, replacing: false) } } label: {
+                        Label("Save a copy in the app", systemImage: "square.and.arrow.down")
+                    }
+                    Button { finish { model.attempt { model.sheet = .elsewhere([try model.fileToSend(final: final, name: name)]) } } } label: {
+                        Label("Save to another place", systemImage: "folder")
+                    }
+                    Button { finish { model.attempt { model.sheet = .share([try model.fileToSend(final: final, name: name)]) } } } label: {
+                        Label("Share", systemImage: "square.and.arrow.up")
+                    }
+                }
+                if model.isOwnFile, model.isChanged {
+                    Section {
+                        Button("Replace “\(FileNames.base(model.name))”", role: .destructive) { replacing = true }
+                    } footer: { Text("The version without your changes is gone after this.") }
+                }
+            }
+            .navigationTitle("Save")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .confirmationDialog("Replace the file?", isPresented: $replacing, titleVisibility: .visible) {
+                Button("Replace", role: .destructive) { finish { model.save(as: name, final: final, replacing: true) } }
+            }
+        }
+        .onDisappear { if !acting { model.leaveAfterSaving = false } }
+        .onAppear { name = FileNames.base(model.name) + (model.isChanged ? " changed" : " copy") }
+        .presentationDetents([.large])
+    }
+
+    private func finish(_ action: @escaping () -> Void) {
+        acting = true
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55, execute: action)
+    }
+}

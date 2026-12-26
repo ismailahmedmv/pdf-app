@@ -1,0 +1,265 @@
+import CoreGraphics
+import PDFKit
+import UIKit
+
+/// Problems with a PDF, worded for the person using the app.
+enum PDFProblem: LocalizedError, Equatable {
+    case unreadable
+    case locked(String)
+    case wrongPassword
+    case restricted
+    case noPagesLeft
+    case cannotWrite
+    case nothingToRead
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadable: return "This file can't be opened. It may be damaged, or not a PDF."
+        case .locked(let name): return "“\(name)” has a password. Open it, remove the password, and try again."
+        case .wrongPassword: return "That password doesn't open this file."
+        case .restricted: return "The owner of this PDF doesn't allow this change."
+        case .noPagesLeft: return "A PDF needs at least one page."
+        case .cannotWrite: return "The new file couldn't be made. Check that there is enough free space."
+        case .nothingToRead: return "There is no text in this PDF. It may be a scan or a picture."
+        }
+    }
+}
+
+/// One page of a new PDF: where it comes from, and how far it is turned.
+struct PageSource: Equatable {
+    var file: Int
+    var page: Int
+    /// Clockwise, on top of the page's own rotation: 0, 90, 180 or 270.
+    var turn: Int = 0
+}
+
+enum SmallerLevel: String, CaseIterable, Identifiable {
+    case light, strong
+    var id: String { rawValue }
+}
+
+/// Everything that makes a new PDF. Plain functions with no screen code, so
+/// they can run in the background and be tested on their own. They never
+/// change the document that a person has open.
+enum PDFWork {
+    static func open(_ data: Data, password: String? = nil) throws -> PDFDocument {
+        guard let document = PDFDocument(data: data) else { throw PDFProblem.unreadable }
+        if document.isLocked {
+            guard let password, document.unlock(withPassword: password) else { throw PDFProblem.wrongPassword }
+        } else if let password, document.isEncrypted {
+            // Opens without a password, but the owner's password lifts its limits.
+            document.unlock(withPassword: password)
+        }
+        return document
+    }
+
+    static func write(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
+        let data = options.isEmpty ? document.dataRepresentation() : document.dataRepresentation(options: options)
+        guard let data, !data.isEmpty else { throw PDFProblem.cannotWrite }
+        return data
+    }
+
+    /// Makes comments and answers part of the page, so that they can't be moved or changed.
+    static func flattened(_ document: PDFDocument) throws -> Data {
+        try write(document, options: [.burnInAnnotationsOption: true])
+    }
+
+    // MARK: Pages
+
+    /// Builds a PDF from pages of one or more files, in the order given. The first
+    /// file keeps its contents list and its form.
+    static func arrange(_ files: [PDFDocument], pages: [PageSource]) throws -> Data {
+        guard !pages.isEmpty, let base = files.first else { throw PDFProblem.noPagesLeft }
+        guard files.allSatisfy({ !$0.isLocked && $0.allowsDocumentAssembly }) else { throw PDFProblem.restricted }
+
+        // Hold on to every page first: the numbers change as soon as one is moved.
+        let originals = files.map { file in (0..<file.pageCount).map { file.page(at: $0) } }
+        let turns = originals.map { $0.map { $0?.rotation ?? 0 } }
+        var used = Set<Int>()
+        var wanted: [PDFPage] = []
+        for source in pages {
+            guard originals.indices.contains(source.file), originals[source.file].indices.contains(source.page),
+                  let original = originals[source.file][source.page] else { throw PDFProblem.unreadable }
+            let page: PDFPage
+            if source.file == 0, used.insert(source.page).inserted {
+                page = original
+            } else {
+                guard let copy = original.copy() as? PDFPage else { throw PDFProblem.cannotWrite }
+                page = copy
+            }
+            page.rotation = (turns[source.file][source.page] + source.turn) % 360
+            wanted.append(page)
+        }
+
+        for index in stride(from: base.pageCount - 1, through: 0, by: -1) where !used.contains(index) {
+            base.removePage(at: index)
+        }
+        for (index, page) in wanted.enumerated() {
+            if page.document === base {
+                let current = base.index(for: page)
+                if current == index { continue }
+                base.removePage(at: current)
+            }
+            base.insert(page, at: min(index, base.pageCount))
+        }
+        return try write(base)
+    }
+
+    static func extract(_ indexes: [Int], from document: PDFDocument) throws -> Data {
+        guard !indexes.isEmpty else { throw PDFProblem.noPagesLeft }
+        guard document.allowsDocumentAssembly else { throw PDFProblem.restricted }
+        let result = PDFDocument()
+        for index in indexes {
+            guard let page = document.page(at: index)?.copy() as? PDFPage else { throw PDFProblem.cannotWrite }
+            result.insert(page, at: result.pageCount)
+        }
+        return try write(result)
+    }
+
+    /// Hides what is outside `box`, which is in the page's own coordinates.
+    static func crop(_ document: PDFDocument, boxes: [Int: CGRect]) throws -> Data {
+        guard document.allowsDocumentChanges else { throw PDFProblem.restricted }
+        for (index, box) in boxes {
+            guard let page = document.page(at: index) else { continue }
+            let clipped = box.intersection(page.bounds(for: .mediaBox))
+            guard clipped.width >= 10, clipped.height >= 10 else { continue }
+            page.setBounds(clipped, for: .cropBox)
+        }
+        return try write(document)
+    }
+
+    // MARK: Pictures
+
+    /// A4, turned to match each picture, with a small margin. Pictures are
+    /// limited to about 250 dots an inch, which prints well and stays small.
+    static func fromPictures(_ pictures: [UIImage], margin: CGFloat = 0) throws -> Data {
+        guard !pictures.isEmpty else { throw PDFProblem.noPagesLeft }
+        let a4 = CGSize(width: 595.28, height: 841.89)
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: a4))
+        return renderer.pdfData { context in
+            for picture in pictures {
+                autoreleasepool {
+                    let wide = picture.size.width > picture.size.height
+                    let paper = CGRect(origin: .zero, size: wide ? CGSize(width: a4.height, height: a4.width) : a4)
+                    context.beginPage(withBounds: paper, pageInfo: [:])
+                    let room = paper.insetBy(dx: margin, dy: margin)
+                    let small = lighter(picture, longestSide: 2900, quality: 0.8)
+                    let scale = min(room.width / small.size.width, room.height / small.size.height)
+                    let size = CGSize(width: small.size.width * scale, height: small.size.height * scale)
+                    small.draw(in: CGRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2,
+                                          width: size.width, height: size.height))
+                }
+            }
+        }
+    }
+
+    /// Draws the picture upright, no larger than needed, and packs it as JPEG.
+    static func lighter(_ picture: UIImage, longestSide: CGFloat, quality: CGFloat) -> UIImage {
+        let pixels = CGSize(width: picture.size.width * picture.scale, height: picture.size.height * picture.scale)
+        let scale = min(1, longestSide / max(pixels.width, pixels.height, 1))
+        let size = CGSize(width: max(1, (pixels.width * scale).rounded()), height: max(1, (pixels.height * scale).rounded()))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let jpeg = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: quality) { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            picture.draw(in: CGRect(origin: .zero, size: size))
+        }
+        return UIImage(data: jpeg) ?? picture
+    }
+
+    /// The page as people see it, comments and answers included.
+    static func picture(of page: PDFPage, longestSide: CGFloat) -> UIImage {
+        let size = page.shownSize
+        let scale = longestSide / max(size.width, size.height, 1)
+        let target = CGSize(width: max(1, (size.width * scale).rounded()), height: max(1, (size.height * scale).rounded()))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        return UIGraphicsImageRenderer(size: target, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: target))
+            context.cgContext.translateBy(x: 0, y: target.height)
+            context.cgContext.scaleBy(x: target.width / max(size.width, 1), y: -target.height / max(size.height, 1))
+            page.draw(with: .cropBox, to: context.cgContext)
+        }
+    }
+
+    // MARK: Size
+
+    /// Saves pictures again at a lower quality. Words stay words.
+    static func smaller(_ document: PDFDocument, level: SmallerLevel) throws -> Data {
+        guard document.allowsDocumentChanges else { throw PDFProblem.restricted }
+        var options: [PDFDocumentWriteOption: Any] = [.saveImagesAsJPEGOption: true]
+        if level == .strong { options[.optimizeImagesForScreenOption] = true }
+        return try write(document, options: options)
+    }
+
+    // MARK: Passwords
+
+    static func locked(_ document: PDFDocument, password: String) throws -> Data {
+        guard document.permissionsStatus == .owner || !document.isEncrypted else { throw PDFProblem.restricted }
+        return try write(document, options: [.userPasswordOption: password, .ownerPasswordOption: password])
+    }
+
+    /// Moves every page to a new file, which has no password.
+    static func unlocked(_ document: PDFDocument) throws -> Data {
+        guard !document.isLocked else { throw PDFProblem.wrongPassword }
+        guard document.permissionsStatus == .owner || !document.isEncrypted else { throw PDFProblem.restricted }
+        return try withoutPassword(document)
+    }
+
+    static func unlockedForPrinting(_ document: PDFDocument) throws -> Data {
+        guard !document.isLocked, document.allowsPrinting else { throw PDFProblem.restricted }
+        return try withoutPassword(document)
+    }
+
+    private static func withoutPassword(_ document: PDFDocument) throws -> Data {
+        let result = PDFDocument()
+        var places: [PDFPage: Int] = [:]
+        for index in 0..<document.pageCount {
+            guard let page = document.page(at: index), let copy = page.copy() as? PDFPage else { throw PDFProblem.cannotWrite }
+            places[page] = index
+            result.insert(copy, at: index)
+        }
+        if let outline = document.outlineRoot {
+            result.outlineRoot = copyOutline(outline, places: places, into: result)
+        }
+        result.documentAttributes = document.documentAttributes
+        return try write(result)
+    }
+
+    private static func copyOutline(_ outline: PDFOutline, places: [PDFPage: Int], into document: PDFDocument) -> PDFOutline {
+        let copy = PDFOutline()
+        copy.label = outline.label
+        copy.isOpen = outline.isOpen
+        if let target = outline.destination, let page = target.page, let index = places[page],
+           let newPage = document.page(at: index) {
+            copy.destination = PDFDestination(page: newPage, at: target.point)
+        }
+        for index in 0..<outline.numberOfChildren {
+            guard let child = outline.child(at: index) else { continue }
+            copy.insertChild(copyOutline(child, places: places, into: document), at: copy.numberOfChildren)
+        }
+        return copy
+    }
+
+    // MARK: Text
+
+    static func text(of document: PDFDocument) throws -> String {
+        guard document.allowsCopying else { throw PDFProblem.restricted }
+        let pages = (0..<document.pageCount).map { document.page(at: $0)?.string ?? "" }
+        let text = pages.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { throw PDFProblem.nothingToRead }
+        return text + "\n"
+    }
+}
+
+extension PDFPage {
+    /// The size on screen, after cropping and turning.
+    var shownSize: CGSize {
+        let box = bounds(for: .cropBox).size
+        return rotation % 180 == 0 ? box : CGSize(width: box.height, height: box.width)
+    }
+}

@@ -1,0 +1,306 @@
+import PDFKit
+import XCTest
+@testable import PDFApp
+
+final class PDFWorkTests: XCTestCase {
+    private func sample(_ name: String, password: String? = nil) throws -> PDFDocument {
+        try PDFWork.open(sampleData(name), password: password)
+    }
+
+    private func sampleData(_ name: String) throws -> Data {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "pdf"))
+        return try Data(contentsOf: url)
+    }
+
+    /// Keeps a made file where the build can look at it with other PDF programs.
+    private func keep(_ data: Data, _ name: String) {
+        let folder = URL(fileURLWithPath: "/tmp/made")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: folder.appendingPathComponent(name + ".pdf"))
+    }
+
+    private func firstLine(_ document: PDFDocument, _ page: Int) -> String {
+        (document.page(at: page)?.string ?? "").components(separatedBy: .newlines).first ?? ""
+    }
+
+    private func fields(_ document: PDFDocument) -> [PDFAnnotation] {
+        (0..<document.pageCount).flatMap { document.page(at: $0)!.annotations }.filter { $0.type == "Widget" }
+    }
+
+    // MARK: Pages
+
+    func testArrangeMovesTurnsAndDeletes() throws {
+        let before = try sample("guide")
+        let titles = (0..<before.pageCount).map { firstLine(before, $0) }
+        let data = try PDFWork.arrange([try sample("guide")], pages: [
+            PageSource(file: 0, page: 4), PageSource(file: 0, page: 0, turn: 90), PageSource(file: 0, page: 2), PageSource(file: 0, page: 2),
+        ])
+        keep(data, "arranged")
+        let after = try PDFWork.open(data)
+        XCTAssertEqual(after.pageCount, 4)
+        XCTAssertEqual((0..<4).map { firstLine(after, $0) }, [titles[4], titles[0], titles[2], titles[2]])
+        XCTAssertEqual((0..<4).map { after.page(at: $0)!.rotation }, [0, 90, 0, 0])
+    }
+
+    func testReversingEveryPage() throws {
+        let before = try sample("guide")
+        let titles = (0..<before.pageCount).map { firstLine(before, $0) }
+        let data = try PDFWork.arrange([try sample("guide")], pages: titles.indices.reversed().map { PageSource(file: 0, page: $0) })
+        let after = try PDFWork.open(data)
+        XCTAssertEqual((0..<after.pageCount).map { firstLine(after, $0) }, titles.reversed())
+    }
+
+    func testCombineKeepsEveryPageInOrder() throws {
+        let first = try sample("form"), second = try sample("beta")
+        let pages = (0..<first.pageCount).map { PageSource(file: 0, page: $0) } + (0..<second.pageCount).map { PageSource(file: 1, page: $0) }
+        let data = try PDFWork.arrange([try sample("form"), try sample("beta")], pages: pages)
+        keep(data, "combined")
+        let after = try PDFWork.open(data)
+        XCTAssertEqual(after.pageCount, first.pageCount + second.pageCount)
+        XCTAssertEqual(firstLine(after, first.pageCount), firstLine(second, 0))
+        XCTAssertEqual(fields(after).count, fields(first).count, "The form of the first file stays")
+    }
+
+    func testDeletingEveryPageIsRefused() throws {
+        XCTAssertThrowsError(try PDFWork.arrange([try sample("beta")], pages: []))
+    }
+
+    func testCropKeepsOnlyTheBox() throws {
+        let document = try sample("beta")
+        let page = document.page(at: 0)!
+        let box = page.box(showing: CGRect(x: 0.1, y: 0, width: 0.8, height: 0.5))
+        let after = try PDFWork.open(PDFWork.crop(document, boxes: [0: box]))
+        let media = after.page(at: 0)!.bounds(for: .mediaBox), crop = after.page(at: 0)!.bounds(for: .cropBox)
+        XCTAssertEqual(crop.width, media.width * 0.8, accuracy: 1)
+        XCTAssertEqual(crop.maxY, media.maxY, accuracy: 1, "The top half stays")
+    }
+
+    func testCropBoxOnTurnedPages() throws {
+        for turn in [0, 90, 180, 270] {
+            let page = try sample("beta").page(at: 0)!
+            page.rotation = turn
+            let all = page.box(showing: CGRect(x: 0, y: 0, width: 1, height: 1))
+            XCTAssertEqual(all.width, page.bounds(for: .cropBox).width, accuracy: 0.1)
+            // A corner as shown, moved right and down, must land where `move` says.
+            let topLeft = page.box(showing: CGRect(x: 0, y: 0, width: 0.001, height: 0.001))
+            let moved = page.move(CGPoint(x: topLeft.midX, y: topLeft.midY), right: page.shownSize.width / 2, up: -page.shownSize.height / 2)
+            XCTAssertEqual(moved.x, all.midX, accuracy: 2, "turn \(turn)")
+            XCTAssertEqual(moved.y, all.midY, accuracy: 2, "turn \(turn)")
+        }
+    }
+
+    // MARK: Forms
+
+    func testAnswersAreSavedAndCanBeChangedAgain() throws {
+        let document = try sample("form")
+        let text = try XCTUnwrap(fields(document).first { $0.widgetFieldType == .text })
+        text.widgetStringValue = "Hello form"
+        for box in fields(document) where box.widgetFieldType == .button { box.buttonWidgetState = .onState }
+        let data = try PDFWork.write(document)
+        keep(data, "filled")
+        let after = try PDFWork.open(data)
+        XCTAssertEqual(fields(after).first { $0.widgetFieldType == .text }?.widgetStringValue, "Hello form")
+        XCTAssertTrue(fields(after).filter { $0.widgetFieldType == .button }.allSatisfy { $0.buttonWidgetState == .onState })
+    }
+
+    func testDhivehiInAForm() throws {
+        let document = try sample("form")
+        let text = try XCTUnwrap(fields(document).first { $0.widgetFieldType == .text })
+        text.widgetStringValue = "ދިވެހި ރާއްޖެ"
+        let data = try PDFWork.write(document)
+        keep(data, "dhivehi-form")
+        XCTAssertEqual(fields(try PDFWork.open(data)).first { $0.widgetFieldType == .text }?.widgetStringValue, "ދިވެހި ރާއްޖެ")
+    }
+
+    func testFlattenedFormHasNoFields() throws {
+        let document = try sample("form")
+        fields(document).first { $0.widgetFieldType == .text }?.widgetStringValue = "Fixed answer"
+        let data = try PDFWork.flattened(document)
+        keep(data, "flattened")
+        let after = try PDFWork.open(data)
+        XCTAssertEqual(fields(after).count, 0)
+    }
+
+    // MARK: Marks
+
+    func testMarksSurviveSaving() throws {
+        let document = try sample("guide")
+        let page = document.page(at: 0)!
+        let words = try XCTUnwrap(document.findString("garden", withOptions: .caseInsensitive).first)
+        for (style, color) in [(MarkupStyle.highlight, UIColor.yellow), (.underline, .blue), (.strike, .red)] {
+            for (page, mark) in Comments.markup(style, over: words, color: color) { page.addAnnotation(mark) }
+        }
+        page.addAnnotation(Comments.note("Look here", at: CGPoint(x: 300, y: 500), color: .yellow))
+        page.addAnnotation(try XCTUnwrap(Comments.drawing([[CGPoint(x: 100, y: 100), CGPoint(x: 150, y: 160), CGPoint(x: 200, y: 100)]], color: .red, width: 3)))
+        let before = page.annotations.count
+        let data = try PDFWork.write(document)
+        keep(data, "marked")
+        let after = try PDFWork.open(data).page(at: 0)!
+        XCTAssertEqual(after.annotations.filter(Comments.isComment).count, 5)
+        XCTAssertGreaterThanOrEqual(before, 5)
+        XCTAssertEqual(after.annotations.first { $0.type == "Text" }?.contents, "Look here")
+        let ink = try XCTUnwrap(after.annotations.first { $0.type == "Ink" })
+        XCTAssertTrue(Comments.drawing(ink, isNear: CGPoint(x: 126, y: 130), within: 10))
+        XCTAssertFalse(Comments.drawing(ink, isNear: CGPoint(x: 150, y: 101), within: 4))
+        let mark = try XCTUnwrap(after.annotations.first { $0.type == "Highlight" })
+        XCTAssertEqual(Comments.markedText(mark)?.lowercased(), "garden")
+    }
+
+    func testMarkOverSeveralLinesIsOneComment() throws {
+        let document = try sample("guide")
+        let all = try XCTUnwrap(document.page(at: 0)?.selection(for: CGRect(x: 0, y: 300, width: 600, height: 300)))
+        XCTAssertGreaterThan(all.selectionsByLine().count, 2)
+        let marks = Comments.markup(.highlight, over: all, color: .yellow)
+        XCTAssertEqual(marks.count, 1)
+        XCTAssertEqual(marks[0].1.quadrilateralPoints?.count, all.selectionsByLine().count * 4)
+    }
+
+    // MARK: Placed items
+
+    func testPlacedItemsAreDrawnUprightAndSaved() throws {
+        for turn in [0, 90, 180, 270] {
+            let document = try sample("beta")
+            let page = document.page(at: 0)!
+            page.rotation = turn
+            let spot = page.box(showing: CGRect(x: 0.2, y: 0.55, width: 0.6, height: 0.1))
+            func put(_ content: PlacedContent, down: CGFloat, _ size: CGSize) {
+                let size = PlacedItem.upright(size, on: page)
+                let middle = page.move(CGPoint(x: spot.midX, y: spot.midY), right: 0, up: -down)
+                page.addAnnotation(PlacedItem(content, ink: .blue, fontSize: 24, bounds: CGRect(
+                    x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)))
+            }
+            put(.text("Upright \(turn) ދިވެހި"), down: 0, PlacedItem.size(of: "Upright \(turn) ދިވެހި", fontSize: 24))
+            put(.tick, down: 50, CGSize(width: 40, height: 40))
+            put(.picture(try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black))), down: 110, CGSize(width: 160, height: 60))
+            let before = PDFWork.picture(of: page, longestSide: 500)
+            let data = try PDFWork.write(document)
+            keep(data, "placed-\(turn)")
+            let saved = try PDFWork.open(data).page(at: 0)!
+            XCTAssertEqual(saved.annotations.filter { $0.type == "Stamp" }.count, 3)
+            let after = PDFWork.picture(of: saved, longestSide: 500)
+            XCTAssertLessThan(difference(before, after), 0.02, "The saved page looks the same, turn \(turn)")
+            let empty = PDFWork.picture(of: try sample("beta").page(at: 0)!, longestSide: 500)
+            if turn == 0 { XCTAssertGreaterThan(difference(empty, after), 0.003, "Something was drawn") }
+        }
+    }
+
+    func testDarkPagesAreForTheScreenOnly() throws {
+        let document = try sample("beta")
+        let helper = DocumentHelper()
+        document.delegate = helper
+        let page = document.page(at: 0)!
+        XCTAssertTrue(page is DarkPage)
+        DarkPage.isOn = true
+        defer { DarkPage.isOn = false }
+        XCTAssertLessThan(brightness(PDFWork.picture(of: page, longestSide: 300)), 0.3)
+        page.addAnnotation(PlacedItem(.tick, ink: .black, bounds: CGRect(x: 100, y: 100, width: 30, height: 30)))
+        let data = try DarkPage.withoutDark { try PDFWork.write(document) }
+        let after = try PDFWork.open(data)
+        XCTAssertGreaterThan(brightness(PDFWork.picture(of: after.page(at: 0)!, longestSide: 300)), 0.8)
+        XCTAssertEqual(firstLine(after, 0), firstLine(try sample("beta"), 0), "Words stay words")
+    }
+
+    // MARK: Size and passwords
+
+    func testPicturesGetSmaller() throws {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 2400, height: 3200), format: format).image { context in
+            for x in stride(from: 0, to: 2400, by: 20) {
+                for y in stride(from: 0, to: 3200, by: 20) {
+                    UIColor(hue: CGFloat((x * 7 + y * 3) % 256) / 256, saturation: 0.6, brightness: CGFloat((x + y * 5) % 200) / 250 + 0.2, alpha: 1).setFill()
+                    context.fill(CGRect(x: x, y: y, width: 20, height: 20))
+                }
+            }
+        }
+        let data = try PDFWork.fromPictures([photo, photo])
+        keep(data, "pictures")
+        XCTAssertEqual(try PDFWork.open(data).pageCount, 2)
+        let light = try PDFWork.smaller(PDFWork.open(data), level: .light), strong = try PDFWork.smaller(PDFWork.open(data), level: .strong)
+        keep(strong, "smaller")
+        print("SIZES pictures \(data.count) light \(light.count) strong \(strong.count)")
+        XCTAssertLessThan(strong.count, data.count)
+        let words = try sampleData("guide")
+        print("SIZES words \(words.count) light \(try PDFWork.smaller(PDFWork.open(words), level: .light).count) strong \(try PDFWork.smaller(PDFWork.open(words), level: .strong).count)")
+    }
+
+    func testPasswordCanBeAddedAndRemoved() throws {
+        let locked = try PDFWork.locked(try sample("guide"), password: "sun&sea")
+        keep(locked, "locked")
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(data: locked)).isLocked)
+        XCTAssertThrowsError(try PDFWork.open(locked, password: "wrong"))
+        let opened = try PDFWork.open(locked, password: "sun&sea")
+        let free = try PDFWork.unlocked(opened)
+        keep(free, "unlocked")
+        let after = try PDFWork.open(free)
+        XCTAssertFalse(after.isEncrypted)
+        XCTAssertEqual(after.pageCount, opened.pageCount)
+        XCTAssertEqual(after.outlineRoot?.numberOfChildren, opened.outlineRoot?.numberOfChildren)
+    }
+
+    func testChangingALockedFileKeepsItsPassword() throws {
+        let locked = try PDFWork.locked(try sample("guide"), password: "sun&sea")
+        let opened = try PDFWork.open(locked, password: "sun&sea")
+        opened.page(at: 0)!.addAnnotation(Comments.note("Hi", at: CGPoint(x: 100, y: 100), color: .yellow))
+        let changed = try PDFWork.write(opened)
+        let again = try XCTUnwrap(PDFDocument(data: changed))
+        XCTAssertTrue(again.isLocked, "The copy still needs the password")
+        XCTAssertTrue(again.unlock(withPassword: "sun&sea"))
+    }
+
+    func testAFileWithLimitsCantBeUnlocked() throws {
+        let limited = try sample("restricted")
+        print("LIMITS encrypted \(limited.isEncrypted) status \(limited.permissionsStatus.rawValue) change \(limited.allowsDocumentChanges) copy \(limited.allowsCopying) assemble \(limited.allowsDocumentAssembly) comment \(limited.allowsCommenting) fill \(limited.allowsFormFieldEntry)")
+        XCTAssertThrowsError(try PDFWork.unlocked(limited))
+    }
+
+    func testBrokenFilesAreRefused() {
+        XCTAssertThrowsError(try PDFWork.open(Data("not a pdf".utf8))) { XCTAssertEqual($0 as? PDFProblem, .unreadable) }
+    }
+
+    func testText() throws {
+        XCTAssertTrue(try PDFWork.text(of: sample("guide")).contains("garden"))
+    }
+
+    // MARK: Signatures
+
+    func testSignatureFromAPhoto() throws {
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 400)).image { context in
+            UIColor(white: 0.85, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 600, height: 400))
+            UIColor(white: 0.1, alpha: 1).setFill()
+            context.fill(CGRect(x: 200, y: 180, width: 200, height: 12))
+        }
+        let made = try XCTUnwrap(SignatureMaker.photographed(photo, ink: .blue))
+        XCTAssertGreaterThan(made.size.width / made.size.height, 4, "Only the stroke is left")
+        let blank = UIGraphicsImageRenderer(size: CGSize(width: 300, height: 200)).image { context in
+            UIColor(white: 0.9, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 300, height: 200))
+        }
+        XCTAssertNil(SignatureMaker.photographed(blank, ink: .blue))
+    }
+
+    func testBundledFontsAreThere() {
+        XCTAssertNotNil(UIFont(name: "DancingScript", size: 10))
+        XCTAssertNotNil(UIFont(name: "NotoSansThaana-Regular", size: 10))
+    }
+
+    // MARK: Looking at pictures
+
+    private func pixels(_ image: UIImage) -> [UInt8] {
+        let side = 200
+        var bytes = [UInt8](repeating: 0, count: side * side)
+        bytes.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            context.draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        return bytes
+    }
+
+    private func brightness(_ image: UIImage) -> Double { pixels(image).reduce(0) { $0 + Double($1) } / 255 / 40000 }
+
+    private func difference(_ one: UIImage, _ two: UIImage) -> Double {
+        zip(pixels(one), pixels(two)).reduce(0) { $0 + abs(Double($1.0) - Double($1.1)) } / 255 / 40000
+    }
+}

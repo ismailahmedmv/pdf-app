@@ -1,0 +1,214 @@
+import PDFKit
+import SwiftUI
+
+struct SmallerView: View {
+    @ObservedObject var model: ReaderModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var level = SmallerLevel.light
+    @State private var before = 0
+    @State private var results: [SmallerLevel: Data] = [:]
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    row(.light, "Good quality", "Pictures stay sharp for printing")
+                    row(.strong, "Smallest", "Pictures are fine on a screen")
+                } footer: { Text("Only pictures are changed. A PDF with mostly words may not get smaller.") }
+                Section("Size") {
+                    LabeledContent("Now", value: size(before))
+                    LabeledContent("After") {
+                        if let data = results[level] { Text(size(data.count)).foregroundStyle(data.count < before ? Color.accentColor : .secondary) } else { ProgressView() }
+                    }
+                }
+                if let data = results[level] {
+                    if data.count < before * 98 / 100 {
+                        Button { save(data) } label: { Label("Save a smaller copy", systemImage: "square.and.arrow.down") }
+                    } else {
+                        Text("This PDF is already about as small as it can be.").foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .navigationTitle("Make smaller")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .task(id: level) { await work() }
+            .problem($message)
+        }
+        .presentationDetents([.large])
+    }
+
+    private func row(_ choice: SmallerLevel, _ name: String, _ detail: String) -> some View {
+        Button { level = choice } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(name)
+                    Text(detail).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                if level == choice { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(level == choice ? .isSelected : [])
+    }
+
+    private func size(_ bytes: Int) -> String { Int64(bytes).formatted(.byteCount(style: .file)) }
+
+    private func work() async {
+        let level = level
+        guard results[level] == nil else { return }
+        do {
+            let data = try model.currentData()
+            before = data.count
+            let password = model.password
+            let made = try await Task.detached { try PDFWork.smaller(PDFWork.open(data, password: password), level: level) }.value
+            results[level] = made
+        } catch { message = error.localizedDescription }
+    }
+
+    private func save(_ data: Data) {
+        do {
+            let url = try model.library.save(data, name: FileNames.base(model.name) + " smaller")
+            dismiss()
+            model.toast = "Saved as \(url.lastPathComponent)"
+        } catch { message = error.localizedDescription }
+    }
+}
+
+struct PasswordView: View {
+    @ObservedObject var model: ReaderModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var first = ""
+    @State private var second = ""
+    @State private var message: String?
+
+    private var hasPassword: Bool { model.document.isEncrypted }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if hasPassword {
+                    Section {
+                        Button { make("unlocked") { try PDFWork.unlocked($0) } } label: { Label("Save a copy without a password", systemImage: "lock.open") }
+                    } footer: { Text("Anyone who gets the copy can open it.") }
+                }
+                Section(hasPassword ? "New password" : "Password") {
+                    SecureField("Password", text: $first).textContentType(.newPassword).accessibilityIdentifier("password-1")
+                    SecureField("The same password again", text: $second).textContentType(.newPassword).accessibilityIdentifier("password-2")
+                }
+                Section {
+                    Button { make("locked") { try PDFWork.locked($0, password: first) } } label: { Label("Save a locked copy", systemImage: "lock") }
+                        .disabled(first.isEmpty || first != second)
+                } footer: {
+                    if !second.isEmpty, first != second { Text("The two passwords are not the same.").foregroundStyle(.red) } else {
+                        Text("Write the password down. Nobody can open the copy without it, and it can't be recovered.")
+                    }
+                }
+            }
+            .navigationTitle("Password")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .problem($message)
+        }
+        .presentationDetents([.large])
+    }
+
+    private func make(_ word: String, _ work: (PDFDocument) throws -> Data) {
+        do {
+            let data = try work(model.workingCopy())
+            let url = try model.library.save(data, name: FileNames.base(model.name) + " " + word)
+            dismiss()
+            model.toast = "Saved as \(url.lastPathComponent)"
+        } catch { message = error.localizedDescription }
+    }
+}
+
+struct ExportView: View {
+    private enum Pages: String, CaseIterable, Identifiable {
+        case this = "This page", all = "All pages"
+        var id: String { rawValue }
+    }
+
+    @ObservedObject var model: ReaderModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var pages = Pages.this
+    @State private var png = false
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Pictures") {
+                    Picker("Pages", selection: $pages) { ForEach(Pages.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    Picker("Kind", selection: $png) {
+                        Text("JPEG, smaller").tag(false)
+                        Text("PNG, sharper").tag(true)
+                    }
+                    Button { savePictures(share: true) } label: { Label("Share pictures", systemImage: "square.and.arrow.up") }
+                    Button { savePictures(share: false) } label: { Label("Save pictures to a folder", systemImage: "folder") }
+                }
+                Section {
+                    Button { saveText() } label: { Label("Save the text", systemImage: "doc.plaintext") }
+                } header: { Text("Text") } footer: { Text("Saves the words as a plain file. Scans and pictures have no words to save.") }
+            }
+            .disabled(busy)
+            .overlay { if busy { ProgressView().controlSize(.large) } }
+            .navigationTitle("Save as pictures or text")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .problem($message)
+        }
+        .presentationDetents([.large])
+    }
+
+    private func savePictures(share: Bool) {
+        guard model.mayCopy else { message = PDFProblem.restricted.errorDescription; return }
+        do {
+            let document = try model.workingCopy()
+            let indexes = pages == .this ? [model.pageIndex] : Array(0..<document.pageCount)
+            let base = FileNames.base(model.name), png = png
+            busy = true
+            Task {
+                let result = await Task.detached { () -> Result<[URL], Error> in
+                    Result {
+                        let folder = try AppFolders.newWorkingFolder()
+                        return try indexes.compactMap { index in
+                            try autoreleasepool {
+                                guard let page = document.page(at: index) else { return nil }
+                                let picture = PDFWork.picture(of: page, longestSide: 2200)
+                                guard let data = png ? picture.pngData() : picture.jpegData(compressionQuality: 0.9) else { throw PDFProblem.cannotWrite }
+                                let url = folder.appendingPathComponent(FileNames.clean("\(base) page \(index + 1)", extension: png ? "png" : "jpg"))
+                                try data.write(to: url)
+                                return url
+                            }
+                        }
+                    }
+                }.value
+                busy = false
+                switch result {
+                case .success(let urls): next(share ? .share(urls) : .elsewhere(urls))
+                case .failure(let error): message = error.localizedDescription
+                }
+            }
+        } catch { message = error.localizedDescription }
+    }
+
+    private func saveText() {
+        do {
+            let text = try PDFWork.text(of: model.workingCopy())
+            let url = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(FileNames.base(model.name), extension: "txt"))
+            try Data(text.utf8).write(to: url)
+            next(.elsewhere([url]))
+        } catch { message = error.localizedDescription }
+    }
+
+    private func next(_ sheet: ReaderSheet) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { model.sheet = sheet }
+    }
+}
