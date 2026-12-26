@@ -103,13 +103,13 @@ class DrawnSignature extends SignatureArt {
       if (stroke.length == 1) {
         canvas.drawCircle(stroke.single, strokeWidth * 0.6, Paint()..color = color);
       } else {
-        canvas.drawPath(_smoothPath(stroke), pen);
+        canvas.drawPath(smoothPath(stroke), pen);
       }
     }
   }
 
   /// Curves through the middle of each step, so corners between points round off.
-  static Path _smoothPath(List<Offset> points) {
+  static Path smoothPath(List<Offset> points) {
     final path = Path()..moveTo(points.first.dx, points.first.dy);
     for (var i = 1; i < points.length - 1; i++) {
       final middle = (points[i] + points[i + 1]) / 2;

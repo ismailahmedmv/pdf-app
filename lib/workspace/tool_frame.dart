@@ -21,6 +21,7 @@ class ToolFrame extends StatefulWidget {
     required this.panel,
     this.pages,
     this.comments,
+    this.right,
     this.hasQuickBar = true,
   });
   final String title;
@@ -38,6 +39,9 @@ class ToolFrame extends StatefulWidget {
 
   /// See [PagesFrame.comments].
   final Widget? comments;
+
+  /// See [PagesFrame.right].
+  final SidePanel? right;
   final bool hasQuickBar;
 
   @override
@@ -109,6 +113,7 @@ class _ToolFrameState extends State<ToolFrame> {
         child: PagesFrame(
           pages: widget.pages,
           comments: widget.comments,
+          right: widget.right,
           hasQuickBar: isComputer && widget.hasQuickBar,
           left: isComputer
               ? SidePanel(

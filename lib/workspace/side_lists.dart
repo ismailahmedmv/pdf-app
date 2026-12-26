@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../comment/comment_list.dart';
+import '../comment/file_comments.dart';
 import '../core/open_document.dart';
 import '../files/reading_memory.dart';
 import '../reader/bookmark_list.dart';
@@ -66,7 +67,10 @@ class _SideListViewState extends State<SideListView> {
       ),
       SideList.comments => CommentList(
         file: file,
-        onOpen: _then((comment) => pages.goToPage(comment.page + 1)),
+        onOpen: _then(
+          FileController.of(context).reader?.showComment ??
+              (comment) => showOnPage(pages.viewer, comment.page, comment.bounds),
+        ),
       ),
     };
   }

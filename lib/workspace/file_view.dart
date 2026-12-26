@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../comment/open_comment.dart';
 import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
@@ -16,6 +17,7 @@ import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
 import '../reader/reader_dialogs.dart';
 import '../reader/reader_view.dart';
+import '../sign/form_note.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
 import 'computer_bar.dart';
@@ -655,7 +657,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Widget _buildFile(BuildContext context) {
     final kind = ScreenKind.of(context);
     final tool = this.tool;
-    final open = tool == null
+    final toolView = tool == null
         ? null
         : KeyedSubtree(
             key: _toolKey,
@@ -667,28 +669,37 @@ class _FileViewState extends State<FileView> implements FileController {
           );
     final isPanel = tool != null && tool.isPanel;
     final Widget body;
-    if (open != null && (!isPanel || kind == ScreenKind.phone)) {
-      body = open;
+    if (toolView != null && (!isPanel || kind == ScreenKind.phone)) {
+      body = toolView;
     } else {
-      final reader = ReaderView(
+      final reader = CommentTaps(
         // It keeps its state wherever the layout puts it.
         key: GlobalObjectKey(file.document),
         file: file,
-        left: isPanel && kind == ScreenKind.computer
-            ? open
-            : showsAllTools && kind != ScreenKind.phone
-            ? SidePanel(
-                title: 'All tools',
-                onClose: () => _showAllTools(false),
-                child: SingleChildScrollView(child: ToolList(onChoose: _choose, showsDescriptions: false)),
-              )
-            : null,
+        builder: (onTapPage) => ReaderView(
+          file: file,
+          onTapPage: onTapPage,
+          note: FormNote(
+            file: file,
+            onFillIn: () => open(signTool, start: QuickTool.fill),
+            onClose: _update,
+          ),
+          left: isPanel && kind == ScreenKind.computer
+              ? toolView
+              : showsAllTools && kind != ScreenKind.phone
+              ? SidePanel(
+                  title: 'All tools',
+                  onClose: () => _showAllTools(false),
+                  child: SingleChildScrollView(child: ToolList(onChoose: _choose, showsDescriptions: false)),
+                )
+              : null,
+        ),
       );
       body = isPanel && kind == ScreenKind.tablet
           ? Stack(
               children: [
                 ExcludeFocus(child: reader),
-                open!,
+                toolView!,
               ],
             )
           : reader;

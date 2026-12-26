@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../comment/file_comments.dart';
+import '../comment/open_comment.dart';
 import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
@@ -287,6 +289,12 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   @override
   void toggleReadAloud() => setState(() => isReadingAloud = !isReadingAloud);
 
+  @override
+  void showComment(PdfComment comment) {
+    showOnPage(_viewer, comment.page, comment.bounds);
+    unawaited(openComment(context, widget.file, comment));
+  }
+
   void _tell(String message) {
     if (mounted) showMessage(context, message);
   }
@@ -301,8 +309,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       ).then((copied) {
         if (copied ?? false) _tell('Link copied');
       });
+    } else if (_viewer.globalToDocument(_lastTouch) case final position?) {
+      // The viewer also takes comments with words, and form fields, for links.
+      _tapPage(position);
     }
   }
+
+  /// Where a finger or the mouse was last put down, because a tap on a link comes without its place.
+  Offset _lastTouch = Offset.zero;
 
   bool? _onViewerKey(PdfViewerKeyHandlerParams params, LogicalKeyboardKey key, bool isRealKeyPress) {
     final keyboard = HardwareKeyboard.instance;
@@ -363,11 +377,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                   padding: EdgeInsets.symmetric(
                     horizontal: onePage && kind != ScreenKind.phone ? PagesHandle.roomForQuickBar : 0,
                   ),
-                  child: PdfViewer(
-                    _documentRef,
-                    controller: _viewer,
-                    initialPageNumber: _page.value,
-                    params: _viewerParams(background),
+                  child: Listener(
+                    onPointerDown: (event) => _lastTouch = event.position,
+                    child: PdfViewer(
+                      _documentRef,
+                      controller: _viewer,
+                      initialPageNumber: _page.value,
+                      params: _viewerParams(background),
+                    ),
                   ),
                 ),
                 if (!isComputer && !onePage && !hidesPlace && _pageCount > 1)
@@ -431,7 +448,15 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       ],
       linkHandlerParams: PdfLinkHandlerParams(
         onLinkTap: _onLinkTap,
-        linkColor: dark ? const Color(0x337FE0D8) : const Color(0x220B6E69),
+        customPainter: (canvas, pageRect, page, links) {
+          final paint = Paint()..color = dark ? const Color(0x337FE0D8) : const Color(0x220B6E69);
+          // The others are comments and form fields, see [_onLinkTap].
+          for (final link in links.where((link) => link.dest != null || link.url != null)) {
+            for (final rect in link.rects) {
+              canvas.drawRect(rect.toRectInDocument(page: page, pageRect: pageRect), paint);
+            }
+          }
+        },
       ),
       keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
       onKey: _onViewerKey,
@@ -466,20 +491,19 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   bool _onTap(BuildContext _, PdfViewerController viewer, PdfViewerGeneralTapHandlerDetails details) {
     final isTap = details.type == PdfViewerGeneralTapType.tap;
     if (!isTap || viewer.textSelectionDelegate.hasSelectedText) return false;
-    if (_pointAt(details.documentPosition) case (final page, final point)?) {
-      if (widget.onTapPage?.call(page, point) ?? false) return true;
-    }
+    if (_tapPage(details.documentPosition)) return true;
     if (_searching || _alwaysShowsBars) return false;
     _toggleBars();
     return true;
   }
 
-  /// The page and the place on it, for [ReaderView.onTapPage]. Null between the pages.
-  (int, Offset)? _pointAt(Offset position) {
+  /// Whether [ReaderView.onTapPage] has used the tap.
+  bool _tapPage(Offset position) {
     final index = _viewer.layout.pageLayouts.indexWhere((page) => page.contains(position));
-    if (index < 0) return null;
+    if (index < 0) return false;
     final place = _viewer.layout.pageLayouts[index];
-    return (index, (position - place.topLeft) * _document.pages[index].width / place.width);
+    final point = (position - place.topLeft) * _document.pages[index].width / place.width;
+    return widget.onTapPage?.call(index, point) ?? false;
   }
 
   /// A computer has room for them. With a screen reader they would be hard to bring back.

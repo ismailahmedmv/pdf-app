@@ -18,6 +18,7 @@ class PagesFrame extends StatelessWidget {
     this.pages,
     this.left,
     this.comments,
+    this.right,
     this.lightPages,
     this.hasQuickBar = true,
   });
@@ -33,6 +34,9 @@ class PagesFrame extends StatelessWidget {
 
   /// Takes the place of the list of comments in the file, for a tool that has newer ones.
   final Widget? comments;
+
+  /// Takes the place of any list, for a tool that has something to say or to ask at the right.
+  final SidePanel? right;
   final LightPages? lightPages;
   final bool hasQuickBar;
 
@@ -48,29 +52,35 @@ class PagesFrame extends StatelessWidget {
     // The strip of a computer has a button for each list.
     final hasTabs = kind == ScreenKind.tablet && list != SideList.comments;
     final border = BorderSide(color: Theme.of(context).colorScheme.outlineVariant);
-    final side = list == null
+    final panel =
+        right ??
+        (list == null
+            ? null
+            : SidePanel(
+                title: hasTabs ? FindPlace.title : list.label,
+                onClose: () => controller.showSideList(null),
+                child: list == SideList.comments && comments != null
+                    ? comments!
+                    : hasTabs
+                    ? FindPlace(
+                        list: list,
+                        onChanged: controller.showSideList,
+                        pages: pages!,
+                        lightPages: lightPages,
+                      )
+                    : SideListView(list: list, pages: pages!, lightPages: lightPages),
+              ));
+    final side = panel == null
         ? null
         : DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(border: BorderDirectional(start: border)),
-            child: SidePanel(
-              title: hasTabs ? FindPlace.title : list.label,
-              onClose: () => controller.showSideList(null),
-              child: list == SideList.comments && comments != null
-                  ? comments!
-                  : hasTabs
-                  ? FindPlace(
-                      list: list,
-                      onChanged: controller.showSideList,
-                      pages: pages!,
-                      lightPages: lightPages,
-                    )
-                  : SideListView(list: list, pages: pages!, lightPages: lightPages),
-            ),
+            child: panel,
           );
     final left = kind == ScreenKind.phone ? null : this.left;
     final panels = SidePanel.widthOf(context) * (left == null ? 1 : 2);
-    final isBeside = MediaQuery.sizeOf(context).width - panels >= _roomForPages;
+    // What a tool asks is about something on the pages, so that stays in sight.
+    final isBeside = right != null || MediaQuery.sizeOf(context).width - panels >= _roomForPages;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

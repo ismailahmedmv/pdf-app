@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/pdf_file.dart';
+import '../engine/pdf_editor.dart';
 import '../reader/dark_pages.dart';
 import '../tools/document_tools.dart';
 import 'pages_handle.dart';
@@ -99,6 +100,9 @@ abstract interface class ReaderActions {
   void showOnePage(bool onePage);
   bool get isReadingAloud;
   void toggleReadAloud();
+
+  /// Goes to [comment] and opens it.
+  void showComment(PdfComment comment);
 
   /// Lets the keys scroll the pages.
   void takeFocus();
