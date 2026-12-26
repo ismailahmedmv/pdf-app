@@ -17,6 +17,7 @@ class PagesFrame extends StatelessWidget {
     this.pages,
     this.left,
     this.comments,
+    this.right,
     this.lightPages,
     this.hasQuickBar = true,
   });
@@ -32,6 +33,9 @@ class PagesFrame extends StatelessWidget {
 
   /// Takes the place of the list of comments in the file, for a tool that has newer ones.
   final Widget? comments;
+
+  /// Takes the place of any list, for a tool that has something to say or to ask at the right.
+  final SidePanel? right;
   final LightPages? lightPages;
   final bool hasQuickBar;
 
@@ -44,16 +48,19 @@ class PagesFrame extends StatelessWidget {
     final controller = FileController.of(context);
     final pages = this.pages;
     final list = kind == ScreenKind.phone || pages == null ? null : controller.sideList;
-    final side = list == null
-        ? null
-        : SidePanel(
-            title: list.label,
-            onClose: () => controller.showSideList(null),
-            child: list == SideList.comments && comments != null
-                ? comments!
-                : SideListView(list: list, pages: pages!, lightPages: lightPages),
-          );
-    final isBeside = MediaQuery.sizeOf(context).width >= _roomForLists;
+    final side =
+        right ??
+        (list == null
+            ? null
+            : SidePanel(
+                title: list.label,
+                onClose: () => controller.showSideList(null),
+                child: list == SideList.comments && comments != null
+                    ? comments!
+                    : SideListView(list: list, pages: pages!, lightPages: lightPages),
+              ));
+    // What a tool asks is about something on the pages, so that stays in sight.
+    final isBeside = right != null || MediaQuery.sizeOf(context).width >= _roomForLists;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
