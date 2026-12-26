@@ -178,6 +178,15 @@ PageGeometry readGeometry(PdfiumLibrary pdfium, int page) => pdfium.withMemory(1
   );
 });
 
+/// Whether the author allows only some uses of the document. Taking away or replacing its password would lift
+/// those limits, so it needs the owner password, with which PDFium reports none.
+bool hasLimits(OpenPdf pdf) {
+  final revision = pdf.pdfium.securityRevision(pdf.document);
+  // Printing, changing, copying and commenting, and from revision 3 also filling in, arranging and fine printing.
+  final all = revision >= 3 ? 0xD3C : 0x3C;
+  return revision >= 0 && pdf.pdfium.permissions(pdf.document) & all != all;
+}
+
 Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
     using(OpenPdf.open(pdfium, source), (pdf) {
       final revision = pdfium.securityRevision(pdf.document);
@@ -195,5 +204,6 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsFilling': allows(revision >= 3 ? annotate | fillForms : annotate),
         'allowsPrinting': allows(print),
         'allowsCopying': allows(copy),
+        'allowsNewPassword': !hasLimits(pdf),
       };
     });

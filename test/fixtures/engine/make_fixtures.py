@@ -1,11 +1,13 @@
-"""Makes the PDFs used by test/engine. Needs reportlab and pypdf.
+"""Makes the PDFs used by test/engine. Needs reportlab, pypdf and the program qpdf.
 
 Usage: python3 make_fixtures.py [output folder]
 """
 
 import io
 import os
+import subprocess
 import sys
+import zlib
 
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DecodedStreamObject, NameObject, RectangleObject
@@ -341,6 +343,44 @@ def limited():
     writer.write(os.path.join(OUT, "limited.pdf"))
 
 
+def everything():
+    """Strings in every place and spelling, streams of several kinds, packed metadata, an attachment and a signature.
+
+    The catalog also refers to an object that the file does not have, with the first number that is free.
+    """
+    metadata = zlib.compress(b"<x:xmpmeta xmlns:x='adobe:ns:meta/'>Title in the metadata</x:xmpmeta>").decode("latin-1")
+    content = "BT /F1 18 Tf 50 350 Td (Everything) Tj ET"
+    raw_pdf(
+        [
+            "<< /Type /Catalog /Pages 2 0 R /Lang (en) /Metadata 8 0 R /Strings 7 0 R /Missing 14 0 R "
+            "/Names << /EmbeddedFiles << /Names [(note.txt) 9 0 R] >> >> "
+            "/AcroForm << /Fields [11 0 R] /SigFlags 3 >> >>",
+            "<< /Type /Pages /Kids [4 0 R] /Count 1 >>",
+            HELVETICA,
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 5 0 R /Annots [11 0 R] "
+            "/Resources << /Font << /F1 3 0 R >> >> >>",
+            f"<< /Length 6 0 R >>\nstream\n{content}\nendstream",
+            f"{len(content)}",
+            "<< /Nested [(one) [(two \\(three\\)) << /Deep <74776F> /Empty () >>]] /Half <414> "
+            "/Signs (\\\\ \\101\\n\\t) /Bytes <000A0D28295CFF> /Wide <FEFF07800781> >>",
+            stream(metadata, "/Type /Metadata /Subtype /XML /Filter /FlateDecode "),
+            "<< /Type /Filespec /F (note.txt) /EF << /F 10 0 R >> >>",
+            stream("41 74 74 61 63 68 65 64>", "/Type /EmbeddedFile /Filter /ASCIIHexDecode "),
+            "<< /Type /Annot /Subtype /Widget /FT /Sig /T (signature) /Rect [50 50 150 100] /F 4 /P 4 0 R /V 12 0 R >>",
+            "<< /Type /Sig /Filter /Adobe.PPKLite /SubFilter /adbe.pkcs7.detached /Name (Signer) "
+            "/Contents <5369676E6564> /ByteRange [0 1 2 3] >>",
+            stream(""),
+        ],
+        "everything.pdf",
+    )
+    # The same file with its objects packed together, and with a password.
+    path = os.path.join(OUT, "everything.pdf")
+    packed = os.path.join(OUT, "packed.pdf")
+    subprocess.run(
+        ["qpdf", "--object-streams=generate", "--encrypt", "open", "owner", "256", "--", path, packed], check=True
+    )
+
+
 turned()
 offset_box()
 nested()
@@ -357,3 +397,4 @@ cropped_form()
 second_form("second_form.pdf", is_dynamic=False)
 second_form("dynamic_form.pdf", is_dynamic=True)
 limited()
+everything()

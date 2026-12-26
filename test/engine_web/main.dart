@@ -10,6 +10,8 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:web/web.dart' as web;
 
+import 'password_checks.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
@@ -159,6 +161,8 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
     (limited.allowsArranging, limited.allowsPrinting, limited.allowsCopying),
     (true, false, false),
   );
+
+  await checkPasswords(check, _fixture, _result);
 
   final picture = _result('picture', await pdfEditor.pictureToPdf(_twoColours(), width: 300, height: 150));
   check(
