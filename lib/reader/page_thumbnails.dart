@@ -4,12 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'dark_pages.dart';
+
 /// Small pictures of every page. Only the ones on screen are drawn.
 class PageThumbnails extends StatefulWidget {
-  const PageThumbnails({super.key, required this.document, required this.currentPage, required this.onOpen});
+  const PageThumbnails({
+    super.key,
+    required this.document,
+    required this.currentPage,
+    required this.onOpen,
+    this.lightPages,
+  });
   final PdfDocument document;
   final ValueListenable<int> currentPage;
   final ValueChanged<int> onOpen;
+
+  /// Given when the pages are shown dark.
+  final LightPages? lightPages;
 
   @override
   State<PageThumbnails> createState() => _PageThumbnailsState();
@@ -55,6 +66,7 @@ class _PageThumbnailsState extends State<PageThumbnails> {
               document: widget.document,
               page: index + 1,
               isCurrent: current == index + 1,
+              lightPages: widget.lightPages,
               onTap: () => widget.onOpen(index + 1),
             ),
           ),
@@ -79,13 +91,30 @@ class _Thumbnail extends StatelessWidget {
     required this.document,
     required this.page,
     required this.isCurrent,
+    required this.lightPages,
     required this.onTap,
   });
 
   final PdfDocument document;
   final int page;
   final bool isCurrent;
+  final LightPages? lightPages;
   final VoidCallback onTap;
+
+  Widget _decorate(BuildContext context, Size size, PdfPage page, RawImage? picture) => Center(
+    child: AspectRatio(
+      aspectRatio: size.aspectRatio,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: lightPages == null ? Colors.white : darkPaper,
+          boxShadow: [BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 3)],
+        ),
+        child: picture == null || lightPages == null
+            ? picture
+            : CustomPaint(foregroundPainter: _DarkPainter(lightPages!, page), child: picture),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -111,10 +140,8 @@ class _Thumbnail extends StatelessWidget {
                   child: PdfPageView(
                     document: document,
                     pageNumber: page,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      boxShadow: [BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 3)],
-                    ),
+                    darkMode: lightPages == null ? null : darkPageColors,
+                    decorationBuilder: _decorate,
                   ),
                 ),
               ),
@@ -133,4 +160,16 @@ class _Thumbnail extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DarkPainter extends CustomPainter {
+  _DarkPainter(this.lightPages, this.page) : super(repaint: lightPages);
+  final LightPages lightPages;
+  final PdfPage page;
+
+  @override
+  void paint(Canvas canvas, Size size) => lightPages.paint(canvas, Offset.zero & size, page);
+
+  @override
+  bool shouldRepaint(_DarkPainter old) => old.lightPages != lightPages || old.page != page;
 }

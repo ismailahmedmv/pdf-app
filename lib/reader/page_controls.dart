@@ -5,7 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 /// Empty space below the last page, so it can be scrolled clear of [PageControls].
 const pageControlsSpace = 56.0;
 
-/// Floats over the page: zoom out, "4 / 20", zoom in.
+/// Zoom out, "4 / 20" and zoom in, with a button at each end to turn the page when [onTurn] is given.
 class PageControls extends StatelessWidget {
   const PageControls({
     super.key,
@@ -14,6 +14,7 @@ class PageControls extends StatelessWidget {
     required this.onAskForPage,
     required this.onZoomIn,
     required this.onZoomOut,
+    this.onTurn,
   });
 
   final ValueListenable<int> page;
@@ -21,6 +22,21 @@ class PageControls extends StatelessWidget {
   final VoidCallback onAskForPage;
   final VoidCallback onZoomIn;
   final VoidCallback onZoomOut;
+
+  /// Gets the page to turn to.
+  final ValueChanged<int>? onTurn;
+
+  Widget _buildTurn(int step, String label, IconData icon) => ValueListenableBuilder(
+    valueListenable: page,
+    builder: (context, page, _) {
+      final next = page + step;
+      return IconButton(
+        tooltip: label,
+        icon: Icon(icon),
+        onPressed: next >= 1 && next <= pageCount ? () => onTurn!(next) : null,
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +49,7 @@ class PageControls extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (onTurn != null) _buildTurn(-1, 'Previous page', Icons.chevron_left),
           IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: onZoomOut),
           Flexible(
             child: ValueListenableBuilder(
@@ -57,6 +74,7 @@ class PageControls extends StatelessWidget {
             ),
           ),
           IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: onZoomIn),
+          if (onTurn != null) _buildTurn(1, 'Next page', Icons.chevron_right),
         ],
       ),
     );

@@ -13,7 +13,7 @@ upgrading Flutter.
 
 | Part | State |
 | --- | --- |
-| Read: scroll, zoom, search, contents, passwords, print, share | Done |
+| Read: scroll, zoom, search, contents, bookmarks, dark pages, one page at a time, passwords, print, share | Done |
 | Arrange: move, turn, delete, extract, combine, add photos | Done |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
@@ -44,7 +44,7 @@ upgrading Flutter.
 | `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
 | `lib/engine` | Everything that changes a PDF. `pdf_editor.dart` is the interface the screens use |
 | `lib/engine/pdfium` | The code behind it, which calls PDFium. The web worker is built from the same source |
-| `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over |
+| `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over. `reading_memory.dart` keeps the reading choices, last page and bookmarks as small JSON files, or in the browser's local storage |
 | `lib/core` | Name, theme, opening a document with its password |
 | `tool` | Scripts for the name, the icons, the web worker and the Android check |
 
