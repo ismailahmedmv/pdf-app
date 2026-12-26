@@ -62,7 +62,8 @@ abstract interface class PdfEditor {
   /// is hidden, not removed. Areas use the coordinates of [PictureStamp.rect].
   Future<Uint8List> crop(PdfFile file, Map<int, Rect> areas);
 
-  /// Makes a copy that needs [password] to open, or none when it is null.
+  /// Makes a copy that needs [password] to open, or none when it is null. Refuses
+  /// a file with limits set by its author, unless it is open with the owner password.
   Future<Uint8List> setPassword(PdfFile file, String? password);
 }
 
@@ -87,6 +88,7 @@ class PdfFacts {
     required this.allowsFilling,
     this.allowsPrinting = true,
     this.allowsCopying = true,
+    this.allowsNewPassword = true,
     this.isDynamicForm = false,
   });
 
@@ -101,6 +103,9 @@ class PdfFacts {
   final bool allowsFilling;
   final bool allowsPrinting;
   final bool allowsCopying;
+
+  /// Whether [PdfEditor.setPassword] may be used. Not when there is any limit, because it lifts them all.
+  final bool allowsNewPassword;
 
   /// Whether this is an old kind of form (XFA) whose pages are only a stand-in.
   /// It cannot be arranged or filled in.

@@ -64,6 +64,12 @@ added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
   its letters and says so. The check is in `lib/engine/pdfium/form_filler.dart`.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
+- **Passwords are added by our own code.** PDFium can only take one away. `password_writer.dart` lets it do that,
+  `pdf_rewriter.dart` then locks every string and stream of that plain file, and `protection.dart` and `aes.dart` hold
+  the method of the PDF 2.0 standard. This counts on PDFium saving plain files with nothing packed together, so run
+  `test/engine/password_test.dart` after an upgrade.
+- **Changing a password would lift the author's limits.** `hasLimits` in `open_pdf.dart` keeps that from happening
+  without the owner password. Keep it in front of any new way to save a file without its password.
 - **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
   Content-Security-Policy blocks the rest.
 - **The Android app has no internet permission and the Mac app no network access.** The builds check this.
@@ -95,6 +101,10 @@ on Android 7 before its first test. It has not happened since, and the reason is
 
 - When pages of a form are deleted, PDFium cannot always remove their answers from the form's hidden data. The app then
   asks whether to keep the form or to leave the answers out, which makes the copy an ordinary PDF without fields.
+- PDFium spoils packed document information (XMP metadata) when it saves, and in a file with a password it writes that
+  part unlocked. Only `setPassword` repairs the first. The others in `lib/engine` still have both.
+- Passwords can have letters of Latin, Greek and Cyrillic. The standard's rules for right-to-left scripts refuse most
+  Dhivehi words, and apps differ in how strictly they follow them, so the app refuses such passwords.
 - One undo removes everything typed into a form field, not one word.
 - Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
 - The limits that people notice are under "Good to know" in the README.

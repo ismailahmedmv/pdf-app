@@ -1,0 +1,57 @@
+import 'dart:typed_data';
+
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/engine/editor_provider.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
+
+/// Adds, replaces and removes a password in the web worker.
+Future<void> checkPasswords(
+  void Function(String name, Object? actual, Object? expected) check,
+  Future<PdfFile> Function(String name) fixture,
+  PdfFile Function(String name, Uint8List bytes) result,
+) async {
+  Future<String> problem(Future<Object?> Function() action) async {
+    try {
+      await action();
+      return 'none';
+    } on PdfEditException catch (error) {
+      return error.message;
+    }
+  }
+
+  Future<PdfFile> set(String name, PdfFile file, String? password) async =>
+      result(name, await pdfEditor.setPassword(file, password)).withPassword(password);
+
+  final open = await fixture('engine/everything.pdf');
+  final locked = await set('locked', open, 'Pässwörd 1');
+  check(
+    'password needed',
+    await problem(() => pdfEditor.inspect(locked.withPassword(null))),
+    'This PDF needs a password.',
+  );
+  check(
+    'wrong password',
+    await problem(() => pdfEditor.inspect(locked.withPassword('Password 1'))),
+    'The password is not correct.',
+  );
+  final facts = await pdfEditor.inspect(locked);
+  check('right password', (facts.pageCount, facts.isEncrypted, facts.allowsNewPassword), (1, true, true));
+
+  final changed = await set('changed', locked, 'x' * 127);
+  check('new password', (await pdfEditor.inspect(changed)).isEncrypted, true);
+  final unlocked = await set('unlocked', changed, null), same = await pdfEditor.setPassword(open, null);
+  check('no password', (await pdfEditor.inspect(unlocked)).isEncrypted, false);
+  // Only the catalog and the numbers at the end of the file may differ.
+  String content(Uint8List bytes) {
+    final text = String.fromCharCodes(bytes);
+    return text.substring(text.indexOf('\n2 0 obj'), text.lastIndexOf('\nxref'));
+  }
+
+  check('content after unlocking', content(unlocked.bytes) == content(same), true);
+  final limited = await fixture('engine/limited.pdf');
+  check(
+    'limits are kept',
+    (await problem(() => pdfEditor.setPassword(limited, null))).startsWith('The author of this PDF limits'),
+    true,
+  );
+}

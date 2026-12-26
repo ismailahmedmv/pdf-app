@@ -19,7 +19,8 @@ abstract class PdfiumLibrary {
   int openForm(int document);
 
   /// The whole document as a file, or null when PDFium could not write it.
-  Uint8List? save(int document);
+  /// With [withoutSecurity], the file no longer needs a password.
+  Uint8List? save(int document, {bool withoutSecurity = false});
 
   int lastError();
   int loadDocument(int data, int size, int password);

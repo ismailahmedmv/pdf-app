@@ -63,7 +63,7 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   }
 
   @override
-  Uint8List? save(int document) {
+  Uint8List? save(int document, {bool withoutSecurity = false}) {
     final output = BytesBuilder();
     int write(int _, int data, int size) {
       output.add(view(data, size));
@@ -72,7 +72,9 @@ class WebPdfiumLibrary extends PdfiumLibrary {
 
     final callback = _module.addFunction(write.toJS, 'iiii');
     try {
-      return withInts([1, callback], (writer) => _call<int>('FPDF_SaveAsCopy', [document, writer, 0])) != 0
+      final flags = withoutSecurity ? 4 : 0; // FPDF_REMOVE_SECURITY
+      return withInts([1, callback], (writer) => _call<int>('FPDF_SaveAsCopy', [document, writer, flags])) !=
+              0
           ? output.takeBytes()
           : null;
     } finally {

@@ -24,6 +24,7 @@ A file leaves the device only when you send it yourself, for example by sharing 
   Forms that exist only as XFA cannot be changed.
 - Form fields take the letters of Western Europe. Other scripts, such as Dhivehi and Arabic, go on the page as text.
 - Sums and scripts inside forms do not run.
+- A password can have letters of Latin, Greek and Cyrillic, numbers and common signs. Not all PDF apps would accept others.
 - A signature here is a picture. It is not a certificate signature.
 
 ## Build

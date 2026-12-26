@@ -46,7 +46,7 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   }
 
   @override
-  Uint8List? save(int document) {
+  Uint8List? save(int document, {bool withoutSecurity = false}) {
     final output = BytesBuilder();
     final write =
         NativeCallable<
@@ -59,7 +59,8 @@ class NativePdfiumLibrary extends PdfiumLibrary {
     try {
       writer.ref.version = 1;
       writer.ref.WriteBlock = write.nativeFunction;
-      return _pdfium.FPDF_SaveAsCopy(_p(document), writer, 0) != 0 ? output.takeBytes() : null;
+      final flags = withoutSecurity ? bindings.FPDF_REMOVE_SECURITY : 0;
+      return _pdfium.FPDF_SaveAsCopy(_p(document), writer, flags) != 0 ? output.takeBytes() : null;
     } finally {
       calloc.free(writer);
       write.close();
