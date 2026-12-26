@@ -26,6 +26,7 @@ class WorkspacePage extends StatefulWidget {
 
 class _WorkspacePageState extends State<WorkspacePage> {
   StreamSubscription<PdfFile>? _incoming;
+  final _homeView = ValueNotifier(HomeView.home);
 
   Workspace get _workspace => widget.workspace;
 
@@ -43,11 +44,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
   @override
   void dispose() {
     _incoming?.cancel();
+    _homeView.dispose();
     super.dispose();
   }
 
   Future<void> _receive(PdfFile file) async {
     if (!mounted) return;
+    // A question or a choice that is still open would lie over the file.
+    Navigator.popUntil(context, (route) => route.isFirst);
     // A phone and a tablet show one file at a time.
     if (ScreenKind.of(context) != ScreenKind.computer) {
       for (final tab in _workspace.tabs) {
@@ -69,7 +73,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _workspace,
+    listenable: Listenable.merge([_workspace, _homeView]),
     builder: (context, _) {
       final tabs = _workspace.tabs;
       final active = _workspace.active;
@@ -80,9 +84,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
         children: [
           _Page(
             isShown: active == null,
-            child: HomePage(
-              workspace: _workspace,
-              onFileTool: (tool) => startFileTool(context, _workspace, tool),
+            // Its messages belong above its own bar, and those of this page over whatever is in sight.
+            child: ScaffoldMessenger(
+              child: HomePage(workspace: _workspace, view: _homeView),
             ),
           ),
           for (final tab in tabs)
@@ -98,17 +102,20 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ],
       );
       return PopScope(
-        canPop: active == null,
+        canPop: active == null && _homeView.value == HomeView.home,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) active?.goBack?.call();
+          if (didPop) return;
+          active == null ? _homeView.value = HomeView.home : active.goBack?.call();
         },
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyO, control: true): _open,
             const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _open,
           },
-          child: Material(
-            child: Column(
+          child: Scaffold(
+            // The screens inside make room for the keyboard themselves.
+            resizeToAvoidBottomInset: false,
+            body: Column(
               children: [
                 if (isComputer)
                   SafeArea(

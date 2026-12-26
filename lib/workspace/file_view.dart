@@ -351,12 +351,13 @@ class _FileViewState extends State<FileView> implements FileController {
       return false;
     }
     if (!mounted) return true;
+    final message = file.isNew
+        ? 'Your file is saved and open.'
+        : 'Your copy is saved and open. The original is not changed.';
     try {
       await file.markSaved(copy);
       unawaited(widget.workspace.remember(copy));
-      _tell(
-        kIsWeb ? '${copy.name} was downloaded.' : 'Your copy is saved and open. The original is not changed.',
-      );
+      _tell(kIsWeb ? '${copy.name} was downloaded.' : message);
     } on Object {
       _tell('Saved ${copy.name}.');
     }
@@ -409,16 +410,19 @@ class _FileViewState extends State<FileView> implements FileController {
       context: _context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Save your changes?'),
+        title: Text(file.isNew ? 'Save this file?' : 'Save your changes?'),
         content: Text(
-          '${file.file.nameWithoutExtension} has changes that are not saved. The original is not changed either way.',
+          file.isNew
+              ? '${file.file.nameWithoutExtension} is new and not saved yet.'
+              : '${file.file.nameWithoutExtension} has changes that are not saved. '
+                    'The original is not changed either way.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, _Leave.drop), child: const Text('Throw away')),
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           FilledButton(
             onPressed: () => Navigator.pop(context, _Leave.save),
-            child: const Text('Save a copy'),
+            child: Text(file.isNew ? 'Save' : 'Save a copy'),
           ),
         ],
       ),
@@ -475,13 +479,8 @@ class _FileViewState extends State<FileView> implements FileController {
   @override
   Widget build(BuildContext context) {
     // The bars too, because bright ones beside dark pages would light up the room.
-    final theme = file.reading.darkPages ? darkReaderTheme() : Theme.of(context);
     return Theme(
-      // Desktop systems shrink buttons by default, but many of their screens are touch screens.
-      data: theme.copyWith(
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-      ),
+      data: file.reading.darkPages ? darkReaderTheme() : Theme.of(context),
       child: ScaffoldMessenger(
         key: _messenger,
         child: FileScope(

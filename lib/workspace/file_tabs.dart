@@ -16,7 +16,7 @@ class FileTabs extends StatelessWidget {
     return Material(
       color: colors.surfaceContainerHighest,
       child: SizedBox(
-        height: MediaQuery.textScalerOf(context).scale(44).clamp(44, 72),
+        height: MediaQuery.textScalerOf(context).scale(52).clamp(52, 72),
         child: ListView(
           scrollDirection: Axis.horizontal,
           children: [

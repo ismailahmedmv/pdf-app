@@ -39,5 +39,8 @@ ThemeData buildTheme(Brightness brightness) {
     fontFamilyFallback: scriptFonts,
     appBarTheme: AppBarTheme(backgroundColor: colors.surface, scrolledUnderElevation: 1),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    // Desktop systems shrink buttons by default, but many of their screens are touch screens.
+    visualDensity: VisualDensity.standard,
+    materialTapTargetSize: MaterialTapTargetSize.padded,
   );
 }

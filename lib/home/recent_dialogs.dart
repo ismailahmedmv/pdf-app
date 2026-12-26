@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../files/recent_files.dart';
+
+/// For a file whose copy was removed behind the app's back.
+String goneText(RecentFile file) => '${file.name} is no longer here.';
+
 /// What goes when a file with a star or with bookmarks is removed from the list.
 String removeText({required bool isStarred, required int bookmarks}) {
   final parts = [
@@ -23,14 +28,14 @@ class ClearRecentDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: const Text('Clear recent files?'),
+    title: const Text('Clear the list of recent files?'),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Text(
-          'This removes the list, the copies in this app, and the pages and bookmarks it remembers. '
-          'Your own files stay.',
+          'Your own files are not deleted. The copies in this app go, and so do the pages and bookmarks it '
+          'remembers.',
         ),
         if (starred > 0) ...[
           const SizedBox(height: 16),
@@ -48,7 +53,7 @@ class ClearRecentDialog extends StatelessWidget {
         TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Clear everything')),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Keep starred')),
       ] else
-        FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Clear')),
+        FilledButton(onPressed: () => Navigator.pop(context, false), child: const Text('Clear the list')),
     ],
   );
 }

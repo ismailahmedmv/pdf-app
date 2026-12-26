@@ -69,12 +69,15 @@ class WorkingFile extends ChangeNotifier {
   /// What the author allows, and more.
   PdfFacts? get facts => _facts;
 
+  /// Whether this app has made the file and nothing of it is on disk yet.
+  bool get isNew => _saved == null;
+
   bool get isChanged => !identical(_now.file.bytes, _saved?.bytes);
   bool get canUndo => _before.isNotEmpty;
   bool get canRedo => _after.isNotEmpty;
 
-  /// What to save or share: the file with a name that says what was done.
-  PdfFile get copy => isChanged && _now.changes.isNotEmpty ? nameCopy(file, _now.changes) : file;
+  /// What to save or share: the file with a name that says what was done. A new file has no original to tell it from.
+  PdfFile get copy => isChanged && !isNew && _now.changes.isNotEmpty ? nameCopy(file, _now.changes) : file;
 
   /// Makes [changed] the state of this file. [change] says in one or two words what was done, such as 'signed'.
   Future<void> keep(PdfFile changed, String change) async {

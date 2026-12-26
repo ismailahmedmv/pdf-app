@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../core/pdf_file.dart';
@@ -54,6 +56,16 @@ class Workspace extends ChangeNotifier {
     }
   }
 
+  /// Takes a new file out of the list, because the person has thrown it away. One with a star stays.
+  Future<void> _forget(PdfFile file) async {
+    try {
+      final listed = recentFiles.files.where((recent) => recent.name == file.name && !recent.isStarred);
+      await Future.wait(listed.map(recentFiles.remove));
+    } on Object {
+      // It can still be removed from the list by hand.
+    }
+  }
+
   /// Shows the file in [tab], or the home screen.
   void show(WorkspaceTab? tab) {
     _active = tab;
@@ -68,6 +80,7 @@ class Workspace extends ChangeNotifier {
     _tabs.removeAt(index);
     if (_active == tab) _active = _tabs.isEmpty ? null : _tabs[index == 0 ? 0 : index - 1];
     notifyListeners();
+    if (tab.file.isNew) unawaited(_forget(tab.file.file));
     // After its view is gone.
     WidgetsBinding.instance.addPostFrameCallback((_) => tab.file.dispose());
     return true;
