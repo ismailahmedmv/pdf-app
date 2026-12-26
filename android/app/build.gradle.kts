@@ -45,3 +45,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // The document scanner. Only a small part of it is in the app, and the rest is in Google Play services.
+    implementation("com.google.android.gms:play-services-mlkit-document-scanner:16.0.0")
+}

@@ -99,8 +99,12 @@ class _HomePageState extends State<HomePage> {
   });
 
   Future<void> _scan() => _run(() async {
-    final file = await scanPaper();
-    if (file != null) unawaited(_read(file));
+    try {
+      final file = await scanPaper();
+      if (file != null) unawaited(_read(file));
+    } on ScanException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    }
   });
 
   Future<void> _combine() => _run(() async {
