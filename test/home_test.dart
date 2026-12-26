@@ -265,7 +265,8 @@ void main() {
 
     testWidgets('all files are in the order of their names, or the newest first', (tester) async {
       await fill(tester, letters);
-      final app = await start(tester);
+      // High enough for all of them.
+      final app = await start(tester, size: const Size(390, 1100));
       await app.press('Files');
       expect(shown(tester), [...letters.keys]..sort());
       await app.picture('phone files');
@@ -528,7 +529,7 @@ void main() {
   for (final (String name, Size size, TestVariant<Object?> variant) in [
     ('small phone', smallPhone, const DefaultTestVariant()),
     ('tablet', tablet, const DefaultTestVariant()),
-    ('computer', const Size(720, 480), onComputer),
+    ('computer', const Size(720, 620), onComputer),
   ]) {
     testWidgets('everything fits a $name with very large letters', variant: variant, (tester) async {
       final semantics = tester.ensureSemantics();

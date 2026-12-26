@@ -516,6 +516,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final showsBars = _showsBars || _alwaysShowsBars;
     // Searching and listening have bars of their own, and a phone has room for no more.
     final showsTools = showsBars && !_searching && !isReadingAloud;
+    // In a low window with large letters, the pages need the room.
+    final hasRoomForNote = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
     return CallbackShortcuts(
       bindings: _shortcuts,
       child: Scaffold(
@@ -546,7 +548,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                   child: _buildViewer(),
                 ),
               ),
-              if (showsTools) ?widget.note,
+              if (showsTools && hasRoomForNote) ?widget.note,
               if (isReadingAloud)
                 ReadAloudBar(
                   key: const ValueKey('read aloud'),

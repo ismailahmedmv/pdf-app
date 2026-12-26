@@ -573,17 +573,21 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(12),
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                    child: Text(appName, style: theme.textTheme.titleLarge),
-                  ),
-                  _buildOpenButton(),
-                  const SizedBox(height: 16),
-                  for (final (icon, label, isSelected, onTap) in items) item(icon, label, isSelected, onTap),
-                ],
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      child: Text(appName, style: theme.textTheme.titleLarge),
+                    ),
+                    _buildOpenButton(),
+                    const SizedBox(height: 16),
+                    for (final (icon, label, isSelected, onTap) in items)
+                      item(icon, label, isSelected, onTap),
+                  ],
+                ),
               ),
             ),
             Padding(

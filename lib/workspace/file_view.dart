@@ -679,11 +679,13 @@ class _FileViewState extends State<FileView> implements FileController {
         builder: (onTapPage) => ReaderView(
           file: file,
           onTapPage: onTapPage,
-          note: FormNote(
-            file: file,
-            onFillIn: () => open(signTool, start: QuickTool.fill),
-            onClose: _update,
-          ),
+          note: tool == null
+              ? FormNote(
+                  file: file,
+                  onFillIn: () => open(signTool, start: QuickTool.fill),
+                  onClose: _update,
+                )
+              : null,
           left: isPanel && kind == ScreenKind.computer
               ? toolView
               : showsAllTools && kind != ScreenKind.phone

@@ -39,7 +39,9 @@ class PagesHandle {
 
   /// How large the page in view is, where 100 is its size on paper. Null while there is nothing to see.
   int? get percent {
-    if (!viewer.isReady || page.value > viewer.layout.pageLayouts.length) return null;
+    // It is ready before it has laid out its pages, and has a page in view only after that.
+    if (!viewer.isReady || viewer.pageNumber == null) return null;
+    if (page.value > viewer.layout.pageLayouts.length) return null;
     final onScreen = viewer.layout.pageLayouts[page.value - 1].width * viewer.currentZoom;
     return (onScreen / (document.pages[page.value - 1].width * 96 / 72) * 100).round();
   }

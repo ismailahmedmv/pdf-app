@@ -28,6 +28,12 @@ class _SlowEditor implements PdfEditor {
   Future<PdfFacts> inspect(PdfFile file) => _real.inspect(file);
 
   @override
+  Future<List<PdfField>> readFields(PdfFile file) => _real.readFields(file);
+
+  @override
+  Future<List<PdfComment>> readComments(PdfFile file) => _real.readComments(file);
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 

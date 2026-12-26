@@ -12,6 +12,9 @@ class FakeEditor implements PdfEditor {
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 
+  @override
+  Future<List<PdfComment>> readComments(PdfFile file) async => const [];
+
   FakeEditor({this.fields = const [], this.allowsFilling = true, this.certificateSignatures = 0});
 
   final List<PdfField> fields;

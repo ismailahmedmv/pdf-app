@@ -159,7 +159,12 @@ void main() {
       }
       await app.settle(2);
       await app.tapText('Underline, page 2');
-      expect(app.controller.reader!.pages.page.value, 2);
+      // It opens too, with its name once more.
+      expect(find.text('Underline, page 2'), size.width < 600 ? findsOneWidget : findsNWidgets(2));
+      expect(
+        app.controller.reader!.pages.viewer.visibleRect.bottom,
+        greaterThan(app.controller.reader!.pages.viewer.layout.pageLayouts[1].top),
+      );
       expect(tester.takeException(), isNull);
     });
   }

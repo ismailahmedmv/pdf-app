@@ -26,7 +26,7 @@ Future<AppTester> combine(
 }) async {
   final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
   app.files.chosen = [for (final name in names) fixture(name)];
-  await app.tapText('Combine files');
+  await app.tapText(size.width < 720 ? 'Combine' : 'Combine files');
   // They are opened one after the other.
   await app.settle(names.length * 6);
   return app;
@@ -191,7 +191,7 @@ void main() {
     final app = await combine(tester, []);
     expect(find.text('One file, 5 pages'), findsNothing);
     app.files.chosen = [fixture('form.pdf'), fixture('beta.pdf')];
-    await app.tapText('Combine files');
+    await app.tapText('Combine');
     await app.press('Close');
     expect(app.workspace.tabs, isEmpty);
     expect(editor.calls, isEmpty);
