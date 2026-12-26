@@ -1,7 +1,7 @@
 # PDF App
 
-A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web. Read PDFs, fill in and sign them, and
-arrange their pages.
+A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web. Read PDFs or have them read aloud, fill in
+and sign them, arrange their pages, and scan paper.
 
 The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes it on all systems at once.
 
@@ -11,6 +11,9 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
 - Your original files are never changed. The app saves copies.
+- Scanning on Android opens the scanner of Google Play services. It works on the device, but Google downloads it the
+  first time and may count how often it is used. This app sends nothing.
+- Only voices that work without the internet read aloud, so no text leaves the device.
 - Recent files are kept as private copies inside the app, and are left out of iCloud and Google backups. You can remove
   them in the app.
 
@@ -25,6 +28,9 @@ A file leaves the device only when you send it yourself, for example by sharing 
 - Form fields take the letters of Western Europe. Other scripts, such as Dhivehi and Arabic, go on the page as text.
 - Sums and scripts inside forms do not run.
 - A signature here is a picture. It is not a certificate signature.
+- Scanning is for phones and tablets. On Android it needs Google Play services and about 1.7 GB of memory. A scan is a
+  picture: it has no text to search or to read aloud.
+- Reading aloud uses the voices of your device. Few devices, if any, have one for Dhivehi. It does not work on Linux.
 
 ## Build
 
@@ -40,9 +46,9 @@ flutter run
 | System | Command | Needs |
 | --- | --- | --- |
 | Android | `flutter build apk` | Android SDK |
-| iPhone and iPad | `flutter build ipa` | a Mac with Xcode, and an Apple developer account |
-| Mac | `flutter build macos` | a Mac with Xcode |
-| Windows | `flutter build windows` | Visual Studio with "Desktop development with C++" |
+| iPhone and iPad | `flutter build ipa` | a Mac with Xcode and CocoaPods, and an Apple developer account |
+| Mac | `flutter build macos` | a Mac with Xcode and CocoaPods |
+| Windows | `flutter build windows` | Visual Studio with "Desktop development with C++", and `nuget` on the `PATH` |
 | Linux | `flutter build linux` | `clang cmake ninja-build pkg-config libgtk-3-dev` |
 | Web | `flutter build web --no-web-resources-cdn` | nothing more |
 
@@ -76,5 +82,8 @@ To work on the code, read [AGENTS.md](AGENTS.md) first.
 - [Noto Sans Thaana and Noto Sans Arabic](https://github.com/notofonts), and
   [Dancing Script](https://github.com/googlefonts/DancingScript), the fonts in `assets/fonts`: SIL Open Font License 1.1
 - [image](https://github.com/brendan-duncan/image), which stores photos as JPEG: MIT
+- [flutter_tts](https://github.com/dlutton/flutter_tts), which reaches the voices of the system: MIT
+- [ML Kit document scanner](https://developers.google.com/ml-kit/vision/doc-scanner), only in the Android app: not open
+  source, used under Google's ML Kit terms
 
 The other packages are in `pubspec.yaml`. The app's About screen shows every licence.

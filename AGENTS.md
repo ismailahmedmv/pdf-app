@@ -16,6 +16,7 @@ upgrading Flutter.
 | Read: scroll, zoom, search, contents, passwords, print, share | Done |
 | Arrange: move, turn, delete, extract, combine, add photos | Done |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
+| Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
@@ -44,6 +45,8 @@ upgrading Flutter.
 | `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
 | `lib/engine` | Everything that changes a PDF. `pdf_editor.dart` is the interface the screens use |
 | `lib/engine/pdfium` | The code behind it, which calls PDFium. The web worker is built from the same source |
+| `lib/scan` | Scanning paper. The system's own scanner is opened by `PaperScanner.kt` and `PaperScanner.swift` |
+| `lib/read_aloud` | Reading aloud. `read_aloud_session.dart` holds the place, `reading_text.dart` finds the sentences |
 | `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over |
 | `lib/core` | Name, theme, opening a document with its password |
 | `tool` | Scripts for the name, the icons, the web worker and the Android check |
@@ -66,7 +69,9 @@ added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
   copy it to a fresh document before drawing it.
 - **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
   Content-Security-Policy blocks the rest.
-- **The Android app has no internet permission and the Mac app no network access.** The builds check this.
+- **The Android app has no internet permission and the Mac app no network access.** The builds check this. Google's
+  scanner library can bring in the internet and network state permissions, so `AndroidManifest.xml` removes both.
+- **Read aloud only with voices that work offline.** Others send the text to a server. Each `Speaker` leaves them out.
 - **Main buttons stay in sight.** Keep Save and "Use this signature" outside scrolling lists. Both were once out of reach
   in a small window or behind the keyboard.
 - **GitHub builds run only while the repository is public**, because the minutes are then free. Keep that condition on
@@ -97,6 +102,10 @@ on Android 7 before its first test. It has not happened since, and the reason is
   asks whether to keep the form or to leave the answers out, which makes the copy an ordinary PDF without fields.
 - One undo removes everything typed into a form field, not one word.
 - Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
+- PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
+  `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
+- `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.
+  Then replace it behind `Speaker` in `lib/read_aloud/speaker.dart`.
 - The limits that people notice are under "Good to know" in the README.
 
 ## What is left, in order
@@ -107,7 +116,7 @@ on Android 7 before its first test. It has not happened since, and the reason is
 3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
 4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
    privacy policy, pictures and texts.
-5. Later features: highlight and notes, adding or removing a password, making files smaller, scanning with the camera.
+5. Later features: highlight and notes, adding or removing a password, making files smaller.
 
 A review of the first version also suggested these changes, the most useful first. The owner has not chosen any yet.
 
