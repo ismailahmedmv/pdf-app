@@ -68,6 +68,38 @@ class FakeFileService extends FileService {
 
   @override
   Future<void> printPdf(PdfFile file) async => _do('print', printed = file);
+
+  @override
+  bool canSaveFiles = true;
+
+  /// Files of any kind that were saved or shared.
+  final files = <PdfFile>[];
+
+  @override
+  Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
+    final file = PdfFile(name: name, bytes: bytes);
+    _do('save $mimeType', file);
+    files.add(file);
+    return true;
+  }
+
+  @override
+  Future<bool> saveFiles(Stream<PdfFile> files, {required String mimeType}) async {
+    await for (final file in files) {
+      _do('save $mimeType', file);
+      this.files.add(file);
+    }
+    return true;
+  }
+
+  @override
+  Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
+    shareOrigin = origin;
+    for (final file in files) {
+      _do('share $mimeType', file);
+      this.files.add(file);
+    }
+  }
 }
 
 /// Runs the whole app in a test, the way a person uses it.

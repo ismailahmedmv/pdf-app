@@ -645,9 +645,12 @@ class _FileViewState extends State<FileView> implements FileController {
     final open = tool == null
         ? null
         : KeyedSubtree(
-            // Another one for a changed file, whose pages may be different.
             key: _toolKey,
-            child: KeyedSubtree(key: ObjectKey(file.document), child: tool.build(file, _start)),
+            child: KeyedSubtree(
+              // Another one for a changed file, whose pages may be different. A panel goes on, to say what has changed.
+              key: ObjectKey(tool.isPanel ? file : file.document),
+              child: tool.build(file, _start),
+            ),
           );
     final isPanel = tool != null && tool.isPanel;
     final Widget body;

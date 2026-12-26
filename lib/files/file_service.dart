@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -58,19 +58,39 @@ class FileService {
     return kIsWeb || saved != null;
   }
 
+  /// Whether [saveFiles] works. A phone lets an app write only into files that the person names one by one.
+  bool get canSaveFiles => kIsWeb || Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+  /// Asks for a folder and puts [files] into it, each as soon as it is made. What is there already stays. A browser
+  /// downloads them instead. Returns false when the person cancels.
+  Future<bool> saveFiles(Stream<PdfFile> files, {required String mimeType}) async {
+    if (kIsWeb) {
+      await for (final file in files) {
+        await saveFile(file.name, file.bytes, mimeType: mimeType);
+      }
+      return true;
+    }
+    final folder = await FilePicker.pickDirectory(dialogTitle: 'Choose a folder');
+    if (folder == null) return false;
+    await for (final file in files) {
+      await (await _freeFile(folder.toFilePath(), file.name)).writeAsBytes(file.bytes);
+    }
+    return true;
+  }
+
   /// Linux has no share sheet.
   bool get canShare => kIsWeb || !Platform.isLinux;
 
   /// Opens the system's share sheet. [origin] is where it points on iPad.
   Future<void> share(PdfFile file, {Rect? origin}) =>
-      shareFile(file.name, file.bytes, mimeType: 'application/pdf', origin: origin);
+      shareFiles([file], mimeType: 'application/pdf', origin: origin);
 
-  /// Like [share], for a file that is not a PDF.
-  Future<void> shareFile(String name, Uint8List bytes, {required String mimeType, Rect? origin}) async {
+  /// Like [share], for files that need not be PDFs.
+  Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(bytes, name: name, mimeType: mimeType)],
-        fileNameOverrides: [name],
+        files: [for (final file in files) XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)],
+        fileNameOverrides: [for (final file in files) file.name],
         sharePositionOrigin: origin,
         mailToFallbackEnabled: false,
       ),
@@ -90,6 +110,15 @@ String timedName(String what, DateTime time) {
   String two(int number) => '$number'.padLeft(2, '0');
   final day = '${time.year}-${two(time.month)}-${two(time.day)}';
   return '$what $day ${two(time.hour)}.${two(time.minute)}.${two(time.second)}.pdf';
+}
+
+/// Where a new file called [name] can go in [folder]: `page 1.jpg`, or `page 1 (2).jpg` when there is one.
+Future<File> _freeFile(String folder, String name) async {
+  var file = File(p.join(folder, name));
+  for (var number = 2; await file.exists(); number++) {
+    file = File(p.join(folder, '${p.basenameWithoutExtension(name)} ($number)${p.extension(name)}'));
+  }
+  return file;
 }
 
 /// Used by the whole app. Tests may replace it.

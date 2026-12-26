@@ -20,6 +20,7 @@ class ToolPages extends StatefulWidget {
     this.focusNode,
     this.onKey,
     this.onTapOutside,
+    this.onReady,
     this.onViewSizeChanged,
     this.textSelection = const PdfTextSelectionParams(enabled: false),
   });
@@ -40,6 +41,9 @@ class ToolPages extends StatefulWidget {
 
   /// A tap beside the pages, or one that no layer has used.
   final VoidCallback? onTapOutside;
+
+  /// The pages can be moved from now on.
+  final VoidCallback? onReady;
   final VoidCallback? onViewSizeChanged;
   final PdfTextSelectionParams textSelection;
 
@@ -111,6 +115,7 @@ class _ToolPagesState extends State<ToolPages> {
       onViewerReady: (_, viewer) {
         _isReady = true;
         widget.file.place?.show(viewer);
+        widget.onReady?.call();
       },
       pageOverlaysBuilder: (context, rect, page) => [
         Positioned.fill(child: widget.layer(context, page.pageNumber - 1, rect.width / page.width)),
