@@ -8,7 +8,8 @@ import 'core/theme.dart';
 import 'files/incoming_files.dart';
 import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
-import 'home/home_page.dart';
+import 'workspace/workspace.dart';
+import 'workspace/workspace_page.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -16,16 +17,16 @@ Future<void> main(List<String> arguments) async {
   _registerFontLicences();
   runApp(
     PdfApp(
-      recentFiles: RecentFiles(memory: readingMemory),
+      workspace: Workspace(recentFiles: RecentFiles(memory: readingMemory)),
       incomingFiles: IncomingFiles(arguments: arguments),
     ),
   );
 }
 
 class PdfApp extends StatelessWidget {
-  const PdfApp({super.key, required this.recentFiles, required this.incomingFiles});
+  const PdfApp({super.key, required this.workspace, required this.incomingFiles});
 
-  final RecentFiles recentFiles;
+  final Workspace workspace;
   final IncomingFiles incomingFiles;
 
   @override
@@ -33,7 +34,7 @@ class PdfApp extends StatelessWidget {
     title: appName,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
-    home: HomePage(recentFiles: recentFiles, incomingFiles: incomingFiles),
+    home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles),
   );
 }
 

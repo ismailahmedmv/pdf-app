@@ -7,15 +7,16 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../workspace/working_file.dart';
 import 'arrange_actions.dart';
 import 'arrange_model.dart';
 import 'page_grid.dart';
 import 'picture_page.dart';
 
-/// Reorder, turn, delete, extract and add pages. More than one file combines them.
+/// Reorder, turn, delete, extract and add pages.
 class ArrangePage extends StatefulWidget {
-  const ArrangePage({super.key, required this.files});
-  final List<PdfFile> files;
+  const ArrangePage({super.key, required this.file});
+  final WorkingFile file;
 
   @override
   State<ArrangePage> createState() => _ArrangePageState();
@@ -47,7 +48,7 @@ class _ArrangePageState extends State<ArrangePage> {
     super.initState();
     // Dialogs need the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final opened = await _openFiles(widget.files);
+      final opened = await _openFiles([widget.file.file]);
       if (!mounted) return;
       setState(() {
         _model.start(opened);

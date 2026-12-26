@@ -1,9 +1,32 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Screens at least this wide put tools at the side instead of the bottom.
 const wideLayoutWidth = 720.0;
 
 bool isWideLayout(BuildContext context) => MediaQuery.sizeOf(context).width >= wideLayoutWidth;
+
+/// The three layouts of the app.
+enum ScreenKind {
+  /// Bars at the top and the bottom. Also for a narrow window on a computer.
+  phone,
+
+  /// Like a phone, with panels at the sides.
+  tablet,
+
+  /// Open files as tabs, and an open tool in a panel at the left.
+  computer;
+
+  static ScreenKind of(BuildContext context) => switch (isWideLayout(context)) {
+    false => phone,
+    true => _isComputer ? computer : tablet,
+  };
+
+  static bool get _isComputer => switch (defaultTargetPlatform) {
+    TargetPlatform.windows || TargetPlatform.macOS || TargetPlatform.linux => true,
+    TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => false,
+  };
+}
 
 /// Bundled so that Dhivehi and Arabic look right on every system, without
 /// fetching a font from the internet.

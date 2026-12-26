@@ -1,0 +1,204 @@
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/files/file_service.dart';
+import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/reading_memory.dart';
+import 'package:pdf_app/files/recent_files.dart';
+import 'package:pdf_app/main.dart';
+import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/workspace/file_controller.dart';
+import 'package:pdf_app/workspace/workspace.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import 'reader/memory_storage.dart';
+
+const phone = Size(390, 844);
+const smallPhone = Size(320, 568);
+const tablet = Size(820, 1180);
+const computer = Size(1280, 800);
+
+/// For a test on a computer. A test without it is on an Android device.
+const onComputer = TargetPlatformVariant({TargetPlatform.linux});
+
+/// Stands in for the system: its windows to choose files, its share sheet and its printers.
+class FakeFileService extends FileService {
+  @override
+  bool canShare = true;
+
+  /// What the person chooses next. Null when they turn back.
+  List<PdfFile>? chosen;
+  bool fails = false;
+
+  /// What happened: 'save', 'share' or 'print' with the name of the file.
+  final done = <String>[];
+  PdfFile? saved;
+  PdfFile? shared;
+  PdfFile? printed;
+  Rect? shareOrigin;
+
+  void _do(String action, PdfFile file) {
+    if (fails) throw StateError('failed');
+    done.add('$action ${file.name}');
+  }
+
+  @override
+  Future<PdfFile?> pickPdf() async => chosen?.first;
+
+  @override
+  Future<List<PdfFile>> pickPdfs({bool allowMultiple = true}) async => chosen ?? const [];
+
+  @override
+  Future<void> share(PdfFile file, {Rect? origin}) async {
+    shareOrigin = origin;
+    _do('share', shared = file);
+  }
+
+  @override
+  Future<bool> saveCopy(PdfFile file) async {
+    _do('save', saved = file);
+    return true;
+  }
+
+  @override
+  Future<void> printPdf(PdfFile file) async => _do('print', printed = file);
+}
+
+/// Runs the whole app in a test, the way a person uses it.
+class AppTester {
+  AppTester._(this.tester, this.files, this.workspace);
+  final WidgetTester tester;
+  final FakeFileService files;
+  final Workspace workspace;
+
+  /// Call this in `setUpAll`.
+  static Future<void> prepare() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    Pdfrx.cacheDirectoryPath = Directory.systemTemp.createTempSync('app_test').path;
+    await pdfrxFlutterInitialize();
+  }
+
+  /// Starts the app on its home screen. [text] is how large the person has set the letters.
+  static Future<AppTester> start(
+    WidgetTester tester, {
+    Size size = phone,
+    double text = 1,
+    bool isDark = false,
+  }) async {
+    final files = fileService = FakeFileService();
+    addTearDown(() => fileService = const FileService());
+    readingMemory = ReadingMemory(storage: MemoryStorage());
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher
+      ..textScaleFactorTestValue = text
+      ..platformBrightnessTestValue = isDark ? Brightness.dark : Brightness.light;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    final workspace = Workspace(recentFiles: RecentFiles(memory: readingMemory));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey('screen'),
+        child: PdfApp(
+          workspace: workspace,
+          incomingFiles: IncomingFiles(arguments: const []),
+        ),
+      ),
+    );
+    final app = AppTester._(tester, files, workspace);
+    await app.settle(4);
+    return app;
+  }
+
+  static PdfFile read(String path, {String? password}) =>
+      PdfFile(name: path.split('/').last, bytes: File(path).readAsBytesSync(), password: password);
+
+  /// Lets PDFium's worker answer and the screen follow.
+  Future<void> settle([int rounds = 12]) async {
+    for (var i = 0; i < rounds; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// Opens a file from `test/fixtures`, and [tool] on it.
+  Future<void> open(String fixture, {DocumentTool? tool, QuickTool? start}) async {
+    await openFile(read('test/fixtures/$fixture'));
+    if (tool == null) return;
+    // Not awaited here and below, because the app may have a question first.
+    controller.open(tool, start: start).ignore();
+    await settle();
+  }
+
+  Future<void> openFile(PdfFile file) async {
+    workspace.open(tester.element(find.byType(IndexedStack).first), file).ignore();
+    await settle();
+  }
+
+  /// The open file in sight.
+  FileController get controller => tester.widget<FileScope>(find.byType(FileScope).last).controller;
+
+  Future<void> tap(Finder finder) async {
+    await tester.ensureVisible(finder);
+    await tester.pump();
+    await tester.tap(finder);
+    await settle();
+  }
+
+  Future<void> tapText(String text) => tap(find.text(text));
+
+  /// Taps the button with this tooltip.
+  Future<void> tapButton(String tooltip) => tap(find.byTooltip(tooltip));
+
+  /// Saves what is on the screen as `build/screens/<name>.png`, to look at. Does nothing unless the test runs with
+  /// `--dart-define=screens=true`, because the letters of another system look different.
+  Future<void> picture(String name) async {
+    if (!const bool.fromEnvironment('screens')) return;
+    await _loadFonts();
+    // Tests draw shadows as thick lines, and a ribbon over the corner.
+    debugDisableShadows = false;
+    WidgetsApp.debugAllowBannerOverride = false;
+    tester.binding.reassembleApplication().ignore();
+    await settle(4);
+    final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('screen')));
+    await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: 1.5);
+      final png = (await image.toByteData(format: ui.ImageByteFormat.png))!;
+      image.dispose();
+      File('build/screens/$name.png')
+        ..createSync(recursive: true)
+        ..writeAsBytesSync(png.buffer.asUint8List());
+    });
+    debugDisableShadows = true;
+    WidgetsApp.debugAllowBannerOverride = true;
+  }
+
+  static bool _hasFonts = false;
+
+  /// Tests draw every letter as a box, unless the letters are loaded.
+  Future<void> _loadFonts() async {
+    if (_hasFonts) return;
+    _hasFonts = true;
+    await tester.runAsync(() async {
+      final flutter = File(Platform.resolvedExecutable).parent.path.split('/bin/cache/').first;
+      final folder = '$flutter/bin/cache/artifacts/material_fonts';
+      final fonts = {
+        'Roboto': ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf'],
+        'MaterialIcons': ['MaterialIcons-Regular.otf'],
+      };
+      for (final MapEntry(key: family, value: names) in fonts.entries) {
+        final loader = FontLoader(family);
+        for (final name in names) {
+          loader.addFont(File('$folder/$name').readAsBytes().then((bytes) => bytes.buffer.asByteData()));
+        }
+        await loader.load();
+      }
+    });
+  }
+}

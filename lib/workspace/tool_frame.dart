@@ -1,0 +1,255 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme.dart';
+import 'file_controller.dart';
+import 'pages_frame.dart';
+import 'pages_handle.dart';
+import 'side_panel.dart';
+import 'tool_work.dart';
+
+/// The screen of an open tool that works on the pages.
+///
+/// On a phone and a tablet it has its own bars: at the top a way to leave, undo, redo and Done, and at the bottom the
+/// choices of the tool in [bar]. On a computer the choices are in [panel] at the left, and the bar of the file stays.
+class ToolFrame extends StatefulWidget {
+  const ToolFrame({
+    super.key,
+    required this.title,
+    required this.work,
+    required this.child,
+    required this.bar,
+    required this.panel,
+    this.pages,
+    this.comments,
+    this.hasQuickBar = true,
+  });
+  final String title;
+
+  /// Null while the tool is getting ready.
+  final ToolWork? work;
+
+  /// The pages.
+  final Widget child;
+  final Widget bar;
+
+  /// Scrolls when it does not fit.
+  final Widget panel;
+  final PagesHandle? pages;
+
+  /// See [PagesFrame.comments].
+  final Widget? comments;
+  final bool hasQuickBar;
+
+  @override
+  State<ToolFrame> createState() => _ToolFrameState();
+}
+
+class _ToolFrameState extends State<ToolFrame> {
+  FileController? _controller;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller != null) return;
+    _controller = FileController.of(context);
+    if (widget.work case final work?) _controller!.attach(work);
+  }
+
+  @override
+  void didUpdateWidget(ToolFrame old) {
+    super.didUpdateWidget(old);
+    if (old.work == widget.work) return;
+    if (old.work case final work?) _controller!.detach(work);
+    if (widget.work case final work?) _controller!.attach(work);
+  }
+
+  @override
+  void dispose() {
+    if (widget.work case final work?) _controller?.detach(work);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = FileController.of(context);
+    final isComputer = ScreenKind.of(context) == ScreenKind.computer;
+    return Scaffold(
+      appBar: isComputer
+          ? null
+          : AppBar(
+              leading: IconButton(
+                tooltip: 'Close without keeping',
+                icon: const Icon(Icons.close),
+                onPressed: controller.dropTool,
+              ),
+              titleSpacing: 4,
+              title: FittedBox(fit: BoxFit.scaleDown, child: Text(widget.title)),
+              actions: [
+                IconButton(
+                  tooltip: 'Undo',
+                  icon: const Icon(Icons.undo),
+                  onPressed: controller.canUndo ? controller.undo : null,
+                ),
+                IconButton(
+                  tooltip: 'Redo',
+                  icon: const Icon(Icons.redo),
+                  onPressed: controller.canRedo ? controller.redo : null,
+                ),
+                const SizedBox(width: 4),
+                FilledButton(
+                  onPressed: widget.work == null ? null : controller.finishTool,
+                  child: const Text('Done'),
+                ),
+                const SizedBox(width: 12),
+              ],
+            ),
+      body: SafeArea(
+        top: false,
+        bottom: false,
+        child: PagesFrame(
+          pages: widget.pages,
+          comments: widget.comments,
+          hasQuickBar: isComputer && widget.hasQuickBar,
+          left: isComputer
+              ? SidePanel(
+                  title: widget.title,
+                  onBack: controller.toggleAllTools,
+                  onClose: controller.finishTool,
+                  child: SingleChildScrollView(child: widget.panel),
+                )
+              : null,
+          child: widget.child,
+        ),
+      ),
+      // The bottom bar of a [Scaffold] stays behind the keyboard by itself.
+      bottomNavigationBar: isComputer
+          ? null
+          : Builder(
+              builder: (context) => Padding(
+                padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                child: widget.bar,
+              ),
+            ),
+    );
+  }
+}
+
+/// The screen of an open tool that only has choices to make.
+///
+/// It fills a phone, lies over the pages of a tablet, and is the panel at the left on a computer.
+class PanelTool extends StatelessWidget {
+  const PanelTool({
+    super.key,
+    required this.title,
+    required this.child,
+    required this.actions,
+    this.isBusy = false,
+  });
+  final String title;
+
+  /// Scrolls when it does not fit.
+  final Widget child;
+
+  /// Buttons that stay in sight, the most important one last.
+  final List<Widget> actions;
+
+  /// While a copy is made. Nothing can be chosen then.
+  final bool isBusy;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = FileController.of(context);
+    final body = AbsorbPointer(
+      absorbing: isBusy,
+      child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: child),
+    );
+    final kind = ScreenKind.of(context);
+    if (kind == ScreenKind.computer) {
+      return SidePanel(
+        title: title,
+        onBack: controller.toggleAllTools,
+        onClose: controller.dropTool,
+        actions: actions.reversed.toList(),
+        child: body,
+      );
+    }
+    final buttons = Padding(
+      padding: const EdgeInsets.all(12),
+      child: OverflowBar(
+        alignment: MainAxisAlignment.end,
+        overflowAlignment: OverflowBarAlignment.end,
+        spacing: 8,
+        overflowSpacing: 8,
+        children: actions,
+      ),
+    );
+    if (kind == ScreenKind.phone) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'Close',
+            icon: const Icon(Icons.close),
+            onPressed: controller.dropTool,
+          ),
+          title: Text(title),
+        ),
+        body: body,
+        bottomNavigationBar: Builder(
+          builder: (context) => Padding(
+            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+            child: Material(
+              color: Theme.of(context).colorScheme.surfaceContainer,
+              child: SafeArea(top: false, child: buttons),
+            ),
+          ),
+        ),
+      );
+    }
+    return Stack(
+      children: [
+        ModalBarrier(color: Colors.black54, onDismiss: controller.dropTool, semanticsLabel: 'Close $title'),
+        SafeArea(
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: Material(
+                  color: Theme.of(context).colorScheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(28),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Close',
+                              icon: const Icon(Icons.close),
+                              onPressed: controller.dropTool,
+                            ),
+                          ],
+                        ),
+                      ),
+                      Flexible(child: body),
+                      buttons,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

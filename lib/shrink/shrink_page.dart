@@ -1,11 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../core/pdf_file.dart';
+import '../workspace/tool_frame.dart';
+import '../workspace/working_file.dart';
 
 /// Makes a smaller copy.
 class ShrinkPage extends StatefulWidget {
   const ShrinkPage({super.key, required this.file});
-  final PdfFile file;
+  final WorkingFile file;
 
   @override
   State<ShrinkPage> createState() => _ShrinkPageState();
@@ -13,5 +14,6 @@ class ShrinkPage extends StatefulWidget {
 
 class _ShrinkPageState extends State<ShrinkPage> {
   @override
-  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: Text(widget.file.name)));
+  Widget build(BuildContext context) =>
+      const PanelTool(title: 'Make smaller', actions: [], child: SizedBox.shrink());
 }

@@ -13,6 +13,8 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../tools/document_tools.dart';
+import '../workspace/working_file.dart';
 import 'date_text.dart';
 import 'field_text.dart';
 import 'page_overlay.dart';
@@ -25,8 +27,9 @@ import 'stamp_drawing.dart';
 
 /// Fill in form fields and place text, ticks, dates and signatures.
 class SignPage extends StatefulWidget {
-  const SignPage({super.key, required this.file});
-  final PdfFile file;
+  const SignPage({super.key, required this.file, this.start});
+  final WorkingFile file;
+  final QuickTool? start;
 
   @override
   State<SignPage> createState() => _SignPageState();
@@ -78,10 +81,10 @@ class _SignPageState extends State<SignPage> {
   Future<void> _open() async {
     final ready = await openForChange(
       context,
-      widget.file,
+      widget.file.file,
       isAllowed: (facts) => facts.allowsFilling,
       notAllowed: 'The author of this file does not allow it to be filled in or signed.',
-      cannotChange: '${widget.file.name} cannot be filled in or signed.',
+      cannotChange: '${widget.file.file.name} cannot be filled in or signed.',
     );
     if (ready == null) return;
     final opened = ready.opened;
@@ -396,7 +399,7 @@ class _SignPageState extends State<SignPage> {
     final session = _session;
     if (session == null) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.file.name)),
+        appBar: AppBar(title: Text(widget.file.file.name)),
         body: const Center(child: CircularProgressIndicator(semanticsLabel: 'Opening')),
       );
     }

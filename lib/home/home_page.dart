@@ -2,76 +2,50 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
-import '../arrange/arrange_page.dart';
 import '../core/app_info.dart';
 import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../files/file_service.dart';
-import '../files/incoming_files.dart';
 import '../files/recent_files.dart';
-import '../reader/reader_page.dart';
-import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
+import '../workspace/workspace.dart';
 import 'recent_dialogs.dart';
 import 'recent_list.dart';
 
 /// Recent files, one button to open a PDF, and the tools.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.recentFiles, required this.incomingFiles});
+  const HomePage({super.key, required this.workspace, required this.onFileTool});
 
-  final RecentFiles recentFiles;
-  final IncomingFiles incomingFiles;
+  final Workspace workspace;
+
+  /// Starts a tool that makes a new file.
+  final Future<void> Function(FileTool tool) onFileTool;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  StreamSubscription<PdfFile>? _incoming;
+  RecentFiles get _recentFiles => widget.workspace.recentFiles;
   bool _busy = false;
 
   @override
   void initState() {
     super.initState();
-    _incoming = widget.incomingFiles.files.listen(
-      _read,
-      onError: (Object error) {
-        if (mounted) showMessage(context, '$error');
-      },
-    );
     unawaited(_loadRecent());
   }
 
-  @override
-  void dispose() {
-    _incoming?.cancel();
-    super.dispose();
-  }
-
-  Future<void> _show(Widget page) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
   Future<void> _loadRecent() async {
     try {
-      await widget.recentFiles.load();
+      await _recentFiles.load();
     } on Object {
       // The app works without the shortcuts.
     }
   }
 
-  Future<void> _remember(PdfFile file) async {
-    try {
-      await widget.recentFiles.add(file);
-    } on Object {
-      // Reading matters more than the shortcut, for example when storage is full.
-    }
-  }
-
-  Future<void> _read(PdfFile file) async {
-    if (!mounted) return;
-    unawaited(_remember(file));
-    await _show(ReaderPage(file: file));
+  Future<void> _read(PdfFile file, {DocumentTool? tool}) async {
+    if (mounted) await widget.workspace.open(context, file, tool: tool);
   }
 
   /// Runs [action] once at a time, with a message if the file cannot be read.
@@ -93,7 +67,7 @@ class _HomePageState extends State<HomePage> {
   });
 
   Future<void> _openRecent(RecentFile recent) => _run(() async {
-    final file = await widget.recentFiles.open(recent);
+    final file = await _recentFiles.open(recent);
     if (!mounted) return;
     if (file == null) {
       showMessage(context, '${recent.name} is no longer here.');
@@ -102,27 +76,13 @@ class _HomePageState extends State<HomePage> {
     }
   });
 
-  Future<void> _use(DocumentTool tool) => _run(() async {
-    final file = await fileService.pickPdf();
-    if (file == null || !mounted) return;
-    unawaited(_remember(file));
-    unawaited(_show(tool.page(file)));
-  });
-
-  Future<void> _scan() => _run(() async {
-    try {
-      final file = await scanPaper();
-      if (file != null) unawaited(_read(file));
-    } on ScanException catch (error) {
-      if (mounted) showMessage(context, error.message);
-    }
-  });
-
-  Future<void> _combine() => _run(() async {
-    final files = await fileService.pickPdfs();
-    if (files.isEmpty || !mounted) return;
-    unawaited(_show(ArrangePage(files: files)));
-  });
+  Future<void> _use(Tool tool) => switch (tool) {
+    FileTool() => _run(() => widget.onFileTool(tool)),
+    DocumentTool() => _run(() async {
+      final file = await fileService.pickPdf();
+      if (file != null) unawaited(_read(file, tool: tool));
+    }),
+  };
 
   /// Unlike [_run], does not skip a second change that comes quickly. The list takes them in turn.
   Future<void> _changeRecent(Future<void> Function() change) async {
@@ -134,16 +94,16 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _star(RecentFile recent) => _changeRecent(() async {
-    final hasRoom = await widget.recentFiles.setStarred(recent, !recent.isStarred);
+    final hasRoom = await _recentFiles.setStarred(recent, !recent.isStarred);
     if (hasRoom || !mounted) return;
     showMessage(
       context,
-      '${widget.recentFiles.maxStarred} files have a star, which is the most. Take one off first.',
+      '${_recentFiles.maxStarred} files have a star, which is the most. Take one off first.',
     );
   });
 
   Future<void> _removeRecent(RecentFile recent) => _changeRecent(() async {
-    final bookmarks = await widget.recentFiles.bookmarkCount(recent);
+    final bookmarks = await _recentFiles.bookmarkCount(recent);
     if (!mounted) return;
     if (recent.isStarred || bookmarks > 0) {
       // A second tap finds the question already there.
@@ -157,17 +117,17 @@ class _HomePageState extends State<HomePage> {
       );
       if (!confirmed) return;
     }
-    await widget.recentFiles.remove(recent);
+    await _recentFiles.remove(recent);
   });
 
   Future<void> _clearRecent() async {
-    final starred = widget.recentFiles.files.where((file) => file.isStarred).length;
+    final starred = _recentFiles.files.where((file) => file.isStarred).length;
     final keepStarred = await showDialog<bool>(
       context: context,
       builder: (context) => ClearRecentDialog(starred: starred),
     );
     if (keepStarred == null) return;
-    await _changeRecent(() => widget.recentFiles.clear(keepStarred: keepStarred));
+    await _changeRecent(() => _recentFiles.clear(keepStarred: keepStarred));
   }
 
   @override
@@ -196,23 +156,19 @@ class _HomePageState extends State<HomePage> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 840),
           child: ListenableBuilder(
-            listenable: widget.recentFiles,
+            listenable: _recentFiles,
             builder: (context, _) => ListView(
               padding: const EdgeInsets.all(16),
               children: [
                 _OpenCard(onPressed: _open),
                 const SizedBox(height: 16),
                 _Tools([
-                  for (final tool in mainTools)
-                    _Tool(tool.icon, tool.label, tool.description, () => _use(tool)),
-                  _Tool(Icons.library_add_outlined, 'Combine files', 'Join several PDFs', _combine),
-                  if (canScan) _Tool(Icons.document_scanner_outlined, 'Scan paper', 'With the camera', _scan),
-                  for (final tool in moreTools)
+                  for (final tool in allTools)
                     _Tool(tool.icon, tool.label, tool.description, () => _use(tool)),
                 ]),
                 const SizedBox(height: 24),
                 RecentList(
-                  files: widget.recentFiles.files,
+                  files: _recentFiles.files,
                   onOpen: _openRecent,
                   onStar: _star,
                   onRemove: _removeRecent,
