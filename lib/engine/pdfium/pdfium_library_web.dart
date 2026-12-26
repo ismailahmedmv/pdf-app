@@ -411,4 +411,8 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int addStroke(int annotation, int points, int count) =>
       _call('FPDFAnnot_AddInkStroke', [annotation, points, count]);
+
+  @override
+  int fieldFontSize(int form, int annotation, int value) =>
+      _call('FPDFAnnot_GetFontSize', [form, annotation, value]);
 }

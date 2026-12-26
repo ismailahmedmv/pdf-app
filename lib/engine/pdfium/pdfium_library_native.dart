@@ -412,4 +412,8 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   @override
   int addStroke(int annotation, int points, int count) =>
       _pdfium.FPDFAnnot_AddInkStroke(_p(annotation), _p(points), count);
+
+  @override
+  int fieldFontSize(int form, int annotation, int value) =>
+      _pdfium.FPDFAnnot_GetFontSize(_p(form), _p(annotation), _p(value));
 }

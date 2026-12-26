@@ -22,7 +22,8 @@ A file leaves the device only when you send it yourself, for example by sharing 
   extracted file has no password.
 - A form that is there twice, as ordinary fields and in the old XFA format, becomes an ordinary form when it is changed.
   Forms that exist only as XFA cannot be changed.
-- Form fields take the letters of Western Europe. Other scripts, such as Dhivehi and Arabic, go on the page as text.
+- Form fields take the letters of Western Europe. For other scripts, such as Dhivehi and Arabic, the app offers to put
+  the text on the page over the field when you save. The field itself then stays empty.
 - Sums and scripts inside forms do not run.
 - A password can have letters of Latin, Greek and Cyrillic, numbers and common signs. Not all PDF apps would accept others.
 - A signature here is a picture. It is not a certificate signature.

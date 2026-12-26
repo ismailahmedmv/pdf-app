@@ -79,6 +79,7 @@ Future<bool> askYesOrNo(
   final answer = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
+      scrollable: true,
       title: Text(title),
       content: Text(text),
       actions: [

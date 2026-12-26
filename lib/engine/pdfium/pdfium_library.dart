@@ -121,6 +121,7 @@ abstract class PdfiumLibrary {
   int strokeCount(int annotation);
   int strokeAt(int annotation, int index, int points, int count);
   int addStroke(int annotation, int points, int count);
+  int fieldFontSize(int form, int annotation, int value);
 }
 
 extension PdfiumMemory on PdfiumLibrary {

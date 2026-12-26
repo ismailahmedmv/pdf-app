@@ -14,7 +14,7 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import 'date_text.dart';
-import 'field_box.dart';
+import 'field_text.dart';
 import 'page_overlay.dart';
 import 'selection_frame.dart';
 import 'sign_session.dart';
@@ -312,22 +312,52 @@ class _SignPageState extends State<SignPage> {
     // Nothing may be typed while the copy is made, as it would be left out.
     _viewerFocus.requestFocus();
     setState(() => _isSaving = true);
+    final PdfEditException problem;
     try {
       final stamps = [for (final item in content.items) await drawStamp(item)];
       final bytes = await pdfEditor.fill(file, values: SignSession.fieldValues(content), stamps: stamps);
       return (file.copyWith(name: copyName(file.name, 'signed'), bytes: bytes), content);
-    } on PdfEditException catch (problem) {
-      if (!mounted) return null;
-      final field = session.fields.where((field) => field.id == problem.fieldId).firstOrNull;
-      if (field != null) session.activateField(field);
-      showMessage(context, problem.message);
-      return null;
+    } on PdfEditException catch (error) {
+      problem = error;
     } on Object {
       if (mounted) showMessage(context, 'The copy could not be made. Your changes are still here.');
       return null;
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+    if (!mounted) return null;
+    if (problem.reason == PdfEditReason.letters) {
+      final moves = await _askToMoveText();
+      if (!mounted) return null;
+      if (moves) return _moveText(problem.fieldIds) ? _makeCopy() : null;
+    } else {
+      showMessage(context, problem.message);
+    }
+    final field = session.fields.where((field) => problem.fieldIds.contains(field.id)).firstOrNull;
+    if (field != null) session.activateField(field);
+    return null;
+  }
+
+  Future<bool> _askToMoveText() => askYesOrNo(
+    context,
+    title: 'Put the text on the page?',
+    text:
+        'Form fields can only show the letters of Western Europe, so some of what you typed would not be seen. '
+        'The app can put it on the page instead, in the same place, and leave those fields empty. '
+        'You can still move, change or undo it.',
+    no: 'Go back',
+    yes: 'Put it on the page',
+  );
+
+  /// False when a text does not fit, so that the person sees it before it is saved.
+  bool _moveText(List<String> fieldIds) {
+    final session = _session!;
+    final tooLong = session.moveToPage(fieldIds);
+    if (tooLong == null) return true;
+    session.select(tooLong.id);
+    _show(tooLong.page, tooLong.rect, tooLong.fontSize);
+    showMessage(context, 'This text is too long for its field. Move it or make it shorter, then save again.');
+    return false;
   }
 
   Future<void> _save() async {

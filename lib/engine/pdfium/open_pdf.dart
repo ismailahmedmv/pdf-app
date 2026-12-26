@@ -5,11 +5,14 @@ import 'pdfium_library.dart';
 
 /// A change that cannot be made, with a reason fit to show.
 class EngineFailure implements Exception {
-  const EngineFailure(this.message, {this.fieldId});
+  const EngineFailure(this.message, {this.reason, this.fieldIds = const []});
   final String message;
 
-  /// The form field that is in the way, if it is one.
-  final String? fieldId;
+  /// The name of a `PdfEditReason`, for problems that a screen can do something about.
+  final String? reason;
+
+  /// The form fields that are in the way, if any.
+  final List<String> fieldIds;
   @override
   String toString() => message;
 }

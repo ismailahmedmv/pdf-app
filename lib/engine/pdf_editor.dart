@@ -68,14 +68,22 @@ abstract interface class PdfEditor {
   Future<Uint8List> setPassword(PdfFile file, String? password);
 }
 
+/// Problems that a screen can do something about.
+enum PdfEditReason {
+  /// Text fields cannot show some of the letters typed in them.
+  letters,
+}
+
 class PdfEditException implements Exception {
-  const PdfEditException(this.message, {this.fieldId});
+  const PdfEditException(this.message, {this.reason, this.fieldIds = const []});
 
   /// Fit to show to the person.
   final String message;
 
-  /// The [PdfField.id] of the field that is in the way, if it is one.
-  final String? fieldId;
+  final PdfEditReason? reason;
+
+  /// The [PdfField.id] of each field that is in the way, if any.
+  final List<String> fieldIds;
   @override
   String toString() => 'PdfEditException: $message';
 }
@@ -237,6 +245,7 @@ class PdfField {
     this.isReadOnly = false,
     this.isMultiline = false,
     this.maxLength,
+    this.fontSize,
   });
 
   /// Identifies this box on this page. Radio buttons of one group share a
@@ -260,6 +269,9 @@ class PdfField {
   final bool isReadOnly;
   final bool isMultiline;
   final int? maxLength;
+
+  /// Size of the letters in points, or null when the reader has to choose one.
+  final double? fontSize;
 }
 
 /// The new state of one field.

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
+import 'field_text.dart';
 import 'placed_item.dart';
 import 'sign_session.dart';
 import 'ink_color.dart';
@@ -12,10 +13,6 @@ import 'text_direction.dart';
 const _fieldFill = Color(0xFFE9F1FB);
 const _fieldLine = Color(0xFF7FA3CC);
 const _activeLine = Color(0xFF1B5FAA);
-
-/// Text height used in a field, in points.
-double fieldFontSize(PdfField field) =>
-    field.kind == PdfFieldKind.text && field.isMultiline ? 11 : (field.rect.height * 0.62).clamp(4, 12);
 
 /// One form field, laid exactly over its place on the page.
 ///
@@ -107,7 +104,7 @@ class _ListValue extends StatelessWidget {
       child: DecoratedBox(
         decoration: _fieldDecoration(isActive),
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 3 * scale),
+          padding: EdgeInsets.symmetric(horizontal: fieldPadding * scale),
           child: Row(
             children: [
               Expanded(
@@ -270,7 +267,7 @@ class _FieldTextState extends State<_FieldText> {
                   isCollapsed: true,
                   border: InputBorder.none,
                   contentPadding: EdgeInsets.symmetric(
-                    horizontal: 3 * scale,
+                    horizontal: fieldPadding * scale,
                     vertical: field.isMultiline ? 2 * scale : 0,
                   ),
                 ),

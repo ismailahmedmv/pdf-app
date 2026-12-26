@@ -133,7 +133,14 @@ class PdfiumEditor implements PdfEditor {
       throw const PdfEditException('Something went wrong while working on this PDF.');
     }
     final error = answer['error'];
-    if (error != null) throw PdfEditException(error as String, fieldId: answer['fieldId'] as String?);
+    if (error != null) {
+      final reason = answer['reason'] as String?;
+      throw PdfEditException(
+        error as String,
+        reason: reason == null ? null : PdfEditReason.values.byName(reason),
+        fieldIds: [for (final id in answer['fieldIds']! as List) id! as String],
+      );
+    }
     return answer['value'] as T;
   }
 
@@ -195,6 +202,7 @@ class PdfiumEditor implements PdfEditor {
       isReadOnly: field['isReadOnly']! as bool,
       isMultiline: field['isMultiline']! as bool,
       maxLength: maxLength == null ? null : _int(maxLength),
+      fontSize: (field['fontSize'] as num?)?.toDouble(),
     );
   }
 

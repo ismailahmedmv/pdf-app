@@ -395,6 +395,72 @@ void main() {
     expect(find.text('1 of 6'), findsOneWidget);
   });
 
+  testWidgets('offers to put text on the page that fields cannot show', (tester) async {
+    final editor = FakeEditor(fields: formFields);
+    await open(tester, editor);
+    for (final (at, text) in [(const Offset(150, 148), 'ދިވެހި'), (const Offset(150, 360), 'عربي')]) {
+      await tapPage(tester, at);
+      final field = find.descendant(
+        of: find.byKey(ValueKey('field ${text == 'عربي' ? 'notes' : 'name'}')),
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(field, text);
+      await settle(tester);
+    }
+    await save(tester);
+    expect(find.text('Put the text on the page?'), findsOneWidget);
+    await tester.tap(find.text('Go back'));
+    await settle(tester);
+    expect(find.text('1 of 6'), findsOneWidget);
+    expect(files.saved, isNull);
+    expect(find.text('ދިވެހި'), findsOneWidget);
+
+    await save(tester);
+    await tester.tap(find.text('Put it on the page'));
+    await settle(tester);
+    expect(find.text('Saved form signed.pdf.'), findsOneWidget);
+    expect(editor.values, isEmpty);
+    expect(editor.stamps, hasLength(2));
+    for (final (index, id) in ['name', 'notes'].indexed) {
+      final box = formFields.firstWhere((field) => field.id == id).rect;
+      expect(box.expandToInclude(editor.stamps[index].rect), box);
+    }
+    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsOneWidget);
+    await tester.tap(find.byTooltip('Undo'));
+    await settle(tester);
+    expect(find.text('ދިވެހި'), findsOneWidget);
+    expect(find.text('عربي'), findsOneWidget);
+    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('shows a text that is too long for its field before saving it', (tester) async {
+    const small = PdfField(
+      id: 'small',
+      name: 'small',
+      kind: PdfFieldKind.text,
+      page: 0,
+      rect: Rect.fromLTWH(72, 700, 40, 14),
+    );
+    await open(tester, FakeEditor(fields: const [small]), size: const Size(320, 640), textScale: 2);
+    await tapPage(tester, const Offset(90, 707));
+    await tester.enterText(find.byType(EditableText), 'ދިވެހިރާއްޖެ' * 2);
+    await settle(tester);
+    await save(tester);
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Put it on the page'));
+    await tester.tap(find.text('Put it on the page').hitTestable());
+    await settle(tester);
+    expect(find.textContaining('too long for its field'), findsOneWidget);
+    expect(files.saved, isNull);
+    expect(find.byKey(const Key('move')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await settle(tester);
+    await save(tester);
+    expect(files.saved, isNotNull);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
   testWidgets('takes no typing while the copy is made', (tester) async {
     final editor = FakeEditor(fields: formFields)..waits = Completer();
     await open(tester, editor);
