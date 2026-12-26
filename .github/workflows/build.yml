@@ -46,6 +46,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-flutter
+      # The servers sometimes refuse a build that downloads all of its parts again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/*.properties', 'pubspec.lock') }}
+          restore-keys: gradle-
       - run: flutter build apk --release
       - name: Check permissions and 16 KB memory pages
         run: python3 tool/check_apk.py build/app/outputs/flutter-apk/app-release.apk

@@ -35,6 +35,14 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-flutter
+      # The servers sometimes refuse a build that downloads all of its parts again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/*.properties', 'pubspec.lock') }}
+          restore-keys: gradle-
       - name: Let the emulator use the processor directly
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
@@ -52,6 +60,7 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
       - name: Try the app
+        timeout-minutes: 30
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > emulator.log 2>&1 &
@@ -59,7 +68,9 @@ jobs:
           timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           flutter test integration_test -d emulator-5554
       - if: ${{ failure() }}
-        run: tail -n 50 emulator.log
+        run: |
+          tail -n 50 emulator.log
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 300
 
   apple:
     if: ${{ !github.event.repository.private }}
