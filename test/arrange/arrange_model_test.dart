@@ -23,7 +23,7 @@ void main() {
     final model = ArrangeModel()..start([(source: 0, pageCount: 3), (source: 1, pageCount: 2)]);
     expect(order(model), 'abcAB');
     expect(model.canUndo, isFalse);
-    expect(model.hasUnsavedChanges, isFalse);
+    expect(model.hasChanges, isFalse);
     expect(model.usedSources, {0, 1});
   });
 
@@ -103,7 +103,7 @@ void main() {
     expect(model.pages[1].quarterTurns, 0);
     model.turnSelected(1);
     expect(model.pages[0].quarterTurns, 0);
-    expect(model.hasUnsavedChanges, isFalse);
+    expect(model.hasChanges, isFalse);
     expect(model.canUndo, isTrue);
     model.clearSelection();
     expect(model.turnSelected(1), isFalse);
@@ -157,7 +157,7 @@ void main() {
         expect(model.pages, pages);
       }
       expect(model.canUndo, isFalse);
-      expect(model.hasUnsavedChanges, isFalse);
+      expect(model.hasChanges, isFalse);
       for (final pages in seen.skip(1)) {
         model.redo();
         expect(model.pages, pages);
@@ -203,15 +203,31 @@ void main() {
     });
   });
 
-  test('unsaved changes follow the last save, also through undo', () {
+  test('has changes while the pages differ from the start, also through undo', () {
     final model = letters(3, selected: 'a');
     model.moveSelectedLater();
-    expect(model.hasUnsavedChanges, isTrue);
-    model.markSaved();
-    expect(model.hasUnsavedChanges, isFalse);
+    expect(model.hasChanges, isTrue);
     model.undo();
-    expect(model.hasUnsavedChanges, isTrue);
+    expect(model.hasChanges, isFalse);
     model.redo();
-    expect(model.hasUnsavedChanges, isFalse);
+    expect(model.hasChanges, isTrue);
+    model.moveSelectedEarlier();
+    expect(model.hasChanges, isFalse);
+  });
+
+  test('tells its listeners about the selection, changes and undo', () {
+    final model = letters(3);
+    var news = 0;
+    model.addListener(() => news++);
+    for (final action in [
+      () => model.toggle(model.pages.first),
+      model.moveSelectedLater,
+      model.undo,
+      model.clearSelection,
+    ]) {
+      final before = news;
+      action();
+      expect(news, greaterThan(before));
+    }
   });
 }

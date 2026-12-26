@@ -100,6 +100,9 @@ class FakeFileService extends FileService {
       this.files.add(file);
     }
   }
+
+  @override
+  Future<List<PdfFile>> pickPictures() async => chosen ?? const [];
 }
 
 /// Runs the whole app in a test, the way a person uses it.

@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
+import '../arrange/combine_page.dart';
 import '../arrange/picture_page.dart';
 import '../core/cover.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
-import '../engine/editor_provider.dart';
-import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../scan/no_scanner_page.dart';
 import '../scan/scan_review.dart';
@@ -31,7 +30,7 @@ Future<void> startFileTool(BuildContext context, Workspace workspace, FileTool t
     final made = await switch (tool) {
       scanTool => _scan(context),
       picturesTool => _usePictures(context),
-      _ => _combine(first),
+      _ => _combine(context, first),
     };
     if (made != null && context.mounted) {
       await workspace.open(context, made.file, tool: made.tool, isNew: true);
@@ -88,14 +87,7 @@ Future<_NewFile?> _usePictures(BuildContext context) async {
   return (file: PdfFile(name: name, bytes: bytes), tool: pages.length == 1 ? null : arrangeTool);
 }
 
-Future<_NewFile?> _combine(PdfFile? first) async {
-  final files = [?first, ...await fileService.pickPdfs()];
-  if (files.length < 2) return null;
-  final pages = [
-    for (var i = 0; i < files.length; i++)
-      for (var page = 0; page < (await pdfEditor.inspect(files[i])).pageCount; page++)
-        PagePick(source: i, page: page),
-  ];
-  final bytes = await pdfEditor.arrange(sources: files, pages: pages);
-  return (file: PdfFile(name: 'Combined.pdf', bytes: bytes), tool: null);
+Future<_NewFile?> _combine(BuildContext context, PdfFile? first) async {
+  final combined = await combineFiles(context, first: first);
+  return combined == null ? null : (file: combined.file, tool: combined.arrangesPages ? arrangeTool : null);
 }
