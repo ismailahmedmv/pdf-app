@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../arrange/arrange_page.dart';
 import '../core/app_info.dart';
+import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../files/file_service.dart';
@@ -12,6 +13,8 @@ import '../files/recent_files.dart';
 import '../reader/reader_page.dart';
 import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
+import 'recent_dialogs.dart';
+import 'recent_list.dart';
 
 /// Recent files, one button to open a PDF, and the tools.
 class HomePage extends StatefulWidget {
@@ -37,7 +40,7 @@ class _HomePageState extends State<HomePage> {
         if (mounted) showMessage(context, '$error');
       },
     );
-    unawaited(widget.recentFiles.load());
+    unawaited(_loadRecent());
   }
 
   @override
@@ -48,6 +51,14 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _show(Widget page) =>
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+
+  Future<void> _loadRecent() async {
+    try {
+      await widget.recentFiles.load();
+    } on Object {
+      // The app works without the shortcuts.
+    }
+  }
 
   Future<void> _remember(PdfFile file) async {
     try {
@@ -109,19 +120,50 @@ class _HomePageState extends State<HomePage> {
     unawaited(_show(ArrangePage(files: files)));
   });
 
-  Future<void> _clearRecent() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear recent files?'),
-        content: const Text('This removes the list and the copies kept in this app. Your own files stay.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Clear')),
-        ],
-      ),
+  /// Unlike [_run], does not skip a second change that comes quickly. The list takes them in turn.
+  Future<void> _changeRecent(Future<void> Function() change) async {
+    try {
+      await change();
+    } on Object {
+      if (mounted) showMessage(context, 'The list could not be changed.');
+    }
+  }
+
+  Future<void> _star(RecentFile recent) => _changeRecent(() async {
+    final hasRoom = await widget.recentFiles.setStarred(recent, !recent.isStarred);
+    if (hasRoom || !mounted) return;
+    showMessage(
+      context,
+      '${widget.recentFiles.maxStarred} files have a star, which is the most. Take one off first.',
     );
-    if (confirmed ?? false) await _run(widget.recentFiles.clear);
+  });
+
+  Future<void> _removeRecent(RecentFile recent) => _changeRecent(() async {
+    final bookmarks = await widget.recentFiles.bookmarkCount(recent);
+    if (!mounted) return;
+    if (recent.isStarred || bookmarks > 0) {
+      // A second tap finds the question already there.
+      if (!(ModalRoute.of(context)?.isCurrent ?? false)) return;
+      final confirmed = await askYesOrNo(
+        context,
+        title: 'Remove ${recent.name}?',
+        text: removeText(isStarred: recent.isStarred, bookmarks: bookmarks),
+        no: 'Cancel',
+        yes: 'Remove',
+      );
+      if (!confirmed) return;
+    }
+    await widget.recentFiles.remove(recent);
+  });
+
+  Future<void> _clearRecent() async {
+    final starred = widget.recentFiles.files.where((file) => file.isStarred).length;
+    final keepStarred = await showDialog<bool>(
+      context: context,
+      builder: (context) => ClearRecentDialog(starred: starred),
+    );
+    if (keepStarred == null) return;
+    await _changeRecent(() => widget.recentFiles.clear(keepStarred: keepStarred));
   }
 
   @override
@@ -165,7 +207,13 @@ class _HomePageState extends State<HomePage> {
                     _Tool(tool.icon, tool.label, tool.description, () => _use(tool)),
                 ]),
                 const SizedBox(height: 24),
-                ..._recent(context),
+                RecentList(
+                  files: widget.recentFiles.files,
+                  onOpen: _openRecent,
+                  onStar: _star,
+                  onRemove: _removeRecent,
+                  onClear: _clearRecent,
+                ),
               ],
             ),
           ),
@@ -173,41 +221,6 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
-
-  List<Widget> _recent(BuildContext context) {
-    final files = widget.recentFiles.files;
-    if (files.isEmpty) return const [];
-    return [
-      Row(
-        children: [
-          Expanded(child: Text('Recent', style: Theme.of(context).textTheme.titleMedium)),
-          TextButton(onPressed: _clearRecent, child: const Text('Clear')),
-        ],
-      ),
-      for (final file in files)
-        ListTile(
-          key: ValueKey(file.id),
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.description_outlined, color: Theme.of(context).colorScheme.primary),
-          title: Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            '${MaterialLocalizations.of(context).formatMediumDate(file.openedAt)}, ${formatSize(file.size)}',
-          ),
-          trailing: IconButton(
-            tooltip: 'Remove from recent',
-            icon: const Icon(Icons.close),
-            onPressed: () => _run(() => widget.recentFiles.remove(file)),
-          ),
-          onTap: () => _openRecent(file),
-        ),
-    ];
-  }
-}
-
-String formatSize(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
 class _OpenCard extends StatelessWidget {

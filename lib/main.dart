@@ -6,6 +6,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'core/app_info.dart';
 import 'core/theme.dart';
 import 'files/incoming_files.dart';
+import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
 import 'home/home_page.dart';
 
@@ -15,7 +16,7 @@ Future<void> main(List<String> arguments) async {
   _registerFontLicences();
   runApp(
     PdfApp(
-      recentFiles: RecentFiles(),
+      recentFiles: RecentFiles(memory: readingMemory),
       incomingFiles: IncomingFiles(arguments: arguments),
     ),
   );

@@ -11,13 +11,22 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
 - Your original files are never changed. The app saves copies.
-- Recent files are kept as private copies inside the app, and are left out of iCloud and Google backups. You can remove
-  them in the app.
+- The last 10 files you opened are kept as private copies inside the app, and are left out of iCloud and Google backups.
+  Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept.
+- The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
+  pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
+  without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
+  removes them for all files but the starred ones you keep.
+- The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
+  site.
 
 A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder.
 
 ## Good to know
 
+- Dark pages leave pictures in their own colours. A page that is one light picture, such as a scan, is shown dark as a
+  whole. Printing, sharing and saving do not change with it.
+- Bookmarks do not go with a file that you share, and a changed copy of a file starts without them.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
   extracted file has no password.
 - A form that is there twice, as ordinary fields and in the old XFA format, becomes an ordinary form when it is changed.
