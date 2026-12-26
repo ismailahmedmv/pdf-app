@@ -321,13 +321,13 @@ final class PDFWorkTests: XCTestCase {
 
     /// This file has an owner's password, but no limits and no password to open it.
     func testAFileWithoutLimitsCanGetAPassword() throws {
-        let document = try sample("guide")
+        let document = try sample("owned")
         XCTAssertTrue(document.isEncrypted)
         let locked = try PDFWork.locked(document, password: "new")
         XCTAssertTrue(try XCTUnwrap(PDFDocument(data: locked)).isLocked)
-        let free = try PDFWork.open(PDFWork.unlocked(try sample("guide")))
+        let free = try PDFWork.open(PDFWork.unlocked(try sample("owned")))
         XCTAssertFalse(free.isEncrypted)
-        XCTAssertEqual(free.outlineRoot?.numberOfChildren, try sample("guide").outlineRoot?.numberOfChildren)
+        XCTAssertEqual(free.outlineRoot?.numberOfChildren, try sample("owned").outlineRoot?.numberOfChildren)
     }
 
     func testAFileWithLimitsCantBeUnlocked() throws {

@@ -161,7 +161,7 @@ struct ReaderView: View {
             } else if !model.isChanged {
                 IconButton(name: "Comments", symbol: "text.bubble") { openPanel(.comments) }
             }
-            IconButton(name: "Search", symbol: "magnifyingglass") { model.searching = true }
+            IconButton(name: "Search", symbol: "magnifyingglass") { model.searching = true }.accessibilityIdentifier("find-in-pdf")
             if wide || !model.isChanged { IconButton(name: "Share", symbol: "square.and.arrow.up") { model.share() } }
             MoreMenu(model: model, wide: wide, listsPanels: !wide || room < 740, openPanel: openPanel)
         }
@@ -332,6 +332,7 @@ private struct SearchBar: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search in this PDF", text: $model.query)
+                    .accessibilityIdentifier("find-words")
                     .focused($typing)
                     .submitLabel(.search)
                     .autocorrectionDisabled()

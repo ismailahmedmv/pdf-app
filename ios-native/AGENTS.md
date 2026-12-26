@@ -52,7 +52,7 @@ On GitHub, `ios-native.yml` does this on an iPhone and an iPad. The try-out keep
 tests keep the PDFs that they make. Both are printed in the log as lines that start with `PACK:`. To unpack them:
 
 ```sh
-grep -o 'PACK:.*' log.txt | sed 's/PACK://' | base64 -d | tar xz
+grep -oE 'Z PACK:.*' log.txt | sed 's/Z PACK://' | base64 -d | tar xz
 ```
 
 Without a Mac, `swiftc -frontend -parse` in the `swift` image from Docker finds spelling mistakes in the code only.

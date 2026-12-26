@@ -18,6 +18,7 @@ struct PDFAppMain: App {
                 }
                 #if DEBUG
                 .task { app.openForTests() }
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark") ? .dark : nil)
                 #endif
         }
     }

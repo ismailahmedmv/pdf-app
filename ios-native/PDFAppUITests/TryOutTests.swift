@@ -78,8 +78,10 @@ final class TryOutTests: XCTestCase {
         shot("11-reader-no-bars")
         place(0.5, 0.6).tap()
         waitForReader()
-        tap("Search")
-        app.textFields["Search in this PDF"].tap()
+        tap("find-in-pdf")
+        let words = app.textFields["find-words"]
+        XCTAssertTrue(words.waitForExistence(timeout: 5))
+        words.tap()
         app.typeText("garden\n")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' of '")).firstMatch.waitForExistence(timeout: 10))
         tap("Next match")
@@ -246,7 +248,7 @@ final class TryOutTests: XCTestCase {
     func test08DarkMode() {
         XCUIDevice.shared.appearance = .dark
         defer { XCUIDevice.shared.appearance = .light }
-        start(open: "guide.pdf")
+        start(open: "guide.pdf", extra: ["-dark"])
         waitForReader()
         shot("70-dark-reader")
         tap("Back")

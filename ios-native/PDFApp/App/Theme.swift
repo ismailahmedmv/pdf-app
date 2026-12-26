@@ -169,3 +169,28 @@ extension View {
         .animation(.easeOut(duration: 0.2), value: message.wrappedValue)
     }
 }
+
+private struct PlaceTitle: ViewModifier {
+    let title: String
+    @Environment(\.isWide) private var isWide
+
+    func body(content: Content) -> some View {
+        if isWide {
+            // Beside the side list, the system draws a large title against the edge.
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
+                    .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 4)
+                content
+            }
+            .background(Color(title == "Files" || title == "Tools" ? .systemGroupedBackground : .systemBackground).ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        } else {
+            content.navigationTitle(title)
+        }
+    }
+}
+
+extension View {
+    /// The large title of a place such as Home or Files.
+    func placeTitle(_ title: String) -> some View { modifier(PlaceTitle(title: title)) }
+}

@@ -4,7 +4,7 @@ import SwiftUI
 struct SmallerView: View {
     @ObservedObject var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
-    @State private var level = SmallerLevel.light
+    @State private var level = SmallerLevel.strong
     @State private var before = 0
     @State private var results: [SmallerLevel: Data] = [:]
     @State private var failed = false
@@ -14,7 +14,7 @@ struct SmallerView: View {
         NavigationStack {
             Form {
                 Section {
-                    row(.light, "Good quality", "Pictures stay sharp for printing")
+                    if helps(.light) { row(.light, "Good quality", "Pictures stay sharp for printing") }
                     row(.strong, "Smallest", "Pictures are fine on a screen")
                 } footer: { Text("Only pictures are changed. A PDF with mostly words may not get smaller.") }
                 Section("Size") {
@@ -24,7 +24,7 @@ struct SmallerView: View {
                     }
                 }
                 if let data = results[level] {
-                    if data.count < before * 98 / 100 {
+                    if helps(level) {
                         Button { save(data) } label: { Label("Save a smaller copy", systemImage: "square.and.arrow.down") }
                     } else {
                         Text("This PDF is already about as small as it can be.").foregroundStyle(.secondary)
@@ -34,7 +34,10 @@ struct SmallerView: View {
             .navigationTitle("Make smaller")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .task(id: level) { await work() }
+            .task {
+                await work(.strong)
+                await work(.light)
+            }
             .problem($message)
         }
         .presentationDetents([.large])
@@ -58,8 +61,10 @@ struct SmallerView: View {
 
     private func size(_ bytes: Int) -> String { Int64(bytes).formatted(.byteCount(style: .file)) }
 
-    private func work() async {
-        let level = level
+    /// Many PDFs only get smaller in one of the two ways, so a way that does nothing isn't offered.
+    private func helps(_ level: SmallerLevel) -> Bool { results[level].map { $0.count < before * 98 / 100 } ?? false }
+
+    private func work(_ level: SmallerLevel) async {
         guard results[level] == nil else { return }
         do {
             let data = try model.currentData()
@@ -68,7 +73,7 @@ struct SmallerView: View {
             let made = try await Task.detached { try PDFWork.smaller(PDFWork.open(data, password: password), level: level, password: password) }.value
             results[level] = made
         } catch {
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, level == .strong else { return }
             failed = true
             message = error.localizedDescription
         }

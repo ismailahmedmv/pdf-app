@@ -40,7 +40,7 @@ struct HomeView: View {
                 if files.isEmpty { empty } else if grid { gridOfFiles } else { listOfFiles }
             }
         }
-        .navigationTitle(isWide ? "Home" : AppInfo.name)
+        .placeTitle(isWide ? "Home" : AppInfo.name)
         .toolbar {
             if !isWide {
                 Button { app.sheet = .settings } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")

@@ -42,7 +42,7 @@ struct FilesView: View {
                 }
             }
         }
-        .navigationTitle("Files")
+        .placeTitle("Files")
         .refreshable { library.refresh() }
         .onAppear { library.refresh() }
         .fileImporter(isPresented: $browsing, allowedContentTypes: [.pdf]) { result in
@@ -92,7 +92,7 @@ struct ToolsView: View {
                 }
             }
         }
-        .navigationTitle("Tools")
+        .placeTitle("Tools")
     }
 }
 
@@ -135,7 +135,25 @@ struct SearchView: View {
             matches(file.name) && !recents.contains { $0.place == library.place(for: file.url) }
         }
         let tools = Tool.allCases.filter { matches($0.name) || matches($0.detail) }
-        Group {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("File or tool name", text: $query)
+                    .submitLabel(.search)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("find-files")
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 44, height: 44) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear")
+                }
+            }
+            .padding(.leading, 12)
+            .frame(minHeight: 44)
+            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
                 EmptyNote(symbol: "magnifyingglass", title: "Find a file or a tool", detail: "To search inside a PDF, open it first.")
                     .frame(maxHeight: .infinity)
@@ -158,7 +176,6 @@ struct SearchView: View {
                 }
             }
         }
-        .navigationTitle("Search")
-        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "File or tool name")
+        .placeTitle("Search")
     }
 }
