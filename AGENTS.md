@@ -62,6 +62,8 @@ added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
 - **Placed text is a picture.** Flutter shapes Dhivehi and Arabic correctly and PDFium does not, so text goes on the page
   as a picture. Form fields have the same limit: people can type anything, but saving stops at a field that cannot show
   its letters and says so. The check is in `lib/engine/pdfium/form_filler.dart`.
+- **Do not swap a picture through PDFium's page objects.** PDFium then writes the whole page again and loses its
+  gradients and patterns. `saved_file.dart` swaps objects in the saved file instead, and the page stays as it was.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
 - **Passwords are added by our own code.** PDFium can only take one away. `password_writer.dart` lets it do that,
@@ -106,6 +108,9 @@ on Android 7 before its first test. It has not happened since, and the reason is
 - Passwords can have letters of Latin, Greek and Cyrillic. The standard's rules for right-to-left scripts refuse most
   Dhivehi words, and apps differ in how strictly they follow them, so the app refuses such passwords.
 - One undo removes everything typed into a form field, not one word.
+- Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
+  colours for printing (CMYK), and those that are also in a note or a pattern.
+- Cropping hides the rest of a page. It is still in the file.
 - Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
 - The limits that people notice are under "Good to know" in the README.
 

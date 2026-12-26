@@ -11,6 +11,7 @@ import 'package:pdfrx/pdfrx.dart';
 import 'package:web/web.dart' as web;
 
 import 'password_checks.dart';
+import 'files_checks.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -201,6 +202,7 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
   check('a crash is reported', await interrupted, true);
   check('and work goes on after it', (await pdfEditor.inspect(form)).pageCount, 3);
   check('inputs unchanged', await _titles(beta), ['Beta page 1', 'Beta page 2']);
+  await runFilesChecks(check, _fixture, _result, _colorAt);
 }
 
 PdfFile _result(String name, Uint8List bytes) {

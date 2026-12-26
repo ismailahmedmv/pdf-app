@@ -93,6 +93,14 @@ abstract class PdfiumLibrary {
   int optionCount(int form, int annotation);
   int optionLabel(int form, int annotation, int index, int buffer, int size);
   int optionIsSelected(int form, int annotation, int index);
+
+  int newPage(int document, int index, double width, double height);
+  int objectType(int object);
+  int objectMatrix(int object, int matrix);
+  int formObjectCount(int form);
+  int formObjectAt(int form, int index);
+  int imageSize(int image, int width, int height);
+  int loadJpeg(int image, int data, int size);
 }
 
 extension PdfiumMemory on PdfiumLibrary {

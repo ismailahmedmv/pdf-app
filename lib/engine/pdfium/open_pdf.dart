@@ -100,8 +100,8 @@ class OpenPdf {
     }
   }
 
-  Uint8List save() {
-    final bytes = pdfium.save(document);
+  Uint8List save({bool withoutSecurity = false}) {
+    final bytes = pdfium.save(document, withoutSecurity: withoutSecurity);
     if (bytes == null) throw const EngineFailure('The changed PDF could not be written.');
     if (_hasSecondForm && !_hideSecondForm(bytes)) {
       throw const EngineFailure('The form in this PDF is of a kind that cannot be changed.');
