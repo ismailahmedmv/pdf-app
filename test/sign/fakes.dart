@@ -8,6 +8,9 @@ import 'package:pdf_app/files/file_service.dart';
 
 /// Remembers what it was asked to fill in, and returns the file unchanged.
 class FakeEditor implements PdfEditor {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+
   FakeEditor({this.fields = const [], this.allowsFilling = true, this.certificateSignatures = 0});
 
   final List<PdfField> fields;

@@ -433,7 +433,7 @@ void main() {
 
   testWidgets('says so and goes back when filling in is not allowed', (tester) async {
     await open(tester, FakeEditor(allowsFilling: false));
-    expect(find.text('Filling in is not allowed'), findsOneWidget);
+    expect(find.text('This is not allowed'), findsOneWidget);
     await tester.tap(find.text('Go back'));
     await settle(tester);
     expect(find.byType(SignPage), findsNothing);

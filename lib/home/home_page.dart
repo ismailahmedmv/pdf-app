@@ -10,7 +10,8 @@ import '../files/file_service.dart';
 import '../files/incoming_files.dart';
 import '../files/recent_files.dart';
 import '../reader/reader_page.dart';
-import '../sign/sign_page.dart';
+import '../scan/scanner.dart';
+import '../tools/document_tools.dart';
 
 /// Recent files, one button to open a PDF, and the tools.
 class HomePage extends StatefulWidget {
@@ -90,18 +91,16 @@ class _HomePageState extends State<HomePage> {
     }
   });
 
-  Future<void> _sign() => _run(() async {
+  Future<void> _use(DocumentTool tool) => _run(() async {
     final file = await fileService.pickPdf();
     if (file == null || !mounted) return;
     unawaited(_remember(file));
-    unawaited(_show(SignPage(file: file)));
+    unawaited(_show(tool.page(file)));
   });
 
-  Future<void> _arrange() => _run(() async {
-    final file = await fileService.pickPdf();
-    if (file == null || !mounted) return;
-    unawaited(_remember(file));
-    unawaited(_show(ArrangePage(files: [file])));
+  Future<void> _scan() => _run(() async {
+    final file = await scanPaper();
+    if (file != null) unawaited(_read(file));
   });
 
   Future<void> _combine() => _run(() async {
@@ -157,7 +156,14 @@ class _HomePageState extends State<HomePage> {
               children: [
                 _OpenCard(onPressed: _open),
                 const SizedBox(height: 16),
-                _Tools(onSign: _sign, onArrange: _arrange, onCombine: _combine),
+                _Tools([
+                  for (final tool in mainTools)
+                    _Tool(tool.icon, tool.label, tool.description, () => _use(tool)),
+                  _Tool(Icons.library_add_outlined, 'Combine files', 'Join several PDFs', _combine),
+                  if (canScan) _Tool(Icons.document_scanner_outlined, 'Scan paper', 'With the camera', _scan),
+                  for (final tool in moreTools)
+                    _Tool(tool.icon, tool.label, tool.description, () => _use(tool)),
+                ]),
                 const SizedBox(height: 24),
                 ..._recent(context),
               ],
@@ -241,29 +247,34 @@ class _OpenCard extends StatelessWidget {
   }
 }
 
+/// The tools in as many columns as fit.
 class _Tools extends StatelessWidget {
-  const _Tools({required this.onSign, required this.onArrange, required this.onCombine});
-  final VoidCallback onSign;
-  final VoidCallback onArrange;
-  final VoidCallback onCombine;
+  const _Tools(this.tools);
+  final List<_Tool> tools;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final tools = [
-        _Tool(Icons.draw_outlined, 'Fill in and sign', 'Type, tick and sign', onSign),
-        _Tool(Icons.grid_view, 'Arrange pages', 'Move, turn or delete', onArrange),
-        _Tool(Icons.library_add_outlined, 'Combine files', 'Join several PDFs', onCombine),
-      ];
-      final scale = MediaQuery.textScalerOf(context).scale(1);
-      if (constraints.maxWidth < 600 * scale) {
-        return Column(
-          children: [
-            for (final tool in tools) Padding(padding: const EdgeInsets.only(bottom: 8), child: tool),
-          ],
-        );
-      }
-      return Row(spacing: 12, children: [for (final tool in tools) Expanded(child: tool)]);
+      final columns = (constraints.maxWidth / MediaQuery.textScalerOf(context).scale(250)).floor().clamp(
+        1,
+        3,
+      );
+      return Column(
+        spacing: 8,
+        children: [
+          for (var start = 0; start < tools.length; start += columns)
+            IntrinsicHeight(
+              child: Row(
+                spacing: 8,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = start; i < start + columns; i++)
+                    Expanded(child: i < tools.length ? tools[i] : const SizedBox.shrink()),
+                ],
+              ),
+            ),
+        ],
+      );
     },
   );
 }

@@ -5,14 +5,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-import '../arrange/arrange_page.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
-import '../sign/sign_page.dart';
+import '../read_aloud/read_aloud_bar.dart';
+import '../tools/document_tools.dart';
 import 'contents_list.dart';
 import 'even_width_layout.dart';
 import 'page_controls.dart';
@@ -53,6 +53,7 @@ class _ReaderViewState extends State<ReaderView> {
   bool _ready = false;
   bool _searching = false;
   bool _isPrinting = false;
+  bool _isReadingAloud = false;
   _Panel? _panel;
   bool _fitsWidth = true;
   Size? _viewSize;
@@ -174,10 +175,34 @@ class _ReaderViewState extends State<ReaderView> {
 
   // Tools and menu
 
-  void _fillAndSign() => _push(SignPage(file: widget.file));
-  void _arrange() => _push(ArrangePage(files: [widget.file]));
+  void _use(DocumentTool tool) =>
+      Navigator.push(context, MaterialPageRoute<void>(builder: (context) => tool.page(widget.file)));
 
-  void _push(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (context) => page));
+  Future<void> _showMoreTools() async {
+    final tool = await showModalBottomSheet<DocumentTool>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) => ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
+        children: [
+          for (final tool in moreTools)
+            ListTile(
+              contentPadding: const EdgeInsets.symmetric(horizontal: 24),
+              leading: Icon(tool.icon),
+              title: Text(tool.label),
+              subtitle: Text(tool.description),
+              onTap: () => Navigator.pop(context, tool),
+            ),
+        ],
+      ),
+    );
+    if (tool != null && mounted) _use(tool);
+  }
+
+  void _readAloud() => setState(() => _isReadingAloud = !_isReadingAloud);
 
   Future<void> _share() async {
     final box = _menuKey.currentContext?.findRenderObject() as RenderBox?;
@@ -342,6 +367,7 @@ class _ReaderViewState extends State<ReaderView> {
             _print,
             whyNot: _allowsPrinting ? null : printingNotAllowed,
           ),
+          if (canReadAloud) _menuItem(Icons.volume_up_outlined, 'Read aloud', _readAloud),
           const PopupMenuDivider(),
           _menuItem(Icons.fit_screen_outlined, 'Fit to width', _fitWidth),
         ],
@@ -374,12 +400,9 @@ class _ReaderViewState extends State<ReaderView> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
             children: [
-              ToolButton(icon: Icons.draw_outlined, label: 'Fill in and sign', onPressed: _fillAndSign),
-              ToolButton(
-                icon: Icons.auto_awesome_motion_outlined,
-                label: 'Arrange pages',
-                onPressed: _arrange,
-              ),
+              for (final tool in mainTools)
+                ToolButton(icon: tool.icon, label: tool.label, onPressed: () => _use(tool)),
+              ToolButton(icon: Icons.more_horiz, label: 'More tools', onPressed: _showMoreTools),
               const Divider(),
               ToolButton(
                 icon: Icons.format_list_bulleted,
@@ -445,21 +468,14 @@ class _ReaderViewState extends State<ReaderView> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(
-              child: ToolButton(
-                icon: Icons.draw_outlined,
-                label: 'Fill in and sign',
-                onPressed: _fillAndSign,
+            for (final tool in mainTools)
+              Expanded(
+                child: ToolButton(icon: tool.icon, label: tool.label, onPressed: () => _use(tool)),
               ),
-            ),
-            const SizedBox(width: 8),
             Expanded(
-              child: ToolButton(
-                icon: Icons.auto_awesome_motion_outlined,
-                label: 'Arrange pages',
-                onPressed: _arrange,
-              ),
+              child: ToolButton(icon: Icons.more_horiz, label: 'More tools', onPressed: _showMoreTools),
             ),
           ],
         ),
@@ -574,6 +590,12 @@ class _ReaderViewState extends State<ReaderView> {
                     ],
                   ),
                 ),
+                if (_isReadingAloud)
+                  ReadAloudBar(
+                    document: widget.document,
+                    controller: _controller,
+                    onClose: () => setState(() => _isReadingAloud = false),
+                  ),
                 if (!wide && !_searching) _buildPhoneTools(),
               ],
             ),

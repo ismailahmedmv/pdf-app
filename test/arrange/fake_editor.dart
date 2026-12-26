@@ -9,6 +9,9 @@ import 'package:flutter/widgets.dart' show Rect;
 typedef ArrangeCall = ({List<PdfFile> sources, List<PagePick> pages, bool keepDocument});
 
 class FakePdfEditor implements PdfEditor {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+
   FakePdfEditor(this.result);
 
   /// What [arrange] returns.

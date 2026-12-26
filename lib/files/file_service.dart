@@ -39,13 +39,20 @@ class FileService {
 
   /// Asks where to save. Returns false when the person cancels.
   Future<bool> saveCopy(PdfFile file) async {
+    final name = file.name.toLowerCase().endsWith('.pdf') ? file.name : '${file.name}.pdf';
+    return saveFile(name, file.bytes, mimeType: 'application/pdf');
+  }
+
+  /// Like [saveCopy], for a file that is not a PDF. [name] includes the extension.
+  Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
+    final extension = p.extension(name).substring(1).toLowerCase();
     final saved = await FilePicker.saveFile(
-      fileName: file.name,
-      bytes: file.bytes,
-      mimeType: 'application/pdf',
-      darwinOptions: const DarwinOptions(saveExtensions: ['pdf']),
-      windowsOptions: const WindowsOptions(saveExtensions: ['pdf']),
-      linuxOptions: const LinuxOptions(saveExtensions: ['pdf']),
+      fileName: name,
+      bytes: bytes,
+      mimeType: mimeType,
+      darwinOptions: DarwinOptions(saveExtensions: [extension]),
+      windowsOptions: WindowsOptions(saveExtensions: [extension]),
+      linuxOptions: LinuxOptions(saveExtensions: [extension]),
     );
     // A browser starts a download and cannot say where it went.
     return kIsWeb || saved != null;
@@ -55,11 +62,15 @@ class FileService {
   bool get canShare => kIsWeb || !Platform.isLinux;
 
   /// Opens the system's share sheet. [origin] is where it points on iPad.
-  Future<void> share(PdfFile file, {Rect? origin}) async {
+  Future<void> share(PdfFile file, {Rect? origin}) =>
+      shareFile(file.name, file.bytes, mimeType: 'application/pdf', origin: origin);
+
+  /// Like [share], for a file that is not a PDF.
+  Future<void> shareFile(String name, Uint8List bytes, {required String mimeType, Rect? origin}) async {
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(file.bytes, name: file.name, mimeType: 'application/pdf')],
-        fileNameOverrides: [file.name],
+        files: [XFile.fromData(bytes, name: name, mimeType: mimeType)],
+        fileNameOverrides: [name],
         sharePositionOrigin: origin,
         mailToFallbackEnabled: false,
       ),

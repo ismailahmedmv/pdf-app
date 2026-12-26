@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/change_document.dart';
+import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
@@ -74,49 +76,21 @@ class _SignPageState extends State<SignPage> {
   // Opening
 
   Future<void> _open() async {
-    final opened = await openDocument(context, widget.file);
-    if (opened == null) return _leave();
+    final ready = await openForChange(
+      context,
+      widget.file,
+      isAllowed: (facts) => facts.allowsFilling,
+      notAllowed: 'The author of this file does not allow it to be filled in or signed.',
+      cannotChange: '${widget.file.name} cannot be filled in or signed.',
+    );
+    if (ready == null) return;
+    final opened = ready.opened;
     if (!mounted) {
       await opened.document.dispose();
       return;
     }
     // From here on dispose closes the document.
     _opened = opened;
-
-    final PdfFacts facts;
-    try {
-      facts = await pdfEditor.inspect(opened.file);
-    } on Object {
-      return _leave('${opened.file.name} cannot be filled in or signed.');
-    }
-    if (!mounted) return;
-    if (!facts.allowsFilling || facts.isDynamicForm) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(facts.isDynamicForm ? 'This form cannot be used here' : 'Filling in is not allowed'),
-          content: Text(
-            facts.isDynamicForm
-                ? 'It is an old kind of form, called XFA, that most apps cannot show or fill in. '
-                      'Ask whoever sent it for an ordinary PDF.'
-                : 'The author of this file does not allow it to be filled in or signed.',
-          ),
-          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Go back'))],
-        ),
-      );
-      return _leave();
-    }
-    if (facts.certificateSignatures > 0) {
-      final goesOn = await _ask(
-        title: 'This file is already signed',
-        text:
-            'It has a certificate signature. Your copy will no longer count as signed by that certificate. '
-            'The original file stays as it is.',
-        no: 'Go back',
-        yes: 'Continue',
-      );
-      if (!goesOn) return _leave();
-    }
 
     var fields = const <PdfField>[];
     var couldReadFields = true;
@@ -137,36 +111,10 @@ class _SignPageState extends State<SignPage> {
     }
   }
 
-  void _leave([String? message]) {
-    if (!mounted) return;
-    if (message != null) showMessage(context, message);
-    closeScreen(context);
-  }
-
-  Future<bool> _ask({
-    required String title,
-    required String text,
-    required String no,
-    required String yes,
-  }) async {
-    if (!mounted) return false;
-    final answer = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
-        ],
-      ),
-    );
-    return answer ?? false;
-  }
-
   Future<void> _askToLeave() async {
     if (_isSaving) return;
-    final leaves = await _ask(
+    final leaves = await askYesOrNo(
+      context,
       title: 'Leave without saving?',
       text: 'What you filled in and added has not been saved.',
       no: 'Keep editing',
@@ -485,7 +433,7 @@ class _SignPageState extends State<SignPage> {
                     ? null
                     : _aboveKeyboard(ToolBar(session: session, actions: _actions)),
               ),
-              if (_isSaving) const _SavingCover(),
+              if (_isSaving) const WorkingCover(),
             ],
           ),
         ),
@@ -621,28 +569,6 @@ class _Hint extends StatelessWidget {
       ),
     );
   }
-}
-
-class _SavingCover extends StatelessWidget {
-  const _SavingCover();
-
-  @override
-  Widget build(BuildContext context) => const Stack(
-    children: [
-      ModalBarrier(dismissible: false, color: Colors.black45),
-      Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Making your copy…')],
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
 }
 
 class _OptionsDialog extends StatelessWidget {

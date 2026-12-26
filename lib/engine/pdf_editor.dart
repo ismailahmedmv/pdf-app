@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import '../core/pdf_file.dart';
 
@@ -41,6 +41,29 @@ abstract interface class PdfEditor {
     List<FieldValue> values = const [],
     List<PictureStamp> stamps = const [],
   });
+
+  /// The comments in [file], in page order. Links and form fields are not comments.
+  Future<List<PdfComment>> readComments(PdfFile file);
+
+  /// Takes out the comments whose id is in [removed], gives those in [texts] a
+  /// new text, and adds [added]. Ids are those of [readComments] for this file.
+  Future<Uint8List> changeComments(
+    PdfFile file, {
+    List<PdfComment> added = const [],
+    Map<String, String> texts = const {},
+    Set<String> removed = const {},
+  });
+
+  /// Saves the pictures inside [file] again with fewer pixels. The result can be
+  /// as large as [file] when there was nothing to gain.
+  Future<Uint8List> shrink(PdfFile file, PictureQuality quality);
+
+  /// Shows only the given part of each page in [areas], by page index. The rest
+  /// is hidden, not removed. Areas use the coordinates of [PictureStamp.rect].
+  Future<Uint8List> crop(PdfFile file, Map<int, Rect> areas);
+
+  /// Makes a copy that needs [password] to open, or none when it is null.
+  Future<Uint8List> setPassword(PdfFile file, String? password);
 }
 
 class PdfEditException implements Exception {
@@ -122,6 +145,54 @@ class PictureStamp {
   final Rect rect;
   final RgbaPicture picture;
 }
+
+enum CommentKind { highlight, underline, strikeThrough, drawing, note, other }
+
+/// A mark or note on a page, kept in the PDF in the standard way so that other
+/// apps show it too.
+class PdfComment {
+  const PdfComment({
+    this.id = '',
+    required this.page,
+    required this.kind,
+    required this.rect,
+    this.lines = const [],
+    this.strokes = const [],
+    this.color = 0xFFFFD400,
+    this.strokeWidth = 2,
+    this.text = '',
+    this.author = '',
+    this.changedAt,
+  });
+
+  /// Identifies a comment that is in the file. Empty for a new one.
+  final String id;
+
+  /// Page index, counting from 0.
+  final int page;
+  final CommentKind kind;
+
+  /// All coordinates are like those of [PictureStamp.rect].
+  final Rect rect;
+
+  /// For marks on text: one box for each line of text.
+  final List<Rect> lines;
+
+  /// For drawings: the points of each stroke.
+  final List<List<Offset>> strokes;
+
+  /// Opaque colour, as 0xFFRRGGBB.
+  final int color;
+  final double strokeWidth;
+
+  /// What the person wrote. Marks and drawings may have a text too.
+  final String text;
+  final String author;
+  final DateTime? changedAt;
+}
+
+/// How much detail pictures keep in a smaller file.
+enum PictureQuality { high, medium, low }
 
 enum PdfFieldKind { text, checkBox, radioButton, comboBox, listBox }
 
