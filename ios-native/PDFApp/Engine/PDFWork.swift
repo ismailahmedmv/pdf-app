@@ -54,7 +54,7 @@ enum PDFWork {
     }
 
     static func write(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
-        let data = options.isEmpty ? document.dataRepresentation() : document.dataRepresentation(options: options)
+        let data = PlacedItem.saving { options.isEmpty ? document.dataRepresentation() : document.dataRepresentation(options: options) }
         guard let data, !data.isEmpty else { throw PDFProblem.cannotWrite }
         return data
     }

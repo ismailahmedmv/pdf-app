@@ -154,7 +154,7 @@ final class TryOutTests: XCTestCase {
         waitForReader()
         tap("Fill in and sign")
         let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
-        if field.waitForExistence(timeout: 3) { field.tap() } else { place(0.4, isPad ? 0.36 : 0.25).tap() }
+        if field.waitForExistence(timeout: 3) { field.tap() } else { place(0.3, isPad ? 0.33 : 0.235).tap() }
         Thread.sleep(forTimeInterval: 1)
         if app.keyboards.firstMatch.exists { app.typeText("Aishath") }
         shot("30-field")
@@ -243,6 +243,18 @@ final class TryOutTests: XCTestCase {
         app.typeText("Upright text")
         tap("Place")
         shot("60-turned")
+        tap("Done")
+        // The next page is turned by a quarter.
+        place(0.5, 0.7).press(forDuration: 0.05, thenDragTo: place(0.5, 0.25))
+        Thread.sleep(forTimeInterval: 1)
+        tap("Text")
+        place(0.5, 0.45).tap()
+        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        app.typeText("On a turned page")
+        tap("Place")
+        shot("61-turned-chosen")
+        tap("Done")
+        shot("62-turned-done")
     }
 
     func test08DarkMode() {
@@ -258,13 +270,14 @@ final class TryOutTests: XCTestCase {
         shot("72-search")
         tap("tab-Home")
         app.buttons["Combine files"].firstMatch.tap()
-        for name in ["guide", "beta"] {
+        for _ in 0..<2 {
+            Thread.sleep(forTimeInterval: 1)
             tap("Add a recent file")
-            tap(name)
+            tap("guide")
         }
         shot("73-combine")
         tap("Combine")
-        XCTAssertTrue(app.buttons["Page 1 of 14"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Page 1 of 24"].waitForExistence(timeout: 10))
         shot("74-combined")
     }
 

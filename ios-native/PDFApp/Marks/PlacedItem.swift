@@ -62,11 +62,27 @@ final class PlacedItem: PDFAnnotation {
         return CGSize(width: ceil(box.width) + 4, height: ceil(box.height) + 2)
     }
 
+    /// Files need another starting point than pictures and the screen. Only for this thread.
+    static func saving<T>(_ work: () throws -> T) rethrows -> T {
+        let marks = Thread.current.threadDictionary, before = marks["savingItems"]
+        marks["savingItems"] = true
+        defer { marks["savingItems"] = before }
+        return try work()
+    }
+
     override func draw(with box: PDFDisplayBox, in context: CGContext) {
         let turn = page?.rotation ?? 0
         let sideways = turn % 180 != 0
         let size = sideways ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
         context.saveGState()
+        if Thread.current.threadDictionary["savingItems"] != nil {
+            // PDFKit moves the corner of every saved page to zero.
+            let corner = page?.bounds(for: .mediaBox).origin ?? .zero
+            context.translateBy(x: -corner.x, y: -corner.y)
+        } else {
+            // PDFKit leaves the turn and the corner of the page to whoever draws.
+            page?.transform(context, for: box)
+        }
         context.translateBy(x: bounds.midX, y: bounds.midY)
         // Pages are shown turned clockwise. Turn the item back, so that it is upright.
         context.rotate(by: CGFloat(turn) * .pi / 180)

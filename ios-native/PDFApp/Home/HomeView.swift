@@ -60,6 +60,7 @@ struct HomeView: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .frame(width: 80)
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
         .contentShape(Rectangle())
     }

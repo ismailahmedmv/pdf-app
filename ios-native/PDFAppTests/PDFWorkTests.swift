@@ -209,24 +209,84 @@ final class PDFWorkTests: XCTestCase {
         return count > 0 ? CGPoint(x: x / count / 200, y: y / count / 200) : nil
     }
 
+    private let tapped = CGPoint(x: 0.7, y: 0.25)
+
+    private func dot(on page: PDFPage) -> PlacedItem {
+        let spot = page.box(showing: CGRect(x: tapped.x, y: tapped.y, width: 0.0001, height: 0.0001))
+        return PlacedItem(.dot, ink: .black, bounds: CGRect(x: spot.midX - 15, y: spot.midY - 15, width: 30, height: 30))
+    }
+
     func testItemsLandWhereThePersonTapped() throws {
         for name in ["beta", "offset"] {
             for turn in [0, 90, 180, 270] {
                 let document = try sample(name), page = document.page(at: 0)!
                 page.rotation = turn
                 let empty = PDFWork.picture(of: page, longestSide: 600)
-                let wanted = CGPoint(x: 0.7, y: 0.25)
-                let spot = page.box(showing: CGRect(x: wanted.x, y: wanted.y, width: 0.0001, height: 0.0001))
-                page.addAnnotation(PlacedItem(.dot, ink: .black, bounds: CGRect(x: spot.midX - 15, y: spot.midY - 15, width: 30, height: 30)))
+                let small = page.thumbnail(of: CGSize(width: 600, height: 600), for: .cropBox)
+                page.addAnnotation(dot(on: page))
                 let data = try PDFWork.write(document)
                 keep(data, "dot-\(name)-\(turn)")
                 let saved = try PDFWork.open(data).page(at: 0)!
-                for (kind, page) in [("before", page), ("after", saved)] {
-                    let found = try XCTUnwrap(inkPlace(empty, PDFWork.picture(of: page, longestSide: 600)), "\(name) \(turn) \(kind)")
-                    XCTAssertEqual(found.x, wanted.x, accuracy: 0.02, "\(name) \(turn) \(kind)")
-                    XCTAssertEqual(found.y, wanted.y, accuracy: 0.02, "\(name) \(turn) \(kind)")
+                let permanent = try PDFWork.open(PDFWork.flattened(document)).page(at: 0)!
+                for (kind, before, after) in [
+                    ("picture", empty, PDFWork.picture(of: page, longestSide: 600)),
+                    ("thumbnail", small, page.thumbnail(of: CGSize(width: 600, height: 600), for: .cropBox)),
+                    ("saved", empty, PDFWork.picture(of: saved, longestSide: 600)),
+                    ("permanent", empty, PDFWork.picture(of: permanent, longestSide: 600)),
+                ] {
+                    guard let found = inkPlace(before, after) else { XCTFail("Not drawn: \(name) \(turn) \(kind)"); continue }
+                    XCTAssertEqual(found.x, tapped.x, accuracy: 0.02, "\(name) \(turn) \(kind)")
+                    XCTAssertEqual(found.y, tapped.y, accuracy: 0.02, "\(name) \(turn) \(kind)")
                 }
             }
+        }
+    }
+
+    /// The same on the screen, where PDFKit draws in its own way.
+    @MainActor func testItemsLandWhereThePersonTappedOnTheScreen() async throws {
+        let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first)
+        for name in ["beta", "offset"] {
+            for turn in [0, 90, 180, 270] {
+                let document = try sample(name), page = document.page(at: 0)!
+                page.rotation = turn
+                let view = PDFView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+                view.displayMode = .singlePage
+                view.autoScales = true
+                window.addSubview(view)
+                defer { view.removeFromSuperview() }
+                func look() async throws -> UIImage {
+                    view.document = nil
+                    view.document = document
+                    try await Task.sleep(for: .seconds(1.5))
+                    return UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) }
+                }
+                let empty = try await look()
+                let item = dot(on: page)
+                page.addAnnotation(item)
+                let full = try await look()
+                let wanted = view.convert(CGPoint(x: item.bounds.midX, y: item.bounds.midY), from: page)
+                guard let found = inkPlace(empty, full) else { XCTFail("Not drawn: \(name) \(turn) screen"); continue }
+                XCTAssertEqual(found.x * 300, wanted.x, accuracy: 6, "\(name) \(turn) screen")
+                XCTAssertEqual(found.y * 300, wanted.y, accuracy: 6, "\(name) \(turn) screen")
+            }
+        }
+    }
+
+    func testCommentsStayInPlaceOnPagesWithMovedBoxes() throws {
+        for turn in [0, 90] {
+            let document = try sample("offset"), page = document.page(at: 0)!
+            page.rotation = turn
+            let empty = PDFWork.picture(of: page, longestSide: 600)
+            let words = try XCTUnwrap(document.findString("moved", withOptions: .caseInsensitive).first)
+            for (page, mark) in Comments.markup(.highlight, over: words, color: .red) { page.addAnnotation(mark) }
+            let box = page.bounds(for: .cropBox)
+            page.addAnnotation(try XCTUnwrap(Comments.drawing([[CGPoint(x: box.midX, y: box.midY), CGPoint(x: box.midX + 60, y: box.midY + 60)]], color: .red, width: 8)))
+            let before = try XCTUnwrap(inkPlace(empty, PDFWork.picture(of: page, longestSide: 600)))
+            let data = try PDFWork.write(document)
+            keep(data, "comments-offset-\(turn)")
+            let after = try XCTUnwrap(inkPlace(empty, PDFWork.picture(of: PDFWork.open(data).page(at: 0)!, longestSide: 600)))
+            XCTAssertEqual(before.x, after.x, accuracy: 0.02, "turn \(turn)")
+            XCTAssertEqual(before.y, after.y, accuracy: 0.02, "turn \(turn)")
         }
     }
 
