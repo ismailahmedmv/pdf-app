@@ -35,9 +35,13 @@ jobs:
       - name: Build
         run: |
           xcodebuild -version
-          set -o pipefail
-          xcodebuild build-for-testing -project PDFApp.xcodeproj -scheme PDFApp -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | grep -E 'error|warning: (unused|var|result|call|initial)|BUILD|failed' | sort -u | head -80
+          if ! xcodebuild build-for-testing -project PDFApp.xcodeproj -scheme PDFApp -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > /tmp/build.log 2>&1; then
+            grep -E 'error:' /tmp/build.log | sort -u | head -80
+            tail -n 30 /tmp/build.log
+            exit 1
+          fi
+          (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
       - name: Try it on an iPhone and an iPad
         run: |
           status=0
@@ -49,7 +53,7 @@ jobs:
             xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
             xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
               > "/tmp/$name.log" 2>&1 || status=1
-            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120
+            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120 || true
             xcrun simctl shutdown "$id"
           done
           exit $status

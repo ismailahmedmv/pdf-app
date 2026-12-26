@@ -26,7 +26,7 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   top and a quick bar at the bottom. A tap on the page hides both.
 - **iPad:** the tabs are at the left. While reading, the quick bar floats at the left, All tools opens a panel at the
   left, and Comments, Contents, Pages and Bookmarks open a panel at the right.
-- **A tool** replaces both bars. Done keeps the work. Close asks whether to keep or undo it. Leaving the PDF asks to save.
+- **A tool** replaces both bars. Done keeps the work. Close asks before it throws the work away. Leaving the PDF asks to save.
 
 ## Rules that are easy to break
 

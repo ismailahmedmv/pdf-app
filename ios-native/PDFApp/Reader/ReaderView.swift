@@ -165,12 +165,12 @@ struct ReaderView: View {
                     model.noteAnswers()
                     if model.toolHasWork { droppingWork = true } else { model.mode = .reading }
                 }
-                .confirmationDialog("Keep what you did here?", isPresented: $droppingWork, titleVisibility: .visible) {
-                    Button("Keep it") { model.mode = .reading }
-                    Button("Undo it", role: .destructive) {
+                .confirmationDialog("Throw away your changes?", isPresented: $droppingWork, titleVisibility: .visible) {
+                    Button("Throw away", role: .destructive) {
                         model.undoToolWork()
                         model.mode = .reading
                     }
+                    Button("Keep working", role: .cancel) {}
                 }
                 Spacer()
                 undoButtons
