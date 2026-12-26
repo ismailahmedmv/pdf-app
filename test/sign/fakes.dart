@@ -5,6 +5,8 @@ import 'dart:ui';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 
+import '../app_tester.dart';
+
 /// Remembers what it was asked to fill in, and returns the file as it was.
 class FakeEditor implements PdfEditor {
   @override
@@ -64,6 +66,15 @@ class FakeEditor implements PdfEditor {
     this.stamps = stamps;
     return Uint8List.fromList(file.bytes);
   }
+}
+
+/// Waits until the work of the tool is in the file and the pages are there to read, also on a busy machine.
+Future<void> waitForReader(AppTester app) async {
+  for (var i = 0; i < 20 && app.controller.tool != null; i++) {
+    await app.settle();
+  }
+  // The viewer opens the new document after that.
+  await app.settle();
 }
 
 /// The two real fields of `form.pdf`, and some that it does not have.

@@ -8,6 +8,7 @@ import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import 'fakes.dart';
 
 /// Walks through the tool on every kind of screen, and takes pictures to look at.
 void main() {
@@ -89,6 +90,7 @@ void main() {
     await app.settle();
     await picture('question');
     await app.tapText('Put it on the page');
+    await waitForReader(app);
     expect(app.controller.tool, isNull);
     await picture('done');
   }

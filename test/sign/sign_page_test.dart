@@ -55,6 +55,11 @@ void main() {
     await app.settle();
   }
 
+  Future<void> done() async {
+    await app.tapText('Done');
+    await waitForReader(app);
+  }
+
   Finder fieldBox(String id) =>
       find.descendant(of: find.byKey(ValueKey('field $id')), matching: find.byType(EditableText));
   final use = find.widgetWithText(FilledButton, 'Add to the page');
@@ -77,7 +82,7 @@ void main() {
     await tapPage(tester, const Offset(150, 291));
     await app.tap(find.text('Addu').last);
 
-    await app.tapText('Done');
+    await done();
     expect(find.byType(SignPage), findsNothing);
     expect(
       [for (final v in editor.values) '${v.fieldId}=${v.text ?? v.isChecked}'],
@@ -95,7 +100,7 @@ void main() {
     await app.tapButton('Hide the keyboard');
     await app.tapButton('Add ticks');
     await tapPage(tester, const Offset(300, 400));
-    await app.tapText('Done');
+    await done();
     final file = app.controller.file;
     expect(file.isChanged, isTrue);
     final fields = await tester.runAsync(() => realEditor.readFields(file.file));
@@ -146,7 +151,7 @@ void main() {
     await tester.tapAt(shown.center);
     await app.settle();
     expect(find.byType(EditableText), findsOneWidget);
-    await app.tapText('Done');
+    await done();
 
     final stamp = editor.stamps.single;
     expect(stamp.rect.left, closeTo(inPoints.left, 0.01));
@@ -260,7 +265,7 @@ void main() {
     await tester.pageBack();
     await app.settle();
 
-    await app.tapText('Done');
+    await done();
     expect(editor.stamps.single.rect.center.dx, closeTo(300, 1));
     expect(editor.stamps.single.rect.center.dy, closeTo(400, 1));
     expect(app.controller.file.copy.name, 'beta signed.pdf');
@@ -315,7 +320,7 @@ void main() {
     expect(find.text('That does not fit.'), findsOneWidget);
     expect(find.byKey(const ValueKey('item 1')), findsOneWidget);
     editor.fails = false;
-    await app.tapText('Done');
+    await done();
     expect(find.byType(SignPage), findsNothing);
     expect(editor.stamps, hasLength(1));
   });
@@ -374,6 +379,7 @@ void main() {
 
     await app.tapText('Done');
     await app.tapText('Put it on the page');
+    await waitForReader(app);
     expect(find.byType(SignPage), findsNothing);
     expect(app.controller.file.copy.name, 'form filled in.pdf');
     expect(editor.values, isEmpty);
@@ -422,7 +428,7 @@ void main() {
     expect(find.textContaining('Too long for its field'), findsOneWidget);
     expect(app.controller.file.isChanged, isFalse);
     expect(find.byKey(const Key('move')), findsOneWidget);
-    await app.tapText('Done');
+    await done();
     expect(app.controller.file.isChanged, isTrue);
   });
 
@@ -467,7 +473,7 @@ void main() {
     await app.tapText('Fill in');
     await app.tapButton('Add ticks');
     await tapPage(tester, const Offset(100, 100));
-    await app.tapText('Done');
+    await done();
     expect(editor.filledFile!.password, 'secret');
     expect(app.controller.file.file.password, 'secret');
   });
