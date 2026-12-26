@@ -48,6 +48,8 @@ final class TryOutTests: XCTestCase {
     /// A place on the screen, as parts of its width and height.
     private func place(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 
+    private func middle(of element: XCUIElement) -> XCUICoordinate { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
+
     private func waitForReader() { XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 15)) }
 
     func test01Home() {
@@ -180,7 +182,7 @@ final class TryOutTests: XCTestCase {
         shot("35-signed")
         let item = app.descendants(matching: .any)["chosen-item"]
         let before = item.frame
-        item.press(forDuration: 0.1, thenDragTo: place(0.5, 0.45))
+        middle(of: item).press(forDuration: 0.1, thenDragTo: place(0.5, 0.45))
         Thread.sleep(forTimeInterval: 0.5)
         XCTAssertGreaterThan(abs(item.frame.midY - before.midY), 40, "The signature moved")
         shot("36-moved")
@@ -207,7 +209,7 @@ final class TryOutTests: XCTestCase {
         openTool("crop")
         let corner = app.descendants(matching: .any)["corner-0"].firstMatch
         XCTAssertTrue(corner.waitForExistence(timeout: 5))
-        corner.press(forDuration: 0.1, thenDragTo: place(0.35, 0.3))
+        middle(of: corner).press(forDuration: 0.1, thenDragTo: place(0.35, 0.3))
         shot("41-crop")
         tap("Done")
         shot("42-cropped")
