@@ -65,6 +65,8 @@ every system for each change.
 
 `tool/icon/make_icons.py` draws every app icon again from the SVG files beside it.
 
+To work on the code, read [AGENTS.md](AGENTS.md) first.
+
 ## Parts made by others
 
 - [Flutter](https://github.com/flutter/flutter): BSD 3-Clause

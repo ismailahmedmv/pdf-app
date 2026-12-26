@@ -1,0 +1,108 @@
+# Guide for whoever works on this next
+
+Written for a developer or a coding agent who has seen nothing but this repository. [README.md](README.md) says what the
+app does and how to build it. This file says how it is put together, which rules keep it working, and what is left.
+
+**Keep this file true.** When a piece of work ends, or stops halfway, update it in the same pull request.
+
+## Where things stand
+
+Version 0.1.0, not released anywhere. Last updated on 26 December 2026. It is made for Android 7, iOS 15, macOS 12 and
+Windows 10, and later versions of each.
+
+| Part | State |
+| --- | --- |
+| Read: scroll, zoom, search, contents, passwords, print, share | Done |
+| Arrange: move, turn, delete, extract, combine, add photos | Done |
+| Fill in and sign: form fields, text, ticks, dates, signatures | Done |
+| Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
+| Automatic try-out on emulators, simulators and desktops | Has passed on every system |
+| Real phones and tablets, printers, screen readers | Not tried |
+| Saved files opened in Adobe Acrobat and Apple Preview | Not tried. PDFium, Poppler and pypdf read them correctly |
+| Safari and Firefox | Not tried. Chrome works |
+| Store packages, signing keys, store pages | Not started |
+
+## What the app must stay
+
+- Everything happens on the device. No server, account, advert, tracking or paid service.
+- Little upkeep: few packages, versions held by `pubspec.lock`, and the PDF engine behind one interface so that it can be
+  replaced.
+- The person's original file is never changed. The app saves copies.
+- Our own code, words and artwork. Do not copy from other PDF apps.
+- The name is a placeholder. Use `tool/set_app_name.dart`, and do not put another name in this repository before the
+  owner says that it is cleared. The id `io.github.ismailahmedmv.pdfapp` is permanent once the app is in a store.
+- The repository is public. Keep secrets, keys, email addresses and private links out of files, commits and pull requests.
+
+## How the code is laid out
+
+| Folder | What it holds |
+| --- | --- |
+| `lib/home` | First screen: recent files and the tools |
+| `lib/reader` | Reading, on top of the `pdfrx` viewer |
+| `lib/arrange` | The page grid. `arrange_model.dart` holds the order, selection and undo, with no screen code |
+| `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
+| `lib/engine` | Everything that changes a PDF. `pdf_editor.dart` is the interface the screens use |
+| `lib/engine/pdfium` | The code behind it, which calls PDFium. The web worker is built from the same source |
+| `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over |
+| `lib/core` | Name, theme, opening a document with its password |
+| `tool` | Scripts for the name, the icons, the web worker and the Android check |
+
+A change to a PDF goes from a screen to `pdfEditor`, then as plain numbers, text and bytes to another isolate, or to a web
+worker in the browser. `engine_request.dart` runs it there and returns new bytes or a message fit to show.
+
+## Rules that are easy to break
+
+- **Do not change pages with `pdfrx`.** Version 3.9.1 saves the wrong pages after reordering on native systems, and it
+  cannot fill in forms. Use `lib/engine`.
+- **After any change in `lib/engine/pdfium`, run `dart run tool/build_engine_worker.dart`** and commit
+  `web/engine_worker.js`. A test fails if you forget.
+- **Placed text is a picture.** Flutter shapes Dhivehi and Arabic correctly and PDFium does not, so text goes on the page
+  as a picture. For the same reason, form fields refuse letters that they cannot show.
+- **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
+  copy it to a fresh document before drawing it.
+- **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
+  Content-Security-Policy blocks the rest.
+- **The Android app has no internet permission and the Mac app no network access.** The builds check this.
+- **Main buttons stay in sight.** Keep Save and "Use this signature" outside scrolling lists. Both were once out of reach
+  in a small window or behind the keyboard.
+- **GitHub builds run only while the repository is public**, because the minutes are then free. Keep that condition on
+  every job, and do not use larger machines, which always cost money.
+
+## Checking a change
+
+```sh
+dart format lib test integration_test tool
+flutter analyze
+flutter test
+flutter test integration_test -d <device>
+```
+
+On Linux without a screen, put `xvfb-run` before the last one. For the engine in Chrome, see the top of
+`test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
+
+On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
+apps are kept for five days at the bottom of each Build run.
+
+Two failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
+"429 Too Many Requests" means that a download server was busy. Run those jobs again later. Once, the try-out also hung
+on Android 7 before its first test. It has not happened since, and the reason is unknown.
+
+## Known limits
+
+- When pages of a form are deleted, PDFium cannot always remove their answers from the form's hidden data. The app then
+  asks whether to keep the form or to leave the answers out, which makes the copy an ordinary PDF without fields.
+- One undo removes everything typed into a form field, not one word.
+- Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
+- The limits that people notice are under "Good to know" in the README.
+
+## What is left, in order
+
+1. Try the app on a real Android phone, an iPhone, an iPad, a Mac and a Windows computer. Include large, scanned, damaged
+   and password-protected files, Dhivehi and Arabic text, printing, sharing, and a screen reader.
+2. Open saved, filled-in and signed files in Adobe Acrobat, Apple Preview and Safari.
+3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
+4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
+   privacy policy, pictures and texts.
+5. Later features: highlight and notes, adding or removing a password, making files smaller, scanning with the camera.
+
+Changes to what the app does need the owner's yes first. So do releases and anything that costs money.
