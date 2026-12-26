@@ -52,13 +52,6 @@ Future<OpenDocument?> openDocument(
   }
 }
 
-/// Closes the screen that [context] is in, also when another one is on top.
-void closeScreen(BuildContext context) {
-  final route = ModalRoute.of(context);
-  if (route == null || !route.isActive) return;
-  route.isCurrent ? Navigator.pop(context) : Navigator.removeRoute(context, route);
-}
-
 Future<String?> askForPassword(BuildContext context, String fileName, {bool wasWrong = false}) =>
     showDialog<String>(
       context: context,

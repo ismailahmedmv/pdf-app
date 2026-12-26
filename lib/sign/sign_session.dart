@@ -12,7 +12,7 @@ import 'text_direction.dart';
 
 enum SignTool { text, tick, cross, date, signature }
 
-/// Everything that would be saved. A new one is made for every change.
+/// Everything that would go into the file. A new one is made for every change.
 @immutable
 class SignContent {
   const SignContent({this.items = const [], this.texts = const {}, this.checks = const {}});
@@ -38,22 +38,33 @@ class SignContent {
 /// The work on one file: what is filled in and placed, what is selected, and
 /// the history to undo and redo.
 class SignSession extends ChangeNotifier {
-  SignSession({required this.pageSize, this.fields = const []});
+  SignSession({required this.pageSize, List<PdfField> fields = const []}) {
+    this.fields = fields;
+  }
 
   /// Size in points of a page, counting from 0.
   final Size Function(int page) pageSize;
-  final List<PdfField> fields;
 
-  late final Map<String, PdfField> _fieldsById = {for (final field in fields) field.id: field};
+  /// These can come later than the rest, because reading them takes a while in a long file.
+  List<PdfField> get fields => _fields;
+  List<PdfField> _fields = const [];
+  set fields(List<PdfField> fields) {
+    _fields = fields;
+    _fieldsById = {for (final field in fields) field.id: field};
+    _editableFields = [
+      for (final field in fields)
+        if (!field.isReadOnly) field,
+    ];
+    notifyListeners();
+  }
+
+  Map<String, PdfField> _fieldsById = const {};
 
   /// The fields that can be filled in, in the order to step through them.
-  late final List<PdfField> editableFields = [
-    for (final field in fields)
-      if (!field.isReadOnly) field,
-  ];
+  List<PdfField> get editableFields => _editableFields;
+  List<PdfField> _editableFields = const [];
 
   SignContent _content = const SignContent();
-  SignContent _saved = const SignContent();
   final _undo = <SignContent>[];
   final _redo = <SignContent>[];
 
@@ -65,14 +76,15 @@ class SignSession extends ChangeNotifier {
   List<PlacedItem> get items => _content.items;
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
-  bool get hasUnsavedChanges => _content != _saved;
-  bool get isEmpty => _content == const SignContent();
 
-  /// The content must be the one that was saved, as it may have changed since.
-  void markSaved(SignContent content) {
-    _saved = content;
-    notifyListeners();
-  }
+  /// A text that is still empty does not count, as it goes away by itself.
+  bool get hasChanges =>
+      _content.texts.isNotEmpty ||
+      _content.checks.isNotEmpty ||
+      items.any((item) => item is! TextItem || item.text.trim().isNotEmpty);
+
+  /// For the name of the copy.
+  String get change => items.any((item) => item is SignatureItem) ? 'signed' : 'filled in';
 
   void _change(SignContent next, {String? mergeKey}) {
     if (next == _content) return;
@@ -180,6 +192,12 @@ class SignSession extends ChangeNotifier {
     return tooLong;
   }
 
+  /// Does that for all boxes of one [field].
+  TextItem? moveFieldToPage(PdfField field) => moveToPage([
+    for (final same in _sameField(field))
+      if (textOf(same).isNotEmpty) same.id,
+  ]);
+
   /// The changed fields. Cleared boxes come first, so that a newly chosen
   /// radio button is the last word on its group.
   static List<FieldValue> fieldValues(SignContent content) => [
@@ -228,6 +246,16 @@ class SignSession extends ChangeNotifier {
   double _fontSize = 12;
 
   SignTool? get tool => _tool;
+
+  /// The chosen tool, or the one that the selected item was made with.
+  SignTool? get shownTool =>
+      _tool ??
+      switch (selected) {
+        null => null,
+        TextItem(:final isDate) => isDate ? SignTool.date : SignTool.text,
+        MarkItem(:final mark) => mark == Mark.tick ? SignTool.tick : SignTool.cross,
+        SignatureItem() => SignTool.signature,
+      };
   SignatureArt? get signature => _signature;
   InkColor get ink => _ink;
   double get fontSize => _fontSize;
@@ -245,6 +273,22 @@ class SignSession extends ChangeNotifier {
     _signature = art;
     _ink = art.ink ?? _ink;
     chooseTool(SignTool.signature);
+  }
+
+  /// Puts [art] in the place of the selected signature, just as high.
+  void changeSignature(SignatureArt art) {
+    final item = selected;
+    if (item is! SignatureItem) return;
+    _signature = art;
+    _ink = art.ink ?? _ink;
+    final changed = SignatureItem(
+      id: item.id,
+      page: item.page,
+      position: item.position,
+      art: art,
+      width: 1,
+    ).resizedTo(Size(0, item.size.height), pageSize(item.page));
+    _replace(_inside(changed.movedTo(item.rect.center - changed.size.center(Offset.zero))));
   }
 
   /// Colours the selected item, or else what is placed next.

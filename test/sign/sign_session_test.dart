@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/date_text.dart';
+import 'package:pdf_app/sign/field_text.dart';
 import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/placed_item.dart';
 import 'package:pdf_app/sign/sign_session.dart';
@@ -60,7 +61,7 @@ void main() {
       s.undo();
       expect(s.textOf(a), '');
       expect(s.canUndo, isFalse);
-      expect(s.hasUnsavedChanges, isFalse);
+      expect(s.hasChanges, isFalse);
       s.redo();
       expect(s.textOf(a), 'Hi');
     });
@@ -80,7 +81,7 @@ void main() {
         ..setText(a, 'xy')
         ..setText(a, 'x');
       expect(s.canUndo, isFalse);
-      expect(s.hasUnsavedChanges, isFalse);
+      expect(s.hasChanges, isFalse);
       expect(values(s), isEmpty);
     });
 
@@ -331,17 +332,88 @@ void main() {
     });
   });
 
-  test('only work since the last save counts as unsaved', () {
-    final s = session()..chooseTool(SignTool.tick);
+  test('an empty text is not a change, and only a signature signs the file', () {
+    final s = session()..chooseTool(SignTool.text);
     s.placeAt(0, const Offset(50, 50));
-    s.markSaved(s.content);
-    expect(s.hasUnsavedChanges, isFalse);
+    expect(s.hasChanges, isFalse);
+    s.editText('Hi');
+    expect(s.hasChanges, isTrue);
+    expect(s.change, 'filled in');
+    s.chooseSignature(drawing);
     s.placeAt(0, const Offset(90, 50));
-    expect(s.hasUnsavedChanges, isTrue);
+    expect(s.change, 'signed');
     s.undo();
-    expect(s.hasUnsavedChanges, isFalse);
+    expect(s.change, 'filled in');
     s.undo();
-    expect(s.hasUnsavedChanges, isTrue);
+    expect(s.hasChanges, isFalse);
+  });
+
+  test('the bars show the tool that made the selected item', () {
+    final s = session();
+    expect(s.shownTool, isNull);
+    s
+      ..chooseTool(SignTool.date)
+      ..placeAt(0, const Offset(50, 50), today: '1');
+    expect((s.tool, s.shownTool), (null, SignTool.date));
+    s
+      ..chooseTool(SignTool.cross)
+      ..placeAt(0, const Offset(50, 150));
+    expect(s.shownTool, SignTool.cross);
+    s
+      ..chooseTool(null)
+      ..select(s.items.last.id);
+    expect(s.shownTool, SignTool.cross);
+  });
+
+  test('another signature takes the place of the selected one', () {
+    final s = session()
+      ..chooseSignature(drawing)
+      ..placeAt(0, const Offset(150, 200));
+    final before = s.selected!;
+    s.changeSignature(
+      const DrawnSignature(
+        size: Size(100, 50),
+        ink: InkColor.red,
+        strokes: [
+          [Offset(5, 5)],
+        ],
+      ),
+    );
+    final after = s.selected!;
+    expect(after.id, before.id);
+    expect(after.size, Size(before.size.height * 2, before.size.height));
+    expect((after.rect.center - before.rect.center).distance, lessThan(0.01));
+    expect(after.ink, InkColor.red);
+    s.undo();
+    expect(s.items.single.size, before.size);
+  });
+
+  test('fields can come later', () {
+    final a = field('a', PdfFieldKind.text);
+    final s = session()
+      ..chooseTool(SignTool.tick)
+      ..placeAt(0, const Offset(50, 50))
+      ..fields = [a, field('b', PdfFieldKind.text, ro: true)];
+    expect(s.editableFields, [a]);
+    s
+      ..activateField(a)
+      ..setText(a, 'x');
+    expect(values(s), ['a=x']);
+    expect(s.items, hasLength(1));
+  });
+
+  test('knows the letters that fields cannot show', () {
+    expect(scriptForPage('Zoë’s “café” – 5'), isNull);
+    expect(scriptForPage('މާލެ، ދިވެހިރާއްޖެ'), 'Dhivehi');
+    expect(scriptForPage('Ali علي'), 'Arabic');
+    expect(scriptForPage('Łódź'), '');
+  });
+
+  test('a field is called by its own name', () {
+    PdfField named(String name) => field('a', PdfFieldKind.text, name: name);
+    expect(fieldLabel(named('Full name')), 'Full name');
+    expect(fieldLabel(named('form1[0].Page2[0].Name[1]')), 'Name');
+    expect(fieldLabel(named('')), '');
   });
 
   test('text direction follows the first letter', () {

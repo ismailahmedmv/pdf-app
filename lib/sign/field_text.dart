@@ -18,6 +18,32 @@ double fieldFontSize(PdfField field) {
   return size.clamp(smallest, max(smallest, height / TextItem.lineHeight));
 }
 
+/// What to call [field], or nothing when it has no name.
+///
+/// A PDF puts the names of its groups in front, and some apps add numbers: `form[0].page[0].name[0]`.
+String fieldLabel(PdfField field) => field.name.split('.').last.replaceAll(RegExp(r'\[\d+\]'), '').trim();
+
+/// The script in [text] that form fields cannot show: 'Dhivehi', 'Arabic', or an empty name for any other. Null when
+/// they can show all of it.
+///
+/// This is for a word while the person types. The engine decides when the file is made.
+String? scriptForPage(String text) {
+  String? script;
+  for (final rune in text.runes) {
+    // The engine leaves the marks and long dashes among these out, or writes them in a plain way.
+    final isSign = (rune >= 0x2000 && rune <= 0x206f) || rune == 0x2212 || rune == 0xfeff;
+    if (rune <= 0xff || isSign) continue;
+    // Dhivehi borrows its comma and question mark from Arabic.
+    if (rune >= 0x780 && rune <= 0x7bf) return 'Dhivehi';
+    final isArabic =
+        (rune >= 0x600 && rune <= 0x77f) ||
+        (rune >= 0x8a0 && rune <= 0x8ff) ||
+        (rune >= 0xfb50 && rune <= 0xfeff);
+    script = isArabic ? 'Arabic' : script ?? '';
+  }
+  return script;
+}
+
 /// [text] as an item on the page that starts where it does in [field], and
 /// whether it fits there.
 ///

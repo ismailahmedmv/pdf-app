@@ -14,6 +14,11 @@ const _fieldFill = Color(0xFFE9F1FB);
 const _fieldLine = Color(0xFF7FA3CC);
 const _activeLine = Color(0xFF1B5FAA);
 
+String _labelOf(PdfField field) {
+  final label = fieldLabel(field);
+  return label.isEmpty ? 'Field' : label;
+}
+
 /// One form field, laid exactly over its place on the page.
 ///
 /// Taps on boxes and lists are handled by the page, which allows for a finger
@@ -40,7 +45,7 @@ class FieldBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = field.name.isEmpty ? 'Field' : field.name;
+    final label = _labelOf(field);
     final checked = session.isChecked(field);
     // The page itself already shows what a read-only field holds.
     if (field.isReadOnly) {
@@ -238,7 +243,7 @@ class _FieldTextState extends State<_FieldText> {
     final fontSize = fieldFontSize(field) * scale;
     return MediaQuery.withNoTextScaling(
       child: Semantics(
-        label: field.name.isEmpty ? 'Field' : field.name,
+        label: _labelOf(field),
         onTap: widget.isActive ? null : widget.onUse,
         // Until it is being filled in, the page can be scrolled from here.
         child: IgnorePointer(
