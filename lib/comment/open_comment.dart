@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
@@ -159,8 +161,11 @@ class _CommentSheetState extends State<_CommentSheet> {
     try {
       final bytes = await pdfEditor.changeComments(file, texts: texts, removed: removed);
       if (!mounted) return;
-      Navigator.pop(context);
-      await widget.controller.keep(file.copyWith(bytes: bytes), 'commented');
+      if (!await widget.controller.keep(file.copyWith(bytes: bytes), 'commented')) {
+        if (mounted) setState(() => _isWorking = false);
+        return;
+      }
+      if (mounted) Navigator.pop(context);
     } on PdfEditException catch (problem) {
       if (!mounted) return;
       setState(() {
@@ -170,12 +175,20 @@ class _CommentSheetState extends State<_CommentSheet> {
     }
   }
 
+  bool get _hasNews => _isWriting && _text.trim() != widget.comment.text;
+
+  Future<void> _keepWords() => _change(texts: {widget.comment.id: _text.trim()});
+
   @override
   Widget build(BuildContext context) {
     final comment = widget.comment;
     final facts = widget.file.facts;
     return PopScope(
-      canPop: !_isWorking,
+      canPop: !_isWorking && !_hasNews,
+      // A touch beside the sheet must not cost the words. Cancel throws them away.
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _hasNews) unawaited(_keepWords());
+      },
       child: AbsorbPointer(
         absorbing: _isWorking,
         child: Column(
@@ -188,14 +201,12 @@ class _CommentSheetState extends State<_CommentSheet> {
                   ? CommentWriter(
                       comment: comment,
                       text: _text,
-                      onChanged: (text) => _text = text,
+                      onChanged: (text) => setState(() => _text = text),
                       onCancel: () => setState(() {
                         _isWriting = false;
                         _text = comment.text;
                       }),
-                      onDone: () => _text.trim() == comment.text
-                          ? Navigator.pop(context)
-                          : _change(texts: {comment.id: _text.trim()}),
+                      onDone: () => _hasNews ? _keepWords() : Navigator.pop(context),
                     )
                   : CommentCard(
                       comment: comment,

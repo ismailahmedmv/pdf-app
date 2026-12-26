@@ -9,6 +9,7 @@ import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
 import 'package:pdf_app/sign/sign_page.dart';
+import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/sign/signature_page.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -311,6 +312,39 @@ void main() {
     await app.tap(use);
     expect(folder.listSync(), isEmpty);
     expect(find.text('Tap the page where the signature goes'), findsOneWidget);
+  });
+
+  testWidgets('a drawn signature is not lost by a slip', (tester) async {
+    await open(tester, FakeEditor(), fixture: 'beta.pdf', size: tablet);
+    await app.tapButton('Add a signature');
+    await tester.dragFrom(tester.getCenter(find.byType(SignaturePad)), const Offset(80, 30));
+    await tester.pump();
+    // Beside the window.
+    await tester.tapAt(const Offset(20, 600));
+    await app.settle();
+    expect(tester.widget<FilledButton>(use).onPressed, isNotNull);
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    await app.tapText('Go back to it');
+    expect(tester.widget<FilledButton>(use).onPressed, isNotNull);
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    await app.tapText('Throw away');
+    expect(find.byType(SignaturePad), findsNothing);
+  });
+
+  testWidgets('a small mark beside the one in use can be tapped', (tester) async {
+    await open(tester, FakeEditor(), fixture: 'beta.pdf');
+    await app.tapButton('Add ticks');
+    await tapPage(tester, const Offset(200, 300));
+    await tapPage(tester, const Offset(200, 330));
+    await app.tapButton('Stop adding');
+    SignSession session() => app.controller.work! as SignSession;
+    for (final mark in session().items) {
+      await tapPage(tester, mark.rect.center);
+      expect(session().selected?.id, mark.id);
+    }
+    expect(session().items, hasLength(2));
   });
 
   testWidgets('a typed signature can be used while the keyboard is open', (tester) async {

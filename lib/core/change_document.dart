@@ -49,8 +49,17 @@ Future<bool> askYesOrNo(
   required String text,
   required String no,
   required String yes,
-}) async {
-  final answer = await showDialog<bool>(
+}) async => await askWhich(context, title: title, text: text, no: no, yes: yes) ?? false;
+
+/// Like [askYesOrNo], but null when the person closes the question without answering.
+Future<bool?> askWhich(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String no,
+  required String yes,
+}) {
+  return showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       scrollable: true,
@@ -62,5 +71,4 @@ Future<bool> askYesOrNo(
       ],
     ),
   );
-  return answer ?? false;
 }

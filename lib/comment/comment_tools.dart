@@ -98,7 +98,16 @@ class CommentBar extends StatelessWidget {
     );
   }
 
-  Widget _buildTablet(BuildContext context) => Padding(
+  Widget _buildTablet(BuildContext context) {
+    if (session.writing != null) {
+      // The words are written here when a panel at the right would be too low for them.
+      if (isLowScreen(context)) return CommentWords(session: session, hasTitle: false);
+      if (MediaQuery.viewInsetsOf(context).bottom > 0) return const SizedBox(width: double.infinity);
+    }
+    return _buildModes(context);
+  }
+
+  Widget _buildModes(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     child: Center(
       heightFactor: 1,

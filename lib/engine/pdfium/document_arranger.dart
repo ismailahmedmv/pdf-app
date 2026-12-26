@@ -240,6 +240,26 @@ Uint8List _rearrange(_Sources sources, List<PageChoice> choices) => using(source
     }
   }
 
+  final staysAsItIs =
+      choices.length == originalCount && originals.entries.every((page) => page.key == page.value);
+  if (!staysAsItIs) {
+    final damaged = [
+      for (var page = 0; page < originalCount; page++)
+        if (!target.canRead(page)) page,
+    ];
+    // PDFium cannot delete a page that it cannot read, and crashes when it changes the pages beside one. So the good
+    // pages go into a new document.
+    if (damaged.where(originals.containsKey).firstOrNull case final page?) {
+      throw EngineFailure('Page ${page + 1} is damaged. Delete it too, and then the others can be changed.');
+    }
+    if (damaged.isNotEmpty && target.isEncrypted) {
+      throw EngineFailure(
+        'Page ${damaged.first + 1} is damaged, so the pages of this file cannot be changed.',
+      );
+    }
+    if (damaged.isNotEmpty) return _extract(sources, choices);
+  }
+
   final added = _copyPages(sources, choices, copies, target);
   for (var page = originalCount - 1; page >= 0; page--) {
     if (!originals.containsKey(page)) pdfium.deletePage(target.document, page);

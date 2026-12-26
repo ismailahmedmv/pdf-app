@@ -2,10 +2,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/open_document.dart';
+import '../core/theme.dart';
 import '../tools/page_choice.dart';
 import '../tools/panel_parts.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
+import '../workspace/side_panel.dart';
 import '../workspace/tool_frame.dart';
 import '../workspace/tool_pages.dart';
 import '../workspace/working_file.dart';
@@ -64,13 +66,18 @@ class _CropPageState extends State<CropPage> {
     if (mounted) _showPage(_pages.page.value, duration: Duration.zero);
   });
 
+  /// Then the choices are beside the page, which needs the height.
+  bool _isBeside(BuildContext context) => ScreenKind.of(context) == ScreenKind.tablet && isLowScreen(context);
+
   @override
   Widget build(BuildContext context) => ToolFrame(
     title: 'Crop pages',
     work: _work,
     pages: _pages,
     hasQuickBar: false,
-    bar: _buildBar(context),
+    bar: _isBeside(context)
+        ? const SafeArea(top: false, child: SizedBox(width: double.infinity))
+        : _buildBar(context),
     panel: Padding(
       padding: const EdgeInsets.all(16),
       child: _following(
@@ -95,14 +102,26 @@ class _CropPageState extends State<CropPage> {
         ),
       ),
     ),
-    child: ToolPages(
-      file: widget.file,
-      pages: _pages,
-      onReady: _showWholePage,
-      onViewSizeChanged: _showWholePage,
-      layer: (context, index, _) => _following(
-        (context) => CropFrame(work: _work, page: index + 1, isCurrent: _pages.page.value == index + 1),
-      ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: ToolPages(
+            file: widget.file,
+            pages: _pages,
+            onReady: _showWholePage,
+            onViewSizeChanged: _showWholePage,
+            layer: (context, index, _) => _following(
+              (context) => CropFrame(work: _work, page: index + 1, isCurrent: _pages.page.value == index + 1),
+            ),
+          ),
+        ),
+        if (_isBeside(context))
+          Material(
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            child: SizedBox(width: SidePanel.widthOf(context), child: _buildBarContent(context)),
+          ),
+      ],
     ),
   );
 
@@ -122,24 +141,22 @@ class _CropPageState extends State<CropPage> {
       child: ConstrainedBox(
         // The page needs the rest of the screen.
         constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.4),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-          child: Align(
-            heightFactor: 1,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: _following(
-                (context) => Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    if (_pages.pageCount > 1) _buildPageRow(context),
-                    ..._buildChoices(context),
-                    _note,
-                  ],
-                ),
-              ),
-            ),
+        child: _buildBarContent(context),
+      ),
+    ),
+  );
+
+  Widget _buildBarContent(BuildContext context) => SingleChildScrollView(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+    child: Align(
+      heightFactor: 1,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 520),
+        child: _following(
+          (context) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [if (_pages.pageCount > 1) _buildPageRow(context), ..._buildChoices(context), _note],
           ),
         ),
       ),

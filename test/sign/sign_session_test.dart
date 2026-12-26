@@ -328,6 +328,8 @@ void main() {
       expect(s.itemAt(0, const Offset(52, 50)), s.items[1]);
       expect(s.itemAt(0, const Offset(80, 50)), isNull);
       expect(s.itemAt(0, const Offset(70, 50), slop: 10), s.items[1]);
+      // The first one is nearer there.
+      expect(s.itemAt(0, const Offset(34, 50), slop: 10), s.items[0]);
       expect(s.itemAt(1, const Offset(52, 50)), isNull);
     });
   });

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
@@ -29,6 +30,8 @@ Future<SignatureArt?> askForSignature(BuildContext context, {SignatureArt? lastU
   final page = SignaturePage(lastUsed: lastUsed);
   return showDialog<SignatureArt>(
     context: context,
+    // A touch beside it should not lose a drawn signature.
+    barrierDismissible: false,
     useSafeArea: !isFull,
     builder: (context) => isFull
         ? Dialog.fullscreen(child: page)
@@ -90,6 +93,19 @@ class _SignaturePageState extends State<SignaturePage> {
     _Way.picture => _picture,
   };
 
+  bool get _isBegun => _strokes.isNotEmpty || _typed.text.trim().isNotEmpty;
+
+  Future<void> _askToLeave() async {
+    final leaves = await askYesOrNo(
+      context,
+      title: 'Throw this signature away?',
+      text: 'It is not on the page yet.',
+      no: 'Go back to it',
+      yes: 'Throw away',
+    );
+    if (leaves && mounted) Navigator.pop(context);
+  }
+
   Future<void> _use(SignatureArt art) async {
     if (_remember) {
       try {
@@ -128,9 +144,9 @@ class _SignaturePageState extends State<SignaturePage> {
     final earlier = _makesNew ? null : _earlier;
     final art = _art;
     return PopScope(
-      canPop: !_makesNew || _earlier == null,
+      canPop: earlier != null || _earlier == null && !_isBegun,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _makesNew = false);
+        if (!didPop) _earlier == null ? _askToLeave() : setState(() => _makesNew = false);
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Add a signature')),

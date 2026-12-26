@@ -43,12 +43,19 @@ abstract class FileController {
   /// Makes [changed] the state of the file. [change] is one or two words for the name of the copy, such as 'smaller'.
   Future<bool> keep(PdfFile changed, String change);
 
+  /// Undoes [keep] while [changed] is still the state of the file.
+  Future<bool> takeBack(PdfFile changed);
+
   bool get canUndo;
   bool get canRedo;
 
   /// One step back in the open tool or, while reading, in the file.
   void undo();
   void redo();
+
+  /// Whether the open panel makes the copy itself, from what was typed in it. Saving or sharing the file around it
+  /// would leave that out without a word, so that is off.
+  bool get savesInPanel;
 
   /// Asks where to save, and goes on with the copy as the open file. Saves [copy], or else the open file with the
   /// work of the open tool.

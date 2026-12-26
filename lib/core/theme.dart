@@ -6,6 +6,11 @@ const wideLayoutWidth = 720.0;
 
 bool isWideLayout(BuildContext context) => MediaQuery.sizeOf(context).width >= wideLayoutWidth;
 
+/// Whether bars at the top and the bottom would leave too little between them, as on a phone on its side.
+///
+/// The keyboard makes no difference, because a layout that changes with it would close it again.
+bool isLowScreen(BuildContext context) => MediaQuery.sizeOf(context).height < 500;
+
 /// The three layouts of the app.
 enum ScreenKind {
   /// Bars at the top and the bottom. Also for a narrow window on a computer.
@@ -19,10 +24,11 @@ enum ScreenKind {
 
   static ScreenKind of(BuildContext context) => switch (isWideLayout(context)) {
     false => phone,
-    true => _isComputer ? computer : tablet,
+    true => hasWindows ? computer : tablet,
   };
 
-  static bool get _isComputer => switch (defaultTargetPlatform) {
+  /// Whether this is a computer, however narrow the window of the app is.
+  static bool get hasWindows => switch (defaultTargetPlatform) {
     TargetPlatform.windows || TargetPlatform.macOS || TargetPlatform.linux => true,
     TargetPlatform.android || TargetPlatform.iOS || TargetPlatform.fuchsia => false,
   };

@@ -98,6 +98,18 @@ void main() {
     expect((find.text('Plain').evaluate().length, app.controller.file.isChanged), (0, false));
   });
 
+  testWidgets('a touch beside the sheet keeps the words', (tester) async {
+    final app = await start(tester);
+    await tapComment(app, const Offset(210, 190));
+    await app.tapText('Edit');
+    await tester.enterText(find.byType(TextField), 'Half a thought');
+    await tester.pump();
+    await tester.tapAt(const Offset(200, 60));
+    await app.settle();
+    expect(find.byType(TextField), findsNothing);
+    expect([for (final comment in await app.comments()) comment.text], contains('Half a thought'));
+  });
+
   testWidgets('a locked comment can only be read', (tester) async {
     final app = await start(tester);
     await tapComment(app, const Offset(210, 220));

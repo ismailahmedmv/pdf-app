@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
@@ -65,11 +66,27 @@ class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _receive(PdfFile file) async {
     if (!mounted) return;
     // What is open over the files would hide the new one. Whoever has opened it learns first that it is gone.
-    Navigator.of(context).popUntil((route) => route.isFirst);
+    var holdsWork = false;
+    Navigator.of(context).popUntil((route) {
+      // Such as a list of files to combine. It does not go away without a word.
+      holdsWork = !route.isFirst && route.popDisposition == RoutePopDisposition.doNotPop;
+      return route.isFirst || holdsWork;
+    });
+    if (holdsWork) {
+      final opens = await askYesOrNo(
+        context,
+        title: 'Open ${file.name}?',
+        text: 'What is open over your files now will be closed.',
+        no: 'Not now',
+        yes: 'Open',
+      );
+      if (!opens || !mounted) return;
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
     await Future<void>.delayed(Duration.zero);
     if (!mounted) return;
     // A phone and a tablet show one file at a time.
-    await _workspace.open(context, file, closesOthers: ScreenKind.of(context) != ScreenKind.computer);
+    await _workspace.open(context, file, closesOthers: !ScreenKind.hasWindows);
   }
 
   Future<void> _open() async {
@@ -99,7 +116,6 @@ class _WorkspacePageState extends State<WorkspacePage> {
     builder: (context, _) {
       final tabs = _workspace.tabs;
       final active = _workspace.active;
-      final isComputer = ScreenKind.of(context) == ScreenKind.computer;
       final content = IndexedStack(
         index: active == null ? 0 : tabs.indexOf(active) + 1,
         sizing: StackFit.expand,
@@ -139,7 +155,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
             resizeToAvoidBottomInset: false,
             body: Column(
               children: [
-                if (isComputer) _buildTabs(active),
+                if (ScreenKind.hasWindows) _buildTabs(active),
                 Expanded(key: const ValueKey('content'), child: content),
               ],
             ),

@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/change_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
@@ -31,11 +34,9 @@ class _ShrinkPageState extends State<ShrinkPage> {
   /// What is being made. Another object, or null, when the person no longer waits for it.
   Object? _making;
 
-  /// The size before, once there is a smaller file.
-  int? _sizeBefore;
+  _Result? _result;
   String? _problem;
   bool _looks = false;
-  bool _isGoingBack = false;
 
   FileController? _controller;
   WorkingFile get _file => widget.file;
@@ -58,10 +59,16 @@ class _ShrinkPageState extends State<ShrinkPage> {
       _stop();
     } else if (_looks) {
       setState(() => _looks = false);
+    } else if (_isJustMade) {
+      unawaited(_leave());
     } else {
       return false;
     }
     return true;
+  }
+
+  Future<void> _leave() async {
+    if (await _mayLeave()) await _controller!.dropTool();
   }
 
   void _stop() => setState(() => _making = null);
@@ -94,21 +101,34 @@ class _ShrinkPageState extends State<ShrinkPage> {
     setState(() {
       _making = null;
       _problem = problem;
-      _sizeBefore = isKept ? before : null;
+      _result = isKept ? (sizeBefore: before, smaller: smaller!) : null;
     });
   }
 
+  /// Whether the smaller file is still as it was made. On a computer, its comments can be changed beside this panel.
+  bool get _isJustMade => identical(_result?.smaller.bytes, _file.file.bytes);
+
   Future<void> _tryAnother() async {
-    if (_isGoingBack) return;
-    _isGoingBack = true;
-    await _file.undo();
-    _isGoingBack = false;
-    if (mounted) setState(() => _sizeBefore = null);
+    if (await _controller!.takeBack(_result!.smaller) && mounted) setState(() => _result = null);
+  }
+
+  /// Closing keeps nothing without a word, because the photos have lost something.
+  Future<bool> _mayLeave() async {
+    if (!_isJustMade) return true;
+    final keeps = await askWhich(
+      context,
+      title: 'Keep the smaller pictures?',
+      text: 'They are less sharp than before. Nothing is saved yet.',
+      no: 'Go back to the old ones',
+      yes: 'Keep them',
+    );
+    if (keeps == null || !mounted) return false;
+    return keeps || await _controller!.takeBack(_result!.smaller);
   }
 
   @override
   Widget build(BuildContext context) {
-    final before = _sizeBefore;
+    final before = _result?.sizeBefore;
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
     if (_looks && before != null && !isComputer) {
       return _SmallerPages(
@@ -121,6 +141,7 @@ class _ShrinkPageState extends State<ShrinkPage> {
     final pages = countOf(_file.document.pages.length, 'page');
     return PanelTool(
       title: 'Make smaller',
+      mayLeave: _mayLeave,
       actions: _making != null
           ? [OutlinedButton(onPressed: _stop, child: const Text('Stop'))]
           : before == null
@@ -186,7 +207,7 @@ class _ShrinkPageState extends State<ShrinkPage> {
           icon: const Icon(Icons.visibility_outlined),
           label: const Text('Look at the pages'),
         ),
-      TextButton(onPressed: _tryAnother, child: const Text('Try another size')),
+      TextButton(onPressed: _isJustMade ? _tryAnother : null, child: const Text('Try another size')),
     ];
   }
 
@@ -206,6 +227,8 @@ class _ShrinkPageState extends State<ShrinkPage> {
     ),
   ];
 }
+
+typedef _Result = ({int sizeBefore, PdfFile smaller});
 
 /// A size as a number and as a bar, where a [share] of 1 is the whole width.
 class _SizeBar extends StatelessWidget {

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
@@ -154,6 +155,26 @@ void main() {
     expect(find.textContaining('could not be saved'), findsOneWidget);
     expect(app.controller.tool, protectTool);
     expect(app.controller.file.isChanged, isFalse);
+  });
+
+  testWidgets('a computer never saves or shares without the password', variant: onComputer, (tester) async {
+    final app = await start(tester, size: computer);
+    await type(app, 'x');
+    for (final label in ['Save', 'Share']) {
+      final button = find.widgetWithText(
+        find.text(label).evaluate().isEmpty ? IconButton : TextButton,
+        label,
+      );
+      if (button.evaluate().isNotEmpty) {
+        expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull, reason: label);
+      }
+    }
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await app.settle();
+    expect(app.files.done, isEmpty);
+    expect(app.controller.tool, protectTool);
   });
 
   testWidgets('works in the panel of a computer', variant: onComputer, (tester) async {

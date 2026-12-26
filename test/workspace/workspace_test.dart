@@ -170,6 +170,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a file from the system asks before a list of files to combine is gone', (tester) async {
+    final app = await AppTester.start(tester);
+    final incoming = _Incoming();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(PdfApp(workspace: app.workspace, incomingFiles: incoming));
+    await app.settle();
+    app.files.chosen = [
+      for (final name in ['form', 'beta']) AppTester.read('test/fixtures/$name.pdf'),
+    ];
+    await app.tapText('Combine');
+    for (final (answer, names) in [
+      ('Not now', isEmpty),
+      ('Open', ['beta.pdf']),
+    ]) {
+      incoming._files.add(AppTester.read('test/fixtures/beta.pdf'));
+      await app.settle();
+      expect(find.text('Open beta.pdf?'), findsOneWidget);
+      await app.tapText(answer);
+      expect(app.names, names);
+    }
+    expect(find.text('Combine files'), findsNothing);
+  });
+
+  testWidgets('a narrow window on a computer keeps its files', variant: onComputer, (tester) async {
+    final app = await AppTester.start(tester, size: computer);
+    await app.open('beta.pdf');
+    await app.open('form.pdf');
+    tester.view.physicalSize = const Size(600, 800);
+    await app.settle();
+    expect(app.names, ['beta.pdf', 'form.pdf']);
+    expect(find.byType(FileTabs), findsOneWidget);
+  });
+
   testWidgets('closing the window asks about changes', variant: onComputer, (tester) async {
     final app = await AppTester.start(tester, size: computer);
     Future<AppExitResponse> exit(String? answer) async {

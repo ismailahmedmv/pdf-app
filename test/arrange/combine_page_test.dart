@@ -198,6 +198,20 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a list that took work is not left without a question', (tester) async {
+    final app = await combine(tester, ['form.pdf', 'beta.pdf']);
+    app.files.chosen = [fixture('beta.pdf')];
+    await app.press('Add PDF');
+    await app.press('Close');
+    await app.tapText('Go back to the list');
+    expect(listed(tester), hasLength(3));
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    await app.tapText('Leave');
+    expect(find.byType(ReorderableListView), findsNothing);
+    expect(app.workspace.tabs, isEmpty);
+  });
+
   testWidgets('leaves out files that cannot be joined, and says why', (tester) async {
     final app = await combine(tester, [
       'broken.pdf',

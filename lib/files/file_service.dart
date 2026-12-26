@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/pdf_file.dart';
+import 'share_folder.dart';
 
 /// Moves files between the app and the rest of the device.
 class FileService {
@@ -88,9 +89,16 @@ class FileService {
 
   /// Like [share], for files that need not be PDFs.
   Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
+    final folder = ShareFolder();
+    await folder.tidy();
     await SharePlus.instance.share(
       ShareParams(
-        files: [for (final file in files) XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)],
+        files: [
+          for (final file in files)
+            kIsWeb
+                ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
+                : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
+        ],
         fileNameOverrides: [for (final file in files) file.name],
         sharePositionOrigin: origin,
         mailToFallbackEnabled: false,

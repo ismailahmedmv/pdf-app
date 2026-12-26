@@ -78,24 +78,32 @@ jobs:
   apple:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-flutter
+      - name: Try the app on the Mac
+        run: flutter test integration_test -d macos
       - name: Try the app on an iPhone and an iPad
+        if: ${{ !cancelled() }}
+        # A simulator sometimes never starts the app. The alarm ends the wait, and the simulator is started once more.
+        # A test that fails is not repeated.
         run: |
           for name in iPhone iPad; do
             id="$(xcrun simctl list devices available --json |
               jq --raw-output --arg name "$name" '[.devices[][] | select(.name | startswith($name))] | last.udid')"
-            xcrun simctl bootstatus "$id" -b
-            flutter test integration_test -d "$id"
-            xcrun simctl shutdown "$id"
+            for attempt in 1 2; do
+              xcrun simctl bootstatus "$id" -b | tail -n 1
+              result=0
+              perl -e 'alarm shift; exec @ARGV' 1200 flutter test integration_test -d "$id" || result=$?
+              xcrun simctl shutdown "$id"
+              [ "$result" -eq 142 ] || break
+              echo "::warning::The $name simulator did not start the app (attempt $attempt)."
+            done
+            [ "$result" -eq 0 ] || exit "$result"
           done
-      - name: Try the app on the Mac
-        if: ${{ !cancelled() }}
-        run: flutter test integration_test -d macos
 
   windows:
     if: ${{ !github.event.repository.private }}

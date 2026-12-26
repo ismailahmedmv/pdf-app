@@ -128,6 +128,15 @@ void main() {
     expect(find.byType(ReadAloudBar), findsNothing);
   });
 
+  testWidgets('the way back stops it before it leaves the file', (tester) async {
+    final app = await open(tester, _guide);
+    await app.readAloud();
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(speaker.isSpeaking, isFalse);
+    expect(app.workspace.tabs, hasLength(1));
+  });
+
   testWidgets('goes on while the bars are hidden, and when the phone is turned', (tester) async {
     final app = await open(tester, _guide);
     await app.readAloud();

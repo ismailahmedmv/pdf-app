@@ -73,7 +73,7 @@ class _ExportPageState extends State<ExportPage> {
 
   List<int> get _pages => switch (_scope) {
     PageScope.all => [for (var page = 1; page <= _document.pages.length; page++) page],
-    PageScope.current => [widget.file.reading.page],
+    PageScope.current => [widget.file.reading.page.clamp(1, _document.pages.length)],
     PageScope.some => _somePages.toList()..sort(),
   };
 

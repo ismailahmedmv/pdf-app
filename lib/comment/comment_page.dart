@@ -183,7 +183,8 @@ class _CommentPageState extends State<CommentPage> {
           chosen: words ?? _session.chosen,
           onOpen: _openFromList,
         ),
-        right: kind == ScreenKind.tablet && words != null
+        right:
+            kind == ScreenKind.tablet && words != null && !(_session.writing != null && isLowScreen(context))
             ? SidePanel(
                 title: _session.writing == null ? titleOf(words) : CommentWriter.titleFor(words),
                 onClose: _goBack,

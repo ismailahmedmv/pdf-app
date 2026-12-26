@@ -132,12 +132,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     if (_ready) _viewer.invalidate();
   }
 
-  /// The system's way back first ends a search, then brings back the bars. On a tablet, the panel of a tool is over
-  /// both.
+  /// The system's way back first ends a search or the reading aloud, then brings back the bars. On a tablet, the panel
+  /// of a tool is over them all.
   bool _goBack() {
     if (_controller!.tool != null && ScreenKind.of(context) == ScreenKind.tablet) return false;
     if (_searching) {
       _closeSearch();
+    } else if (isReadingAloud) {
+      toggleReadAloud();
     } else if (!_showsBars) {
       _toggleBars();
     } else {
@@ -405,8 +407,11 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
           ),
           // Below the page, which has to be in sight as a whole.
           if (onePage && !isComputer && _pageCount > 1)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, _controlsGap),
+            SafeArea(
+              // Another bar below it has made room for the buttons of the system already.
+              top: false,
+              bottom: !isReadingAloud,
+              minimum: const EdgeInsets.fromLTRB(8, 0, 8, _controlsGap),
               child: PageTurner(pages: pages, onAskForPage: () => askForPage(context, pages)),
             ),
         ],

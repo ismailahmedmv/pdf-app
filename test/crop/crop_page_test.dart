@@ -209,6 +209,18 @@ void main() {
     expectSize(sizes(app).single, const Size(150, 200));
   });
 
+  testWidgets('a phone on its side has the choices beside the page', (tester) async {
+    final app = await start(tester, size: phone.flipped);
+    final page = tester.getRect(find.byType(CropFrame).first);
+    expect(page.height, greaterThan(250));
+    expect(tester.getRect(find.text('Use buttons instead')).left, greaterThan(page.right));
+    await app.picture('crop side');
+    await drag(app, 'Top left corner', const Offset(0.1, 0.1));
+    await app.tapText('Done');
+    expect(app.controller.file.isChanged, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final (name, size, text) in [('tablet', tablet, 1.0), ('small', smallPhone, 2.0)]) {
     testWidgets('fits on a $name screen', (tester) async {
       final app = await start(tester, size: size, text: text, isDark: true);

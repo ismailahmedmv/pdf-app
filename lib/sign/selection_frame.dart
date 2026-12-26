@@ -57,8 +57,17 @@ class _SelectionFrameState extends State<SelectionFrame> {
 
   void _end([_]) => widget.session.endGesture();
 
-  void _tap() {
-    if (widget.item is TextItem) widget.session.startEditing(widget.item.id);
+  /// [position] is in the viewer.
+  void _tap(Offset position) {
+    final item = widget.item;
+    final point = item.position + (position - widget.rect.topLeft) / widget.scale;
+    // The room around a small item may lie over another one.
+    final other = item.rect.contains(point) ? null : widget.session.itemAt(item.page, point);
+    if (other != null) {
+      widget.session.select(other.id);
+    } else if (item is TextItem) {
+      widget.session.startEditing(item.id);
+    }
   }
 
   @override
@@ -100,7 +109,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
                 dragStartBehavior: DragStartBehavior.down,
-                onTap: _tap,
+                onTapUp: (details) => _tap(body.topLeft + details.localPosition),
                 onPanStart: _start,
                 onPanUpdate: (details) => session.moveSelectedTo(_itemStart + _moved(details)),
                 onPanEnd: _end,

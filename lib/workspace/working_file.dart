@@ -11,17 +11,23 @@ import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../files/reading_memory.dart';
 import '../reader/reading_session.dart';
+import 'page_order.dart';
 import 'view_place.dart';
 
-/// A state of an open file.
-typedef _Version = ({PdfFile file, Set<String> changes});
+/// A state of an open file. States in which the pages are the same ones in the same order have the same [pages].
+typedef _Version = ({PdfFile file, Set<String> changes, Object pages, _Move? move});
+
+/// How the pages changed places since the state before, and what was remembered about them then.
+typedef _Move = ({PageOrder order, ReadingNotes before});
 
 /// A PDF that is open, with everything that was done to it. Nothing of that is on disk until a copy is saved.
 class WorkingFile extends ChangeNotifier {
   WorkingFile._(OpenDocument opened, this._facts, this.reading, {required bool isNew})
     : _document = opened.document,
-      _now = (file: opened.file, changes: const {}),
+      _now = (file: opened.file, changes: const {}, pages: _firstPages, move: null),
       _saved = isNew ? null : opened.file;
+
+  static const _firstPages = Object();
 
   /// Asks for a password when [file] needs one. Null when it cannot be opened, which the person has then been
   /// told, or when they turned back. A file [isNew] when this app has made it and the person has not saved it yet.
@@ -59,6 +65,9 @@ class WorkingFile extends ChangeNotifier {
 
   /// Null while there is nothing on disk.
   PdfFile? _saved;
+
+  /// The pages of the file that the reading notes are remembered for.
+  Object _savedPages = _firstPages;
   bool _isClosed = false;
 
   /// Where the last view of the pages was. The next one starts there.
@@ -98,13 +107,18 @@ class WorkingFile extends ChangeNotifier {
   PdfFile copyOf(PdfFile changed, String change) => nameCopy(changed, {..._now.changes, change});
 
   /// Makes [changed] the state of this file. [change] says in one or two words what was done, such as 'signed'.
-  Future<void> keep(PdfFile changed, String change) async {
+  /// [order] says where the pages come from when they are no longer the same.
+  Future<void> keep(PdfFile changed, String change, {PageOrder? order}) async {
     final last = _now;
+    final notes = reading.notes;
     final isShown = await _show((
       file: PdfFile(name: file.name, bytes: changed.bytes, password: changed.password),
       changes: {..._now.changes, change},
+      pages: order == null ? _now.pages : Object(),
+      move: order == null ? null : (order: order, before: notes),
     ));
     if (!isShown) return;
+    if (order != null) _followPages(notesAfter(notes, order));
     _before.add(last);
     _after.clear();
     var size = 0;
@@ -115,27 +129,47 @@ class WorkingFile extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> undo() => _step(_before, _after);
-  Future<void> redo() => _step(_after, _before);
-
-  Future<void> _step(List<_Version> from, List<_Version> to) async {
-    if (from.isEmpty) return;
+  Future<void> undo() async {
+    if (_before.isEmpty) return;
     final last = _now;
-    if (!await _show(from.last)) return;
-    from.removeLast();
-    to.add(last);
+    final notes = reading.notes;
+    if (!await _show(_before.last)) return;
+    if (last.move case (:final order, :final before)) {
+      _followPages(notesBefore(notes, order, before));
+    }
+    _before.removeLast();
+    _after.add(last);
     notifyListeners();
+  }
+
+  Future<void> redo() async {
+    if (_after.isEmpty) return;
+    final last = _now;
+    final (:file, :changes, :pages, :move) = _after.last;
+    final notes = reading.notes;
+    final again = move == null ? null : (order: move.order, before: notes);
+    if (!await _show((file: file, changes: changes, pages: pages, move: again))) return;
+    if (again != null) _followPages(notesAfter(notes, again.order));
+    _after.removeLast();
+    _before.add(last);
+    notifyListeners();
+  }
+
+  void _followPages(ReadingNotes notes) {
+    place = null;
+    reading.followPages(notes, isOnDisk: _now.pages == _savedPages);
   }
 
   /// The person has saved [saved], a copy of this file. It is the open file from now on.
   Future<void> markSaved(PdfFile saved) async {
     if (!identical(saved.bytes, file.bytes)) {
-      if (!await _show((file: saved, changes: const {}))) return;
+      if (!await _show((file: saved, changes: const {}, pages: _now.pages, move: null))) return;
       _before.clear();
       _after.clear();
     }
-    _now = (file: saved.withPassword(file.password), changes: const {});
+    _now = (file: saved.withPassword(file.password), changes: const {}, pages: _now.pages, move: _now.move);
     _saved = _now.file;
+    _savedPages = _now.pages;
     unawaited(reading.goOnWith(saved));
     notifyListeners();
   }
@@ -158,7 +192,16 @@ class WorkingFile extends ChangeNotifier {
     _document = opened;
     _facts = facts;
     // A tool may have taken the password away.
-    _now = (file: version.file.withPassword(asked == 0 ? null : password), changes: version.changes);
+    _now = (
+      file: version.file.withPassword(asked == 0 ? null : password),
+      changes: version.changes,
+      pages: version.pages,
+      move: version.move,
+    );
+    // There may be fewer pages than before.
+    final pageCount = opened.pages.length;
+    if (reading.page > pageCount) reading.page = pageCount;
+    if ((place?.page ?? 1) > pageCount) place = null;
     // The views of the last one go away with the next frame.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => last.dispose())

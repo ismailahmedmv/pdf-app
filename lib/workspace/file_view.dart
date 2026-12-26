@@ -22,6 +22,7 @@ import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
 import 'computer_bar.dart';
 import 'file_controller.dart';
+import 'page_order.dart';
 import 'side_panel.dart';
 import 'tool_work.dart';
 import 'working_file.dart';
@@ -277,7 +278,8 @@ class _FileViewState extends State<FileView> implements FileController {
           _tell('Your changes could not be made. They are still here.');
           return false;
         }
-        return changed != null && mounted && await _keep(changed, work.change);
+        final order = work is PageWork ? work.order : null;
+        return changed != null && mounted && await _keep(changed, work.change, order: order);
       });
       if (!isDone) return false;
     }
@@ -311,15 +313,29 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> keep(PdfFile changed, String change) async =>
       await _alone(() => _during(_makingChanges, () => _keep(changed, change))) ?? false;
 
-  Future<bool> _keep(PdfFile changed, String change) async {
+  Future<bool> _keep(PdfFile changed, String change, {PageOrder? order}) async {
     try {
-      await file.keep(changed, change);
+      await file.keep(changed, change, order: order);
       return true;
     } on Object {
       _tell('The changes could not be put into the file. They are still here.');
       return false;
     }
   }
+
+  @override
+  Future<bool> takeBack(PdfFile changed) async =>
+      await _alone(() async {
+        if (!identical(file.file.bytes, changed.bytes) || !file.canUndo) return false;
+        try {
+          await _during('One moment…', file.undo);
+          return true;
+        } on Object {
+          _tell('That did not work. The file is as it was.');
+          return false;
+        }
+      }) ??
+      false;
 
   @override
   bool get canUndo => (work?.canUndo ?? false) || (tool == null && file.canUndo);
@@ -429,7 +445,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> saveCopy([PdfFile? copy]) async => await _alone(() => _saveCopy(copy)) ?? false;
 
   Future<bool> _saveCopy([PdfFile? copy]) async {
-    if (copy == null && !await _finishTool()) return false;
+    if (copy == null && (_refusesToSave() || !await _finishTool())) return false;
     copy ??= file.copy;
     if (!await _save(copy)) return false;
     if (!mounted) return true;
@@ -456,6 +472,14 @@ class _FileViewState extends State<FileView> implements FileController {
       }) ??
       false;
 
+  @override
+  bool get savesInPanel => tool == protectTool;
+
+  bool _refusesToSave() {
+    if (savesInPanel) _tell('Use the buttons in the panel, so that the copy gets its password.');
+    return savesInPanel;
+  }
+
   Future<bool> _save(PdfFile copy) async {
     try {
       return await fileService.saveCopy(copy);
@@ -469,7 +493,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<void> share(BuildContext button, [PdfFile? copy]) => _alone(() async {
     final box = button.mounted ? button.findRenderObject() as RenderBox? : null;
     final origin = box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size;
-    if (copy == null && !await _finishTool()) return;
+    if (copy == null && (_refusesToSave() || !await _finishTool())) return;
     await _handOver(
       () => fileService.share(copy ?? file.copy, origin: origin),
       'Sharing did not work. You can save a copy instead.',
@@ -520,7 +544,7 @@ class _FileViewState extends State<FileView> implements FileController {
   bool get canHaveStar => widget.workspace.canHaveStar(_listed);
 
   @override
-  bool get isStarred => widget.workspace.recent(_listed)?.isStarred ?? false;
+  bool get isStarred => widget.workspace.recentFiles.find(_listed)?.isStarred ?? false;
 
   @override
   Future<bool> toggleStar() async {

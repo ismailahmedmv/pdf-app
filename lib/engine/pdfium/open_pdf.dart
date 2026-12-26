@@ -66,6 +66,7 @@ class OpenPdf {
   int _form = 0;
 
   int get pageCount => pdfium.pageCount(document);
+  bool get isEncrypted => pdfium.securityRevision(document) >= 0;
   bool get hasForm => pdfium.formType(document) != 0;
 
   /// Whether the pages are only a stand-in, with the real form in an old format
@@ -101,6 +102,13 @@ class OpenPdf {
     } finally {
       pdfium.closePage(page);
     }
+  }
+
+  bool canRead(int index) {
+    final page = pdfium.loadPage(document, index);
+    if (page == 0) return false;
+    pdfium.closePage(page);
+    return true;
   }
 
   Uint8List save({bool withoutSecurity = false}) {

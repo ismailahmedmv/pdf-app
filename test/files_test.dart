@@ -157,6 +157,17 @@ void main() {
     );
   });
 
+  test('a star belongs to one of two files with the same name and size', () async {
+    final recent = RecentFiles(directory: dir);
+    final (january, february) = (other('bill.pdf', 1), other('bill.pdf', 2));
+    await recent.add(january);
+    await recent.setStarred(recent.find(january)!, true);
+    await recent.add(february);
+    expect(recent.find(january)!.isStarred, isTrue);
+    expect(recent.find(february)!.isStarred, isFalse);
+    expect((await recent.open(recent.find(january)!))!.bytes, january.bytes);
+  });
+
   test('stars have a limit', () async {
     final recent = RecentFiles(maxStarred: 1, directory: dir);
     await recent.add(other('a.pdf', 1));

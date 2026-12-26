@@ -263,6 +263,29 @@ void main() {
     expect((await draw(one)).sameAs(await draw(borrowed)), isTrue);
   });
 
+  test('a page that cannot be read stops nothing but the changes around it', () async {
+    // PDFium crashes when it moves or deletes pages beside such a page.
+    final file = _withBrokenPage();
+    final all = [for (var page = 0; page < 5; page++) page];
+    Future<int> pagesAfter(List<PagePick> pages, {bool keep = true}) async =>
+        withDocument(await arrange([file], pages, keep: keep), (document) async => document.pages.length);
+    final tellsWhich = throwsA(
+      isA<PdfEditException>().having((error) => error.message, 'message', startsWith('Page 2 is damaged.')),
+    );
+
+    await expectLater(pagesAfter(picks([0, 1, 2, 4])), tellsWhich);
+    await expectLater(pagesAfter(picks([0, 1, 3, 2, 4])), tellsWhich);
+    await expectLater(pagesAfter(picks([...all, 0])), tellsWhich);
+    expect(await pagesAfter(picks([0, 2, 3, 4])), 4);
+    expect(await pagesAfter(picks([4, 0, 3])), 3);
+    expect(await pagesAfter(picks([4, 0, 3, 0])), 4);
+    expect(await pagesAfter(picks([4, 3]), keep: false), 2);
+    expect(
+      await pagesAfter([for (final page in all) PagePick(source: 0, page: page, quarterTurns: page ~/ 3)]),
+      5,
+    );
+  });
+
   test('does not change its input, and works while the file is on screen', () async {
     final copy = PdfFile(name: 'form.pdf', bytes: form.bytes.sublist(0));
     await withDocument(form, (document) async {
@@ -278,4 +301,26 @@ void main() {
     });
     expect(form.bytes, copy.bytes);
   });
+}
+
+/// Five pages. The file says that the second one is at a place beyond its end.
+PdfFile _withBrokenPage() {
+  final objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Count 5/Kids[3 0 R 4 0 R 5 0 R 6 0 R 7 0 R]/MediaBox[0 0 400 500]>>',
+    for (var page = 0; page < 5; page++) '<</Type/Page/Parent 2 0 R>>',
+  ];
+  final text = StringBuffer('%PDF-1.7\n');
+  final offsets = <int>[];
+  for (final (i, object) in objects.indexed) {
+    offsets.add(i == 3 ? 60000 : text.length);
+    text.write('${i + 1} 0 obj\n$object\nendobj\n');
+  }
+  final table = text.length;
+  text.write('xref\n0 ${objects.length + 1}\n0000000000 65535 f \n');
+  for (final offset in offsets) {
+    text.write('${'$offset'.padLeft(10, '0')} 00000 n \n');
+  }
+  text.write('trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n$table\n%%EOF\n');
+  return PdfFile(name: 'broken.pdf', bytes: ascii.encode(text.toString()));
 }

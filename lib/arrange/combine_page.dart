@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
@@ -50,6 +51,9 @@ class _CombinePageState extends State<_CombinePage> {
   /// What is going on, shown over the list. Null when nothing is.
   String? _busy = 'Opening…';
 
+  /// Whether the person has added, moved or removed a file, which would have to be done again.
+  bool _isChanged = false;
+
   @override
   void initState() {
     super.initState();
@@ -67,7 +71,12 @@ class _CombinePageState extends State<_CombinePage> {
 
   Future<void> _open(List<PdfFile> picked, {required bool arePictures}) async {
     final notes = <String>[];
-    final opened = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
+    var opened = const <SourceFile>[];
+    try {
+      opened = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
+    } on Object {
+      notes.add('Those files could not be added.');
+    }
     if (!mounted) {
       for (final file in opened) {
         file.document.dispose();
@@ -86,6 +95,7 @@ class _CombinePageState extends State<_CombinePage> {
       final picked = await pick();
       if (picked.isEmpty || !mounted) return;
       setState(() => _busy = 'Adding…');
+      _isChanged = true;
       await _open(picked, arePictures: arePictures);
     } on Object {
       if (!mounted) return;
@@ -94,10 +104,16 @@ class _CombinePageState extends State<_CombinePage> {
     }
   }
 
-  void _move(int from, int to) => setState(() => _files.insert(to, _files.removeAt(from)));
+  void _move(int from, int to) => setState(() {
+    _isChanged = true;
+    _files.insert(to, _files.removeAt(from));
+  });
 
   void _remove(SourceFile file) {
-    setState(() => _files.remove(file));
+    setState(() {
+      _isChanged = true;
+      _files.remove(file);
+    });
     // Its picture goes away with the next frame.
     WidgetsBinding.instance.addPostFrameCallback((_) => file.document.dispose());
   }
@@ -129,7 +145,23 @@ class _CombinePageState extends State<_CombinePage> {
       if (!mounted) return;
       setState(() => _busy = null);
       showMessage(context, '${problem.message} Your files are still here.');
+    } on Object {
+      if (!mounted) return;
+      setState(() => _busy = null);
+      showMessage(context, 'Your files could not be joined. They are still here.');
     }
+  }
+
+  Future<void> _leave() async {
+    if (!_isChanged) return Navigator.pop(context);
+    final leaves = await askYesOrNo(
+      context,
+      title: 'Leave without combining?',
+      text: 'This list will be gone. The files themselves stay as they are.',
+      no: 'Go back to the list',
+      yes: 'Leave',
+    );
+    if (leaves && mounted) Navigator.pop(context);
   }
 
   // Screen
@@ -138,7 +170,10 @@ class _CombinePageState extends State<_CombinePage> {
   Widget build(BuildContext context) {
     final cover = [if (_busy case final busy?) Positioned.fill(child: WorkingCover(label: busy))];
     return PopScope(
-      canPop: _busy == null,
+      canPop: _busy == null && _files.length < 2,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _busy == null) _leave();
+      },
       child: ScreenKind.of(context) == ScreenKind.phone
           ? Stack(children: [_buildScreen(), ...cover])
           : Scaffold(
@@ -327,8 +362,11 @@ class _CloseButton extends StatelessWidget {
   const _CloseButton();
 
   @override
-  Widget build(BuildContext context) =>
-      IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: () => Navigator.pop(context));
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Close',
+    icon: const Icon(Icons.close),
+    onPressed: () => Navigator.maybePop(context),
+  );
 }
 
 class _FileRow extends StatelessWidget {

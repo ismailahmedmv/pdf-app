@@ -63,18 +63,18 @@ class ComputerBar extends StatelessWidget {
                 builder: (context) => IconButton(
                   tooltip: 'Share',
                   icon: const Icon(Icons.share_outlined),
-                  onPressed: () => controller.share(context),
+                  onPressed: controller.savesInPanel ? null : () => controller.share(context),
                 ),
               ),
             const SizedBox(width: 4),
             isChanged
                 ? FilledButton.icon(
-                    onPressed: controller.saveCopy,
+                    onPressed: controller.savesInPanel ? null : controller.saveCopy,
                     icon: const Icon(Icons.save_alt),
                     label: save,
                   )
                 : OutlinedButton.icon(
-                    onPressed: controller.saveCopy,
+                    onPressed: controller.savesInPanel ? null : controller.saveCopy,
                     icon: const Icon(Icons.save_alt),
                     label: save,
                   ),

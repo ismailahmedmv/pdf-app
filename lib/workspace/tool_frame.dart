@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -153,6 +155,7 @@ class PanelTool extends StatelessWidget {
     required this.child,
     required this.actions,
     this.isBusy = false,
+    this.mayLeave,
   });
   final String title;
 
@@ -165,9 +168,17 @@ class PanelTool extends StatelessWidget {
   /// While a copy is made. Nothing can be chosen then.
   final bool isBusy;
 
+  /// Asked before the panel closes, for one that has something to ask. False when it stays.
+  final Future<bool> Function()? mayLeave;
+
   @override
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
+    Future<void> leave(FutureOr<void> Function() how) async {
+      if (await mayLeave?.call() ?? true) await how();
+    }
+
+    Future<void> close() => leave(controller.dropTool);
     final body = AbsorbPointer(
       // It keeps its state in every layout.
       key: GlobalObjectKey(context),
@@ -178,8 +189,8 @@ class PanelTool extends StatelessWidget {
     if (kind == ScreenKind.computer) {
       return SidePanel(
         title: title,
-        onBack: controller.toggleAllTools,
-        onClose: controller.dropTool,
+        onBack: () => leave(controller.toggleAllTools),
+        onClose: close,
         actions: actions.reversed.toList(),
         child: body,
       );
@@ -197,11 +208,7 @@ class PanelTool extends StatelessWidget {
     if (kind == ScreenKind.phone) {
       return Scaffold(
         appBar: AppBar(
-          leading: IconButton(
-            tooltip: 'Close',
-            icon: const Icon(Icons.close),
-            onPressed: controller.dropTool,
-          ),
+          leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: close),
           title: _FittingTitle(title),
         ),
         body: body,
@@ -221,7 +228,7 @@ class PanelTool extends StatelessWidget {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          ModalBarrier(color: Colors.black54, onDismiss: controller.dropTool, semanticsLabel: 'Close $title'),
+          ModalBarrier(color: Colors.black54, onDismiss: close, semanticsLabel: 'Close $title'),
           SafeArea(
             child: Center(
               child: Padding(
@@ -246,11 +253,7 @@ class PanelTool extends StatelessWidget {
                                   child: Text(title, style: Theme.of(context).textTheme.titleLarge),
                                 ),
                               ),
-                              IconButton(
-                                tooltip: 'Close',
-                                icon: const Icon(Icons.close),
-                                onPressed: controller.dropTool,
-                              ),
+                              IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: close),
                             ],
                           ),
                         ),

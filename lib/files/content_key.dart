@@ -1,11 +1,16 @@
 import 'dart:typed_data';
 
 final _known = Expando<Future<String>>();
+final _calculated = Expando<String>();
 
 /// Tells files apart by what is in them, whatever their names are.
 ///
 /// Good for recognising a file again, not for safety: someone could make two files with the same key.
-Future<String> contentKey(Uint8List bytes) => _known[bytes] ??= _calculate(bytes);
+Future<String> contentKey(Uint8List bytes) =>
+    _known[bytes] ??= _calculate(bytes).then((key) => _calculated[bytes] = key);
+
+/// The same at once, when it has been worked out for these bytes before.
+String? knownContentKey(Uint8List bytes) => _calculated[bytes];
 
 Future<String> _calculate(Uint8List bytes) async {
   final data = ByteData.sublistView(bytes);

@@ -40,12 +40,16 @@ class ReadingSession extends ChangeNotifier {
   int _page;
   Timer? _timer;
 
+  /// Whether the notes are about the pages as they are on disk. Only then they are remembered.
+  bool _areKept = true;
+
   bool get darkPages => _settings.value.darkPages;
   bool get onePage => _settings.value.onePage;
 
   /// The page in view, counted from 1. At the start, the one where the person stopped last time.
   int get page => _page;
 
+  ReadingNotes get notes => _notes.withPage(_page);
   List<Bookmark> get bookmarks => _notes.bookmarks;
   Bookmark? bookmarkOn(int page) => _notes.bookmarkOn(page);
 
@@ -75,11 +79,24 @@ class ReadingSession extends ChangeNotifier {
     }
   }
 
+  /// The pages have changed places, and [notes] say where the place and the bookmarks are now. They are remembered when
+  /// the file [isOnDisk] that way, or else as soon as a copy is saved.
+  void followPages(ReadingNotes notes, {required bool isOnDisk}) {
+    unawaited(savePage());
+    _areKept = isOnDisk;
+    _notes = notes;
+    _page = notes.page;
+    // As in [savePage].
+    unawaited(_changeNotes((_) => notes).catchError((Object _) {}));
+    notifyListeners();
+  }
+
   /// From now on the person reads [copy], which starts with the same page and bookmarks.
   Future<void> goOnWith(PdfFile copy) async {
     await savePage();
     try {
       _key = await contentKey(copy.bytes);
+      _areKept = true;
       await _changeNotes((_) => _notes);
     } on Object {
       // As in [savePage].
@@ -108,7 +125,7 @@ class ReadingSession extends ChangeNotifier {
 
   Future<void> _changeNotes(ReadingNotes Function(ReadingNotes old) change) {
     _notes = change(_notes);
-    return _memory.changeNotes(_key, change);
+    return _areKept ? _memory.changeNotes(_key, change) : Future.value();
   }
 
   Future<void> _changeSettings(ReadingSettings Function(ReadingSettings old) change) async {

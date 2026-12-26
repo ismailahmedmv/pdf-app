@@ -6,6 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/arrange/page_grid.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/files/reading_memory.dart';
+import 'package:pdf_app/reader/reading_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
@@ -341,6 +343,39 @@ void main() {
     expect((call.sources.single.name, call.keepDocument), ('beta.pdf', true));
     expect(app.controller.file.document.pages, hasLength(2));
     expect(app.controller.file.copy.name, 'form arranged.pdf');
+  });
+
+  testWidgets('bookmarks and the place go with their pages, and come back with undo', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.open('form.pdf');
+    ReadingSession reading() => app.controller.file.reading;
+    String shown() =>
+        '${reading().page}: ${[for (final mark in reading().bookmarks) '${mark.page} ${mark.name}']}';
+    await reading().setBookmark(const Bookmark(1, 'Start'));
+    await reading().setBookmark(const Bookmark(3, 'End'));
+    app.controller.reader!.pages.goToPage(3);
+    await app.settle();
+    app.controller.open(arrangeTool).ignore();
+    await app.settle();
+    await select(app, [1]);
+    await app.press('Delete');
+    await app.press('Done');
+    expect(shown(), '2: [2 End]');
+    app.controller.undo();
+    await app.settle();
+    expect(shown(), endsWith('[1 Start, 3 End]'));
+    app.controller.redo();
+    await app.settle();
+    expect(shown(), endsWith('[2 End]'));
+    app.controller.reader!.pages.goToPage(2);
+    await app.settle();
+    // The saved copy has them too.
+    final copy = app.controller.file.copy;
+    await app.tapText('Save');
+    await app.tapButton('Back');
+    await app.openFile(copy);
+    expect(shown(), '2: [2 End]');
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('asks what to do with answers on deleted pages', (tester) async {

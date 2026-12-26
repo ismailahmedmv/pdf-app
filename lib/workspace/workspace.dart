@@ -88,19 +88,14 @@ class Workspace extends ChangeNotifier {
     }
   }
 
-  /// The entry of [file] in the list of recent files. Null when it is not there.
-  RecentFile? recent(PdfFile file) => recentFiles.files
-      .where((recent) => recent.name == file.name && recent.size == file.bytes.length)
-      .firstOrNull;
-
   /// Browsers keep no files, and very large ones are not kept either.
   bool canHaveStar(PdfFile file) => !kIsWeb && file.bytes.length <= recentFiles.maxFileSize;
 
   /// False when too many files have a star already.
   Future<bool> setStarred(PdfFile file, bool isStarred) async {
     // Newer files may have pushed it out of the list.
-    if (recent(file) == null) await recentFiles.add(file);
-    return recentFiles.setStarred(recent(file)!, isStarred);
+    if (recentFiles.find(file) == null) await recentFiles.add(file);
+    return recentFiles.setStarred(recentFiles.find(file)!, isStarred);
   }
 
   /// Takes a new file out of the list, because the person has thrown it away. One with a star stays.

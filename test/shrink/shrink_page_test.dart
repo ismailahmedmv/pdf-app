@@ -103,12 +103,29 @@ void main() {
     await app.tapText('Smallest');
     await makeSmaller(app);
     expect(app.controller.file.file.bytes.length, lessThan(balanced));
-    // Leaving keeps the smaller file open, and the bar offers to save it or to go back.
     await app.tapButton('Close');
-    expect(app.controller.file.isChanged, isTrue);
+    await app.tapText('Keep them');
+    expect((app.controller.tool, app.controller.file.isChanged), (null, true));
     app.controller.undo();
     await app.settle();
     expect(app.controller.file.isChanged, isFalse);
+  });
+
+  testWidgets('leaving does not keep softer pictures without a word', (tester) async {
+    final app = await start(tester);
+    final before = app.controller.file.file.bytes.length;
+    await makeSmaller(app);
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    // No answer changes nothing.
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(app.controller.tool, shrinkTool);
+    expect(find.text('Try another size'), findsOneWidget);
+    await app.tapButton('Close');
+    await app.tapText('Go back to the old ones');
+    expect((app.controller.tool, app.controller.file.isChanged), (null, false));
+    expect(app.controller.file.file.bytes, hasLength(before));
   });
 
   testWidgets('offers nothing to save when the file does not get smaller', (tester) async {

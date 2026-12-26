@@ -159,6 +159,15 @@ class RecentFiles extends ChangeNotifier {
     ]);
   });
 
+  /// The entry of [file]. Null when it is not in the list.
+  RecentFile? find(PdfFile file) {
+    final content = knownContentKey(file.bytes);
+    return _files
+        .where((listed) => listed.name == file.name && listed.size == file.bytes.length)
+        .where((listed) => content == null || listed.content == null || listed.content == content)
+        .firstOrNull;
+  }
+
   /// Null when the copy is no longer there; it is then removed from the list.
   Future<PdfFile?> open(RecentFile recent) async {
     final copy = await _copyOf(recent.id);

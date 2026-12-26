@@ -9,6 +9,7 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../workspace/file_controller.dart';
+import '../workspace/page_order.dart';
 import '../workspace/tool_frame.dart';
 import '../workspace/tool_work.dart';
 import '../workspace/working_file.dart';
@@ -30,7 +31,7 @@ enum _Destination { save, share }
 
 class _ArrangePageState extends State<ArrangePage> {
   final _model = ArrangeModel();
-  late final _work = _ArrangeWork(_model, _finish);
+  late final _work = _ArrangeWork(_model, _finish, pageCount: widget.file.document.pages.length);
 
   /// The open file, and then every file that was added. They stay open until the tool closes, because undo can
   /// bring back any page.
@@ -447,9 +448,12 @@ class _ArrangePageState extends State<ArrangePage> {
 }
 
 /// The arrangement, as the bars around the tool see it.
-class _ArrangeWork implements ToolWork {
-  _ArrangeWork(this._model, this._finish);
+class _ArrangeWork implements PageWork {
+  _ArrangeWork(this._model, this._finish, {required this.pageCount});
   final ArrangeModel _model;
+
+  /// Of the open file.
+  final int pageCount;
   final Future<PdfFile?> Function() _finish;
 
   @override
@@ -470,6 +474,13 @@ class _ArrangeWork implements ToolWork {
   bool get hasChanges => _model.hasChanges;
   @override
   String get change => 'arranged';
+  @override
+  PageOrder? get order {
+    final order = [for (final page in _model.pages) page.source == 0 ? page.page : null];
+    final isSame = order.length == pageCount && order.indexed.every((page) => page.$1 == page.$2);
+    return isSame ? null : order;
+  }
+
   @override
   Future<PdfFile?> finish() => _finish();
 }

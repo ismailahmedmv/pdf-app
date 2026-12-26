@@ -344,11 +344,25 @@ class SignSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The topmost item at [point], allowing for touches up to [slop] points off.
+  /// The topmost item at [point], or else the nearest one that is not more than [slop] points away.
   PlacedItem? itemAt(int page, Offset point, {double slop = 0}) {
     final onPage = items.reversed.where((item) => item.page == page);
     return onPage.where((item) => item.rect.contains(point)).firstOrNull ??
-        onPage.where((item) => item.rect.inflate(slop).contains(point)).firstOrNull;
+        _nearest(onPage.where((item) => item.rect.inflate(slop).contains(point)), point);
+  }
+
+  static PlacedItem? _nearest(Iterable<PlacedItem> items, Offset point) {
+    PlacedItem? nearest;
+    var shortest = double.infinity;
+    for (final item in items) {
+      final Rect(:left, :top, :right, :bottom) = item.rect;
+      final distance =
+          (point - Offset(point.dx.clamp(left, right), point.dy.clamp(top, bottom))).distanceSquared;
+      if (distance >= shortest) continue;
+      nearest = item;
+      shortest = distance;
+    }
+    return nearest;
   }
 
   /// Uses the chosen tool at [point]. Ticks and crosses stay chosen, as a form
