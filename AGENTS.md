@@ -8,7 +8,8 @@ app does and how to build it. This file says how it is put together, which rules
 ## Where things stand
 
 Version 0.1.0, not released anywhere. Last updated on 26 December 2026. It is made for Android 7, iOS 15, macOS 12 and
-Windows 10, and later versions of each.
+Windows 10, and later versions of each. The oldest Android version comes from Flutter's own default, so check it after
+upgrading Flutter.
 
 | Part | State |
 | --- | --- |
@@ -48,7 +49,9 @@ Windows 10, and later versions of each.
 | `tool` | Scripts for the name, the icons, the web worker and the Android check |
 
 A change to a PDF goes from a screen to `pdfEditor`, then as plain numbers, text and bytes to another isolate, or to a web
-worker in the browser. `engine_request.dart` runs it there and returns new bytes or a message fit to show.
+worker in the browser. `engine_request.dart` runs it there and returns new bytes or a message fit to show. A problem with
+one form field also carries that field's id, but no reason code, so a screen that must tell two problems apart needs one
+added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
 
 ## Rules that are easy to break
 
@@ -57,7 +60,8 @@ worker in the browser. `engine_request.dart` runs it there and returns new bytes
 - **After any change in `lib/engine/pdfium`, run `dart run tool/build_engine_worker.dart`** and commit
   `web/engine_worker.js`. A test fails if you forget.
 - **Placed text is a picture.** Flutter shapes Dhivehi and Arabic correctly and PDFium does not, so text goes on the page
-  as a picture. For the same reason, form fields refuse letters that they cannot show.
+  as a picture. Form fields have the same limit: people can type anything, but saving stops at a field that cannot show
+  its letters and says so. The check is in `lib/engine/pdfium/form_filler.dart`.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
 - **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
@@ -74,11 +78,11 @@ worker in the browser. `engine_request.dart` runs it there and returns new bytes
 dart format lib test integration_test tool
 flutter analyze
 flutter test
-flutter test integration_test -d <device>
+flutter test integration_test -d linux   # or macos, windows, or a device from `flutter devices`
 ```
 
-On Linux without a screen, put `xvfb-run` before the last one. For the engine in Chrome, see the top of
-`test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
+On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
+see the top of `test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
 
 On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
 apps are kept for five days at the bottom of each Build run.
@@ -104,5 +108,17 @@ on Android 7 before its first test. It has not happened since, and the reason is
 4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
    privacy policy, pictures and texts.
 5. Later features: highlight and notes, adding or removing a password, making files smaller, scanning with the camera.
+
+A review of the first version also suggested these changes, the most useful first. The owner has not chosen any yet.
+
+1. When a form field cannot show Dhivehi or Arabic, offer to put the text on the page over the field. Start at
+   `_makeCopy` in `lib/sign/sign_page.dart`, which shows the message today.
+2. Undo typing in smaller steps.
+3. Place text, ticks and signatures with a keyboard or a screen reader.
+4. Offer to open the signed copy straight after saving it.
+5. Open a PDF that is dropped onto the window on computers.
+6. Warn when a form has sums that the app does not work out.
+7. Let the owner of a restricted file enter the owner password to lift its limits.
+8. On Windows, add the app to the "Open with" list. This needs an installer or the Microsoft Store.
 
 Changes to what the app does need the owner's yes first. So do releases and anything that costs money.
