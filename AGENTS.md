@@ -14,13 +14,16 @@ upgrading Flutter.
 | Part | State |
 | --- | --- |
 | Read: scroll, zoom, search, contents, bookmarks, dark pages, one page at a time, passwords, print, share | Done |
+| Comment: highlight, underline, strike through, draw, notes | Done |
 | Arrange: move, turn, delete, extract, combine, add photos | Done |
+| Crop, make smaller, passwords, pages as pictures or text | Done |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
+| A separate app for iPhone and iPad, in Swift | Being made on the branch `native-ios`. Until it is there, the iOS parts here stay as they are and get nothing new |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
-| Saved files opened in Adobe Acrobat and Apple Preview | Not tried. PDFium, Poppler and pypdf read them correctly |
+| Saved files opened in other PDF apps, such as Apple Preview | Not tried. PDFium, Poppler, MuPDF, qpdf and pypdf read them correctly |
 | Safari and Firefox | Not tried. Chrome works |
 | Store packages, signing keys, store pages | Not started |
 
@@ -39,10 +42,14 @@ upgrading Flutter.
 
 | Folder | What it holds |
 | --- | --- |
-| `lib/home` | First screen: recent files and the tools |
-| `lib/reader` | Reading, on top of the `pdfrx` viewer |
+| `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, and `tool_frame.dart` the screen of a tool |
+| `lib/home` | First screen: recent files, the tools and settings |
+| `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices |
+| `lib/comment` | Highlights, drawings and notes. `comment_session.dart` holds the work and undo |
 | `lib/arrange` | The page grid. `arrange_model.dart` holds the order, selection and undo, with no screen code |
 | `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
+| `lib/crop`, `lib/shrink`, `lib/protect`, `lib/export` | One small tool each |
+| `lib/tools` | The list of all tools, and parts that several of them use |
 | `lib/engine` | Everything that changes a PDF. `pdf_editor.dart` is the interface the screens use |
 | `lib/engine/pdfium` | The code behind it, which calls PDFium. The web worker is built from the same source |
 | `lib/scan` | Scanning paper. The system's own scanner is opened by `PaperScanner.kt` and `PaperScanner.swift` |
@@ -50,6 +57,15 @@ upgrading Flutter.
 | `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over. `reading_memory.dart` keeps the reading choices, last page and bookmarks as small JSON files, or in the browser's local storage |
 | `lib/core` | Name, theme, opening a document with its password |
 | `tool` | Scripts for the name, the icons, the web worker and the Android check |
+
+There are three layouts, chosen by `ScreenKind` in `lib/core/theme.dart`. A phone has bars at the top and the bottom. A
+tablet adds panels at the sides. A computer has a row of open files, the open tool in a panel at the left, and lists at
+the right. A narrow window on a computer looks like a phone, but keeps its row of files.
+
+A tool that works on the pages builds a `ToolFrame` and hands it a `ToolWork`, which has the undo steps and makes the
+changed file. A tool with only choices to make builds a `PanelTool`. Both reach the open file through
+`FileController.of(context)`. Work on a file becomes a new version of its `WorkingFile` and is on disk only after Save. A
+tool that moves, adds or deletes pages hands over a `PageWork`, so that bookmarks can follow their pages.
 
 A change to a PDF goes from a screen to `pdfEditor`, then as plain numbers, text and bytes to another isolate, or to a web
 worker in the browser. `engine_request.dart` runs it there and returns new bytes or a message fit to show. A problem with
@@ -70,6 +86,10 @@ its name in `EngineFailure`.
   field's look on the page and hides the field, so other apps no longer offer it for filling in.
 - **Do not swap a picture through PDFium's page objects.** PDFium then writes the whole page again and loses its
   gradients and patterns. `saved_file.dart` swaps objects in the saved file instead, and the page stays as it was.
+- **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
+  refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
+- **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
+  back asks, and so does a file that another app sends.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
 - **Passwords are added by our own code.** PDFium can only take one away. `password_writer.dart` lets it do that,
@@ -83,8 +103,8 @@ its name in `EngineFailure`.
 - **The Android app has no internet permission and the Mac app no network access.** The builds check this. Google's
   scanner library can bring in the internet and network state permissions, so `AndroidManifest.xml` removes both.
 - **Read aloud only with voices that work offline.** Others send the text to a server. Each `Speaker` leaves them out.
-- **Main buttons stay in sight.** Keep Save and "Use this signature" outside scrolling lists. Both were once out of reach
-  in a small window or behind the keyboard.
+- **Main buttons stay in sight.** Keep Save, Done and "Add to the page" outside scrolling lists. They were once out of
+  reach in a small window or behind the keyboard.
 - **GitHub builds run only while the repository is public**, because the minutes are then free. Keep that condition on
   every job, and do not use larger machines, which always cost money.
 
@@ -103,12 +123,16 @@ see the top of `test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py
 On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
 apps are kept for five days at the bottom of each Build run.
 
-Two failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
-"429 Too Many Requests" means that a download server was busy. Run those jobs again later. Once, the try-out also hung
-on Android 7 before its first test. It has not happened since, and the reason is unknown.
+Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
+"429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
+simulator of an iPhone sometimes never starts the app, so the try-out ends that wait after 20 minutes and tries once more.
+Once, the try-out also hung on Android 7 before its first test, and the reason is unknown.
 
 ## Known limits
 
+- The screens go by the limits that an author has put on a file. The engine itself does not check them all.
+- A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
+- Work that is not saved is lost when the system stops the app.
 - When pages of a form are deleted, PDFium cannot always remove their answers from the form's hidden data. The app then
   asks whether to keep the form or to leave the answers out, which makes the copy an ordinary PDF without fields.
 - PDFium spoils packed document information (XMP metadata) when it saves, and in a file with a password it writes that
@@ -129,21 +153,25 @@ on Android 7 before its first test. It has not happened since, and the reason is
 ## What is left, in order
 
 1. Try the app on a real Android phone, an iPhone, an iPad, a Mac and a Windows computer. Include large, scanned, damaged
-   and password-protected files, Dhivehi and Arabic text, printing, sharing, and a screen reader.
-2. Open saved, filled-in and signed files in Adobe Acrobat, Apple Preview and Safari.
+   and password-protected files, Dhivehi and Arabic text, printing, sharing, reading aloud, and a screen reader.
+   Scan once with a release build on Android 14 or later, where the scanner has never run without the internet permission.
+2. Open saved, filled-in, signed and commented files in other PDF apps, Apple Preview and Safari.
 3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
 4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
    privacy policy, pictures and texts.
-5. Later features: highlight and notes, adding or removing a password, making files smaller.
 
-A review of the first version also suggested these changes, the most useful first. The owner has not chosen any yet.
+Reviews of the app also suggested these changes, the most useful first. The owner has not chosen any yet.
 
-1. Undo typing in smaller steps.
-2. Place text, ticks and signatures with a keyboard or a screen reader.
-3. Offer to open the signed copy straight after saving it.
-4. Open a PDF that is dropped onto the window on computers.
-5. Warn when a form has sums that the app does not work out.
+1. Keep work that is not saved when the system stops the app, and offer to go on with it.
+2. Show the app itself in Dhivehi, from right to left.
+3. After Done, offer to save a copy or to share it.
+4. Accept a PDF that another app sends as a file of an unknown type.
+5. On computers: open PDFs that are dropped on the window, a full menu on the Mac, and the name of the file in the title.
 6. Let the owner of a restricted file enter the owner password to lift its limits.
-7. On Windows, add the app to the "Open with" list. This needs an installer or the Microsoft Store.
+7. Look for damaged pages when a file is opened, and say so.
+8. Move a placed item to another page, and sign in the same place on several pages.
+9. Tap a drawing to choose it, a setting to keep no recent files, and less memory for undo on phones.
+10. Place text, ticks and signatures with a keyboard or a screen reader.
+11. On Windows, add the app to the "Open with" list. This needs an installer or the Microsoft Store.
 
 Changes to what the app does need the owner's yes first. So do releases and anything that costs money.

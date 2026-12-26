@@ -1,7 +1,12 @@
 # PDF App
 
-A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web. Read PDFs or have them read aloud, fill in
-and sign them, arrange their pages, and scan paper.
+A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
+
+- **Read:** search, bookmarks, dark pages, one page at a time, and reading aloud.
+- **Write:** fill in and sign forms, highlight, underline, draw and add notes.
+- **Pages:** move, turn, delete, extract and crop them, and combine files.
+- **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures.
 
 The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes it on all systems at once.
 
@@ -29,7 +34,11 @@ A file leaves the device only when you send it yourself, for example by sharing 
 
 - Dark pages leave pictures in their own colours. A page that is one light picture, such as a scan, is shown dark as a
   whole. Printing, sharing and saving do not change with it.
-- Bookmarks do not go with a file that you share, and a changed copy of a file starts without them.
+- Bookmarks are for you alone. They follow their pages into the copies you save on this device, and do not go with a file
+  that you share.
+- Highlights, drawings and notes are ordinary PDF comments, so other apps show them too.
+- Cropping hides the edges of a page. The hidden part stays in the file, so do not use it to remove private details.
+- Making a file smaller makes its pictures less sharp. A file without large pictures hardly gets smaller.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
   extracted file has no password.
 - A form that is there twice, as ordinary fields and in the old XFA format, becomes an ordinary form when it is changed.
