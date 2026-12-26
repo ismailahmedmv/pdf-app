@@ -2,44 +2,124 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tools/document_tools.dart';
 import '../workspace/file_controller.dart';
+import '../workspace/pages_handle.dart';
 import '../workspace/side_lists.dart';
 import 'dark_pages.dart';
 
-/// Contents, pages and bookmarks on a phone.
-Future<void> showFindPlace(BuildContext context, ReaderActions reader, {LightPages? lightPages}) {
-  const lists = [SideList.contents, SideList.pages, SideList.bookmarks];
-  return _showSheet(
-    context,
-    title: 'Find your place',
-    child: DefaultTabController(
-      length: lists.length,
-      child: Column(
-        children: [
-          TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.center,
-            tabs: [for (final list in lists) Tab(text: list.label)],
-          ),
-          Expanded(
-            child: Builder(
-              builder: (context) => TabBarView(
-                children: [
-                  for (final list in lists)
-                    SideListView(
-                      list: list,
-                      pages: reader.pages,
-                      lightPages: lightPages,
-                      onOpened: () => Navigator.pop(context),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
+/// The contents, the pages and the bookmarks behind three tabs, for a phone and a tablet.
+class FindPlace extends StatefulWidget {
+  const FindPlace({
+    super.key,
+    this.list,
+    this.onChanged,
+    required this.pages,
+    this.lightPages,
+    this.onOpened,
+  });
+  static const title = 'Find your place';
+
+  /// The one in view. Null when it is of no interest to others.
+  final SideList? list;
+
+  /// The person has chosen another one.
+  final ValueChanged<SideList>? onChanged;
+  final PagesHandle pages;
+  final LightPages? lightPages;
+
+  /// See [SideListView.onOpened].
+  final VoidCallback? onOpened;
+
+  @override
+  State<FindPlace> createState() => _FindPlaceState();
 }
+
+class _FindPlaceState extends State<FindPlace> with SingleTickerProviderStateMixin {
+  static const _lists = [SideList.contents, SideList.pages, SideList.bookmarks];
+
+  late final _tabs = TabController(length: _lists.length, initialIndex: _index, vsync: this);
+
+  int get _index => widget.list == null ? 0 : _lists.indexOf(widget.list!);
+
+  @override
+  void initState() {
+    super.initState();
+    _tabs.addListener(() {
+      if (!_tabs.indexIsChanging && _tabs.index != _index) widget.onChanged?.call(_lists[_tabs.index]);
+    });
+  }
+
+  @override
+  void didUpdateWidget(FindPlace old) {
+    super.didUpdateWidget(old);
+    if (old.list != widget.list) _tabs.animateTo(_index);
+  }
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          decoration: ShapeDecoration(
+            shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+          ),
+          child: TabBar(
+            controller: _tabs,
+            dividerHeight: 0,
+            indicatorSize: TabBarIndicatorSize.tab,
+            indicator: ShapeDecoration(shape: const StadiumBorder(), color: colors.secondaryContainer),
+            splashBorderRadius: BorderRadius.circular(24),
+            labelColor: colors.onSecondaryContainer,
+            unselectedLabelColor: colors.onSurface,
+            labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+            tabs: [
+              for (final list in _lists)
+                Tab(
+                  height: 48,
+                  // Large letters fit only by shrinking, each word by another amount.
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.2,
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(list.label)),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tabs,
+            children: [
+              for (final list in _lists)
+                SideListView(
+                  list: list,
+                  pages: widget.pages,
+                  lightPages: widget.lightPages,
+                  onOpened: widget.onOpened,
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A [FindPlace] on a phone.
+Future<void> showFindPlace(BuildContext context, ReaderActions reader) => _showSheet(
+  context,
+  title: FindPlace.title,
+  child: Builder(
+    builder: (context) =>
+        FindPlace(pages: reader.pages, lightPages: reader.lightPages, onOpened: () => Navigator.pop(context)),
+  ),
+);
 
 /// The comments in the file on a phone.
 Future<void> showComments(BuildContext context, ReaderActions reader) {

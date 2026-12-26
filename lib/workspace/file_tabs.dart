@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'workspace.dart';
 
 /// The open files at the top of a computer's window, with the home screen first.
-class FileTabs extends StatelessWidget {
+class FileTabs extends StatefulWidget {
   const FileTabs({super.key, required this.workspace, required this.onOpen});
   final Workspace workspace;
 
@@ -11,46 +11,77 @@ class FileTabs extends StatelessWidget {
   final VoidCallback onOpen;
 
   @override
+  State<FileTabs> createState() => _FileTabsState();
+}
+
+class _FileTabsState extends State<FileTabs> {
+  WorkspaceTab? _shown;
+
+  /// Scrolls to the open file when it is another one.
+  void _showActive() {
+    final active = widget.workspace.active;
+    if (active == _shown) return;
+    _shown = active;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final tab = active == null ? null : GlobalObjectKey(active).currentContext;
+      if (tab == null) return;
+      Scrollable.ensureVisible(tab, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
+      Scrollable.ensureVisible(tab, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    _showActive();
+    final workspace = widget.workspace;
     final colors = Theme.of(context).colorScheme;
     return Material(
       color: colors.surfaceContainerHighest,
       child: SizedBox(
-        height: MediaQuery.textScalerOf(context).scale(44).clamp(44, 72),
-        child: ListView(
+        width: double.infinity,
+        height: MediaQuery.textScalerOf(context).scale(52).clamp(52, 72),
+        child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          children: [
-            _buildTab(
-              context,
-              isActive: workspace.active == null,
-              onPressed: () => workspace.show(null),
-              children: const [Icon(Icons.home_outlined, size: 20), SizedBox(width: 8), Text('Home')],
-            ),
-            for (final tab in workspace.tabs)
-              ListenableBuilder(
-                key: ObjectKey(tab),
-                listenable: tab.file,
-                builder: (context, _) => _buildTab(
-                  context,
-                  isActive: workspace.active == tab,
-                  onPressed: () => workspace.show(tab),
-                  onClose: () => workspace.close(tab),
-                  closeLabel: 'Close ${tab.file.file.name}',
-                  children: [
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 220),
-                      child: Text(tab.file.file.name, overflow: TextOverflow.ellipsis),
-                    ),
-                    if (tab.file.isChanged)
-                      Padding(
-                        padding: const EdgeInsetsDirectional.only(start: 6),
-                        child: Icon(Icons.circle, size: 8, color: colors.primary, semanticLabel: 'Not saved'),
-                      ),
-                  ],
-                ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildTab(
+                context,
+                isActive: workspace.active == null,
+                onPressed: () => workspace.show(null),
+                children: const [Icon(Icons.home_outlined, size: 20), SizedBox(width: 8), Text('Home')],
               ),
-            IconButton(tooltip: 'Open a PDF', icon: const Icon(Icons.add), onPressed: onOpen),
-          ],
+              for (final tab in workspace.tabs)
+                ListenableBuilder(
+                  key: GlobalObjectKey(tab),
+                  listenable: tab.file,
+                  builder: (context, _) => _buildTab(
+                    context,
+                    isActive: workspace.active == tab,
+                    onPressed: () => workspace.show(tab),
+                    onClose: () => workspace.close(tab),
+                    closeLabel: 'Close ${tab.file.file.name}',
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 220),
+                        child: Text(tab.file.file.name, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (tab.file.isChanged)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 6),
+                          child: Icon(
+                            Icons.circle,
+                            size: 8,
+                            color: colors.primary,
+                            semanticLabel: 'Not saved',
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              IconButton(tooltip: 'Open a PDF', icon: const Icon(Icons.add), onPressed: widget.onOpen),
+            ],
+          ),
         ),
       ),
     );
@@ -70,6 +101,7 @@ class FileTabs extends StatelessWidget {
       borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
       clipBehavior: Clip.antiAlias,
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
             selected: isActive,

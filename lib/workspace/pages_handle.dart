@@ -1,5 +1,10 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+import '../core/theme.dart';
+import '../reader/even_width_layout.dart';
 
 /// Lets the controls around the pages move and zoom them. For the pages of any tool.
 class PagesHandle {
@@ -14,6 +19,23 @@ class PagesHandle {
   final VoidCallback? _onFit;
 
   int get pageCount => document.pages.length;
+
+  /// The quick bar lies over the pages of a wide screen. This much stays free for it at each side.
+  static const roomForQuickBar = 76.0;
+  double _sides = 0;
+
+  /// Whoever shows the viewer calls this before it is laid out, and again when the screen has changed.
+  void fitOn(ScreenKind kind) => _sides = kind == ScreenKind.phone ? 0 : roomForQuickBar;
+
+  /// Pages are not wider than this at first, which is a little more than an A4 page on paper. Longer lines are hard
+  /// to read.
+  static const _readingWidth = 900.0;
+
+  /// Shows the full width.
+  double get widthZoom => (viewer.viewSize.width - 2 * _sides) / viewer.documentSize.width;
+
+  /// For pages that nobody has zoomed yet.
+  double get startZoom => min(widthZoom, _readingWidth / EvenWidthLayout.pageWidth);
 
   /// How large the page in view is, where 100 is its size on paper. Null while there is nothing to see.
   int? get percent {
@@ -37,7 +59,7 @@ class PagesHandle {
     viewer.goTo(
       viewer.calcMatrixFor(
         Offset(viewer.documentSize.width / 2, viewer.visibleRect.center.dy),
-        zoom: viewer.viewSize.width / viewer.documentSize.width,
+        zoom: widthZoom,
       ),
     );
   }

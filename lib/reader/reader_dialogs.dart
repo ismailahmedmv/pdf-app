@@ -45,8 +45,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onEditingComplete: _submit,
       decoration: InputDecoration(
-        labelText: 'Page number',
-        helperText: 'From 1 to ${widget.pageCount}',
+        labelText: 'Page, 1 to ${widget.pageCount}',
         errorText: _error,
         errorMaxLines: 3,
         border: const OutlineInputBorder(),

@@ -160,6 +160,8 @@ class PanelTool extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final body = AbsorbPointer(
+      // It keeps its state in every layout.
+      key: GlobalObjectKey(context),
       absorbing: isBusy,
       child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: child),
     );
@@ -205,51 +207,55 @@ class PanelTool extends StatelessWidget {
         ),
       );
     }
-    return Stack(
-      children: [
-        ModalBarrier(color: Colors.black54, onDismiss: controller.dropTool, semanticsLabel: 'Close $title'),
-        SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Material(
-                  color: Theme.of(context).colorScheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(28),
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+    // A scaffold, so that the panel stays above the keyboard and messages above the panel.
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Stack(
+        children: [
+          ModalBarrier(color: Colors.black54, onDismiss: controller.dropTool, semanticsLabel: 'Close $title'),
+          SafeArea(
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  child: Material(
+                    color: Theme.of(context).colorScheme.surfaceContainerLow,
+                    borderRadius: BorderRadius.circular(28),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Semantics(
+                                  header: true,
+                                  child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+                                ),
                               ),
-                            ),
-                            IconButton(
-                              tooltip: 'Close',
-                              icon: const Icon(Icons.close),
-                              onPressed: controller.dropTool,
-                            ),
-                          ],
+                              IconButton(
+                                tooltip: 'Close',
+                                icon: const Icon(Icons.close),
+                                onPressed: controller.dropTool,
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                      Flexible(child: body),
-                      buttons,
-                    ],
+                        Flexible(child: body),
+                        buttons,
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

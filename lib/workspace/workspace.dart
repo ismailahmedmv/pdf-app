@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/pdf_file.dart';
@@ -13,8 +16,11 @@ class WorkspaceTab {
   /// Opened as soon as the file is in sight.
   DocumentTool? firstTool;
 
-  /// Asks about unsaved changes, for whoever wants to close the file. Set by the view.
+  /// Asks about unsaved changes, for whoever wants to close the file. Set by the view, like the others below.
   Future<bool> Function()? mayClose;
+
+  /// Opens a tool on a file that is in view already.
+  Future<void> Function(DocumentTool tool)? openTool;
 
   /// The system's way back. False when there is nothing left to go back from.
   bool Function()? goBack;
@@ -33,16 +39,41 @@ class Workspace extends ChangeNotifier {
   /// Null for the home screen.
   WorkspaceTab? get active => _active;
 
-  /// Opens [file], and [tool] on it. Asks for a password when it needs one.
+  /// The files that are being opened. A double click asks for the same one twice.
+  final _opening = <(String, int)>{};
+
+  /// Opens [file], and [tool] on it. Asks for a password when it needs one. Shows a file that is open already.
   /// See [WorkingFile.open] for [isNew].
-  Future<void> open(BuildContext context, PdfFile file, {DocumentTool? tool, bool isNew = false}) async {
-    final opened = await WorkingFile.open(context, file, isNew: isNew);
-    if (opened == null) return;
-    // Only files that can be opened go in the list.
-    await remember(file);
-    _active = WorkspaceTab(opened, firstTool: tool);
-    _tabs.add(_active!);
-    notifyListeners();
+  ///
+  /// With [closesOthers] it takes the place of the open files, unless the person wants to stay with those.
+  Future<void> open(
+    BuildContext context,
+    PdfFile file, {
+    DocumentTool? tool,
+    bool isNew = false,
+    bool closesOthers = false,
+  }) async {
+    if (_tabs.where((tab) => tab.file.isFrom(file)).firstOrNull case final known?) {
+      show(known);
+      if (tool != null) await known.openTool?.call(tool);
+      return;
+    }
+    final asked = (file.name, file.bytes.length);
+    if (!_opening.add(asked)) return;
+    try {
+      final others = closesOthers ? tabs : const <WorkspaceTab>[];
+      if (!await mayClose(others) || !context.mounted) return;
+      final opened = await WorkingFile.open(context, file, isNew: isNew);
+      if (opened == null) return;
+      if (!context.mounted) return opened.dispose();
+      // Only files that can be opened go in the list.
+      unawaited(remember(file));
+      _tabs.add(_active = WorkspaceTab(opened, firstTool: tool));
+      others.forEach(_remove);
+      notifyListeners();
+    } finally {
+      _opening.remove(asked);
+    }
   }
 
   /// Reading matters more than the shortcut, for example when storage is full.
@@ -54,23 +85,52 @@ class Workspace extends ChangeNotifier {
     }
   }
 
+  /// The entry of [file] in the list of recent files. Null when it is not there.
+  RecentFile? recent(PdfFile file) => recentFiles.files
+      .where((recent) => recent.name == file.name && recent.size == file.bytes.length)
+      .firstOrNull;
+
+  /// Browsers keep no files, and very large ones are not kept either.
+  bool canHaveStar(PdfFile file) => !kIsWeb && file.bytes.length <= recentFiles.maxFileSize;
+
+  /// False when too many files have a star already.
+  Future<bool> setStarred(PdfFile file, bool isStarred) async {
+    // Newer files may have pushed it out of the list.
+    if (recent(file) == null) await recentFiles.add(file);
+    return recentFiles.setStarred(recent(file)!, isStarred);
+  }
+
   /// Shows the file in [tab], or the home screen.
   void show(WorkspaceTab? tab) {
     _active = tab;
     notifyListeners();
   }
 
+  /// Asks about the changes in each of [tabs]. False when the person wants to keep one of them open.
+  Future<bool> mayClose(List<WorkspaceTab> tabs) async {
+    for (final tab in tabs) {
+      if (!(await tab.mayClose?.call() ?? true)) return false;
+    }
+    return true;
+  }
+
   /// Closes a file. Asks first when it has changes that are not saved.
   Future<bool> close(WorkspaceTab tab) async {
-    if (!_tabs.contains(tab) || !(await tab.mayClose?.call() ?? true)) return false;
+    if (!_tabs.contains(tab) || !await mayClose([tab])) return false;
+    _remove(tab);
+    notifyListeners();
+    return true;
+  }
+
+  void _remove(WorkspaceTab tab) {
     final index = _tabs.indexOf(tab);
-    if (index < 0) return true;
+    if (index < 0) return;
     _tabs.removeAt(index);
     if (_active == tab) _active = _tabs.isEmpty ? null : _tabs[index == 0 ? 0 : index - 1];
-    notifyListeners();
     // After its view is gone.
-    WidgetsBinding.instance.addPostFrameCallback((_) => tab.file.dispose());
-    return true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => tab.file.dispose())
+      ..ensureVisualUpdate();
   }
 
   @override

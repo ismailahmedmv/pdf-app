@@ -1,12 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/pdf_file.dart';
+import '../reader/dark_pages.dart';
 import '../tools/document_tools.dart';
 import 'pages_handle.dart';
 import 'tool_work.dart';
 import 'working_file.dart';
 
 /// What the bars, panels and tools around an open file can ask for. All of it tells the person when it did not work.
+///
+/// One thing happens at a time. What is asked for meanwhile, such as by a second quick tap, does nothing.
 abstract class FileController {
   static FileController of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<FileScope>()!.controller;
@@ -42,7 +45,7 @@ abstract class FileController {
   bool get canUndo;
   bool get canRedo;
 
-  /// One step back in the open tool or, when that has done nothing, in the file.
+  /// One step back in the open tool or, while reading, in the file.
   void undo();
   void redo();
 
@@ -53,6 +56,13 @@ abstract class FileController {
   /// Shares [copy], or else the open file with the work of the open tool. [button] is where the share sheet points to.
   Future<void> share(BuildContext button, [PdfFile? copy]);
   Future<void> print();
+
+  /// Whether the file can have a star, which keeps it in the list of recent files.
+  bool get canHaveStar;
+  bool get isStarred;
+
+  /// False when that did not work.
+  Future<bool> toggleStar();
 
   /// Whether the panel with all tools is open. A phone has a sheet for them.
   bool get showsAllTools;
@@ -86,6 +96,12 @@ abstract interface class ReaderActions {
   void showOnePage(bool onePage);
   bool get isReadingAloud;
   void toggleReadAloud();
+
+  /// Lets the keys scroll the pages.
+  void takeFocus();
+
+  /// For small pictures of the pages. Null while the pages are not dark.
+  LightPages? get lightPages;
 }
 
 /// What the panel beside the pages can show.

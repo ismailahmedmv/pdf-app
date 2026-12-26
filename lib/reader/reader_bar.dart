@@ -2,16 +2,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../files/file_service.dart';
+import '../workspace/button_in_use.dart';
 import '../workspace/file_controller.dart';
-import 'dark_pages.dart';
 import 'find_place.dart';
 import 'reader_menu.dart';
 
 /// The bar above the pages of a phone or a tablet.
 class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
-  const ReaderBar({super.key, required this.reader, required this.lightPages});
+  const ReaderBar({super.key, required this.reader});
   final ReaderActions reader;
-  final LightPages lightPages;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -21,7 +20,14 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
     final controller = FileController.of(context);
     final isTablet = ScreenKind.of(context) == ScreenKind.tablet;
     final file = controller.file;
-    void toggle(SideList list) => controller.showSideList(controller.sideList == list ? null : list);
+    final list = controller.sideList;
+    Widget panelButton(String label, SideList opens, {required bool isOpen}) => IconButton(
+      tooltip: label,
+      icon: Icon(opens.icon),
+      isSelected: isOpen,
+      style: styleInUse(context, isInUse: isOpen),
+      onPressed: () => controller.showSideList(isOpen ? null : opens),
+    );
     return AppBar(
       leading: IconButton(
         tooltip: 'Back',
@@ -32,22 +38,22 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
       title: Text(file.file.nameWithoutExtension, style: Theme.of(context).textTheme.titleMedium),
       actions: [
         if (isTablet) ...[
-          TextButton.icon(
-            onPressed: controller.toggleAllTools,
-            icon: const Icon(Icons.handyman_outlined),
-            label: const Text('All tools'),
+          Semantics(
+            selected: controller.showsAllTools,
+            child: TextButton.icon(
+              onPressed: controller.toggleAllTools,
+              style:
+                  styleInUse(context, isInUse: controller.showsAllTools) ??
+                  TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
+              icon: const Icon(Icons.handyman_outlined),
+              label: const Text('All tools'),
+            ),
           ),
-          IconButton(
-            tooltip: 'Comments',
-            icon: const Icon(Icons.forum_outlined),
-            onPressed: () => toggle(SideList.comments),
-          ),
-          IconButton(
-            tooltip: 'Contents, pages and bookmarks',
-            icon: const Icon(Icons.format_list_bulleted),
-            onPressed: () => controller.sideList == null || controller.sideList == SideList.comments
-                ? toggle(SideList.contents)
-                : controller.showSideList(null),
+          panelButton('Comments', SideList.comments, isOpen: list == SideList.comments),
+          panelButton(
+            'Contents, pages and bookmarks',
+            SideList.contents,
+            isOpen: list != null && list != SideList.comments,
           ),
         ] else if (!file.isChanged)
           IconButton(
@@ -70,7 +76,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
             child: const Text('Save'),
           ),
-        MoreButton(reader: reader, lightPages: lightPages),
+        const MoreButton(),
       ],
     );
   }

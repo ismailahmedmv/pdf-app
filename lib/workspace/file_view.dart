@@ -43,6 +43,9 @@ class _FileViewState extends State<FileView> implements FileController {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _inside = GlobalKey();
 
+  /// Holds the focus when nothing in it does, so that the shortcuts work.
+  final _focus = FocusScopeNode(debugLabel: 'File', traversalEdgeBehavior: TraversalEdgeBehavior.parentScope);
+
   @override
   WorkingFile get file => widget.tab.file;
 
@@ -60,7 +63,13 @@ class _FileViewState extends State<FileView> implements FileController {
   ToolWork? work;
 
   @override
-  ReaderActions? reader;
+  ReaderActions? get reader => _reader;
+  ReaderActions? _reader;
+  @override
+  set reader(ReaderActions? reader) {
+    _reader = reader;
+    _update();
+  }
 
   @override
   bool startsWithSearch = false;
@@ -74,7 +83,10 @@ class _FileViewState extends State<FileView> implements FileController {
   @override
   final backHandlers = <bool Function()>[];
 
-  /// What is going on, shown over everything. Null when nothing is.
+  /// The end of what is going on, or waits for an answer. Null when nothing is. See [_alone].
+  Future<void>? _action;
+
+  /// What is being made, shown over everything. Null when nothing is.
   String? _busy;
   int _news = 0;
 
@@ -92,6 +104,7 @@ class _FileViewState extends State<FileView> implements FileController {
     file.reading.addListener(_update);
     widget.tab
       ..mayClose = _mayClose
+      ..openTool = open
       ..goBack = _goBack;
     if (widget.tab.firstTool case final first?) {
       widget.tab.firstTool = null;
@@ -103,11 +116,13 @@ class _FileViewState extends State<FileView> implements FileController {
   void dispose() {
     widget.tab
       ..mayClose = null
+      ..openTool = null
       ..goBack = null;
     work?.removeListener(_update);
     file.removeListener(_update);
     file.reading.removeListener(_update);
     _lifecycle.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -125,17 +140,40 @@ class _FileViewState extends State<FileView> implements FileController {
     if (mounted) showMessage(_context, message);
   }
 
-  /// Runs [action] with a cover over the screen. Nothing else can be started meanwhile.
-  Future<T?> _during<T>(String what, Future<T> Function() action) async {
-    if (_busy != null) return null;
+  /// Runs [action], or does nothing and gives null while another one is going on. Two of them would work on the
+  /// same file, or ask the same question twice. Actions call each other without this.
+  Future<T?> _alone<T>(Future<T> Function() action) async {
+    if (_action != null || !mounted) return null;
+    final end = Completer<void>();
+    _action = end.future;
+    try {
+      return await action();
+    } finally {
+      _action = null;
+      end.complete();
+    }
+  }
+
+  /// Runs [action] with a cover over the screen.
+  Future<T> _during<T>(String what, Future<T> Function() action) async {
     setState(() => _busy = what);
+    FocusManager.instance.addEarlyKeyEventHandler(_ignoreKey);
     try {
       // Lets the cover show before the work starts.
       await WidgetsBinding.instance.endOfFrame;
       return await action();
     } finally {
+      FocusManager.instance.removeEarlyKeyEventHandler(_ignoreKey);
       if (mounted) setState(() => _busy = null);
     }
+  }
+
+  /// The cover keeps only fingers and the mouse away. A tool may ask something over it, and another file may be in
+  /// sight.
+  KeyEventResult _ignoreKey(KeyEvent _) {
+    final isCovered =
+        mounted && widget.workspace.active == widget.tab && (ModalRoute.of(context)?.isCurrent ?? true);
+    return isCovered ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
   // Tools
@@ -163,20 +201,25 @@ class _FileViewState extends State<FileView> implements FileController {
   }
 
   @override
-  Future<void> open(DocumentTool tool, {QuickTool? start}) async {
-    if (_busy != null || !mounted) return;
+  Future<void> open(DocumentTool tool, {QuickTool? start}) => _alone(() async {
     if (this.tool == tool) {
-      setState(() => _start = start ?? _start);
-      return;
+      if (start == null || start == quickTool) return;
+      // The tool follows only what is new to it. It may have gone on to another way of working by itself.
+      if (start == _start) {
+        setState(() => _start = null);
+        await WidgetsBinding.instance.endOfFrame;
+        if (!mounted) return;
+      }
+      return setState(() => _start = start);
     }
-    if (!await finishTool() || !mounted || !await _mayUse(tool) || !mounted) return;
+    if (!await _finishTool() || !mounted || !await _mayUse(tool) || !mounted) return;
     setState(() {
       this.tool = tool;
       _start = start;
       _toolKey = GlobalKey();
       showsAllTools = false;
     });
-  }
+  });
 
   /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
   Future<bool> _mayUse(DocumentTool tool) async {
@@ -195,6 +238,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<void> openFileTool(FileTool tool) async {
     if (!await finishTool() || !mounted) return;
     setState(() => showsAllTools = false);
+    // Not alone, because it stays open for long and may never end, such as a window of the system to choose files.
     await widget.onFileTool(tool, file.copy);
   }
 
@@ -205,49 +249,72 @@ class _FileViewState extends State<FileView> implements FileController {
       _start = null;
       quickTool = null;
     });
+    _returnFocus();
   }
 
+  /// To the pages, when it was in something that goes away now.
+  void _returnFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _focus.focusedChild == null) reader?.takeFocus();
+  });
+
+  static const _makingChanges = 'Making your changes…';
+
   @override
-  Future<bool> finishTool() async {
-    if (tool == null) return true;
-    if (_busy != null) return false;
+  Future<bool> finishTool() async => await _alone(_finishTool) ?? false;
+
+  Future<bool> _finishTool() async {
     final work = this.work;
-    if (work != null && work.hasChanges) {
-      final changed = await _during('Making your changes…', work.finish);
-      if (changed == null || !mounted || !await keep(changed, work.change)) return false;
+    if (tool != null && work != null && work.hasChanges) {
+      final isDone = await _during(_makingChanges, () async {
+        final PdfFile? changed;
+        try {
+          changed = await work.finish();
+        } on Object {
+          _tell('Your changes could not be made. They are still here.');
+          return false;
+        }
+        return changed != null && mounted && await _keep(changed, work.change);
+      });
+      if (!isDone) return false;
     }
     _closeTool();
     return true;
   }
 
   @override
-  Future<void> dropTool() async {
-    if (_busy != null) return;
+  Future<void> dropTool() => _alone(() async {
     if (work?.hasChanges ?? false) {
-      final throwsAway = await askYesOrNo(
-        _context,
-        title: 'Throw away your changes?',
-        text: 'What you did since you opened this tool will be lost. The PDF itself stays as it was.',
-        no: 'Keep working',
-        yes: 'Throw away',
+      final throwsAway = await showDialog<bool>(
+        context: _context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Throw away your changes?'),
+          content: const Text(
+            'What you did since you opened this tool will be lost. The PDF itself stays as it was.',
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Throw away')),
+            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Keep working')),
+          ],
+        ),
       );
-      if (!throwsAway) return;
+      if (throwsAway == null) return;
     }
     _closeTool();
-  }
+  });
 
   @override
-  Future<bool> keep(PdfFile changed, String change) async {
-    final kept = await _during('Making your changes…', () async {
-      try {
-        await file.keep(changed, change);
-        return true;
-      } on Object {
-        return false;
-      }
-    });
-    if (kept == null || !kept) _tell('The changes could not be put into the file. They are still here.');
-    return kept ?? false;
+  Future<bool> keep(PdfFile changed, String change) async =>
+      await _alone(() => _during(_makingChanges, () => _keep(changed, change))) ?? false;
+
+  Future<bool> _keep(PdfFile changed, String change) async {
+    try {
+      await file.keep(changed, change);
+      return true;
+    } on Object {
+      _tell('The changes could not be put into the file. They are still here.');
+      return false;
+    }
   }
 
   @override
@@ -262,28 +329,33 @@ class _FileViewState extends State<FileView> implements FileController {
   @override
   void redo() => work?.canRedo ?? false ? work!.redo() : unawaited(_step(file.redo));
 
-  Future<void> _step(Future<void> Function() step) async {
+  Future<void> _step(Future<void> Function() step) => _alone(() async {
     if (tool != null) return;
     try {
       await _during('One moment…', step);
     } on Object {
-      _tell('That could not be undone.');
+      _tell('That did not work. The file is as it was.');
     }
-  }
+  });
 
   @override
   void toggleAllTools() {
     if (ScreenKind.of(context) == ScreenKind.phone) {
       unawaited(_showToolSheet());
     } else if (tool == null) {
-      setState(() => showsAllTools = !showsAllTools);
+      _showAllTools(!showsAllTools);
     } else {
       unawaited(
         finishTool().then((isClosed) {
-          if (isClosed && mounted) setState(() => showsAllTools = true);
+          if (isClosed && mounted) _showAllTools(true);
         }),
       );
     }
+  }
+
+  void _showAllTools(bool shows) {
+    setState(() => showsAllTools = shows);
+    _returnFocus();
   }
 
   void _choose(Tool tool) => switch (tool) {
@@ -329,20 +401,31 @@ class _FileViewState extends State<FileView> implements FileController {
   }
 
   @override
-  void showSideList(SideList? list) => setState(() => sideList = list);
+  void showSideList(SideList? list) {
+    setState(() => sideList = list);
+    _returnFocus();
+  }
 
   @override
   Future<void> search() async {
-    if (reader case final reader?) return reader.search();
-    startsWithSearch = true;
-    if (!await finishTool()) startsWithSearch = false;
+    // The panel of a tool lies over the pages of a tablet.
+    final isCovered = tool != null && ScreenKind.of(context) == ScreenKind.tablet;
+    if (reader != null && !isCovered) return reader!.search();
+    startsWithSearch = reader == null;
+    if (await finishTool()) {
+      reader?.search();
+    } else {
+      startsWithSearch = false;
+    }
   }
 
   // Saving
 
   @override
-  Future<bool> saveCopy([PdfFile? copy]) async {
-    if (copy == null && !await finishTool()) return false;
+  Future<bool> saveCopy([PdfFile? copy]) async => await _alone(() => _saveCopy(copy)) ?? false;
+
+  Future<bool> _saveCopy([PdfFile? copy]) async {
+    if (copy == null && !await _finishTool()) return false;
     copy ??= file.copy;
     try {
       if (!await fileService.saveCopy(copy)) return false;
@@ -365,43 +448,91 @@ class _FileViewState extends State<FileView> implements FileController {
   }
 
   @override
-  Future<void> share(BuildContext button, [PdfFile? copy]) async {
-    final box = button.findRenderObject() as RenderBox?;
+  Future<void> share(BuildContext button, [PdfFile? copy]) => _alone(() async {
+    final box = button.mounted ? button.findRenderObject() as RenderBox? : null;
     final origin = box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size;
-    if (copy == null && !await finishTool()) return;
-    try {
-      await fileService.share(copy ?? file.copy, origin: origin);
-    } on Object {
-      _tell('Sharing did not work. You can save a copy instead.');
-    }
-  }
+    if (copy == null && !await _finishTool()) return;
+    await _handOver(
+      () => fileService.share(copy ?? file.copy, origin: origin),
+      'Sharing did not work. You can save a copy instead.',
+    );
+  });
 
   @override
-  Future<void> print() async {
+  Future<void> print() => _alone(() async {
     if (!(file.facts?.allowsPrinting ?? true)) return _tell(printingNotAllowed);
-    if (!await finishTool() || _busy != null) return;
+    if (!await _finishTool()) return;
+    const failure = 'This file could not be printed.';
+    final PdfFile open;
     try {
-      await fileService.printPdf(await _withoutPassword());
+      open = await _withoutPassword();
     } on Object {
-      _tell('This file could not be printed.');
+      return _tell(failure);
     }
+    if (mounted) await _handOver(() => fileService.printPdf(open), failure);
+  });
+
+  /// Leaves the rest to a window of the system. Some systems never say that it was closed, so this ends soon.
+  Future<void> _handOver(Future<void> Function() action, String failure) async {
+    final done = Future.sync(action).catchError((Object _) => _tell(failure));
+    await done.timeout(const Duration(seconds: 1), onTimeout: () {});
   }
 
   /// Printers cannot ask for a password, so they get an open copy of the pages.
   Future<PdfFile> _withoutPassword() async {
     if (!(file.facts?.isEncrypted ?? false)) return file.file;
-    final bytes = await pdfEditor.arrange(
-      sources: [file.file],
-      pages: [for (var page = 0; page < file.document.pages.length; page++) PagePick(source: 0, page: page)],
-      keepDocument: false,
+    final pageCount = file.document.pages.length;
+    final bytes = await _during(
+      'Getting ready to print…',
+      () => pdfEditor.arrange(
+        sources: [file.file],
+        pages: [for (var page = 0; page < pageCount; page++) PagePick(source: 0, page: page)],
+        keepDocument: false,
+      ),
     );
     return PdfFile(name: file.file.name, bytes: bytes);
   }
 
+  // Star
+
+  /// Changes that are not saved are not in the list of recent files.
+  PdfFile get _listed => file.saved ?? file.file;
+
+  @override
+  bool get canHaveStar => widget.workspace.canHaveStar(_listed);
+
+  @override
+  bool get isStarred => widget.workspace.recent(_listed)?.isStarred ?? false;
+
+  @override
+  Future<bool> toggleStar() async {
+    var isDone = false;
+    try {
+      isDone = await widget.workspace.setStarred(_listed, !isStarred);
+      if (!isDone) {
+        final most = widget.workspace.recentFiles.maxStarred;
+        _tell('$most files have a star, which is the most. Take one off first.');
+      }
+    } on Object {
+      _tell('The star could not be changed.');
+    }
+    return isDone;
+  }
+
   // Closing
 
-  Future<bool> _mayClose() async {
-    if (_busy != null) return false;
+  Future<bool>? _answer;
+
+  /// Waits for what is going on, because a file from the system and the end of the app do not come twice. Whoever asks
+  /// meanwhile gets the same answer.
+  Future<bool> _mayClose() => _answer ??= () async {
+    while (_action != null) {
+      await _action;
+    }
+    return await _alone(_askToClose) ?? false;
+  }().whenComplete(() => _answer = null);
+
+  Future<bool> _askToClose() async {
     if (!file.isChanged && !(work?.hasChanges ?? false)) return true;
     // So that the person sees which file the question is about.
     widget.workspace.show(widget.tab);
@@ -426,7 +557,7 @@ class _FileViewState extends State<FileView> implements FileController {
     return switch (answer) {
       null => false,
       _Leave.drop => true,
-      _Leave.save => await saveCopy(),
+      _Leave.save => await _saveCopy(),
     };
   }
 
@@ -434,17 +565,20 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> closeFile() => widget.workspace.close(widget.tab);
 
   bool _goBack() {
-    if (_busy != null) return true;
-    for (final handler in backHandlers.reversed.toList()) {
-      if (handler()) return true;
-    }
-    if (tool != null) {
+    if (_action != null || _leavePart()) return true;
+    unawaited(tool == null ? closeFile() : dropTool());
+    return true;
+  }
+
+  /// Closes the newest thing beside or over the pages. False when there is none.
+  bool _leavePart() {
+    if (backHandlers.reversed.toList().any((handler) => handler())) return true;
+    if (tool?.isPanel ?? false) {
       unawaited(dropTool());
-    } else if (showsAllTools && ScreenKind.of(context) != ScreenKind.phone) {
-      setState(() => showsAllTools = false);
-    } else {
-      unawaited(closeFile());
+      return true;
     }
+    if (ScreenKind.of(context) == ScreenKind.phone || sideList == null && !showsAllTools) return false;
+    sideList == null ? _showAllTools(false) : showSideList(null);
     return true;
   }
 
@@ -453,20 +587,20 @@ class _FileViewState extends State<FileView> implements FileController {
   Map<ShortcutActivator, VoidCallback> get _shortcuts {
     final apple =
         defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
-    SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
-        SingleActivator(key, control: !apple, meta: apple, shift: shift);
+    SingleActivator command(LogicalKeyboardKey key) => SingleActivator(key, control: !apple, meta: apple);
     return {
       command(LogicalKeyboardKey.keyF): search,
       command(LogicalKeyboardKey.keyP): print,
       command(LogicalKeyboardKey.keyS): saveCopy,
       command(LogicalKeyboardKey.keyW): closeFile,
-      command(LogicalKeyboardKey.keyZ): () {
+      const SingleActivator(LogicalKeyboardKey.escape): _leavePart,
+      _BesideText(LogicalKeyboardKey.keyZ, control: !apple, meta: apple): () {
         if (canUndo) undo();
       },
-      command(LogicalKeyboardKey.keyZ, shift: true): () {
+      _BesideText(LogicalKeyboardKey.keyZ, control: !apple, meta: apple, shift: true): () {
         if (canRedo) redo();
       },
-      command(LogicalKeyboardKey.keyY): () {
+      _BesideText(LogicalKeyboardKey.keyY, control: !apple, meta: apple): () {
         if (canRedo) redo();
       },
     };
@@ -475,13 +609,8 @@ class _FileViewState extends State<FileView> implements FileController {
   @override
   Widget build(BuildContext context) {
     // The bars too, because bright ones beside dark pages would light up the room.
-    final theme = file.reading.darkPages ? darkReaderTheme() : Theme.of(context);
     return Theme(
-      // Desktop systems shrink buttons by default, but many of their screens are touch screens.
-      data: theme.copyWith(
-        visualDensity: VisualDensity.standard,
-        materialTapTargetSize: MaterialTapTargetSize.padded,
-      ),
+      data: file.reading.darkPages ? darkReaderTheme() : Theme.of(context),
       child: ScaffoldMessenger(
         key: _messenger,
         child: FileScope(
@@ -489,12 +618,16 @@ class _FileViewState extends State<FileView> implements FileController {
           state: (_news, tool, _start, quickTool, showsAllTools, sideList, _busy),
           child: CallbackShortcuts(
             bindings: _shortcuts,
-            child: Stack(
-              key: _inside,
-              children: [
-                Builder(builder: _buildFile),
-                if (_busy case final busy?) WorkingCover(label: busy),
-              ],
+            child: FocusScope(
+              node: _focus,
+              autofocus: true,
+              child: Stack(
+                key: _inside,
+                children: [
+                  Builder(builder: _buildFile),
+                  if (_busy case final busy?) WorkingCover(label: busy),
+                ],
+              ),
             ),
           ),
         ),
@@ -518,19 +651,27 @@ class _FileViewState extends State<FileView> implements FileController {
       body = open;
     } else {
       final reader = ReaderView(
-        key: ObjectKey(file.document),
+        // It keeps its state wherever the layout puts it.
+        key: GlobalObjectKey(file.document),
         file: file,
         left: isPanel && kind == ScreenKind.computer
             ? open
             : showsAllTools && kind != ScreenKind.phone
             ? SidePanel(
                 title: 'All tools',
-                onClose: () => setState(() => showsAllTools = false),
+                onClose: () => _showAllTools(false),
                 child: SingleChildScrollView(child: ToolList(onChoose: _choose, showsDescriptions: false)),
               )
             : null,
       );
-      body = isPanel && kind == ScreenKind.tablet ? Stack(children: [reader, open!]) : reader;
+      body = isPanel && kind == ScreenKind.tablet
+          ? Stack(
+              children: [
+                ExcludeFocus(child: reader),
+                open!,
+              ],
+            )
+          : reader;
     }
     if (kind != ScreenKind.computer) return body;
     return Column(
@@ -543,3 +684,13 @@ class _FileViewState extends State<FileView> implements FileController {
 }
 
 enum _Leave { save, drop }
+
+/// For what text has of its own while it is being typed, such as undo.
+class _BesideText extends SingleActivator {
+  const _BesideText(super.trigger, {super.control, super.meta, super.shift});
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) =>
+      super.accepts(event, state) &&
+      primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() == null;
+}

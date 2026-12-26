@@ -135,76 +135,116 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    color: Theme.of(context).colorScheme.surfaceContainer,
     child: SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
         child: LayoutBuilder(
           builder: (context, constraints) => ListenableBuilder(
             listenable: _session,
-            builder: (context, _) {
-              final isWide = constraints.maxWidth >= 560;
-              // A long notice in large letters scrolls, so that the pages keep their room.
-              final place = Expanded(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.heightOf(context) * 0.3),
-                  child: SingleChildScrollView(child: _buildPlace(context)),
-                ),
-              );
-              final close = IconButton(
-                tooltip: 'Stop reading aloud',
-                icon: const Icon(Icons.close),
-                onPressed: widget.onClose,
-              );
-              final controls = _buildControls();
-              if (isWide) return Row(children: [...controls, const SizedBox(width: 12), place, close]);
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(children: [place, close]),
-                  Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 12, children: controls),
-                ],
-              );
-            },
+            builder: (context, _) =>
+                constraints.maxWidth >= 560 ? _buildWide(context) : _buildNarrow(context),
           ),
         ),
       ),
     ),
   );
 
+  Widget _buildWide(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 8,
+    children: [
+      Flexible(child: _buildScrolling(context, [_buildPlace(context), ?_buildNotice(context)])),
+      ..._buildControls(),
+      _buildSpeed(),
+      _buildClose(),
+    ],
+  );
+
+  Widget _buildNarrow(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Row(
+        spacing: 8,
+        children: [
+          Expanded(child: _buildPlace(context)),
+          _buildSpeed(),
+          _buildClose(),
+        ],
+      ),
+      Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: _buildControls()),
+      if (_buildNotice(context) ?? _buildHint(context) case final text?)
+        Padding(padding: const EdgeInsets.only(top: 8), child: _buildScrolling(context, [text])),
+    ],
+  );
+
+  /// Not where the pages need the room.
+  Widget? _buildHint(BuildContext context) =>
+      MediaQuery.heightOf(context) < MediaQuery.textScalerOf(context).scale(640)
+      ? null
+      : Text(
+          "Uses your device's own voice. If it has none for this language, the app tells you.",
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.bodySmall,
+        );
+
+  /// A long text in large letters scrolls, so that the pages keep their room.
+  Widget _buildScrolling(BuildContext context, List<Widget> texts) => ConstrainedBox(
+    constraints: BoxConstraints(maxHeight: MediaQuery.heightOf(context) * 0.2),
+    child: SingleChildScrollView(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: texts),
+    ),
+  );
+
   Widget _buildPlace(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final place = 'Page ${_session.page} of ${_session.pageCount}';
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(switch (_session.state) {
-          ReadAloudState.preparing => 'Getting ready to read…',
-          ReadAloudState.reading => place,
-          ReadAloudState.paused => '$place, paused',
-          ReadAloudState.finished => 'Finished reading',
-        }, style: text.titleSmall),
-        if (_session.notice case final notice?)
-          Semantics(liveRegion: true, child: Text(notice, style: text.bodyMedium)),
-      ],
+    final page = _session.page;
+    return Semantics(
+      container: true,
+      child: Text(switch (_session.state) {
+        ReadAloudState.preparing => 'Getting ready to read…',
+        ReadAloudState.reading => 'Reading page $page aloud',
+        ReadAloudState.paused => 'Paused on page $page',
+        ReadAloudState.finished => 'Finished reading',
+      }, style: Theme.of(context).textTheme.titleSmall),
     );
   }
+
+  Widget? _buildNotice(BuildContext context) => _session.notice == null
+      ? null
+      : Semantics(
+          liveRegion: true,
+          child: Text(_session.notice!, style: Theme.of(context).textTheme.bodyMedium),
+        );
+
+  Widget _buildClose() =>
+      IconButton(tooltip: 'Stop reading aloud', icon: const Icon(Icons.close), onPressed: widget.onClose);
+
+  Widget _buildSpeed() => PopupMenuButton<double>(
+    tooltip: 'Speed',
+    initialValue: _session.speed,
+    onSelected: (speed) => _session.setSpeed(_speed = speed),
+    itemBuilder: (context) => [
+      for (final (speed, label) in _speeds)
+        CheckedPopupMenuItem(value: speed, checked: speed == _session.speed, child: Text(label)),
+    ],
+    child: Container(
+      constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: ShapeDecoration(
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: Theme.of(context).colorScheme.outline),
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      child: Text('${_session.speed}×', semanticsLabel: 'Speed ${_session.speed}'),
+    ),
+  );
 
   List<Widget> _buildControls() {
     final isActive = _session.state == ReadAloudState.reading || _session.state == ReadAloudState.preparing;
     return [
-      PopupMenuButton<double>(
-        tooltip: 'Speed',
-        icon: const Icon(Icons.speed),
-        initialValue: _session.speed,
-        onSelected: (speed) => _session.setSpeed(_speed = speed),
-        itemBuilder: (context) => [
-          for (final (speed, label) in _speeds)
-            CheckedPopupMenuItem(value: speed, checked: speed == _session.speed, child: Text(label)),
-        ],
-      ),
       IconButton(
         tooltip: 'Back one sentence',
         icon: const Icon(Icons.skip_previous),
@@ -212,6 +252,8 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
       ),
       IconButton.filled(
         tooltip: isActive ? 'Pause' : 'Play',
+        iconSize: 32,
+        padding: const EdgeInsets.all(12),
         icon: Icon(isActive ? Icons.pause : Icons.play_arrow),
         onPressed: isActive ? _session.pause : _play,
       ),

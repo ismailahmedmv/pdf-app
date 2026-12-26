@@ -41,9 +41,9 @@ class _PageThumbnailsState extends State<PageThumbnails> {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final columns = max(2, constraints.maxWidth ~/ 150);
+      final columns = max(2, constraints.maxWidth ~/ 120);
       final cellWidth = (constraints.maxWidth - 2 * _padding - (columns - 1) * _gap) / columns;
-      final cellHeight = cellWidth * 1.3 + MediaQuery.textScalerOf(context).scale(20) + 8;
+      final cellHeight = cellWidth * 1.3 + MediaQuery.textScalerOf(context).scale(20) + 12;
       final pageCount = widget.document.pages.length;
       _scroll ??= ScrollController(
         initialScrollOffset: _offsetOfCurrentPage(pageCount, columns, cellHeight, constraints.maxHeight),
@@ -127,7 +127,7 @@ class _Thumbnail extends StatelessWidget {
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: isCurrent ? colors.secondaryContainer : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(8),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -136,7 +136,7 @@ class _Thumbnail extends StatelessWidget {
             children: [
               Expanded(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                  padding: const EdgeInsets.fromLTRB(6, 6, 6, 4),
                   child: PdfPageView(
                     document: document,
                     pageNumber: page,
@@ -145,12 +145,16 @@ class _Thumbnail extends StatelessWidget {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                decoration: isCurrent
+                    ? ShapeDecoration(shape: const StadiumBorder(), color: colors.primary)
+                    : null,
                 child: Text(
                   '$page',
                   style: theme.textTheme.labelMedium?.copyWith(
-                    color: isCurrent ? colors.onSecondaryContainer : colors.onSurfaceVariant,
+                    color: isCurrent ? colors.onPrimary : colors.onSurfaceVariant,
                   ),
                 ),
               ),

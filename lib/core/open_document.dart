@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'pdf_file.dart';
+import 'theme.dart';
 
 /// A PDF ready to draw, with the [file] it came from (including its password).
 typedef OpenDocument = ({PdfDocument document, PdfFile file});
@@ -66,7 +67,13 @@ Future<String?> askForPassword(BuildContext context, String fileName, {bool wasW
 void showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+    ..showSnackBar(
+      SnackBar(
+        width: isWideLayout(context) ? 560 : null,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        content: Text(message),
+      ),
+    );
 }
 
 class _PasswordDialog extends StatefulWidget {

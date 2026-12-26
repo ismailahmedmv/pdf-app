@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/theme.dart';
 import '../reader/even_width_layout.dart';
 import 'pages_handle.dart';
 import 'view_place.dart';
@@ -61,6 +62,12 @@ class _ToolPagesState extends State<ToolPages> {
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pages.fitOn(ScreenKind.of(context));
+  }
+
   bool _isReady = false;
 
   void _notePlace() {
@@ -86,8 +93,9 @@ class _ToolPagesState extends State<ToolPages> {
       sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
         useAlternativeFitScaleAsMinScale: false,
         minScale: 0.25,
-        calculateInitialZoom: (_, viewer, _, _) => viewer.viewSize.width / viewer.documentSize.width,
+        calculateInitialZoom: (_, _, _, _) => _pages.startZoom,
       ),
+      underflowAnchor: PdfPageAnchor.topCenter,
       textSelectionParams: widget.textSelection,
       buildContextMenu: (context, _) => null,
       onGeneralTap: (_, _, _) {

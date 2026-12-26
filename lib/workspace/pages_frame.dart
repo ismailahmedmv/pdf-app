@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../reader/dark_pages.dart';
+import '../reader/find_place.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
 import 'quick_bar.dart';
@@ -35,8 +36,8 @@ class PagesFrame extends StatelessWidget {
   final LightPages? lightPages;
   final bool hasQuickBar;
 
-  /// Narrower than this, the list at the right lies over the pages instead of beside them.
-  static const _roomForLists = 1100.0;
+  /// When less than this is left for the pages, the list at the right lies over them instead of beside them.
+  static const _roomForPages = 400.0;
 
   @override
   Widget build(BuildContext context) {
@@ -44,20 +45,41 @@ class PagesFrame extends StatelessWidget {
     final controller = FileController.of(context);
     final pages = this.pages;
     final list = kind == ScreenKind.phone || pages == null ? null : controller.sideList;
+    // The strip of a computer has a button for each list.
+    final hasTabs = kind == ScreenKind.tablet && list != SideList.comments;
+    final border = BorderSide(color: Theme.of(context).colorScheme.outlineVariant);
     final side = list == null
         ? null
-        : SidePanel(
-            title: list.label,
-            onClose: () => controller.showSideList(null),
-            child: list == SideList.comments && comments != null
-                ? comments!
-                : SideListView(list: list, pages: pages!, lightPages: lightPages),
+        : DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(border: BorderDirectional(start: border)),
+            child: SidePanel(
+              title: hasTabs ? FindPlace.title : list.label,
+              onClose: () => controller.showSideList(null),
+              child: list == SideList.comments && comments != null
+                  ? comments!
+                  : hasTabs
+                  ? FindPlace(
+                      list: list,
+                      onChanged: controller.showSideList,
+                      pages: pages!,
+                      lightPages: lightPages,
+                    )
+                  : SideListView(list: list, pages: pages!, lightPages: lightPages),
+            ),
           );
-    final isBeside = MediaQuery.sizeOf(context).width >= _roomForLists;
+    final left = kind == ScreenKind.phone ? null : this.left;
+    final panels = SidePanel.widthOf(context) * (left == null ? 1 : 2);
+    final isBeside = MediaQuery.sizeOf(context).width - panels >= _roomForPages;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (kind != ScreenKind.phone) ?left,
+        if (left != null)
+          DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(border: BorderDirectional(end: border)),
+            child: left,
+          ),
         Expanded(
           // Keeps its state while panels come and go.
           key: const ValueKey('pages'),
@@ -69,10 +91,16 @@ class PagesFrame extends StatelessWidget {
                   start: 12,
                   top: 12,
                   bottom: 12,
-                  child: _AtTop(FloatingQuickBar()),
+                  child: Align(alignment: Alignment.topCenter, widthFactor: 1, child: FloatingQuickBar()),
                 ),
               if (side != null && !isBeside)
-                PositionedDirectional(end: 0, top: 0, bottom: 0, child: Material(elevation: 6, child: side)),
+                Positioned.fill(
+                  // Narrower than usual when the panel at the left leaves no more.
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Material(elevation: 6, child: side),
+                  ),
+                ),
             ],
           ),
         ),
@@ -82,12 +110,4 @@ class PagesFrame extends StatelessWidget {
       ],
     );
   }
-}
-
-class _AtTop extends StatelessWidget {
-  const _AtTop(this.child);
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Align(alignment: Alignment.topLeft, widthFactor: 1, child: child);
 }
