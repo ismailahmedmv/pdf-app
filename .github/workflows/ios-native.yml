@@ -16,7 +16,8 @@ permissions:
 
 concurrency:
   group: ios-native-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  # A build that has a Mac may finish: it is hard to get one.
+  cancel-in-progress: false
 
 defaults:
   run:
