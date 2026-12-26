@@ -1,0 +1,56 @@
+import 'package:material_ui/material_ui.dart';
+
+/// A field for a password, which the person can choose to see.
+class PasswordField extends StatelessWidget {
+  const PasswordField({
+    super.key,
+    required this.controller,
+    required this.label,
+    required this.isHidden,
+    this.onHide,
+    this.problem,
+    this.focusNode,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+  });
+  final TextEditingController controller;
+  final String label;
+  final bool isHidden;
+
+  /// Null for a field that goes along with another one.
+  final ValueChanged<bool>? onHide;
+
+  /// What is wrong with the password.
+  final String? problem;
+  final FocusNode? focusNode;
+  final bool autofocus;
+  final VoidCallback? onChanged;
+  final VoidCallback? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => TextField(
+    controller: controller,
+    focusNode: focusNode,
+    autofocus: autofocus,
+    obscureText: isHidden,
+    // The keyboard should not learn it.
+    autocorrect: false,
+    enableSuggestions: false,
+    onChanged: (_) => onChanged?.call(),
+    onSubmitted: (_) => onSubmitted?.call(),
+    decoration: InputDecoration(
+      labelText: label,
+      errorText: problem,
+      errorMaxLines: 5,
+      border: const OutlineInputBorder(),
+      suffixIcon: onHide == null
+          ? null
+          : IconButton(
+              tooltip: isHidden ? 'Show password' : 'Hide password',
+              icon: Icon(isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+              onPressed: () => onHide!(!isHidden),
+            ),
+    ),
+  );
+}

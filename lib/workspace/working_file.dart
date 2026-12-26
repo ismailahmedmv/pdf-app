@@ -76,6 +76,9 @@ class WorkingFile extends ChangeNotifier {
   /// What to save or share: the file with a name that says what was done.
   PdfFile get copy => isChanged && _now.changes.isNotEmpty ? nameCopy(file, _now.changes) : file;
 
+  /// Like [copy], for a [changed] file that is only saved or shared. See [keep] for [change].
+  PdfFile copyOf(PdfFile changed, String change) => nameCopy(changed, {..._now.changes, change});
+
   /// Makes [changed] the state of this file. [change] says in one or two words what was done, such as 'signed'.
   Future<void> keep(PdfFile changed, String change) async {
     final last = _now;

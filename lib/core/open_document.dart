@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import 'password_field.dart';
 import 'pdf_file.dart';
 
 /// A PDF ready to draw, with the [file] it came from (including its password).
@@ -79,49 +80,54 @@ class _PasswordDialog extends StatefulWidget {
 }
 
 class _PasswordDialogState extends State<_PasswordDialog> {
-  final _controller = TextEditingController();
-  bool _hidden = true;
+  final _password = TextEditingController();
+  bool _isHidden = true;
 
   @override
   void dispose() {
-    _controller.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  void _submit() => Navigator.pop(context, _controller.text);
+  void _submit() => Navigator.pop(context, _password.text);
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Password needed'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('${widget.fileName} is protected. Enter its password to open it.'),
-        const SizedBox(height: 16),
-        TextField(
-          controller: _controller,
-          autofocus: true,
-          obscureText: _hidden,
-          autocorrect: false,
-          enableSuggestions: false,
-          onSubmitted: (_) => _submit(),
-          decoration: InputDecoration(
-            labelText: 'Password',
-            errorText: widget.wasWrong ? 'That password did not work.' : null,
-            border: const OutlineInputBorder(),
-            suffixIcon: IconButton(
-              tooltip: _hidden ? 'Show password' : 'Hide password',
-              icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
-              onPressed: () => setState(() => _hidden = !_hidden),
-            ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // Leaves room for the message below the field when the letters are large.
+    final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.5;
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.all(24),
+      titleTextStyle: isLarge ? theme.textTheme.titleMedium : theme.textTheme.titleLarge,
+      title: Row(
+        spacing: 16,
+        children: [
+          if (!isLarge) Icon(Icons.lock_outline, color: theme.colorScheme.primary),
+          const Expanded(child: Text('This file has a password')),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 16,
+        children: [
+          Text(widget.fileName),
+          PasswordField(
+            controller: _password,
+            label: 'Password',
+            isHidden: _isHidden,
+            onHide: (isHidden) => setState(() => _isHidden = isHidden),
+            problem: widget.wasWrong ? 'That password did not work. Try again.' : null,
+            autofocus: true,
+            onSubmitted: _submit,
           ),
-        ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _submit, child: const Text('Open')),
       ],
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _submit, child: const Text('Open')),
-    ],
-  );
+    );
+  }
 }
