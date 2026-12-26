@@ -64,7 +64,8 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
-  ios:
+  # One job for all of Apple's systems, because GitHub has few free Macs.
+  apple:
     if: ${{ !github.event.repository.private }}
     needs: check
     runs-on: macos-15
@@ -77,7 +78,7 @@ jobs:
       - run: flutter build ios --release --no-codesign
       - name: Check the privacy manifest is in the app
         run: plutil -lint build/ios/iphoneos/Runner.app/PrivacyInfo.xcprivacy
-      - name: Pack
+      - name: Pack for iPhone and iPad
         run: ditto -c -k --keepParent build/ios/iphoneos/Runner.app pdf-app-ios-unsigned.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -85,17 +86,6 @@ jobs:
           path: pdf-app-ios-unsigned.zip
           if-no-files-found: error
           retention-days: 5
-
-  macos:
-    if: ${{ !github.event.repository.private }}
-    needs: check
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/install-flutter
       - run: flutter build macos --release
       - name: Check the app may not use the network
         run: |
@@ -103,7 +93,7 @@ jobs:
           entitlements="$(codesign --display --entitlements - --xml "$app")"
           grep -q com.apple.security.app-sandbox <<< "$entitlements"
           if grep com.apple.security.network <<< "$entitlements"; then exit 1; fi
-      - name: Pack
+      - name: Pack for Mac
         run: ditto -c -k --keepParent build/macos/Build/Products/Release/*.app pdf-app-macos.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

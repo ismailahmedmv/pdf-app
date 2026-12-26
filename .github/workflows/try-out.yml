@@ -72,28 +72,28 @@ jobs:
           tail -n 50 emulator.log
           timeout 60 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 300
 
+  # One job for all of Apple's systems, because GitHub has few free Macs.
   apple:
     if: ${{ !github.event.repository.private }}
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [iPhone, iPad, Mac]
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-flutter
-      - name: Start the simulator
-        if: ${{ matrix.device != 'Mac' }}
+      - name: Try the app on an iPhone and an iPad
         run: |
-          id="$(xcrun simctl list devices available --json |
-            jq --raw-output '[.devices[][] | select(.name | startswith("${{ matrix.device }}"))] | last.udid')"
-          xcrun simctl bootstatus "$id" -b
-          echo "DEVICE=$id" >> "$GITHUB_ENV"
-      - name: Try the app
-        run: flutter test integration_test -d "${DEVICE:-macos}"
+          for name in iPhone iPad; do
+            id="$(xcrun simctl list devices available --json |
+              jq --raw-output --arg name "$name" '[.devices[][] | select(.name | startswith($name))] | last.udid')"
+            xcrun simctl bootstatus "$id" -b
+            flutter test integration_test -d "$id"
+            xcrun simctl shutdown "$id"
+          done
+      - name: Try the app on the Mac
+        if: ${{ !cancelled() }}
+        run: flutter test integration_test -d macos
 
   windows:
     if: ${{ !github.event.repository.private }}
