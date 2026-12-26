@@ -55,8 +55,12 @@ void main() {
     for (final file in Directory('test/fixtures').listSync(recursive: true).whereType<File>())
       if (file.path.endsWith('.pdf')) file.path.replaceAll(r'\', '/').substring('test/fixtures/'.length),
   ]..sort();
-  const limited = {'engine/limited.pdf', 'engine/restricted.pdf'};
-  const passwords = {'locked.pdf': 'secret', 'engine/packed.pdf': 'open'};
+  const limited = {'engine/limited.pdf', 'engine/restricted.pdf', 'engine/comments_only.pdf'};
+  const passwords = {
+    'locked.pdf': 'secret',
+    'engine/packed.pdf': 'open',
+    'engine/locked_pictures.pdf': 'secret',
+  };
 
   group('AES gives the answers that NIST publishes', () {
     const text =

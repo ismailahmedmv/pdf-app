@@ -6,11 +6,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/core/theme.dart';
+import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/read_aloud/read_aloud_bar.dart';
 import 'package:pdf_app/read_aloud/speaker.dart';
 import 'package:pdf_app/reader/reader_page.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../reader/memory_storage.dart';
 import 'fake_speaker.dart';
 
 void main() {
@@ -24,6 +26,7 @@ void main() {
   setUp(() {
     speaker = FakeSpeaker(['en-US', 'ar-SA', 'fr-FR']);
     createSpeaker = () => speaker;
+    readingMemory = ReadingMemory(storage: MemoryStorage());
   });
   tearDown(() => createSpeaker = realSpeaker);
 
