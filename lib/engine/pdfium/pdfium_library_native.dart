@@ -46,7 +46,7 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   }
 
   @override
-  Uint8List? save(int document) {
+  Uint8List? save(int document, {bool isUnlocked = false}) {
     final output = BytesBuilder();
     final write =
         NativeCallable<
@@ -59,7 +59,8 @@ class NativePdfiumLibrary extends PdfiumLibrary {
     try {
       writer.ref.version = 1;
       writer.ref.WriteBlock = write.nativeFunction;
-      return _pdfium.FPDF_SaveAsCopy(_p(document), writer, 0) != 0 ? output.takeBytes() : null;
+      final flags = isUnlocked ? bindings.FPDF_REMOVE_SECURITY : 0;
+      return _pdfium.FPDF_SaveAsCopy(_p(document), writer, flags) != 0 ? output.takeBytes() : null;
     } finally {
       calloc.free(writer);
       write.close();
@@ -299,4 +300,44 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _pdfium.FPDFAnnot_IsOptionSelected(_p(form), _p(annotation), index);
+
+  @override
+  int newPage(int document, int index, double width, double height) =>
+      _pdfium.FPDFPage_New(_p(document), index, width, height).address;
+
+  @override
+  int objectType(int object) => _pdfium.FPDFPageObj_GetType(_p(object));
+
+  @override
+  int objectMatrix(int object, int matrix) => _pdfium.FPDFPageObj_GetMatrix(_p(object), _p(matrix));
+
+  @override
+  int formObjectCount(int form) => _pdfium.FPDFFormObj_CountObjects(_p(form));
+
+  @override
+  int formObjectAt(int form, int index) => _pdfium.FPDFFormObj_GetObject(_p(form), index).address;
+
+  @override
+  int imageSize(int image, int width, int height) =>
+      _pdfium.FPDFImageObj_GetImagePixelSize(_p(image), _p(width), _p(height));
+
+  @override
+  int loadJpeg(int image, int data, int size) {
+    final read =
+        NativeCallable<
+          Int Function(Pointer<Void>, UnsignedLong, Pointer<UnsignedChar>, UnsignedLong)
+        >.isolateLocal((Pointer<Void> _, int position, Pointer<UnsignedChar> buffer, int count) {
+          view(buffer.address, count).setAll(0, view(data + position, count));
+          return 1;
+        }, exceptionalReturn: 0);
+    final file = calloc<bindings.FPDF_FILEACCESS>();
+    try {
+      file.ref.m_FileLen = size;
+      file.ref.m_GetBlock = read.nativeFunction;
+      return _pdfium.FPDFImageObj_LoadJpegFileInline(nullptr, 0, _p(image), file);
+    } finally {
+      calloc.free(file);
+      read.close();
+    }
+  }
 }

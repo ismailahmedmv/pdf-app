@@ -1,4 +1,4 @@
-"""Makes the PDFs used by test/engine. Needs reportlab and pypdf.
+"""Makes the PDFs used by test/engine. Needs reportlab, pypdf and Pillow.
 
 Usage: python3 make_fixtures.py [output folder]
 """
@@ -6,7 +6,9 @@ Usage: python3 make_fixtures.py [output folder]
 import io
 import os
 import sys
+import zlib
 
+from PIL import Image, ImageCms, ImageDraw, ImageFilter
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import BooleanObject, DecodedStreamObject, NameObject, RectangleObject
 from reportlab.pdfgen import canvas
@@ -341,6 +343,133 @@ def limited():
     writer.write(os.path.join(OUT, "limited.pdf"))
 
 
+def pictures():
+    """Pictures of every kind, each 240 by 240 pixels, and most of them shown at 60 by 60 points.
+
+    Page 1: a photo beside a gradient and a pattern, which must stay. The photo is also on page 2, twice as large.
+    Page 2: a photo in a form in a form, and one whose form is turned.
+    Page 3: with a soft mask, with a mask that is all solid, with a mask that needs the same size, with a clear colour.
+    Page 4: grey, 16 bits a colour, with a colour profile, for printing, with a list of colours, black and white.
+    Page 5: a photo that is also in a note and one that is also in a pattern, both larger there.
+    """
+
+    def photo(seed, size=240):
+        """Soft shapes, different in each corner, so that it matters which way up it is."""
+        picture = Image.new("RGB", (size, size), (235, 225, 200))
+        draw = ImageDraw.Draw(picture)
+        step = size // 6
+        for i in range(36):
+            x, y = i % 6 * step, i // 6 * step
+            shade = (seed * 50 + i * 37) % 256
+            draw.ellipse([x, y, x + step * 1.4, y + step * 1.2], fill=(shade, (i * 7 + 40) % 256, 255 - shade))
+        draw.rectangle([0, 0, step, step], fill=(255, 0, 0))
+        draw.rectangle([size - step, 0, size, step], fill=(0, 160, 0))
+        return picture.filter(ImageFilter.GaussianBlur(3))
+
+    def jpeg(picture):
+        target = io.BytesIO()
+        picture.save(target, "JPEG", quality=92)
+        return target.getvalue().decode("latin-1"), "/Filter /DCTDecode"
+
+    def packed(data):
+        return zlib.compress(data).decode("latin-1"), "/Filter /FlateDecode"
+
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>", ""]
+
+    def add(body):
+        objects.append(body)
+        return len(objects)
+
+    def picture(data, colours, size=240, bits=8, more=""):
+        content, packing = data
+        return add(stream(content, f"/Type /XObject /Subtype /Image /Width {size} /Height {size} /ColorSpace {colours} "
+                                   f"/BitsPerComponent {bits} {packing} {more} "))
+
+    def form(content, resources, matrix="1 0 0 1 0 0"):
+        return add(stream(content, f"/Type /XObject /Subtype /Form /BBox [0 0 400 400] /Matrix [{matrix}] "
+                                   f"/Resources << /XObject << {resources} >> >> "))
+
+    kids = []
+
+    def page(content, resources, rest=""):
+        text = add(stream(content))
+        kids.append(add(f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents {text} 0 R "
+                        f"/Resources << {resources} >> {rest} >>"))
+
+    def show(names, size=60):
+        """Pictures in rows of three."""
+        return " ".join(
+            f"q {size} 0 0 {size} {20 + i % 3 * 90} {300 - i // 3 * 90} cm /{name} Do Q" for i, name in enumerate(names)
+        )
+
+    def listed(names):
+        return "/XObject << " + " ".join(f"/{name} {number} 0 R" for name, number in names.items()) + " >>"
+
+    shared = picture(jpeg(photo(1)), "/DeviceRGB")
+    gradient = add("<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [120 0 280 0] "
+                   "/Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >>")
+    dots = add(stream("0 0.5 0 rg 0 0 5 5 re f", "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 "
+                                                 "/BBox [0 0 10 10] /XStep 10 /YStep 10 /Resources << >> "))
+    page("q 50 0 0 50 20 300 cm /P Do Q q 120 300 160 50 re W n /S sh Q /Pattern cs /D scn 20 200 260 60 re f",
+         listed({"P": shared}) + f" /Shading << /S {gradient} 0 R >> /Pattern << /D {dots} 0 R >>")
+
+    inner = form("q 0.5 0 0 0.5 0 0 cm /P Do Q", f"/P {picture(jpeg(photo(2)), '/DeviceRGB')} 0 R", "120 0 0 120 0 0")
+    outer = form("/F Do", f"/F {inner} 0 R")
+    turned = form("q 60 0 0 60 0 0 cm /P Do Q", f"/P {picture(jpeg(photo(3)), '/DeviceRGB')} 0 R", "0 1 -1 0 80 0")
+    page("q 100 0 0 100 20 280 cm /P Do Q q 1 0 0 1 150 300 cm /F Do Q q 1 0 0 1 150 200 cm /T Do Q",
+         listed({"P": shared, "F": outer, "T": turned}))
+
+    round_mask = Image.new("L", (240, 240))
+    ImageDraw.Draw(round_mask).ellipse([20, 20, 220, 220], fill=255)
+    round_mask = round_mask.filter(ImageFilter.GaussianBlur(0.5))
+    cut_out = Image.composite(photo(4), Image.new("RGB", (240, 240)), round_mask.point(lambda value: value and 255))
+    soft = picture(packed(round_mask.tobytes()), "/DeviceGray")
+    solid = picture(packed(b"\xff" * 240 * 240), "/DeviceGray")
+    matte = picture(packed(round_mask.tobytes()), "/DeviceGray", more="/Matte [0 0 0]")
+    page(show("ABCD"), listed({
+        "A": picture(packed(cut_out.tobytes()), "/DeviceRGB", more=f"/SMask {soft} 0 R"),
+        "B": picture(jpeg(photo(5)), "/DeviceRGB", more=f"/SMask {solid} 0 R"),
+        "C": picture(jpeg(photo(6)), "/DeviceRGB", more=f"/SMask {matte} 0 R"),
+        "D": picture(packed(photo(7).tobytes()), "/DeviceRGB", more="/Mask [255 255 0 0 0 0]"),
+    }))
+
+    profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    gamma = profile.index(b"para") + 12
+    profile = profile[:gamma] + round(1.8 * 65536).to_bytes(4, "big") + profile[gamma + 4:]
+    light = add(stream(profile.decode("latin-1"), "/N 3 "))
+    wide = b"".join(bytes([value, 0]) for value in photo(9).tobytes())
+    few = photo(12).quantize(16)
+    colours = bytes(few.getpalette()[:48]).hex()
+    page(show("ABCDEF"), listed({
+        "A": picture(jpeg(photo(8).convert("L")), "/DeviceGray", more="/Decode [1 0]"),
+        "B": picture(packed(wide), "/DeviceRGB", bits=16),
+        "C": picture(jpeg(photo(10)), f"[/ICCBased {light} 0 R]", more="/Decode [1 0 0 1 0 1]"),
+        "D": picture(jpeg(photo(11).convert("CMYK")), "/DeviceCMYK", more="/Decode [1 0 1 0 1 0 1 0]"),
+        "E": picture(packed(few.tobytes()), f"[/Indexed /DeviceRGB 15 <{colours}>]"),
+        "F": picture(packed(photo(13).convert("1").tobytes()), "/DeviceGray", bits=1),
+    }))
+
+    noted, repeated = picture(jpeg(photo(14)), "/DeviceRGB"), picture(jpeg(photo(15)), "/DeviceRGB")
+    note = add(f"<< /Type /Annot /Subtype /Stamp /Rect [20 20 180 180] /F 4 "
+               f"/AP << /N {form('q 400 0 0 400 0 0 cm /P Do Q', f'/P {noted} 0 R')} 0 R >> >>")
+    tile = add(stream("q 100 0 0 100 0 0 cm /P Do Q", "/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 "
+               f"/BBox [0 0 100 100] /XStep 100 /YStep 100 /Resources << /XObject << /P {repeated} 0 R >> >> "))
+    page(show("AB", 40) + " /Pattern cs /T scn 200 0 100 200 re f",
+         listed({"A": noted, "B": repeated}) + f" /Pattern << /T {tile} 0 R >>", f"/Annots [{note} 0 R]")
+
+    objects[1] = f"<< /Type /Pages /Kids [{' '.join(f'{kid} 0 R' for kid in kids)}] /Count {len(kids)} >>"
+    raw_pdf(objects, "pictures.pdf")
+
+
+def locked_pictures():
+    """Two pages of the same file, locked in an old way in which each object has its own key."""
+    writer = PdfWriter()
+    for page in (0, 1):
+        writer.add_page(PdfReader(os.path.join(OUT, "pictures.pdf")).pages[page])
+    writer.encrypt("secret", "owner", algorithm="AES-128")
+    writer.write(os.path.join(OUT, "locked_pictures.pdf"))
+
+
 turned()
 offset_box()
 nested()
@@ -357,3 +486,5 @@ cropped_form()
 second_form("second_form.pdf", is_dynamic=False)
 second_form("dynamic_form.pdf", is_dynamic=True)
 limited()
+pictures()
+locked_pictures()

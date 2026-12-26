@@ -62,6 +62,8 @@ added in `EngineFailure`, `engine_request.dart` and `PdfEditException`.
 - **Placed text is a picture.** Flutter shapes Dhivehi and Arabic correctly and PDFium does not, so text goes on the page
   as a picture. Form fields have the same limit: people can type anything, but saving stops at a field that cannot show
   its letters and says so. The check is in `lib/engine/pdfium/form_filler.dart`.
+- **Do not swap a picture through PDFium's page objects.** PDFium then writes the whole page again and loses its
+  gradients and patterns. `saved_file.dart` swaps objects in the saved file instead, and the page stays as it was.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
 - **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
@@ -96,6 +98,9 @@ on Android 7 before its first test. It has not happened since, and the reason is
 - When pages of a form are deleted, PDFium cannot always remove their answers from the form's hidden data. The app then
   asks whether to keep the form or to leave the answers out, which makes the copy an ordinary PDF without fields.
 - One undo removes everything typed into a form field, not one word.
+- Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
+  colours for printing (CMYK), and those that are also in a note or a pattern.
+- Cropping hides the rest of a page. It is still in the file.
 - Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
 - The limits that people notice are under "Good to know" in the README.
 

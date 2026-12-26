@@ -63,18 +63,21 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   }
 
   @override
-  Uint8List? save(int document) {
+  Uint8List? save(int document, {bool isUnlocked = false}) {
     final output = BytesBuilder();
     int write(int _, int data, int size) {
       output.add(view(data, size));
       return 1;
     }
 
+    const removeSecurity = 4;
     final callback = _module.addFunction(write.toJS, 'iiii');
     try {
-      return withInts([1, callback], (writer) => _call<int>('FPDF_SaveAsCopy', [document, writer, 0])) != 0
-          ? output.takeBytes()
-          : null;
+      final result = withInts([
+        1,
+        callback,
+      ], (writer) => _call<int>('FPDF_SaveAsCopy', [document, writer, isUnlocked ? removeSecurity : 0]));
+      return result != 0 ? output.takeBytes() : null;
     } finally {
       _module.removeFunction(callback);
     }
@@ -312,4 +315,43 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _call('FPDFAnnot_IsOptionSelected', [form, annotation, index]);
+
+  @override
+  int newPage(int document, int index, double width, double height) =>
+      _call('FPDFPage_New', [document, index, width, height]);
+
+  @override
+  int objectType(int object) => _call('FPDFPageObj_GetType', [object]);
+
+  @override
+  int objectMatrix(int object, int matrix) => _call('FPDFPageObj_GetMatrix', [object, matrix]);
+
+  @override
+  int formObjectCount(int form) => _call('FPDFFormObj_CountObjects', [form]);
+
+  @override
+  int formObjectAt(int form, int index) => _call('FPDFFormObj_GetObject', [form, index]);
+
+  @override
+  int imageSize(int image, int width, int height) =>
+      _call('FPDFImageObj_GetImagePixelSize', [image, width, height]);
+
+  @override
+  int loadJpeg(int image, int data, int size) {
+    int read(int _, int position, int buffer, int count) {
+      view(buffer, count).setAll(0, view(data + position, count));
+      return 1;
+    }
+
+    final callback = _module.addFunction(read.toJS, 'iiiii');
+    try {
+      return withInts([
+        size,
+        callback,
+        0,
+      ], (file) => _call('FPDFImageObj_LoadJpegFileInline', [0, 0, image, file]));
+    } finally {
+      _module.removeFunction(callback);
+    }
+  }
 }
