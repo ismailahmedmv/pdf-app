@@ -39,7 +39,8 @@ struct SaveElsewhere: UIViewControllerRepresentable {
 /// Apple's own paper scanner. It finds the edges and straightens the page.
 struct PaperScanner: UIViewControllerRepresentable {
     static var isAvailable: Bool { VNDocumentCameraViewController.isSupported }
-    var done: ([UIImage]) -> Void
+    /// Nil when the scanner failed. Empty when the person cancelled.
+    var done: ([UIImage]?) -> Void
 
     func makeUIViewController(context: Context) -> VNDocumentCameraViewController {
         let scanner = VNDocumentCameraViewController()
@@ -51,8 +52,8 @@ struct PaperScanner: UIViewControllerRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(done: done) }
 
     final class Coordinator: NSObject, VNDocumentCameraViewControllerDelegate {
-        let done: ([UIImage]) -> Void
-        init(done: @escaping ([UIImage]) -> Void) { self.done = done }
+        let done: ([UIImage]?) -> Void
+        init(done: @escaping ([UIImage]?) -> Void) { self.done = done }
 
         func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFinishWith scan: VNDocumentCameraScan) {
             // Packed at once, because a long scan would not fit in memory otherwise.
@@ -62,7 +63,7 @@ struct PaperScanner: UIViewControllerRepresentable {
         }
 
         func documentCameraViewControllerDidCancel(_ controller: VNDocumentCameraViewController) { done([]) }
-        func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) { done([]) }
+        func documentCameraViewController(_ controller: VNDocumentCameraViewController, didFailWithError error: Error) { done(nil) }
     }
 }
 
@@ -71,7 +72,7 @@ extension [PhotosPickerItem] {
         var pictures: [UIImage] = []
         for item in self {
             guard let data = try? await item.loadTransferable(type: Data.self), let picture = UIImage(data: data) else { continue }
-            pictures.append(PDFWork.lighter(picture, longestSide: 2900, quality: 0.8))
+            pictures.append(await Task.detached { PDFWork.lighter(picture, longestSide: 2900, quality: 0.8) }.value)
         }
         return pictures
     }

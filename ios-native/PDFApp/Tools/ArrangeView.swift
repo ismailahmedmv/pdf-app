@@ -145,11 +145,11 @@ struct ArrangeView: View {
             Task {
                 defer { busy = false }
                 let pictures = await chosen.loadPictures()
-                do { append(try PDFWork.open(PDFWork.fromPictures(pictures))) } catch { message = error.localizedDescription }
+                do { append(try PDFWork.open(PDFWork.fromPictures(pictures, packed: true))) } catch { message = error.localizedDescription }
             }
         }
-        .confirmationDialog("Leave without these changes?", isPresented: $leaving, titleVisibility: .visible) {
-            Button("Leave without them", role: .destructive) { dismiss() }
+        .confirmationDialog("Throw away your changes?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Throw away", role: .destructive) { dismiss() }
             Button("Keep working", role: .cancel) {}
         }
         .problem($message)
@@ -157,18 +157,17 @@ struct ArrangeView: View {
     }
 
     private var top: some View {
-        ZStack {
-            Text(arrange.chosen.isEmpty ? "Arrange pages" : "\(arrange.chosen.count) chosen").font(.headline)
             HStack(spacing: 0) {
                 IconButton(name: "Close", symbol: "xmark") { if arrange.isChanged { leaving = true } else { dismiss() } }
-                Spacer()
+                Text(arrange.chosen.isEmpty ? "Arrange pages" : "\(arrange.chosen.count) chosen").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 IconButton(name: "Undo", symbol: "arrow.uturn.backward") { arrange.undo() }.disabled(!arrange.canUndo)
                 IconButton(name: "Redo", symbol: "arrow.uturn.forward") { arrange.redo() }.disabled(!arrange.canRedo)
                 Button("Done", action: finish).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
             }
-        }
         .padding(.horizontal, 6)
         .frame(height: 52)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private var grid: some View {
@@ -239,6 +238,7 @@ struct ArrangeView: View {
             .frame(maxWidth: 700)
         }
         .frame(maxWidth: .infinity)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func barLabel(_ name: String, _ symbol: String) -> some View {
@@ -296,7 +296,7 @@ struct ArrangeView: View {
         guard arrange.isChanged else { dismiss(); return }
         let sources = arrange.sources
         run { files in try PDFWork.arrange(files, pages: sources) } done: { data in
-            model.replace(with: data)
+            model.replace(with: data, origins: sources.map { $0.file == 0 ? $0.page : nil })
             dismiss()
         }
     }

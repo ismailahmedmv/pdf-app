@@ -60,8 +60,26 @@ enum PDFWork {
     }
 
     /// Makes comments and answers part of the page, so that they can't be moved or changed.
-    static func flattened(_ document: PDFDocument) throws -> Data {
-        try write(document, options: [.burnInAnnotationsOption: true])
+    static func flattened(_ document: PDFDocument, password: String? = nil) throws -> Data {
+        try write(document, options: protecting(document, password, [.burnInAnnotationsOption: true]))
+    }
+
+    /// Writing with options could drop the password, so it is set again.
+    private static func protecting(_ document: PDFDocument, _ password: String?, _ options: [PDFDocumentWriteOption: Any]) -> [PDFDocumentWriteOption: Any] {
+        guard document.isEncrypted, let password else { return options }
+        return options.merging([.userPasswordOption: password, .ownerPasswordOption: password]) { old, _ in old }
+    }
+
+    /// Some files have an owner's password but no limits. Those are free to change.
+    private static func mayChangeProtection(_ document: PDFDocument) -> Bool {
+        !document.isEncrypted || document.permissionsStatus == .owner
+            || (document.allowsDocumentChanges && document.allowsDocumentAssembly && document.allowsCopying && document.allowsPrinting)
+    }
+
+    /// A signature made with a certificate. Any change to the file breaks it.
+    static func hasCertificate(_ file: URL) -> Bool {
+        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return false }
+        return data.range(of: Data("/ByteRange".utf8)) != nil
     }
 
     // MARK: Pages
@@ -105,17 +123,6 @@ enum PDFWork {
         return try write(base)
     }
 
-    static func extract(_ indexes: [Int], from document: PDFDocument) throws -> Data {
-        guard !indexes.isEmpty else { throw PDFProblem.noPagesLeft }
-        guard document.allowsDocumentAssembly else { throw PDFProblem.restricted }
-        let result = PDFDocument()
-        for index in indexes {
-            guard let page = document.page(at: index)?.copy() as? PDFPage else { throw PDFProblem.cannotWrite }
-            result.insert(page, at: result.pageCount)
-        }
-        return try write(result)
-    }
-
     /// Hides what is outside `box`, which is in the page's own coordinates.
     static func crop(_ document: PDFDocument, boxes: [Int: CGRect]) throws -> Data {
         guard document.allowsDocumentChanges else { throw PDFProblem.restricted }
@@ -130,9 +137,10 @@ enum PDFWork {
 
     // MARK: Pictures
 
-    /// A4, turned to match each picture, with a small margin. Pictures are
+    /// A4, turned to match each picture. Pictures are
     /// limited to about 250 dots an inch, which prints well and stays small.
-    static func fromPictures(_ pictures: [UIImage], margin: CGFloat = 0) throws -> Data {
+    /// `packed` pictures went through `lighter` already.
+    static func fromPictures(_ pictures: [UIImage], packed: Bool = false) throws -> Data {
         guard !pictures.isEmpty else { throw PDFProblem.noPagesLeft }
         let a4 = CGSize(width: 595.28, height: 841.89)
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: a4))
@@ -142,8 +150,8 @@ enum PDFWork {
                     let wide = picture.size.width > picture.size.height
                     let paper = CGRect(origin: .zero, size: wide ? CGSize(width: a4.height, height: a4.width) : a4)
                     context.beginPage(withBounds: paper, pageInfo: [:])
-                    let room = paper.insetBy(dx: margin, dy: margin)
-                    let small = lighter(picture, longestSide: 2900, quality: 0.8)
+                    let room = paper
+                    let small = packed ? picture : lighter(picture, longestSide: 2900, quality: 0.8)
                     let scale = min(room.width / small.size.width, room.height / small.size.height)
                     let size = CGSize(width: small.size.width * scale, height: small.size.height * scale)
                     small.draw(in: CGRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2,
@@ -189,24 +197,24 @@ enum PDFWork {
     // MARK: Size
 
     /// Saves pictures again at a lower quality. Words stay words.
-    static func smaller(_ document: PDFDocument, level: SmallerLevel) throws -> Data {
+    static func smaller(_ document: PDFDocument, level: SmallerLevel, password: String? = nil) throws -> Data {
         guard document.allowsDocumentChanges else { throw PDFProblem.restricted }
         var options: [PDFDocumentWriteOption: Any] = [.saveImagesAsJPEGOption: true]
         if level == .strong { options[.optimizeImagesForScreenOption] = true }
-        return try write(document, options: options)
+        return try write(document, options: protecting(document, password, options))
     }
 
     // MARK: Passwords
 
     static func locked(_ document: PDFDocument, password: String) throws -> Data {
-        guard document.permissionsStatus == .owner || !document.isEncrypted else { throw PDFProblem.restricted }
+        guard mayChangeProtection(document) else { throw PDFProblem.restricted }
         return try write(document, options: [.userPasswordOption: password, .ownerPasswordOption: password])
     }
 
     /// Moves every page to a new file, which has no password.
     static func unlocked(_ document: PDFDocument) throws -> Data {
         guard !document.isLocked else { throw PDFProblem.wrongPassword }
-        guard document.permissionsStatus == .owner || !document.isEncrypted else { throw PDFProblem.restricted }
+        guard mayChangeProtection(document) else { throw PDFProblem.restricted }
         return try withoutPassword(document)
     }
 

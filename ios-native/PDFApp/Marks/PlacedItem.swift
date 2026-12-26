@@ -25,9 +25,23 @@ enum PlacedContent: Equatable {
 /// as part of the PDF, so other apps show it in the same way. Core Text shapes
 /// Dhivehi and Arabic correctly, which ordinary PDF text boxes often don't.
 final class PlacedItem: PDFAnnotation {
-    var content: PlacedContent = .tick
-    var ink: UIColor = .black
-    var fontSize: CGFloat = 14
+    /// PDFKit draws pages on its own threads, so what it reads sits behind a lock.
+    private struct Look { var content = PlacedContent.tick, ink = UIColor.black, fontSize: CGFloat = 14 }
+    private let lock = NSLock()
+    private var look = Look()
+
+    var content: PlacedContent {
+        get { lock.withLock { look.content } }
+        set { lock.withLock { look.content = newValue } }
+    }
+    var ink: UIColor {
+        get { lock.withLock { look.ink } }
+        set { lock.withLock { look.ink = newValue } }
+    }
+    var fontSize: CGFloat {
+        get { lock.withLock { look.fontSize } }
+        set { lock.withLock { look.fontSize = newValue } }
+    }
 
     convenience init(_ content: PlacedContent, ink: UIColor, fontSize: CGFloat = 14, bounds: CGRect) {
         self.init(bounds: bounds, forType: .stamp, withProperties: nil)
@@ -58,7 +72,8 @@ final class PlacedItem: PDFAnnotation {
         context.rotate(by: CGFloat(turn) * .pi / 180)
         context.scaleBy(x: 1, y: -1)
         context.translateBy(x: -size.width / 2, y: -size.height / 2)
-        PlacedItem.paint(content, ink: ink, fontSize: fontSize, size: size, in: context)
+        let look = lock.withLock { self.look }
+        PlacedItem.paint(look.content, ink: look.ink, fontSize: look.fontSize, size: size, in: context)
         context.restoreGState()
     }
 
@@ -95,6 +110,16 @@ final class PlacedItem: PDFAnnotation {
         path.lineJoinStyle = .round
         ink.setStroke()
         path.stroke()
+    }
+}
+
+extension String {
+    /// Whether the first letter that has a direction runs from right to left, as in Dhivehi and Arabic.
+    var isRightToLeft: Bool {
+        for letter in unicodeScalars where letter.properties.isAlphabetic {
+            return (0x0590...0x08FF).contains(letter.value) || (0xFB1D...0xFEFC).contains(letter.value)
+        }
+        return false
     }
 }
 

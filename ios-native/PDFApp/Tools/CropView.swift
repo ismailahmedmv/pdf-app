@@ -65,6 +65,7 @@ struct CropView: View {
     private func show(_ next: Int) {
         guard let page = model.document.page(at: next) else { return }
         index = next
+        if !everyPage { keep = whole }
         picture = DarkPage.withoutDark { PDFWork.picture(of: page, longestSide: 1400) }
     }
 
@@ -112,6 +113,15 @@ struct CropView: View {
                         let maxY = top ? start.maxY : max(min(start.maxY + y, 1), start.minY + least)
                         return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
                     })
+                    .accessibilityAdjustableAction { direction in
+                        // Up keeps more of the page, down keeps less.
+                        let step: CGFloat = direction == .increment ? 0.02 : -0.02
+                        let minX = left ? min(max(keep.minX - step, 0), keep.maxX - 0.08) : keep.minX
+                        let maxX = left ? keep.maxX : max(min(keep.maxX + step, 1), keep.minX + 0.08)
+                        let minY = top ? min(max(keep.minY - step, 0), keep.maxY - 0.08) : keep.minY
+                        let maxY = top ? keep.maxY : max(min(keep.maxY + step, 1), keep.minY + 0.08)
+                        keep = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+                    }
                     .accessibilityLabel("\(top ? "Top" : "Bottom") \(left ? "left" : "right") corner")
                     .accessibilityIdentifier("corner-\(corner)")
             }

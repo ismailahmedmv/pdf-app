@@ -4,10 +4,15 @@ enum AppFolders {
     /// Files that people save in the app. Also shown in the Files app.
     static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
-    /// The app's own data: recent files, small pictures, the signature.
+    /// The app's own data: recent files, the signature and unsaved work. Left out of backups.
     static let support: URL = {
-        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        var folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("private", isDirectory: true)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // On the folder, because a file loses the mark each time it is written.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
         return folder
     }()
 

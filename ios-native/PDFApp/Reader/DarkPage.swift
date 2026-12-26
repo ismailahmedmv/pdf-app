@@ -12,16 +12,17 @@ final class DarkPage: PDFPage {
         set { lock.withLock { isDark = newValue } }
     }
 
+    /// Only for this thread, so that pages drawn for the screen meanwhile stay dark.
     static func withoutDark<T>(_ work: () throws -> T) rethrows -> T {
-        let before = isOn
-        isOn = false
-        defer { isOn = before }
+        let marks = Thread.current.threadDictionary, before = marks["plainPages"]
+        marks["plainPages"] = true
+        defer { marks["plainPages"] = before }
         return try work()
     }
 
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
         super.draw(with: box, to: context)
-        guard DarkPage.isOn else { return }
+        guard DarkPage.isOn, Thread.current.threadDictionary["plainPages"] == nil else { return }
         context.saveGState()
         context.setBlendMode(.difference)
         context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)

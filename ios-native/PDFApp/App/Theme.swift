@@ -115,12 +115,33 @@ struct EmptyNote: View {
     }
 }
 
+private struct IsWideKey: EnvironmentKey { static let defaultValue = false }
+
+extension EnvironmentValues {
+    /// Room for panels at the side. Large phones held sideways are wide, but too low for that.
+    var isWide: Bool {
+        get { self[IsWideKey.self] || (horizontalSizeClass == .regular && verticalSizeClass == .regular) }
+        set { self[IsWideKey.self] = newValue }
+    }
+}
+
+/// How high a bar is, so that the pages can leave room for it.
+struct BarHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
 extension View {
+    func reportsHeight() -> some View {
+        background(GeometryReader { Color.clear.preference(key: BarHeight.self, value: $0.size.height) })
+    }
+
     /// A short message with one button.
     func problem(_ message: Binding<String?>) -> some View {
-        alert(message.wrappedValue ?? "", isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } })) {
+        alert(AppInfo.name, isPresented: Binding(get: { message.wrappedValue != nil }, set: { if !$0 { message.wrappedValue = nil } }),
+              presenting: message.wrappedValue) { _ in
             Button("OK", role: .cancel) {}
-        }
+        } message: { Text($0) }
     }
 
     /// A message at the bottom that goes away by itself.
@@ -129,10 +150,12 @@ extension View {
             if let text = message.wrappedValue {
                 Text(text)
                     .font(.subheadline)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .padding(.vertical, 10)
-                    .background(Color(white: 0.15), in: Capsule())
+                    .background(Color(white: 0.15), in: RoundedRectangle(cornerRadius: 18))
                     .padding(.horizontal, 24)
                     .padding(.bottom, bottom)
                     .transition(.move(edge: .bottom).combined(with: .opacity))

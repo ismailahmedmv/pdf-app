@@ -13,6 +13,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     private var strokePage: PDFPage?
     private var stroke: [CGPoint] = []
     private var firstLayout = true
+    private var redrawing = false
 
     init(model: ReaderModel) {
         self.model = model
@@ -121,20 +122,21 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     }
 
     func redraw() {
-        pdfView.layoutDocumentView()
-        for page in pdfView.visiblePages { pdfView.annotationsChanged(on: page) }
         // Pages that were drawn already are kept, so show them again from the start.
         if let destination = pdfView.currentDestination, let document = pdfView.document {
             let scale = pdfView.scaleFactor
+            redrawing = true
+            defer { redrawing = false }
             pdfView.document = nil
             pdfView.document = document
             pdfView.scaleFactor = scale
             pdfView.go(to: destination)
+            setScrollTouches()
         }
     }
 
     @objc private func pageChanged() {
-        guard let page = pdfView.currentPage, page.document === model.document, !firstLayout else { return }
+        guard let page = pdfView.currentPage, page.document === model.document, !firstLayout, !redrawing else { return }
         model.pageChanged(to: model.document.index(for: page))
     }
 
@@ -173,9 +175,11 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
 
         switch model.mode {
         case .reading:
+            if hit?.type == "Widget" { model.editingEnded() }
             if isFieldOrLink || pdfView.currentSelection != nil { return }
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry); return }
-            model.barsShown.toggle()
+            // With VoiceOver, hidden bars would be hard to find again.
+            if !UIAccessibility.isVoiceOverRunning { model.barsShown.toggle() }
         case .comment:
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry) } else { model.sheet = .newNote(spot) }
         case .highlight:
@@ -190,7 +194,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             } else if model.selected != nil {
                 model.deselect()
             } else if hit?.type == "Widget" {
-                return
+                model.editingEnded()
             } else {
                 view.endEditing(true)
                 model.placeWithTool(at: spot)

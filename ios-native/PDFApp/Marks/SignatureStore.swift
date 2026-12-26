@@ -13,10 +13,6 @@ enum SignatureStore {
     static func save(_ picture: UIImage) throws {
         guard let data = picture.pngData() else { throw PDFProblem.cannotWrite }
         try data.write(to: file, options: [.atomic, .completeFileProtection])
-        var url = file
-        var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try? url.setResourceValues(values)
     }
 
     static func remove() { try? FileManager.default.removeItem(at: file) }

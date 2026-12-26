@@ -131,6 +131,54 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: original), before)
     }
 
+    func testSavingPicturesDoesNotCountAsSavingThePDF() throws {
+        let model = try open("beta")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        let changed = try model.currentData()
+        // Saved in another folder: leaving no longer asks, but the changes must still be sent.
+        model.markSaved()
+        XCTAssertFalse(model.isChanged)
+        let sent = try PDFWork.open(model.currentData())
+        XCTAssertEqual(sent.page(at: 0)?.annotations.count, try PDFWork.open(changed).page(at: 0)?.annotations.count)
+        XCTAssertGreaterThan(sent.page(at: 0)?.annotations.count ?? 0, 0)
+    }
+
+    func testUndoingEverythingMeansNothingChanged() throws {
+        let model = try open("beta")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        XCTAssertTrue(model.isChanged)
+        model.undo()
+        XCTAssertFalse(model.isChanged)
+        model.redo()
+        XCTAssertTrue(model.isChanged)
+    }
+
+    func testBookmarksFollowTheirPages() throws {
+        let model = try open("guide")
+        model.toggleBookmark(1)
+        model.toggleBookmark(3)
+        let order = [3, 0, 1]
+        model.replace(with: try PDFWork.arrange([model.workingCopy()], pages: order.map { PageSource(file: 0, page: $0) }), origins: order)
+        XCTAssertEqual(model.bookmarks, [0, 2])
+        model.undo()
+        XCTAssertEqual(model.bookmarks, [1, 3])
+    }
+
+    func testDhivehiStartsAtTheRight() throws {
+        let model = try open("beta")
+        let page = model.document.page(at: 0)!
+        model.place(.text("ދިވެހި"), at: Spot(page: page, point: CGPoint(x: 300, y: 300)))
+        XCTAssertEqual(try XCTUnwrap(model.selected).bounds.maxX, 300, accuracy: 1)
+        model.place(.text("Hello"), at: Spot(page: page, point: CGPoint(x: 300, y: 200)))
+        XCTAssertEqual(try XCTUnwrap(model.selected).bounds.minX, 300, accuracy: 1)
+    }
+
+    func testAnOldListStillOpens() throws {
+        let old = Data(#"[{"name":"a.pdf","place":{"own":{"_0":"a.pdf"}}}]"#.utf8)
+        let files = try JSONDecoder().decode([RecentFile].self, from: old)
+        XCTAssertEqual(files.first?.name, "a.pdf")
+    }
+
     func testArrangingCanBeUndone() throws {
         let model = try open("guide")
         let count = model.pageCount

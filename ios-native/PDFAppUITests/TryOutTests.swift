@@ -104,7 +104,7 @@ final class TryOutTests: XCTestCase {
         if !isPad { tap("Close") }
         tap("All tools")
         shot("18-all-tools")
-        tap(isPad ? "Close all tools" : "Close all tools")
+        tap("Close all tools")
         tap("Back")
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 5))
         shot("19-home")
@@ -175,7 +175,7 @@ final class TryOutTests: XCTestCase {
         name.tap()
         name.typeText("Aishath")
         shot("34-signature-type")
-        tap("Use this signature")
+        tap("Use")
         Thread.sleep(forTimeInterval: 1)
         place(0.5, 0.7).tap()
         XCTAssertTrue(app.descendants(matching: .any)["chosen-item"].waitForExistence(timeout: 5))
@@ -256,7 +256,44 @@ final class TryOutTests: XCTestCase {
         shot("72-search")
         tap("tab-Home")
         app.buttons["Combine files"].firstMatch.tap()
+        for name in ["guide", "beta"] {
+            tap("Add a recent file")
+            tap(name)
+        }
         shot("73-combine")
+        tap("Combine")
+        XCTAssertTrue(app.buttons["Page 1 of 14"].waitForExistence(timeout: 10))
+        shot("74-combined")
+    }
+
+    func test09ToolFromHome() {
+        start(open: "form.pdf")
+        waitForReader()
+        tap("Back")
+        tap("tab-Tools")
+        let row = app.buttons["tool-password"].firstMatch
+        if !row.waitForExistence(timeout: 3) || !row.isHittable { app.swipeUp() }
+        row.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'form'")).firstMatch.tap()
+        XCTAssertTrue(app.secureTextFields["password-1"].waitForExistence(timeout: 10), "The tool opens with the chosen file")
+        shot("80-password-from-tools")
+    }
+
+    func test10LargeTextAndSideways() {
+        start(open: "guide.pdf", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        waitForReader()
+        shot("90-large-text")
+        tap("Fill in and sign")
+        shot("91-large-text-tool")
+        tap("Done")
+        tap("Back")
+        shot("92-large-text-home")
+        XCUIDevice.shared.orientation = isPad ? .portrait : .landscapeLeft
+        shot("93-turned-home")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'guide'")).firstMatch.tap()
+        waitForReader()
+        tap("Highlight")
+        shot("94-turned-reader")
     }
 
     private func openTool(_ name: String) {

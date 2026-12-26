@@ -3,7 +3,7 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var app: AppState
-    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.isWide) private var isWide
     @State private var photos: [PhotosPickerItem] = []
 
     var body: some View {
@@ -22,7 +22,9 @@ struct RootView: View {
                     ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .zIndex(2)
+                .accessibilityElement()
                 .accessibilityLabel("Working")
+                .accessibilityAddTraits(.isModal)
             }
         }
         .animation(.easeOut(duration: 0.22), value: app.reader.map(ObjectIdentifier.init))
@@ -39,6 +41,10 @@ struct RootView: View {
         .fullScreenCover(isPresented: $app.scanning) {
             PaperScanner { pictures in
                 app.scanning = false
+                guard let pictures else {
+                    app.tell("The scanner stopped. Check in the Settings app that this app may use the camera.")
+                    return
+                }
                 app.makePDF(from: pictures, name: AppState.dated("Scan"))
             }
             .ignoresSafeArea()
@@ -51,7 +57,9 @@ struct RootView: View {
             Task {
                 let pictures = await chosen.loadPictures()
                 app.busy = false
-                if pictures.isEmpty { app.message = "These pictures can't be read." }
+                if pictures.count < chosen.count {
+                    app.message = pictures.isEmpty ? "These pictures can't be read." : "\(pictures.count) of \(chosen.count) pictures could be read."
+                }
                 app.makePDF(from: pictures, name: AppState.dated("Pictures"))
             }
         }
@@ -59,14 +67,18 @@ struct RootView: View {
     }
 
     @ViewBuilder private var tabs: some View {
-        if width == .regular {
+        if isWide {
             HStack(spacing: 0) {
                 SideTabs()
                 Divider().ignoresSafeArea()
                 page
             }
         } else {
-            page.safeAreaInset(edge: .bottom, spacing: 0) { BottomTabs() }
+            VStack(spacing: 0) {
+                page
+                BottomTabs()
+            }
+            .ignoresSafeArea(.keyboard, edges: .bottom)
         }
     }
 
@@ -105,8 +117,9 @@ private struct BottomTabs: View {
         }
         .padding(.horizontal, 4)
         .padding(.top, 4)
-        .background(.bar)
+        .background(Color(.systemBackground).ignoresSafeArea())
         .overlay(alignment: .top) { Divider() }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 
     private func tab(_ tab: HomeTab) -> some View {

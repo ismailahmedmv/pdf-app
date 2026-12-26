@@ -7,7 +7,7 @@ struct SmallerView: View {
     @State private var level = SmallerLevel.light
     @State private var before = 0
     @State private var results: [SmallerLevel: Data] = [:]
-    @State private var busy = false
+    @State private var failed = false
     @State private var message: String?
 
     var body: some View {
@@ -20,7 +20,7 @@ struct SmallerView: View {
                 Section("Size") {
                     LabeledContent("Now", value: size(before))
                     LabeledContent("After") {
-                        if let data = results[level] { Text(size(data.count)).foregroundStyle(data.count < before ? Color.accentColor : .secondary) } else { ProgressView() }
+                        if let data = results[level] { Text(size(data.count)).foregroundStyle(data.count < before ? Color.accentColor : .secondary) } else if failed { Text("Not possible").foregroundStyle(.secondary) } else { ProgressView() }
                     }
                 }
                 if let data = results[level] {
@@ -65,9 +65,13 @@ struct SmallerView: View {
             let data = try model.currentData()
             before = data.count
             let password = model.password
-            let made = try await Task.detached { try PDFWork.smaller(PDFWork.open(data, password: password), level: level) }.value
+            let made = try await Task.detached { try PDFWork.smaller(PDFWork.open(data, password: password), level: level, password: password) }.value
             results[level] = made
-        } catch { message = error.localizedDescription }
+        } catch {
+            guard !Task.isCancelled else { return }
+            failed = true
+            message = error.localizedDescription
+        }
     }
 
     private func save(_ data: Data) {
@@ -97,15 +101,15 @@ struct PasswordView: View {
                     } footer: { Text("Anyone who gets the copy can open it.") }
                 }
                 Section(hasPassword ? "New password" : "Password") {
-                    SecureField("Password", text: $first).textContentType(.newPassword).accessibilityIdentifier("password-1")
-                    SecureField("The same password again", text: $second).textContentType(.newPassword).accessibilityIdentifier("password-2")
+                    SecureField("Password", text: $first).accessibilityIdentifier("password-1")
+                    SecureField("The same password again", text: $second).accessibilityIdentifier("password-2")
                 }
                 Section {
                     Button { make("locked") { try PDFWork.locked($0, password: first) } } label: { Label("Save a locked copy", systemImage: "lock") }
                         .disabled(first.isEmpty || first != second)
                 } footer: {
                     if !second.isEmpty, first != second { Text("The two passwords are not the same.").foregroundStyle(.red) } else {
-                        Text("Write the password down. Nobody can open the copy without it, and it can't be recovered.")
+                        Text("Write the password down. It can't be recovered. A long password protects better than a short one.")
                     }
                 }
             }
@@ -163,6 +167,7 @@ struct ExportView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .problem($message)
         }
+        .interactiveDismissDisabled(busy)
         .presentationDetents([.large])
     }
 
@@ -191,7 +196,7 @@ struct ExportView: View {
                 }.value
                 busy = false
                 switch result {
-                case .success(let urls): next(share ? .share(urls) : .elsewhere(urls))
+                case .success(let urls): next(share ? .share(urls) : .elsewhere(urls, savesDocument: false))
                 case .failure(let error): message = error.localizedDescription
                 }
             }
@@ -203,7 +208,7 @@ struct ExportView: View {
             let text = try PDFWork.text(of: model.workingCopy())
             let url = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(FileNames.base(model.name), extension: "txt"))
             try Data(text.utf8).write(to: url)
-            next(.elsewhere([url]))
+            next(.elsewhere([url], savesDocument: false))
         } catch { message = error.localizedDescription }
     }
 

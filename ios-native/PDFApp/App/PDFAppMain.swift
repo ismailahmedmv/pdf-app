@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct PDFAppMain: App {
     @StateObject private var app = AppState()
+    @Environment(\.scenePhase) private var phase
 
     var body: some Scene {
         WindowGroup {
@@ -10,6 +11,11 @@ struct PDFAppMain: App {
                 .environmentObject(app)
                 .environmentObject(app.library)
                 .onOpenURL { app.open($0) }
+                .onAppear { app.recoverUnsavedWork() }
+                .onChange(of: phase) { phase in
+                    if phase == .background { app.leftTheScreen() }
+                    if phase == .active { app.cameBack() }
+                }
                 #if DEBUG
                 .task { app.openForTests() }
                 #endif

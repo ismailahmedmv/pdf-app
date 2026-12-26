@@ -21,10 +21,12 @@ struct ReaderSheetView: View {
         case .allTools: AllToolsList(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .save: SaveView(model: model)
         case .share(let items): ShareSheet(items: items).presentationDetents([.medium, .large])
-        case .elsewhere(let files):
+        case .elsewhere(let files, let savesDocument):
             SaveElsewhere(files: files) { places in
                 model.sheet = nil
-                if !places.isEmpty { model.markSaved(); model.toast = places.count == 1 ? "Saved as \(places[0].lastPathComponent)" : "Saved \(places.count) files" }
+                guard !places.isEmpty else { model.leaveAfterSaving = false; return }
+                model.toast = places.count == 1 ? "Saved as \(places[0].lastPathComponent)" : "Saved \(places.count) files"
+                if savesDocument { model.markSaved() }
             }
             .ignoresSafeArea()
         case .password: PasswordView(model: model)
@@ -42,6 +44,7 @@ struct WordsView: View {
     let done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var typing: Bool
+    @State private var before: String?
 
     var body: some View {
         NavigationStack {
@@ -62,7 +65,11 @@ struct WordsView: View {
                     }
                 }
         }
-        .onAppear { typing = true }
+        .onAppear {
+            before = words
+            typing = true
+        }
+        .interactiveDismissDisabled(before != nil && before != words)
         .presentationDetents([.height(260), .medium])
     }
 }
@@ -108,6 +115,7 @@ private struct CommentView: View {
             }
         }
         .onAppear { words = entry.annotation.contents ?? "" }
+        .interactiveDismissDisabled(words != entry.annotation.contents ?? "")
         .presentationDetents([.medium, .large])
     }
 }
@@ -127,19 +135,25 @@ private struct SaveView: View {
                 Section("Name") {
                     TextField("Name", text: $name).autocorrectionDisabled().accessibilityIdentifier("file-name")
                 }
+                if model.hasCertificate, model.isChanged {
+                    Section { Label("This PDF was signed with a certificate. The changed copy no longer counts as signed.", systemImage: "exclamationmark.triangle") }
+                }
                 Section {
                     Toggle("Make the changes permanent", isOn: $final)
                 } footer: {
                     Text("Notes, answers and signatures become part of the page. No one can move or remove them, and a form can no longer be filled in.")
                 }
                 Section {
-                    Button { finish { model.save(as: name, final: final, replacing: false) } } label: {
+                    Button { finish { model.working { model.save(as: name, final: final, replacing: false) } } } label: {
                         Label("Save a copy in the app", systemImage: "square.and.arrow.down")
                     }
-                    Button { finish { model.attempt { model.sheet = .elsewhere([try model.fileToSend(final: final, name: name)]) } } } label: {
+                    Button { finish { model.working { model.sheet = .elsewhere([try model.fileToSend(final: final, name: name)], savesDocument: true) } } } label: {
                         Label("Save to another place", systemImage: "folder")
                     }
-                    Button { finish { model.attempt { model.sheet = .share([try model.fileToSend(final: final, name: name)]) } } } label: {
+                    Button { finish { model.working {
+                        model.leaveAfterSaving = false
+                        model.sheet = .share([try model.fileToSend(final: final, name: name)])
+                    } } } label: {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }
@@ -153,7 +167,7 @@ private struct SaveView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .confirmationDialog("Replace the file?", isPresented: $replacing, titleVisibility: .visible) {
-                Button("Replace", role: .destructive) { finish { model.save(as: name, final: final, replacing: true) } }
+                Button("Replace", role: .destructive) { finish { model.working { model.save(as: name, final: final, replacing: true) } } }
             }
         }
         .onDisappear { if !acting { model.leaveAfterSaving = false } }

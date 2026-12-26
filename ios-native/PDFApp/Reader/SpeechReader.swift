@@ -1,6 +1,7 @@
 import AVFoundation
 import NaturalLanguage
 import PDFKit
+import UIKit
 
 /// Reads pages with the voices that are on the device.
 @MainActor
@@ -22,6 +23,16 @@ final class SpeechReader: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
     override init() {
         super.init()
         voice.delegate = self
+        // After a call, or when the app leaves the screen, the voice waits until the person goes on.
+        for name in [AVAudioSession.interruptionNotification, UIApplication.didEnterBackgroundNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(interrupted), name: name, object: nil)
+        }
+    }
+
+    @objc private func interrupted() {
+        guard isActive, !isPaused else { return }
+        voice.pauseSpeaking(at: .immediate)
+        isPaused = true
     }
 
     func start(document: PDFDocument, page: Int, follow: @escaping (Int, NSRange?) -> Void, failed: @escaping (String) -> Void) {
@@ -68,16 +79,17 @@ final class SpeechReader: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         voice.stopSpeaking(at: .immediate)
         isPaused = false
 
-        var index = wanted, start = start
+        var index = wanted, start = start, noVoice = false
         while index < document.pageCount {
             let text = (document.page(at: index)?.string ?? "") as NSString
             let rest = start < text.length ? text.substring(from: start) : ""
             if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 guard let chosen = Self.voice(for: rest) else {
-                    let failed = failed
-                    stop()
-                    failed?("This device has no voice for the language on this page.")
-                    return
+                    // Go on with the next page that a voice can read.
+                    noVoice = true
+                    index += 1
+                    start = 0
+                    continue
                 }
                 page = index
                 offset = start
@@ -95,13 +107,14 @@ final class SpeechReader: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         }
         let failed = failed
         stop()
-        if first { failed?(PDFProblem.nothingToRead.errorDescription ?? "") }
+        if noVoice { failed?("This device has no voice for the language on these pages.") } else if first { failed?(PDFProblem.nothingToRead.errorDescription ?? "") }
     }
 
     private static func voice(for text: String) -> AVSpeechSynthesisVoice? {
         let sample = String(text.prefix(1000))
-        let hasThaana = sample.unicodeScalars.contains { (0x0780...0x07BF).contains($0.value) }
-        if hasThaana { return AVSpeechSynthesisVoice(language: "dv-MV") }
+        let letters = sample.unicodeScalars.filter(\.properties.isAlphabetic)
+        let thaana = letters.filter { (0x0780...0x07BF).contains($0.value) }.count
+        if thaana * 2 > letters.count { return AVSpeechSynthesisVoice(language: "dv-MV") }
         guard let language = NLLanguageRecognizer.dominantLanguage(for: sample)?.rawValue else {
             return AVSpeechSynthesisVoice(language: nil)
         }

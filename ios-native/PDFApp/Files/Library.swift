@@ -22,6 +22,22 @@ struct RecentFile: Identifiable, Codable, Equatable {
     var bookmarks: [Int] = []
 }
 
+extension RecentFile {
+    /// Fills in what an older version of the app didn't write, so that no update empties the list.
+    init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        name = try values.decode(String.self, forKey: .name)
+        place = try values.decode(Place.self, forKey: .place)
+        id = try values.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        openedAt = try values.decodeIfPresent(Date.self, forKey: .openedAt) ?? .distantPast
+        starred = try values.decodeIfPresent(Bool.self, forKey: .starred) ?? false
+        pageCount = try values.decodeIfPresent(Int.self, forKey: .pageCount) ?? 0
+        size = try values.decodeIfPresent(Int.self, forKey: .size) ?? 0
+        lastPage = try values.decodeIfPresent(Int.self, forKey: .lastPage) ?? 0
+        bookmarks = try values.decodeIfPresent([Int].self, forKey: .bookmarks) ?? []
+    }
+}
+
 /// Recent files, and the files saved in the app.
 @MainActor
 final class Library: ObservableObject {
@@ -56,7 +72,10 @@ final class Library: ObservableObject {
         var found: [OwnFile] = []
         if let walker = FileManager.default.enumerator(at: AppFolders.documents, includingPropertiesForKeys: keys,
                                                        options: [.skipsHiddenFiles, .skipsPackageDescendants]) {
-            for case let url as URL in walker where url.pathExtension.lowercased() == "pdf" {
+            for case let url as URL in walker {
+                // iOS puts files from other apps there. Opening one moves it out.
+                if url.lastPathComponent == "Inbox" { walker.skipDescendants(); continue }
+                guard url.pathExtension.lowercased() == "pdf" else { continue }
                 let values = try? url.resourceValues(forKeys: Set(keys))
                 guard values?.isRegularFile == true else { continue }
                 found.append(OwnFile(url: url, changedAt: values?.contentModificationDate ?? .distantPast, size: values?.fileSize ?? 0))
@@ -78,13 +97,14 @@ final class Library: ObservableObject {
     func adopt(_ url: URL) throws -> URL {
         let target = FileNames.free(FileNames.clean(url.lastPathComponent), in: AppFolders.documents)
         try FileManager.default.copyItem(at: url, to: target)
+        try? FileManager.default.removeItem(at: AppFolders.documents.appendingPathComponent("Inbox").appendingPathComponent(url.lastPathComponent))
         refresh()
         return target
     }
 
     func rename(_ file: OwnFile, to name: String) throws {
         let clean = FileNames.clean(name)
-        guard clean != file.name else { return }
+        guard clean != file.name, !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
         let target = FileNames.free(clean, in: file.url.deletingLastPathComponent())
         let old = place(for: file.url)
         try FileManager.default.moveItem(at: file.url, to: target)
@@ -99,6 +119,7 @@ final class Library: ObservableObject {
     func delete(_ file: OwnFile) throws {
         let old = place(for: file.url)
         try FileManager.default.removeItem(at: file.url)
+        recents.filter { $0.place == old }.forEach { Thumbnails.shared.forget($0.id) }
         recents.removeAll { $0.place == old }
         write()
         refresh()
@@ -129,7 +150,10 @@ final class Library: ObservableObject {
     func opened(_ url: URL, place: RecentFile.Place, pageCount: Int, size: Int) -> RecentFile {
         let path = url.resolvingSymlinksInPath().path
         let known = recents.firstIndex { recent in
-            recent.place == place || self.url(for: recent)?.resolvingSymlinksInPath().path == path
+            recent.place == place
+        } ?? recents.firstIndex { recent in
+            // Finding where a bookmark leads can be slow, so only files with the same name are looked up.
+            recent.name == url.lastPathComponent && self.url(for: recent)?.resolvingSymlinksInPath().path == path
         }
         var entry = known.map { recents.remove(at: $0) } ?? RecentFile(name: url.lastPathComponent, place: place)
         entry.name = url.lastPathComponent
@@ -188,13 +212,18 @@ final class Thumbnails: ObservableObject {
     }()
 
     func picture(for id: UUID) -> UIImage? {
-        if let picture = pictures[id] { return picture }
-        return UIImage(contentsOfFile: folder.appendingPathComponent("\(id).jpg").path)
+        if let picture = pictures[id] ?? read.object(forKey: id as NSUUID) { return picture }
+        guard let picture = UIImage(contentsOfFile: folder.appendingPathComponent("\(id).jpg").path) else { return nil }
+        read.setObject(picture, forKey: id as NSUUID)
+        return picture
     }
 
-    func store(_ document: PDFDocument, for id: UUID) {
-        guard !document.isEncrypted, let page = document.page(at: 0) else { forget(id); return }
-        let picture = page.thumbnail(of: CGSize(width: 180, height: 240), for: .cropBox)
+    private let read = NSCache<NSUUID, UIImage>()
+
+    func store(_ document: PDFDocument, for id: UUID, isSecret: Bool) {
+        guard !isSecret, let page = document.page(at: 0) else { forget(id); return }
+        let picture = DarkPage.withoutDark { page.thumbnail(of: CGSize(width: 180, height: 240), for: .cropBox) }
+        read.removeObject(forKey: id as NSUUID)
         pictures[id] = picture
         try? picture.jpegData(compressionQuality: 0.8)?
             .write(to: folder.appendingPathComponent("\(id).jpg"), options: .completeFileProtectionUntilFirstUserAuthentication)
@@ -202,6 +231,7 @@ final class Thumbnails: ObservableObject {
 
     func forget(_ id: UUID) {
         pictures[id] = nil
+        read.removeObject(forKey: id as NSUUID)
         try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(id).jpg"))
     }
 }

@@ -21,6 +21,16 @@ struct ToolChoices: View {
             .padding(.vertical, 5)
             .frame(maxWidth: 640)
         }
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    /// Slides sideways where the screen is too narrow for all of it.
+    private func narrow<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        let row = HStack(spacing: 0, content: content)
+        return ViewThatFits(in: .horizontal) {
+            row
+            ScrollView(.horizontal, showsIndicators: false) { row }
+        }
     }
 
     private func hint(_ words: String) -> some View {
@@ -37,7 +47,7 @@ struct ToolChoices: View {
     private var highlight: some View {
         VStack(spacing: 0) {
             hint("Drag over words. Scroll with two fingers.")
-            HStack(spacing: 0) {
+            narrow {
                 ForEach(MarkupStyle.allCases) { style in
                     IconButton(name: style.name, symbol: style.symbol) { model.markup = style }
                         .foregroundStyle(model.markup == style ? Color.accentColor : .primary)
@@ -53,7 +63,7 @@ struct ToolChoices: View {
     private var draw: some View {
         VStack(spacing: 0) {
             hint(model.rubbing ? "Touch a drawing to rub it out" : "Draw with one finger. Scroll with two.")
-            HStack(spacing: 0) {
+            narrow {
                 choice("Pen", "pencil.tip", on: !model.rubbing) { model.rubbing = false }
                 choice("Rubber", "eraser", on: model.rubbing) { model.rubbing = true }
                 Divider().frame(height: 28).padding(.horizontal, 6)

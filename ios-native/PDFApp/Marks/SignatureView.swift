@@ -11,6 +11,7 @@ struct SignatureView: View {
     /// Where to put it straight away, if the person tapped the page first.
     let spot: Spot?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var height
     @State private var way = Way.draw
     @State private var strokes: [[CGPoint]] = []
     @State private var name = ""
@@ -23,17 +24,30 @@ struct SignatureView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                if let saved = model.signature, !changing { savedSignature(saved) } else { maker }
+            ScrollView {
+                Group { if showsSaved, let saved = model.signature { savedSignature(saved) } else { maker } }
+                    .padding(16)
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity)
             }
-            .padding(16)
+            // A stroke on the pad must not move the window.
+            .scrollDisabled(way == .draw && !showsSaved)
+            .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Signature")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // At the top, where the keyboard can't cover it.
+                ToolbarItem(placement: .confirmationAction) {
+                    if !showsSaved { Button("Use") { if let picture = made { use(picture, remember: remember) } }.disabled(!ready) }
+                }
+            }
         }
         .interactiveDismissDisabled(!strokes.isEmpty)
         .presentationDetents([.large])
     }
+
+    private var showsSaved: Bool { model.signature != nil && !changing }
 
     private func savedSignature(_ picture: UIImage) -> some View {
         VStack(spacing: 16) {
@@ -44,7 +58,6 @@ struct SignatureView: View {
             Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
             Button { changing = true } label: { Text("Make a new one").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
             Button("Delete it from this device", role: .destructive) { model.forgetSignature() }.padding(.top, 8)
-            Spacer()
         }
     }
 
@@ -75,7 +88,7 @@ struct SignatureView: View {
                 }
                 RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.2)).allowsHitTesting(false)
             }
-            .frame(minHeight: 160, maxHeight: 260)
+            .frame(height: height == .compact ? 130 : 200)
             Text(tip).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
                 ColorDots(choices: Palette.inks, chosen: ink.color) { choice in
@@ -92,11 +105,6 @@ struct SignatureView: View {
                 .frame(minHeight: 44)
             }
             Toggle("Keep it on this device for next time", isOn: $remember)
-            Button { if let picture = made { use(picture, remember: remember) } } label: { Text("Use this signature").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!ready)
-            Spacer(minLength: 0)
         }
         .onChange(of: photo) { _ in readPhoto() }
     }

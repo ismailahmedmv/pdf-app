@@ -3,7 +3,7 @@ import SwiftUI
 struct HomeView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var library: Library
-    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.isWide) private var isWide
     @AppStorage("homeGrid") private var grid = false
     @State private var onlyStarred = false
 
@@ -40,9 +40,9 @@ struct HomeView: View {
                 if files.isEmpty { empty } else if grid { gridOfFiles } else { listOfFiles }
             }
         }
-        .navigationTitle(width == .regular ? "Home" : AppInfo.name)
+        .navigationTitle(isWide ? "Home" : AppInfo.name)
         .toolbar {
-            if width != .regular {
+            if !isWide {
                 Button { app.sheet = .settings } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
             }
         }

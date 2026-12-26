@@ -4,31 +4,58 @@ import SwiftUI
 struct ReaderView: View {
     @ObservedObject var model: ReaderModel
     @EnvironmentObject private var app: AppState
-    @Environment(\.horizontalSizeClass) private var width
+    @Environment(\.isWide) private var wide
     @State private var pageNumber = ""
     @State private var droppingWork = false
+    @State private var bottomHeight: CGFloat = 60
+    @State private var room: CGFloat = 1200
 
-    private var wide: Bool { width == .regular }
+    private let topHeight: CGFloat = 52
 
     var body: some View {
-        HStack(spacing: 0) {
-            if wide, model.allToolsShown, model.mode == .reading {
-                AllToolsList(model: model) { model.allToolsShown = false }
-                    .frame(width: 290)
-                    .transition(.move(edge: .leading))
-                Divider().ignoresSafeArea()
+        ZStack(alignment: .top) {
+            HStack(spacing: 0) {
+                if wide, model.allToolsShown, model.mode == .reading {
+                    AllToolsList(model: model) { model.allToolsShown = false }
+                        .padding(.top, model.barsShown ? topHeight : 0)
+                        .frame(width: 290)
+                        .transition(.move(edge: .leading))
+                    Divider().ignoresSafeArea()
+                }
+                pages
+                if wide, model.sidePanelShown {
+                    Divider().ignoresSafeArea()
+                    PanelView(model: model) { model.sidePanelShown = false }
+                        .padding(.top, model.barsShown ? topHeight : 0)
+                        .frame(width: 330)
+                        .transition(.move(edge: .trailing))
+                }
             }
-            pages
-            if wide, model.sidePanelShown {
-                Divider().ignoresSafeArea()
-                PanelView(model: model) { model.sidePanelShown = false }
-                    .frame(width: 330)
-                    .transition(.move(edge: .trailing))
+            if model.barsShown { topBar.transition(.move(edge: .top).combined(with: .opacity)) }
+            if model.busy {
+                ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.black.opacity(0.1).ignoresSafeArea())
+                    .accessibilityElement()
+                    .accessibilityLabel("Working")
+                    .accessibilityAddTraits(.isModal)
             }
         }
+        .background(GeometryReader { place in Color.clear.onAppear { room = place.size.width }.onChange(of: place.size.width) { room = $0 } })
         .background(Color(.systemBackground).ignoresSafeArea())
+        // The bars stay where they are when the keyboard opens.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .animation(.easeOut(duration: 0.2), value: model.barsShown)
         .animation(.easeOut(duration: 0.2), value: model.allToolsShown)
         .animation(.easeOut(duration: 0.2), value: model.sidePanelShown)
+        // Both panels together leave too little for the page on a small iPad.
+        .onChange(of: model.allToolsShown) { if $0, room < 1000 { model.sidePanelShown = false } }
+        .onChange(of: model.sidePanelShown) { if $0, room < 1000 { model.allToolsShown = false } }
+        .onChange(of: model.askBeforeLeaving) { asking in
+            // Closed without leaving or saving: nothing else should open later.
+            if !asking { DispatchQueue.main.async { if model.sheet == nil, app.reader === model { app.stopWaiting() } } }
+        }
+        .onChange(of: model.leaveAfterSaving) { if !$0, app.reader === model { app.stopWaiting() } }
         .statusBarHidden(!model.barsShown)
         .sheet(item: $model.sheet) { ReaderSheetView(sheet: $0, model: model) }
         .fullScreenCover(item: $model.cover) { cover in
@@ -60,18 +87,18 @@ struct ReaderView: View {
 
     private var pages: some View {
         ZStack {
-            PDFPages(model: model, insets: UIEdgeInsets(top: 52, left: 0, bottom: wide ? 0 : 60, right: 0))
+            PDFPages(model: model, insets: UIEdgeInsets(top: topHeight, left: 0, bottom: bottomHeight, right: 0))
                 .ignoresSafeArea()
             VStack(spacing: 0) {
-                if model.barsShown { topBar.transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer(minLength: 0)
                 if model.speech.isActive { SpeechBar(speech: model.speech).padding(.bottom, 8) }
                 if model.barsShown { bottomBar.transition(.move(edge: .bottom).combined(with: .opacity)) }
             }
             if model.barsShown { sideParts }
         }
-        .animation(.easeOut(duration: 0.2), value: model.barsShown)
-        .toast($model.toast, bottom: 76)
+        // Kept while the bars are hidden, so that the page doesn't move.
+        .onPreferenceChange(BarHeight.self) { if model.barsShown { bottomHeight = $0 } }
+        .toast($model.toast, bottom: bottomHeight + 16)
         .onReceive(model.speech.objectWillChange) { model.objectWillChange.send() }
     }
 
@@ -106,8 +133,9 @@ struct ReaderView: View {
         Group {
             if model.mode != .reading { toolTop } else if model.searching { SearchBar(model: model) } else { readingTop }
         }
-        .frame(height: 52)
+        .frame(height: topHeight)
         .padding(.horizontal, 6)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(Color(.systemBackground).ignoresSafeArea(edges: .top))
         .overlay(alignment: .bottom) { Divider() }
     }
@@ -129,13 +157,13 @@ struct ReaderView: View {
                 Button("Save") { model.sheet = .save }.font(.subheadline.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 44)
             }
             if wide {
-                ForEach(PanelTab.allCases) { tab in IconButton(name: tab.rawValue, symbol: tab.symbol) { openPanel(tab) } }
+                ForEach(room < 740 ? [.comments] : PanelTab.allCases) { tab in IconButton(name: tab.rawValue, symbol: tab.symbol) { openPanel(tab) } }
             } else if !model.isChanged {
                 IconButton(name: "Comments", symbol: "text.bubble") { openPanel(.comments) }
             }
             IconButton(name: "Search", symbol: "magnifyingglass") { model.searching = true }
             if wide || !model.isChanged { IconButton(name: "Share", symbol: "square.and.arrow.up") { model.share() } }
-            MoreMenu(model: model, wide: wide, openPanel: openPanel)
+            MoreMenu(model: model, wide: wide, listsPanels: !wide || room < 740, openPanel: openPanel)
         }
     }
 
@@ -157,13 +185,9 @@ struct ReaderView: View {
     }
 
     private var toolTop: some View {
-        ZStack {
-            Text(model.mode.title).font(.headline)
-            HStack(spacing: 0) {
+        HStack(spacing: 0) {
                 IconButton(name: "Close", symbol: "xmark") {
-                    endTyping()
-                    model.noteAnswers()
-                    if model.toolHasWork { droppingWork = true } else { model.mode = .reading }
+                    model.settle { if model.toolHasWork { droppingWork = true } else { model.mode = .reading } }
                 }
                 .confirmationDialog("Throw away your changes?", isPresented: $droppingWork, titleVisibility: .visible) {
                     Button("Throw away", role: .destructive) {
@@ -172,21 +196,11 @@ struct ReaderView: View {
                     }
                     Button("Keep working", role: .cancel) {}
                 }
-                Spacer()
+                Text(model.mode.title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
                 undoButtons
-                Button("Done") { finishTool() }.fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
-            }
+                Button("Done") { model.settle { model.mode = .reading } }.fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
         }
-    }
-
-    /// Changes stay on the page. Leaving the PDF asks to save them.
-    private func finishTool() {
-        endTyping()
-        model.mode = .reading
-    }
-
-    private func endTyping() {
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
     }
 
     // MARK: Bottom
@@ -194,11 +208,13 @@ struct ReaderView: View {
     @ViewBuilder private var bottomBar: some View {
         if model.mode != .reading {
             ToolChoices(model: model)
+                .reportsHeight()
                 .frame(maxWidth: .infinity)
                 .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { Divider() }
         } else if !wide {
             QuickBar(model: model, vertical: false)
+                .reportsHeight()
                 .background(Color(.systemBackground).ignoresSafeArea(edges: .bottom))
                 .overlay(alignment: .top) { Divider() }
         }
@@ -218,7 +234,7 @@ private struct QuickBar: View {
                 .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
         } else {
-            HStack(spacing: 0) { buttons }.padding(.horizontal, 4).padding(.vertical, 5)
+            HStack(spacing: 0) { buttons }.padding(.horizontal, 4).padding(.vertical, 5).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
     }
 
@@ -236,6 +252,7 @@ private struct QuickBar: View {
 private struct MoreMenu: View {
     @ObservedObject var model: ReaderModel
     let wide: Bool
+    let listsPanels: Bool
     let openPanel: (PanelTab) -> Void
 
     var body: some View {
@@ -247,7 +264,7 @@ private struct MoreMenu: View {
                 Toggle(isOn: $model.dark) { Label("Dark pages", systemImage: "moon") }
             }
             Section {
-                if !wide { ForEach(PanelTab.allCases) { tab in Button { openPanel(tab) } label: { Label(tab.rawValue, systemImage: tab.symbol) } } }
+                if listsPanels { ForEach(PanelTab.allCases) { tab in Button { openPanel(tab) } label: { Label(tab.rawValue, systemImage: tab.symbol) } } }
                 Button { model.toggleBookmark() } label: {
                     model.bookmarks.contains(model.pageIndex)
                         ? Label("Remove bookmark", systemImage: "bookmark.slash") : Label("Bookmark this page", systemImage: "bookmark")
@@ -340,7 +357,7 @@ private struct SearchBar: View {
 
     private var count: String {
         if !model.matches.isEmpty { return "\(model.matchIndex + 1) of \(model.matches.count)" }
-        return model.searchRunning ? "…" : "None"
+        return model.searchedFor == model.query ? (model.searchRunning ? "…" : "None") : ""
     }
 }
 

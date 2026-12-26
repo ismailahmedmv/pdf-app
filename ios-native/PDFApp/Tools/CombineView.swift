@@ -35,6 +35,10 @@ struct CombineView: View {
                     }
                     .onMove { parts.move(fromOffsets: $0, toOffset: $1) }
                     .onDelete { parts.remove(atOffsets: $0) }
+                } header: { Text("Files, in the order they are joined") } footer: {
+                    if parts.isEmpty { Text("Add at least two.") } else if parts.count > 1 { Text("Drag the handles to change the order.") }
+                }
+                Section {
                     Button { browsing = true } label: { Label("Add PDFs", systemImage: "doc.badge.plus") }
                     Button { choosingPictures = true } label: { Label("Add pictures", systemImage: "photo.badge.plus") }
                     if !library.recents.isEmpty {
@@ -44,7 +48,8 @@ struct CombineView: View {
                             }
                         } label: { Label("Add a recent file", systemImage: "clock") }
                     }
-                } header: { Text("Files, in the order they are joined") } footer: { if parts.count > 1 { Text("Drag the handles to change the order.") } }
+                }
+                .buttonStyle(.borderless)
                 if parts.count > 1 { Section("Name") { TextField("Name", text: $name) } }
             }
             .environment(\.editMode, .constant(.active))
@@ -71,7 +76,7 @@ struct CombineView: View {
                     defer { busy = false }
                     let pictures = await chosen.loadPictures()
                     do {
-                        parts.append(Part(name: pictures.count == 1 ? "1 picture" : "\(pictures.count) pictures", document: try PDFWork.open(PDFWork.fromPictures(pictures))))
+                        parts.append(Part(name: pictures.count == 1 ? "1 picture" : "\(pictures.count) pictures", document: try PDFWork.open(PDFWork.fromPictures(pictures, packed: true))))
                     } catch { message = error.localizedDescription }
                 }
             }

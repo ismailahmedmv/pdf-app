@@ -103,6 +103,19 @@ final class PDFWorkTests: XCTestCase {
         XCTAssertTrue(fields(after).filter { $0.widgetFieldType == .button }.allSatisfy { $0.buttonWidgetState == .onState })
     }
 
+    func testTickingAgainAfterSaving() throws {
+        func boxes(_ document: PDFDocument) -> [PDFAnnotation] { fields(document).filter { $0.widgetFieldType == .button } }
+        var document = try sample("form")
+        let count = boxes(document).count
+        XCTAssertGreaterThan(count, 0)
+        for state in [PDFWidgetCellState.onState, .offState, .onState] {
+            boxes(document).forEach { $0.buttonWidgetState = state }
+            document = try PDFWork.open(PDFWork.write(document))
+            XCTAssertEqual(boxes(document).count, count)
+            XCTAssertTrue(boxes(document).allSatisfy { $0.buttonWidgetState == state })
+        }
+    }
+
     func testDhivehiInAForm() throws {
         let document = try sample("form")
         let text = try XCTUnwrap(fields(document).first { $0.widgetFieldType == .text })
@@ -184,6 +197,56 @@ final class PDFWorkTests: XCTestCase {
         }
     }
 
+    /// Finds where the ink is in the picture of a page, from 0 to 1 from the top left.
+    private func inkPlace(_ empty: UIImage, _ full: UIImage) -> CGPoint? {
+        let one = pixels(empty), two = pixels(full)
+        var x = 0.0, y = 0.0, count = 0.0
+        for index in one.indices where abs(Int(one[index]) - Int(two[index])) > 40 {
+            x += Double(index % 200) + 0.5
+            y += Double(index / 200) + 0.5
+            count += 1
+        }
+        return count > 0 ? CGPoint(x: x / count / 200, y: y / count / 200) : nil
+    }
+
+    func testItemsLandWhereThePersonTapped() throws {
+        for name in ["beta", "offset"] {
+            for turn in [0, 90, 180, 270] {
+                let document = try sample(name), page = document.page(at: 0)!
+                page.rotation = turn
+                let empty = PDFWork.picture(of: page, longestSide: 600)
+                let wanted = CGPoint(x: 0.7, y: 0.25)
+                let spot = page.box(showing: CGRect(x: wanted.x, y: wanted.y, width: 0.0001, height: 0.0001))
+                page.addAnnotation(PlacedItem(.dot, ink: .black, bounds: CGRect(x: spot.midX - 15, y: spot.midY - 15, width: 30, height: 30)))
+                let data = try PDFWork.write(document)
+                keep(data, "dot-\(name)-\(turn)")
+                let saved = try PDFWork.open(data).page(at: 0)!
+                for (kind, page) in [("before", page), ("after", saved)] {
+                    let found = try XCTUnwrap(inkPlace(empty, PDFWork.picture(of: page, longestSide: 600)), "\(name) \(turn) \(kind)")
+                    XCTAssertEqual(found.x, wanted.x, accuracy: 0.02, "\(name) \(turn) \(kind)")
+                    XCTAssertEqual(found.y, wanted.y, accuracy: 0.02, "\(name) \(turn) \(kind)")
+                }
+            }
+        }
+    }
+
+    func testSavingAgainAndAgainChangesNothing() throws {
+        for turn in [0, 90] {
+            var document = try sample("beta")
+            let page = document.page(at: 0)!
+            page.rotation = turn
+            let middle = page.bounds(for: .cropBox)
+            page.addAnnotation(PlacedItem(.text("Same size"), ink: .black, fontSize: 40, bounds: CGRect(x: middle.midX - 110, y: middle.midY - 110, width: 220, height: 220)))
+            page.addAnnotation(try XCTUnwrap(Comments.drawing([[CGPoint(x: 100, y: 100), CGPoint(x: 200, y: 260), CGPoint(x: 300, y: 100)]], color: .red, width: 6)))
+            document = try PDFWork.open(PDFWork.write(document))
+            let first = PDFWork.picture(of: document.page(at: 0)!, longestSide: 600)
+            for _ in 0..<3 { document = try PDFWork.open(PDFWork.write(document)) }
+            let last = PDFWork.picture(of: document.page(at: 0)!, longestSide: 600)
+            print("SIZES again \(turn) \(difference(first, last))")
+            XCTAssertLessThan(difference(first, last), 0.002)
+        }
+    }
+
     func testDarkPagesAreForTheScreenOnly() throws {
         let document = try sample("beta")
         let helper = DocumentHelper()
@@ -225,7 +288,7 @@ final class PDFWorkTests: XCTestCase {
     }
 
     func testPasswordCanBeAddedAndRemoved() throws {
-        let locked = try PDFWork.locked(try sample("guide"), password: "sun&sea")
+        let locked = try PDFWork.locked(try sample("beta"), password: "sun&sea")
         keep(locked, "locked")
         XCTAssertTrue(try XCTUnwrap(PDFDocument(data: locked)).isLocked)
         XCTAssertThrowsError(try PDFWork.open(locked, password: "wrong"))
@@ -239,13 +302,32 @@ final class PDFWorkTests: XCTestCase {
     }
 
     func testChangingALockedFileKeepsItsPassword() throws {
-        let locked = try PDFWork.locked(try sample("guide"), password: "sun&sea")
+        let locked = try PDFWork.locked(try sample("beta"), password: "sun&sea")
         let opened = try PDFWork.open(locked, password: "sun&sea")
         opened.page(at: 0)!.addAnnotation(Comments.note("Hi", at: CGPoint(x: 100, y: 100), color: .yellow))
         let changed = try PDFWork.write(opened)
         let again = try XCTUnwrap(PDFDocument(data: changed))
         XCTAssertTrue(again.isLocked, "The copy still needs the password")
         XCTAssertTrue(again.unlock(withPassword: "sun&sea"))
+    }
+
+    func testPermanentAndSmallerCopiesKeepThePassword() throws {
+        let locked = try PDFWork.locked(try sample("beta"), password: "sun&sea")
+        let permanent = try PDFWork.flattened(PDFWork.open(locked, password: "sun&sea"), password: "sun&sea")
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(data: permanent)).isLocked)
+        let smaller = try PDFWork.smaller(PDFWork.open(locked, password: "sun&sea"), level: .strong, password: "sun&sea")
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(data: smaller)).isLocked)
+    }
+
+    /// This file has an owner's password, but no limits and no password to open it.
+    func testAFileWithoutLimitsCanGetAPassword() throws {
+        let document = try sample("guide")
+        XCTAssertTrue(document.isEncrypted)
+        let locked = try PDFWork.locked(document, password: "new")
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(data: locked)).isLocked)
+        let free = try PDFWork.open(PDFWork.unlocked(try sample("guide")))
+        XCTAssertFalse(free.isEncrypted)
+        XCTAssertEqual(free.outlineRoot?.numberOfChildren, try sample("guide").outlineRoot?.numberOfChildren)
     }
 
     func testAFileWithLimitsCantBeUnlocked() throws {

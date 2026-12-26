@@ -68,7 +68,8 @@ enum ReaderSheet: Identifiable {
     case allTools
     case save
     case share([Any])
-    case elsewhere([URL])
+    /// `savesDocument` is false for pictures and text, which don't keep the person's changes.
+    case elsewhere([URL], savesDocument: Bool)
     case password
     case smaller
     case export
@@ -173,7 +174,7 @@ final class ReaderModel: ObservableObject {
     let speech = SpeechReader()
     var leave: () -> Void = {}
     /// Set when the person chose to save on the way out.
-    var leaveAfterSaving = false
+    @Published var leaveAfterSaving = false
 
     // MARK: Tools
 
@@ -191,10 +192,22 @@ final class ReaderModel: ObservableObject {
 
     // MARK: Changes
 
-    private struct Change { var undo: () -> Void; var redo: () -> Void }
+    private struct Change {
+        let id = UUID()
+        /// Holds a whole PDF, so only a few of these are kept.
+        var isLarge = false
+        var undo: () -> Void
+        var redo: () -> Void
+    }
     @Published private var undoList: [Change] = []
     @Published private var redoList: [Change] = []
     @Published private(set) var isChanged = false
+    /// The last change that was in the PDF when the person saved it, and when `savedFile` was written.
+    private var savedMark: UUID?
+    private var fileMark: UUID?
+    /// Whether the PDF was signed with a certificate, which any change breaks.
+    @Published private(set) var hasCertificate = false
+    private var warnedAboutCertificate = false
     /// Goes up with every change, so that lists of comments are made again.
     @Published private(set) var revision = 0
     private var answers: [ObjectIdentifier: String] = [:]
@@ -207,6 +220,7 @@ final class ReaderModel: ObservableObject {
     @Published private(set) var matches: [PDFSelection] = []
     @Published private(set) var matchIndex = 0
     @Published private(set) var searchRunning = false
+    @Published private(set) var searchedFor: String?
 
     init(document: PDFDocument, file: URL, recent: RecentFile, password: String?, library: Library) {
         self.document = document
@@ -221,6 +235,10 @@ final class ReaderModel: ObservableObject {
         signature = SignatureStore.load()
         DarkPage.isOn = dark
         prepare(document)
+        Task { [weak self] in
+            let found = await Task.detached(priority: .utility) { PDFWork.hasCertificate(file) }.value
+            self?.hasCertificate = found
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(editingEnded), name: UITextField.textDidEndEditingNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(editingEnded), name: UITextView.textDidEndEditingNotification, object: nil)
     }
@@ -233,7 +251,8 @@ final class ReaderModel: ObservableObject {
     }
 
     var pageCount: Int { document.pageCount }
-    var canUndo: Bool { !undoList.isEmpty }
+    /// Inside a tool, only what was done with that tool.
+    var canUndo: Bool { mode == .reading ? !undoList.isEmpty : toolHasWork }
     var canRedo: Bool { !redoList.isEmpty }
     /// Whether the file is one of the app's own, so that it may be replaced when the person asks for it.
     var isOwnFile: Bool { if case .own = recent.place { return true } else { return false } }
@@ -255,10 +274,14 @@ final class ReaderModel: ObservableObject {
             mark(selection)
             screen?.pdfView.clearSelection()
         }
-        if speech.isActive { speech.stop() }
+        speech.stop()
         closeSearch()
         self.mode = mode
         barsShown = true
+        if hasCertificate, !warnedAboutCertificate {
+            warnedAboutCertificate = true
+            message = "This PDF was signed with a certificate. A changed copy no longer counts as signed. The original stays as it is."
+        }
     }
 
     private func modeChanged(from old: ReaderMode) {
@@ -279,8 +302,9 @@ final class ReaderModel: ObservableObject {
 
     func open(_ cover: ReaderCover) {
         guard cover == .arrange ? mayArrange : mayChange else { message = PDFProblem.restricted.errorDescription; return }
-        deselect()
-        self.cover = cover
+        speech.stop()
+        closeSearch()
+        settle { self.cover = cover }
     }
 
     // MARK: Moving about
@@ -288,8 +312,10 @@ final class ReaderModel: ObservableObject {
     func pageChanged(to index: Int) {
         guard index != pageIndex else { return }
         pageIndex = index
-        library.update(recent.id) { $0.lastPage = index }
     }
+
+    /// Kept when the PDF closes or the app leaves the screen, not at every page.
+    func rememberPlace() { library.update(recent.id) { $0.lastPage = pageIndex } }
 
     func go(to index: Int) {
         guard let page = document.page(at: min(max(index, 0), pageCount - 1)) else { return }
@@ -323,14 +349,23 @@ final class ReaderModel: ObservableObject {
 
     // MARK: Changes and undo
 
-    private func record(undo: @escaping () -> Void, redo: @escaping () -> Void) {
-        undoList.append(Change(undo: undo, redo: redo))
+    private func record(isLarge: Bool = false, undo: @escaping () -> Void, redo: @escaping () -> Void) {
+        undoList.append(Change(isLarge: isLarge, undo: undo, redo: redo))
         redoList = []
+        let large = undoList.indices.filter { undoList[$0].isLarge }
+        if large.count > 3 {
+            let gone = undoList.prefix(large[0] + 1)
+            // A mark on a change that is gone can never be reached again.
+            if savedMark == nil || gone.contains(where: { $0.id == savedMark }) { savedMark = UUID() }
+            if fileMark == nil || gone.contains(where: { $0.id == fileMark }) { fileMark = UUID() }
+            undoCountAtToolStart = max(0, undoCountAtToolStart - gone.count)
+            undoList.removeFirst(gone.count)
+        }
         touched()
     }
 
     private func touched() {
-        isChanged = true
+        isChanged = undoList.last?.id != savedMark
         revision += 1
     }
 
@@ -438,8 +473,12 @@ final class ReaderModel: ObservableObject {
             if size.height > 80 { size = CGSize(width: size.width * 80 / size.height, height: 80) }
         default: size = CGSize(width: 16, height: 16)
         }
-        // Text starts where the person tapped. Everything else sits around that point.
-        let center = content.isText ? spot.page.move(spot.point, right: size.width / 2, up: 0) : spot.point
+        // Text starts where the person tapped, on the side where its language starts.
+        // Everything else sits around that point.
+        var center = spot.point
+        if case .text(let text) = content {
+            center = spot.page.move(spot.point, right: text.isRightToLeft ? -size.width / 2 : size.width / 2, up: 0)
+        }
         size = PlacedItem.upright(size, on: spot.page)
         let bounds = spot.page.keepInside(CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
         let item = PlacedItem(content, ink: ink, fontSize: fontSize, bounds: bounds)
@@ -500,7 +539,12 @@ final class ReaderModel: ObservableObject {
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { remove(item); return }
         let oldBounds = item.bounds
         let box = PlacedItem.upright(PlacedItem.size(of: text, fontSize: item.fontSize), on: page)
-        let bounds = page.keepInside(CGRect(x: oldBounds.minX, y: oldBounds.maxY - box.height, width: box.width, height: box.height))
+        // The first letter stays where it is. Growing takes half the difference from the middle.
+        let oldSize = PlacedItem.upright(oldBounds.size, on: page), newSize = PlacedItem.upright(box, on: page)
+        let shift = (newSize.width - oldSize.width) / 2
+        let center = page.move(CGPoint(x: oldBounds.midX, y: oldBounds.midY), right: text.isRightToLeft ? -shift : shift,
+                               up: (oldSize.height - newSize.height) / 2)
+        let bounds = page.keepInside(CGRect(x: center.x - box.width / 2, y: center.y - box.height / 2, width: box.width, height: box.height))
         change(item, { item.content = .text(text); item.contents = text; item.bounds = bounds },
                undo: { item.content = .text(old); item.contents = old; item.bounds = oldBounds })
     }
@@ -536,12 +580,26 @@ final class ReaderModel: ObservableObject {
     }
 
     private func readAnswers() -> [ObjectIdentifier: String] {
-        Dictionary(uniqueKeysWithValues: fields().map { (ObjectIdentifier($0), answer($0)) })
+        // Looking at every page takes time in long files, so ask first whether there is a form at all.
+        var form: CGPDFDictionaryRef?
+        guard let catalog = document.documentRef?.catalog, CGPDFDictionaryGetDictionary(catalog, "AcroForm", &form) else { return [:] }
+        return Dictionary(uniqueKeysWithValues: fields().map { (ObjectIdentifier($0), answer($0)) })
     }
 
-    @objc private func editingEnded() {
-        // PDFKit writes the answer just after the box closes.
+    /// PDFKit writes an answer just after its box closes or is ticked.
+    @objc func editingEnded() {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.noteAnswers() }
+    }
+
+    /// Lets PDFKit finish the answer that is being typed, then goes on.
+    func settle(_ action: @escaping () -> Void) {
+        let typing = screen?.view.endEditing(true) ?? false
+        deselect()
+        guard typing, hasForm else { noteAnswers(); action(); return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
+            self?.noteAnswers()
+            action()
+        }
     }
 
     /// PDFKit fills in forms by itself. This finds what changed, so that it can be undone and saved.
@@ -575,6 +633,7 @@ final class ReaderModel: ObservableObject {
 
     func search() {
         document.cancelFindString()
+        searchedFor = query
         matches = []
         matchIndex = 0
         screen?.pdfView.highlightedSelections = nil
@@ -621,8 +680,8 @@ final class ReaderModel: ObservableObject {
         noteAnswers()
         deselect()
         return try DarkPage.withoutDark {
-            if final { return try PDFWork.flattened(document) }
-            if !isChanged { return try Data(contentsOf: savedFile) }
+            if final { return try PDFWork.flattened(document, password: password) }
+            if undoList.last?.id == fileMark { return try Data(contentsOf: savedFile, options: .mappedIfSafe) }
             return try PDFWork.write(document)
         }
     }
@@ -631,26 +690,31 @@ final class ReaderModel: ObservableObject {
     func workingCopy() throws -> PDFDocument { try PDFWork.open(currentData(), password: password) }
 
     /// Shows a changed version of the whole file, after arranging or cropping.
-    func replace(with data: Data, page: Int? = nil) {
+    /// `origins` says for each new page which old page it was, so that bookmarks can follow.
+    func replace(with data: Data, page: Int? = nil, origins: [Int?]? = nil) {
         guard let new = try? PDFWork.open(data, password: password) else { message = PDFProblem.unreadable.errorDescription; return }
         let old = document
         let place = page ?? pageIndex
-        let show = { [weak self] (document: PDFDocument, index: Int) in
+        let oldMarks = bookmarks
+        let newMarks = origins.map { origins in origins.indices.filter { place in origins[place].map(oldMarks.contains) ?? false } } ?? oldMarks
+        let show = { [weak self] (document: PDFDocument, index: Int, marks: [Int]) in
             guard let self else { return }
+            self.speech.stop()
             self.closeSearch()
+            self.library.update(self.recent.id) { $0.bookmarks = marks }
             self.document = document
             self.prepare(document)
             self.pageIndex = min(index, max(0, document.pageCount - 1))
             self.screen?.showDocument()
         }
         let oldPage = pageIndex
-        show(new, place)
-        record(undo: { show(old, oldPage) }, redo: { show(new, place) })
+        show(new, place, newMarks)
+        record(isLarge: true, undo: { show(old, oldPage, oldMarks) }, redo: { show(new, place, newMarks) })
     }
 
     /// Saves in the app's folder. The original stays as it was, unless the person chose to replace it.
     func save(as newName: String, final: Bool, replacing: Bool) {
-        attempt {
+        attempt(leaving: true) {
             let data = try self.currentData(final: final)
             let url: URL
             if replacing, let own = self.library.url(for: self.recent), self.isOwnFile {
@@ -673,7 +737,7 @@ final class ReaderModel: ObservableObject {
         guard let place = library.place(for: url) else { return }
         recent = library.opened(url, place: place, pageCount: pageCount, size: data.count)
         library.update(recent.id) { $0.bookmarks = marks; $0.lastPage = self.pageIndex }
-        Thumbnails.shared.store(document, for: recent.id)
+        Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         name = recent.name
         if reload {
             document = try PDFWork.open(data, password: password)
@@ -681,11 +745,16 @@ final class ReaderModel: ObservableObject {
             screen?.showDocument()
             undoList = []
             redoList = []
+            undoCountAtToolStart = 0
         }
+        fileMark = undoList.last?.id
+        hasCertificate = hasCertificate && !isChanged
         markSaved()
     }
 
+    /// The person has their changes in a file now. Leaving no longer asks.
     func markSaved() {
+        savedMark = undoList.last?.id
         isChanged = false
         if leaveAfterSaving {
             leaveAfterSaving = false
@@ -700,28 +769,42 @@ final class ReaderModel: ObservableObject {
         return url
     }
 
-    func share(final: Bool = false) { attempt { self.sheet = .share([try self.fileToSend(final: final)]) } }
+    func share() { settle { self.working { self.sheet = .share([try self.fileToSend()]) } } }
 
     func printIt() {
         guard mayPrint else { message = "The owner of this PDF doesn't allow printing."; return }
-        attempt {
+        settle { self.working {
             // The printer gets a file without a password, or nothing comes out.
             let data = self.document.isEncrypted ? try PDFWork.unlockedForPrinting(self.workingCopy()) : try self.currentData()
             Printing.start(data, name: self.name) { [weak self] problem in self?.message = problem }
+        } }
+    }
+
+    func attempt(leaving: Bool = false, _ work: () throws -> Void) {
+        do { try work() } catch {
+            if leaving { leaveAfterSaving = false }
+            message = error.localizedDescription
         }
     }
 
-    func attempt(_ work: () throws -> Void) {
-        do { try work() } catch { message = error.localizedDescription }
+    /// Shows that the app is busy before it starts something that may take long.
+    func working(_ work: @escaping () throws -> Void) {
+        busy = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            attempt(leaving: true, work)
+            busy = false
+        }
     }
 
     // MARK: Leaving
 
     func close() {
-        screen?.view.endEditing(true)
-        noteAnswers()
         speech.stop()
-        if isChanged { askBeforeLeaving = true } else { leave() }
+        settle {
+            self.rememberPlace()
+            if self.isChanged { self.askBeforeLeaving = true } else { self.leave() }
+        }
     }
 
     // MARK: Reading aloud

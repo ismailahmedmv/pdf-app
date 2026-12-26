@@ -130,25 +130,36 @@ final class AppState: ObservableObject {
     @Published var message: String?
     private var waiting: (URL, Tool?)?
     private var opening: Task<Void, Never>?
+    private var openings = 0
 
     // MARK: Opening
 
     func open(_ url: URL, with tool: Tool? = nil) {
         if let reader {
+            if reader.cover != nil {
+                reader.toast = nil
+                message = "Finish what you are doing first, then open “\(url.lastPathComponent)” again."
+                return
+            }
             // Give the person the chance to save first.
             waiting = (url, tool)
+            let hadSheet = reader.sheet != nil
             reader.sheet = nil
-            reader.cover = nil
-            reader.close()
+            DispatchQueue.main.asyncAfter(deadline: .now() + (hadSheet ? 0.6 : 0)) { reader.close() }
             return
         }
+        // The next window can open only after the one before it has closed.
+        let hadSheet = sheet != nil || locked != nil
         sheet = nil
         locked = nil
         opening?.cancel()
+        openings += 1
+        let number = openings
         opening = Task {
             busy = true
-            defer { busy = false }
+            defer { if number == openings { busy = false } }
             do {
+                if hadSheet { try await Task.sleep(for: .milliseconds(600)) }
                 let copy = try await FileReading.workingCopy(of: url)
                 try Task.checkCancellation()
                 guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
@@ -168,10 +179,17 @@ final class AppState: ObservableObject {
 
     func open(_ recent: RecentFile, with tool: Tool? = nil) {
         guard let url = library.url(for: recent) else {
-            message = "“\(recent.name)” can't be found. It may have been moved or deleted."
+            tell("“\(recent.name)” can't be found. It may have been moved or deleted.")
             return
         }
         open(url, with: tool)
+    }
+
+    /// Closes the window that is open first, because a message can't show over it.
+    func tell(_ words: String) {
+        let hadSheet = sheet != nil
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + (hadSheet ? 0.6 : 0)) { self.message = words }
     }
 
     /// Returns false when the password is wrong.
@@ -179,12 +197,12 @@ final class AppState: ObservableObject {
         guard file.document.unlock(withPassword: password) else { return false }
         locked = nil
         do {
-            try show(file.document, copy: file.copy, original: file.original, password: password, tool: file.tool)
-        } catch { message = error.localizedDescription }
+            try show(file.document, copy: file.copy, original: file.original, password: password, tool: file.tool, wait: 0.6)
+        } catch { tell(error.localizedDescription) }
         return true
     }
 
-    private func show(_ document: PDFDocument, copy: URL, original: URL, password: String?, tool: Tool?) throws {
+    private func show(_ document: PDFDocument, copy: URL, original: URL, password: String?, tool: Tool?, wait: Double = 0.3) throws {
         guard document.pageCount > 0 else { throw PDFProblem.unreadable }
         var original = original
         // Some apps lend a file for a moment only. Keep that one, or it could never be opened again.
@@ -198,9 +216,9 @@ final class AppState: ObservableObject {
         let recent = library.opened(original, place: place, pageCount: document.pageCount, size: size)
         let model = ReaderModel(document: document, file: copy, recent: recent, password: password, library: library)
         model.leave = { [weak self] in self?.closeReader() }
-        Thumbnails.shared.store(document, for: recent.id)
+        Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         reader = model
-        if let tool { model.start(tool) }
+        if let tool { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { model.start(tool) } }
     }
 
     private func placeFor(_ url: URL) -> RecentFile.Place? {
@@ -223,6 +241,30 @@ final class AppState: ObservableObject {
 
     func stopWaiting() { waiting = nil }
 
+    // MARK: Unsaved work
+
+    private static let draft = AppFolders.support.appendingPathComponent("unsaved", isDirectory: true)
+
+    /// iOS may end the app while it is out of sight, so unsaved work is written down first.
+    func leftTheScreen() {
+        guard let reader else { return }
+        reader.rememberPlace()
+        guard reader.isChanged, let data = try? reader.currentData() else { return }
+        try? FileManager.default.createDirectory(at: Self.draft, withIntermediateDirectories: true)
+        let name = FileNames.clean(FileNames.base(reader.name) + " recovered")
+        try? data.write(to: Self.draft.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    }
+
+    func cameBack() { try? FileManager.default.removeItem(at: Self.draft) }
+
+    /// At the start: work that was left behind when the app was ended.
+    func recoverUnsavedWork() {
+        guard let files = try? FileManager.default.contentsOfDirectory(at: Self.draft, includingPropertiesForKeys: nil), let file = files.first else { return }
+        defer { cameBack() }
+        guard let data = try? Data(contentsOf: file), let saved = try? library.save(data, name: file.lastPathComponent) else { return }
+        message = "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”."
+    }
+
     // MARK: Tools
 
     func start(_ tool: Tool) {
@@ -242,11 +284,12 @@ final class AppState: ObservableObject {
         do { open(try library.save(data, name: name)) } catch { message = PDFProblem.cannotWrite.errorDescription }
     }
 
+    /// The pictures went through `PDFWork.lighter` already.
     func makePDF(from pictures: [UIImage], name: String) {
         guard !pictures.isEmpty else { return }
         busy = true
         Task {
-            let result = await Task.detached { Result { try PDFWork.fromPictures(pictures) } }.value
+            let result = await Task.detached { Result { try PDFWork.fromPictures(pictures, packed: true) } }.value
             busy = false
             switch result {
             case .success(let data): openNew(data, name: name)

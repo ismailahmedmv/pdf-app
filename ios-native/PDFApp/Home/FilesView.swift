@@ -131,8 +131,9 @@ struct SearchView: View {
 
     var body: some View {
         let recents = library.recents.filter { matches($0.name) }
-        let shown = Set(recents.compactMap { library.url(for: $0)?.lastPathComponent })
-        let own = library.ownFiles.filter { matches($0.name) && !shown.contains($0.name) }
+        let own = library.ownFiles.filter { file in
+            matches(file.name) && !recents.contains { $0.place == library.place(for: file.url) }
+        }
         let tools = Tool.allCases.filter { matches($0.name) || matches($0.detail) }
         Group {
             if query.trimmingCharacters(in: .whitespaces).isEmpty {

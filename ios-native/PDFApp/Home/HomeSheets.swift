@@ -57,7 +57,7 @@ struct ChooseFileView: View {
             List {
                 Section {
                     Button { browsing = true } label: { Label("Browse", systemImage: "folder") }
-                }
+                } footer: { if tool != nil { Text("Choose the PDF to work on.") } }
                 if !library.recents.isEmpty {
                     Section("Recent") {
                         ForEach(library.recents.prefix(30)) { file in
@@ -76,8 +76,16 @@ struct ChooseFileView: View {
                         }
                     }
                 }
+                let others = library.ownFiles.filter { file in !library.recents.contains { $0.place == library.place(for: file.url) } }
+                if !others.isEmpty {
+                    Section("Saved in this app") {
+                        ForEach(others) { file in
+                            Button { app.open(file.url, with: tool) } label: { OwnFileLabel(file: file) }.buttonStyle(.plain)
+                        }
+                    }
+                }
             }
-            .navigationTitle(tool.map { "\($0.name): choose a file" } ?? "Open a PDF")
+            .navigationTitle(tool?.name ?? "Open a PDF")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .fileImporter(isPresented: $browsing, allowedContentTypes: [.pdf]) { result in
@@ -104,7 +112,7 @@ struct UnlockView: View {
                         .focused($typing)
                         .submitLabel(.go)
                         .onSubmit(unlock)
-                } header: { Text("“\(file.original.lastPathComponent)” is locked") } footer: {
+                } header: { Text("“\(file.original.lastPathComponent)” is locked").textCase(nil) } footer: {
                     Text(wrong ? "That password doesn't open this file. Check capital letters and try again." : "The app doesn't keep the password.")
                         .foregroundStyle(wrong ? .red : .secondary)
                 }
@@ -136,17 +144,21 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var hasSignature = SignatureStore.load() != nil
     @State private var asking = false
+    @State private var askingSignature = false
     @State private var licences = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section("Kept on this device") {
-                    Button("Delete my signature", role: .destructive) {
-                        SignatureStore.remove()
-                        hasSignature = false
-                    }
-                    .disabled(!hasSignature)
+                    Button("Delete my signature", role: .destructive) { askingSignature = true }
+                        .disabled(!hasSignature)
+                        .confirmationDialog("Delete your signature?", isPresented: $askingSignature, titleVisibility: .visible) {
+                            Button("Delete", role: .destructive) {
+                                SignatureStore.remove()
+                                hasSignature = false
+                            }
+                        }
                     Button("Clear the recent files", role: .destructive) { asking = true }.disabled(library.recents.isEmpty)
                 }
                 Section("Privacy") {
