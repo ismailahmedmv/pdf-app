@@ -174,49 +174,66 @@ class ToolPanel extends StatelessWidget {
         left: false,
         child: SizedBox(
           width: width,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
+          child: Column(
             children: [
-              Text('Add to the page', style: heading),
-              const SizedBox(height: 8),
-              for (final tool in SignTool.values)
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: const RoundedRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12))),
-                  selected: session.tool == tool,
-                  selectedTileColor: colors.secondaryContainer,
-                  selectedColor: colors.onSecondaryContainer,
-                  leading: Icon(tool.icon),
-                  title: Text(tool == SignTool.signature ? 'Signature' : tool.label),
-                  onTap: () => actions.chooseTool(tool),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Text('Add to the page', style: heading),
+                    const SizedBox(height: 8),
+                    for (final tool in SignTool.values)
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                        shape: const RoundedRectangleBorder(
+                          borderRadius: BorderRadius.all(Radius.circular(12)),
+                        ),
+                        selected: session.tool == tool,
+                        selectedTileColor: colors.secondaryContainer,
+                        selectedColor: colors.onSecondaryContainer,
+                        leading: Icon(tool.icon),
+                        title: Text(tool == SignTool.signature ? 'Signature' : tool.label),
+                        onTap: () => actions.chooseTool(tool),
+                      ),
+                    if (showsStyle) ...[
+                      const Divider(height: 32),
+                      Text(session.selected == null ? 'Look' : 'Selected item', style: heading),
+                      const SizedBox(height: 8),
+                      StyleOptions(session: session, isCompact: false),
+                    ],
+                    if (session.editableFields.isNotEmpty) ...[
+                      const Divider(height: 32),
+                      Text('Form fields', style: heading),
+                      FieldSteps(session: session, actions: actions),
+                    ],
+                  ],
                 ),
-              if (showsStyle) ...[
-                const Divider(height: 32),
-                Text(session.selected == null ? 'Look' : 'Selected item', style: heading),
-                const SizedBox(height: 8),
-                StyleOptions(session: session, isCompact: false),
-              ],
-              if (session.editableFields.isNotEmpty) ...[
-                const Divider(height: 32),
-                Text('Form fields', style: heading),
-                FieldSteps(session: session, actions: actions),
-              ],
-              const Divider(height: 32),
-              FilledButton.icon(
-                onPressed: actions.save,
-                icon: const Icon(Icons.download),
-                label: const Text('Save a copy'),
               ),
-              if (fileService.canShare) ...[
-                const SizedBox(height: 8),
-                Builder(
-                  builder: (button) => OutlinedButton.icon(
-                    onPressed: () => actions.share(button),
-                    icon: const Icon(Icons.share_outlined),
-                    label: const Text('Share'),
-                  ),
+              const Divider(height: 1),
+              // Outside the list, so that saving never has to be looked for.
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FilledButton.icon(
+                      onPressed: actions.save,
+                      icon: const Icon(Icons.download),
+                      label: const Text('Save a copy'),
+                    ),
+                    if (fileService.canShare) ...[
+                      const SizedBox(height: 8),
+                      Builder(
+                        builder: (button) => OutlinedButton.icon(
+                          onPressed: () => actions.share(button),
+                          icon: const Icon(Icons.share_outlined),
+                          label: const Text('Share'),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ],
+              ),
             ],
           ),
         ),

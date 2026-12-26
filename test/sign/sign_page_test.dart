@@ -352,6 +352,20 @@ void main() {
     expect(find.text('Leave without saving?'), findsOneWidget);
   });
 
+  testWidgets('saving stays in sight in a small window', (tester) async {
+    for (final (size, textScale) in [(const Size(800, 600), 1.0), (const Size(844, 390), 2.0)]) {
+      files.saved = null;
+      await open(tester, FakeEditor(fields: formFields), size: size, textScale: textScale);
+      expect(find.text('Share').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Save a copy').hitTestable());
+      await settle(tester);
+      expect(files.saved, isNotNull);
+      expect(tester.takeException(), isNull);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('goes to the field that is in the way of a save', (tester) async {
     final editor = FakeEditor(fields: formFields)
       ..fails = true
