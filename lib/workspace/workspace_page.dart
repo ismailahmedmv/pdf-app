@@ -28,6 +28,7 @@ class WorkspacePage extends StatefulWidget {
 
 class _WorkspacePageState extends State<WorkspacePage> {
   StreamSubscription<PdfFile>? _incoming;
+  final _homeView = ValueNotifier(HomeView.home);
 
   /// For a computer, where the person closes the window of the app.
   late final _lifecycle = AppLifecycleListener(onExitRequested: _mayExit);
@@ -50,6 +51,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
   void dispose() {
     _incoming?.cancel();
     _lifecycle.dispose();
+    _homeView.dispose();
     super.dispose();
   }
 
@@ -89,7 +91,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _workspace,
+    listenable: Listenable.merge([_workspace, _homeView]),
     builder: (context, _) {
       final tabs = _workspace.tabs;
       final active = _workspace.active;
@@ -100,9 +102,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
         children: [
           _Page(
             isShown: active == null,
-            child: HomePage(
-              workspace: _workspace,
-              onFileTool: (tool) => startFileTool(context, _workspace, tool),
+            // Its messages belong above its own bar, and those of this page over whatever is in sight.
+            child: ScaffoldMessenger(
+              child: HomePage(workspace: _workspace, view: _homeView),
             ),
           ),
           for (final tab in tabs)
@@ -118,17 +120,20 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ],
       );
       return PopScope(
-        canPop: active == null,
+        canPop: active == null && _homeView.value == HomeView.home,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) active?.goBack?.call();
+          if (didPop) return;
+          active == null ? _homeView.value = HomeView.home : active.goBack?.call();
         },
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyO, control: true): _open,
             const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _open,
           },
-          child: Material(
-            child: Column(
+          child: Scaffold(
+            // The screens inside make room for the keyboard themselves.
+            resizeToAvoidBottomInset: false,
+            body: Column(
               children: [
                 if (isComputer) _buildTabs(active),
                 Expanded(key: const ValueKey('content'), child: content),

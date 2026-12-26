@@ -4,6 +4,7 @@ import '../core/theme.dart';
 import '../tools/document_tools.dart';
 import 'button_in_use.dart';
 import 'file_controller.dart';
+import 'tool_button.dart';
 
 /// The most used tools, at the bottom of a phone.
 class QuickBar extends StatelessWidget {
@@ -14,12 +15,12 @@ class QuickBar extends StatelessWidget {
     final controller = FileController.of(context);
     final buttons = [
       for (final quick in QuickTool.values)
-        _ToolButton(
+        ToolButton(
           icon: quick.icon,
           label: quick.shortLabel,
           onPressed: () => controller.open(quick.tool, start: quick),
         ),
-      _ToolButton(icon: Icons.handyman_outlined, label: 'All tools', onPressed: controller.toggleAllTools),
+      ToolButton(icon: Icons.handyman_outlined, label: 'All tools', onPressed: controller.toggleAllTools),
     ];
     // Large letters need two rows.
     final isOneRow = MediaQuery.sizeOf(context).width >= MediaQuery.textScalerOf(context).scale(270);
@@ -101,45 +102,4 @@ class FloatingQuickBar extends StatelessWidget {
     style: styleInUse(context, isInUse: isSelected),
     onPressed: onPressed,
   );
-}
-
-/// An icon with its label underneath.
-class _ToolButton extends StatelessWidget {
-  const _ToolButton({required this.icon, required this.label, required this.onPressed});
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final color = theme.colorScheme.onSurfaceVariant;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(12),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 56, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 8),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4,
-                children: [
-                  Icon(icon, color: color),
-                  // Never in two lines, which would break words.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(label, style: theme.textTheme.labelMedium?.copyWith(color: color)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

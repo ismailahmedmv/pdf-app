@@ -79,13 +79,16 @@ class WorkingFile extends ChangeNotifier {
   /// What the author allows, and more.
   PdfFacts? get facts => _facts;
 
+  /// Whether this app has made the file and nothing of it is on disk yet.
+  bool get isNew => _saved == null;
+
   bool get isChanged => !identical(_now.file.bytes, _saved?.bytes);
   bool get canUndo => _before.isNotEmpty;
   bool get canRedo => _after.isNotEmpty;
 
-  /// What to save or share: the file with a name that says what was done.
+  /// What to save or share: the file with a name that says what was done. A new file has no original to tell it from.
   PdfFile get copy {
-    if (!isChanged || _now.changes.isEmpty) return file;
+    if (!isChanged || isNew || _now.changes.isEmpty) return file;
     final named = nameCopy(file, _now.changes);
     // After going back from a saved copy and changing something else.
     return named.name == _saved?.name ? nameCopy(named, _now.changes) : named;

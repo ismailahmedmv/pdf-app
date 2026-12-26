@@ -85,5 +85,12 @@ class FileService {
 /// `lease.pdf` with suffix `signed` becomes `lease signed.pdf`.
 String copyName(String name, String suffix) => '${p.basenameWithoutExtension(name)} $suffix.pdf';
 
+/// The name of a new file. Includes the time, because recent files keep only one file of each name.
+String timedName(String what, DateTime time) {
+  String two(int number) => '$number'.padLeft(2, '0');
+  final day = '${time.year}-${two(time.month)}-${two(time.day)}';
+  return '$what $day ${two(time.hour)}.${two(time.minute)}.${two(time.second)}.pdf';
+}
+
 /// Used by the whole app. Tests may replace it.
 FileService fileService = const FileService();

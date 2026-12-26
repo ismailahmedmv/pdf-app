@@ -100,6 +100,16 @@ class Workspace extends ChangeNotifier {
     return recentFiles.setStarred(recent(file)!, isStarred);
   }
 
+  /// Takes a new file out of the list, because the person has thrown it away. One with a star stays.
+  Future<void> _forget(PdfFile file) async {
+    try {
+      final listed = recentFiles.files.where((recent) => recent.name == file.name && !recent.isStarred);
+      await Future.wait(listed.map(recentFiles.remove));
+    } on Object {
+      // It can still be removed from the list by hand.
+    }
+  }
+
   /// Shows the file in [tab], or the home screen.
   void show(WorkspaceTab? tab) {
     _active = tab;
@@ -127,6 +137,7 @@ class Workspace extends ChangeNotifier {
     if (index < 0) return;
     _tabs.removeAt(index);
     if (_active == tab) _active = _tabs.isEmpty ? null : _tabs[index == 0 ? 0 : index - 1];
+    if (tab.file.isNew) unawaited(_forget(tab.file.file));
     // After its view is gone.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => tab.file.dispose())

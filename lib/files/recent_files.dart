@@ -170,6 +170,18 @@ class RecentFiles extends ChangeNotifier {
     return PdfFile(name: recent.name, bytes: bytes);
   }
 
+  /// Where the copy is. Null when it is no longer there.
+  Future<String?> pathOf(RecentFile recent) async {
+    final copy = await _copyOf(recent.id);
+    return await copy.exists() ? copy.path : null;
+  }
+
+  /// The page where the person stopped reading, counted from 1.
+  Future<int> lastPage(RecentFile recent) async {
+    final content = recent.content;
+    return content == null || memory == null ? 1 : (await memory!.notesOf(content)).page;
+  }
+
   /// False when [maxStarred] files have a star already.
   Future<bool> setStarred(RecentFile recent, bool isStarred) async {
     var hasRoom = true;
