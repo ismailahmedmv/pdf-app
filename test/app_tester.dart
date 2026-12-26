@@ -68,6 +68,9 @@ class FakeFileService extends FileService {
 
   @override
   Future<void> printPdf(PdfFile file) async => _do('print', printed = file);
+
+  @override
+  Future<List<PdfFile>> pickPictures() async => chosen ?? const [];
 }
 
 /// Runs the whole app in a test, the way a person uses it.

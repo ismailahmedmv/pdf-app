@@ -50,6 +50,9 @@ abstract class FileController {
   /// work of the open tool.
   Future<bool> saveCopy([PdfFile? copy]);
 
+  /// Asks where to save [made], a file of its own that a tool has made. The open file and tool stay open.
+  Future<bool> saveNewFile(PdfFile made);
+
   /// Shares [copy], or else the open file with the work of the open tool. [button] is where the share sheet points to.
   Future<void> share(BuildContext button, [PdfFile? copy]);
   Future<void> print();

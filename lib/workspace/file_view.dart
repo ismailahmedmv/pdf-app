@@ -344,12 +344,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> saveCopy([PdfFile? copy]) async {
     if (copy == null && !await finishTool()) return false;
     copy ??= file.copy;
-    try {
-      if (!await fileService.saveCopy(copy)) return false;
-    } on Object {
-      _tell('The copy could not be saved. Check that there is enough space, or try another folder.');
-      return false;
-    }
+    if (!await _save(copy)) return false;
     if (!mounted) return true;
     try {
       await file.markSaved(copy);
@@ -362,6 +357,22 @@ class _FileViewState extends State<FileView> implements FileController {
     }
     _closeTool();
     return true;
+  }
+
+  @override
+  Future<bool> saveNewFile(PdfFile made) async {
+    if (!await _save(made)) return false;
+    _tell(kIsWeb ? '${made.name} was downloaded.' : 'Your new file is saved. This one is still open.');
+    return true;
+  }
+
+  Future<bool> _save(PdfFile copy) async {
+    try {
+      return await fileService.saveCopy(copy);
+    } on Object {
+      _tell('The copy could not be saved. Check that there is enough space, or try another folder.');
+      return false;
+    }
   }
 
   @override

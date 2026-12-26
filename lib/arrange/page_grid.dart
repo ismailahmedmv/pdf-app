@@ -6,9 +6,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../core/theme.dart';
 import 'arrange_model.dart';
 import 'grid_geometry.dart';
-
-/// What a picture shows, besides its number.
-typedef PageSource = ({PdfDocument document, String name});
+import 'source_files.dart';
 
 /// All pages as small pictures that can be selected and dragged.
 class PageGrid extends StatefulWidget {
@@ -22,7 +20,7 @@ class PageGrid extends StatefulWidget {
   });
 
   final ArrangeModel model;
-  final List<PageSource> sources;
+  final List<SourceFile> sources;
   final bool showNames;
   final ValueChanged<ArrangedPage> onTap;
 
@@ -200,10 +198,14 @@ class PageGridState extends State<PageGrid> with SingleTickerProviderStateMixin 
         opacity: movingIds.contains(page.id) ? 0.35 : 1,
         child: _PageTile(
           number: index + 1,
-          name: widget.showNames ? widget.sources[page.source].name : null,
+          name: widget.showNames ? widget.sources[page.source].file.nameWithoutExtension : null,
           isSelected: widget.model.isSelected(page),
           onTap: () => widget.onTap(page),
-          picture: PagePicture(page: page, document: widget.sources[page.source].document),
+          picture: PagePicture(
+            document: widget.sources[page.source].document,
+            page: page.page,
+            quarterTurns: page.quarterTurns,
+          ),
         ),
       );
     },
@@ -239,7 +241,11 @@ class PageGridState extends State<PageGrid> with SingleTickerProviderStateMixin 
                 child: Opacity(
                   opacity: 0.85,
                   child: Center(
-                    child: PagePicture(page: drag.page, document: widget.sources[drag.page.source].document),
+                    child: PagePicture(
+                      document: widget.sources[drag.page.source].document,
+                      page: drag.page.page,
+                      quarterTurns: drag.page.quarterTurns,
+                    ),
                   ),
                 ),
               ),
@@ -251,18 +257,21 @@ class PageGridState extends State<PageGrid> with SingleTickerProviderStateMixin 
   );
 }
 
-/// One page drawn small, turned the way the person turned it.
+/// One page drawn small, with the turns that the person gave it.
 class PagePicture extends StatelessWidget {
-  const PagePicture({super.key, required this.page, required this.document});
-  final ArrangedPage page;
+  const PagePicture({super.key, required this.document, required this.page, this.quarterTurns = 0});
   final PdfDocument document;
+
+  /// Counted from 0.
+  final int page;
+  final int quarterTurns;
 
   @override
   Widget build(BuildContext context) => RotatedBox(
-    quarterTurns: page.quarterTurns,
+    quarterTurns: quarterTurns,
     child: PdfPageView(
       document: document,
-      pageNumber: page.page + 1,
+      pageNumber: page + 1,
       decoration: BoxDecoration(
         color: Colors.white,
         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 3)],
@@ -290,14 +299,14 @@ class _PageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final textColor = isSelected ? colors.onPrimaryContainer : colors.onSurface;
+    final textColor = isSelected ? colors.onSecondaryContainer : colors.onSurface;
     return Semantics(
       container: true,
       button: true,
       selected: isSelected,
       label: name == null ? 'Page $number' : 'Page $number, from $name',
       child: Material(
-        color: isSelected ? colors.primaryContainer : colors.surfaceContainerHigh,
+        color: isSelected ? colors.secondaryContainer : colors.surfaceContainerHigh,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
