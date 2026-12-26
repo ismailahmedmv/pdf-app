@@ -288,6 +288,20 @@ void main() {
     expect(app.controller.file.copy.name, 'beta signed.pdf');
   });
 
+  testWidgets('signs after typing in a field', variant: onComputer, (tester) async {
+    await open(tester, FakeEditor(fields: formFields), size: computer);
+    await tapPage(tester, const Offset(150, 148));
+    await tester.enterText(fieldBox('name'), 'Ali');
+    await app.tapText('Sign');
+    await app.tapText('Type');
+    await tester.enterText(find.byType(TextField).last, 'Ali');
+    await app.settle();
+    await app.tap(use);
+    expect(find.text('Tap the page where the signature goes'), findsOneWidget);
+    await tapPage(tester, const Offset(300, 60));
+    expect(find.byKey(const Key('move')), findsOneWidget);
+  });
+
   testWidgets('nothing is stored unless asked', (tester) async {
     await open(tester, FakeEditor(), fixture: 'beta.pdf');
     await app.tapButton('Add a signature');

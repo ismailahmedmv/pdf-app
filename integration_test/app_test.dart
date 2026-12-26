@@ -66,13 +66,14 @@ void main() {
     await _until(tester, 'typing starts', () async => find.byType(EditableText).evaluate().isNotEmpty);
     await tester.enterText(find.byType(EditableText).first, 'Aishath');
     await tester.pump();
-    await _tap(tester, find.byTooltip('Hide the keyboard'), orElse: find.byTooltip('Add a signature'));
-
-    if (find.text('Add to the page').evaluate().isEmpty) {
-      await _tap(tester, find.byTooltip('Add a signature'));
+    // The keyboard of a phone hides the other tools.
+    if (find.byTooltip('Hide the keyboard').hitTestable().evaluate().isNotEmpty) {
+      await _tap(tester, find.byTooltip('Hide the keyboard'));
     }
-    await _tap(tester, find.widgetWithText(ChoiceChip, 'Type'));
-    await tester.enterText(find.byType(TextField), 'Aishath');
+
+    await _tap(tester, find.byTooltip('Add a signature'), orElse: find.text('Sign'));
+    await _tap(tester, find.text('Type'));
+    await tester.enterText(find.byType(TextField).last, 'Aishath');
     await tester.pump();
     await _tap(tester, find.text('Add to the page'));
     await _until(tester, 'the page is back', () async => page.evaluate().isNotEmpty);

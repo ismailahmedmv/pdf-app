@@ -156,7 +156,10 @@ class _SignPageState extends State<SignPage> {
 
     _session.chooseTool(null);
     final art = await askForSignature(context, lastUsed: _session.signature);
-    if (art != null && mounted) _session.chooseSignature(art);
+    if (art == null || !mounted) return;
+    _session.chooseSignature(art);
+    // Or the form field that was in use gets the focus back, which ends placing the signature.
+    _viewerFocus.requestFocus();
   }
 
   Future<void> _changeSignature() async {
