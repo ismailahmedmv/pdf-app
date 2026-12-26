@@ -195,5 +195,6 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsFilling': allows(revision >= 3 ? annotate | fillForms : annotate),
         'allowsPrinting': allows(print),
         'allowsCopying': allows(copy),
+        'allowsCommenting': allows(annotate),
       };
     });

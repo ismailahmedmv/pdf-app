@@ -312,4 +312,62 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _call('FPDFAnnot_IsOptionSelected', [form, annotation, index]);
+
+  @override
+  int annotationIndex(int page, int annotation) => _call('FPDFPage_GetAnnotIndex', [page, annotation]);
+
+  @override
+  int linkedAnnotation(int annotation, int key) => _call('FPDFAnnot_GetLinkedAnnot', [annotation, key]);
+
+  @override
+  int annotationText(int annotation, int key, int buffer, int size) =>
+      _call('FPDFAnnot_GetStringValue', [annotation, key, buffer, size]);
+
+  @override
+  int setAnnotationText(int annotation, int key, int text) =>
+      _call('FPDFAnnot_SetStringValue', [annotation, key, text]);
+
+  @override
+  int annotationLook(int annotation, int buffer, int size) =>
+      _call('FPDFAnnot_GetAP', [annotation, 0, buffer, size]);
+
+  @override
+  int setAnnotationLook(int annotation, int text) => _call('FPDFAnnot_SetAP', [annotation, 0, text]);
+
+  @override
+  int annotationColor(int annotation, int red, int green, int blue, int alpha) =>
+      _call('FPDFAnnot_GetColor', [annotation, 0, red, green, blue, alpha]);
+
+  @override
+  int setAnnotationColor(int annotation, int red, int green, int blue, int alpha) =>
+      _call('FPDFAnnot_SetColor', [annotation, 0, red, green, blue, alpha]);
+
+  @override
+  int annotationBorder(int annotation, int across, int up, int width) =>
+      _call('FPDFAnnot_GetBorder', [annotation, across, up, width]);
+
+  @override
+  int setAnnotationBorder(int annotation, double across, double up, double width) =>
+      _call('FPDFAnnot_SetBorder', [annotation, across, up, width]);
+
+  @override
+  int quadCount(int annotation) => _call('FPDFAnnot_CountAttachmentPoints', [annotation]);
+
+  @override
+  int quadAt(int annotation, int index, int quad) =>
+      _call('FPDFAnnot_GetAttachmentPoints', [annotation, index, quad]);
+
+  @override
+  int addQuad(int annotation, int quad) => _call('FPDFAnnot_AppendAttachmentPoints', [annotation, quad]);
+
+  @override
+  int strokeCount(int annotation) => _call('FPDFAnnot_GetInkListCount', [annotation]);
+
+  @override
+  int strokeAt(int annotation, int index, int points, int count) =>
+      _call('FPDFAnnot_GetInkListPath', [annotation, index, points, count]);
+
+  @override
+  int addStroke(int annotation, int points, int count) =>
+      _call('FPDFAnnot_AddInkStroke', [annotation, points, count]);
 }

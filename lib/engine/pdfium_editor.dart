@@ -27,6 +27,7 @@ class PdfiumEditor implements PdfEditor {
       allowsFilling: facts['allowsFilling']! as bool,
       allowsPrinting: facts['allowsPrinting']! as bool,
       allowsCopying: facts['allowsCopying']! as bool,
+      allowsCommenting: facts['allowsCommenting']! as bool,
     );
   }
 
@@ -172,6 +173,9 @@ class PdfiumEditor implements PdfEditor {
       text: comment['text']! as String,
       author: comment['author']! as String,
       changedAt: changedAt == null ? null : DateTime.fromMillisecondsSinceEpoch(_int(changedAt)),
+      answerTo: comment['answerTo']! as String,
+      canChangeText: comment['canChangeText']! as bool,
+      canRemove: comment['canRemove']! as bool,
     );
   }
 

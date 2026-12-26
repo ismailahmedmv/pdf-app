@@ -10,6 +10,8 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:web/web.dart' as web;
 
+import 'comments_checks.dart';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
@@ -176,6 +178,8 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
       [0, 0, 1],
     ],
   );
+
+  await checkComments(check, fixture: _fixture, result: _result, colorAt: _colorAt);
 
   // Larger than the memory PDFium starts with, several at once.
   const side = 3000;

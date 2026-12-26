@@ -47,6 +47,7 @@ abstract interface class PdfEditor {
 
   /// Takes out the comments whose id is in [removed], gives those in [texts] a
   /// new text, and adds [added]. Ids are those of [readComments] for this file.
+  /// Comments of the kind `other` cannot be added.
   Future<Uint8List> changeComments(
     PdfFile file, {
     List<PdfComment> added = const [],
@@ -87,6 +88,7 @@ class PdfFacts {
     required this.allowsFilling,
     this.allowsPrinting = true,
     this.allowsCopying = true,
+    this.allowsCommenting = true,
     this.isDynamicForm = false,
   });
 
@@ -101,6 +103,7 @@ class PdfFacts {
   final bool allowsFilling;
   final bool allowsPrinting;
   final bool allowsCopying;
+  final bool allowsCommenting;
 
   /// Whether this is an old kind of form (XFA) whose pages are only a stand-in.
   /// It cannot be arranged or filled in.
@@ -163,6 +166,9 @@ class PdfComment {
     this.text = '',
     this.author = '',
     this.changedAt,
+    this.answerTo = '',
+    this.canChangeText = true,
+    this.canRemove = true,
   });
 
   /// Identifies a comment that is in the file. Empty for a new one.
@@ -173,22 +179,38 @@ class PdfComment {
   final CommentKind kind;
 
   /// All coordinates are like those of [PictureStamp.rect].
+  ///
+  /// A new note is a small picture that fills this. For other new comments the
+  /// place follows from [lines] or [strokes], and this is not used.
   final Rect rect;
 
-  /// For marks on text: one box for each line of text.
+  /// For marks on text: one box for each line of text. Where boxes overlap, a
+  /// highlight is darker.
   final List<Rect> lines;
 
-  /// For drawings: the points of each stroke.
+  /// For drawings: the points of each stroke. A stroke of one point is a dot.
   final List<List<Offset>> strokes;
 
   /// Opaque colour, as 0xFFRRGGBB.
   final int color;
+
+  /// For drawings.
   final double strokeWidth;
 
   /// What the person wrote. Marks and drawings may have a text too.
   final String text;
   final String author;
+
+  /// To the second. A new comment without it gets the time of saving.
   final DateTime? changedAt;
+
+  /// The id of the comment that this one is an answer to, or empty. Removing
+  /// that comment removes this one too.
+  final String answerTo;
+
+  /// False when another app has locked the comment, or draws the text on the page itself.
+  final bool canChangeText;
+  final bool canRemove;
 }
 
 /// How much detail pictures keep in a smaller file.
