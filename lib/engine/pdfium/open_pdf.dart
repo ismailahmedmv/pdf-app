@@ -205,5 +205,6 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsPrinting': allows(print),
         'allowsCopying': allows(copy),
         'allowsNewPassword': !hasLimits(pdf),
+        'allowsCommenting': allows(annotate),
       };
     });

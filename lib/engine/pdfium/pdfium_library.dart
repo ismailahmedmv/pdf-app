@@ -101,6 +101,26 @@ abstract class PdfiumLibrary {
   int formObjectAt(int form, int index);
   int imageSize(int image, int width, int height);
   int loadJpeg(int image, int data, int size);
+  int annotationIndex(int page, int annotation);
+  int linkedAnnotation(int annotation, int key);
+  int annotationText(int annotation, int key, int buffer, int size);
+  int setAnnotationText(int annotation, int key, int text);
+
+  /// The look is the text of the instructions that draw an annotation. Setting it to 0 takes it away.
+  int annotationLook(int annotation, int buffer, int size);
+  int setAnnotationLook(int annotation, int text);
+
+  /// The colour can only be read and set while there is no look.
+  int annotationColor(int annotation, int red, int green, int blue, int alpha);
+  int setAnnotationColor(int annotation, int red, int green, int blue, int alpha);
+  int annotationBorder(int annotation, int across, int up, int width);
+  int setAnnotationBorder(int annotation, double across, double up, double width);
+  int quadCount(int annotation);
+  int quadAt(int annotation, int index, int quad);
+  int addQuad(int annotation, int quad);
+  int strokeCount(int annotation);
+  int strokeAt(int annotation, int index, int points, int count);
+  int addStroke(int annotation, int points, int count);
 }
 
 extension PdfiumMemory on PdfiumLibrary {

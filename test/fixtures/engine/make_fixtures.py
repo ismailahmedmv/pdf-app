@@ -507,6 +507,117 @@ def locked_pictures():
     writer.write(os.path.join(OUT, "locked_pictures.pdf"))
 
 
+def commented():
+    """Comments as other apps make them, among links and form fields.
+
+    Page 2 is turned and cropped, and lists a comment that is not there. The
+    description for screen readers points to one of the comments.
+    """
+    objects = [
+        None,
+        "<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>",
+        HELVETICA,
+        None,
+        "<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Kept) /Rect [40 20 160 50] /F 4 /P 4 0 R "
+        "/DA (/Helv 12 Tf 0 g) >>",
+        None,
+        stream("BT /F1 18 Tf 40 340 Td (Marked words) Tj 0 -30 Td (and more) Tj ET"),
+        "<< /Font << /F1 3 0 R >> >>",
+    ]
+    first, second = ["5 0 R"], []
+
+    def add(body, page=first):
+        objects.append(body)
+        page.append(f"{len(objects)} 0 R")
+        return len(objects)
+
+    def annotation(subtype, rect, extra, page=first):
+        return add(f"<< /Type /Annot /Subtype /{subtype} /Rect [{rect}] {extra} >>", page)
+
+    def drawn(content, rect, extra=""):
+        objects.append(stream(content, f"/Type /XObject /Subtype /Form /BBox [{rect}] {extra}"))
+        return f"/AP << /N {len(objects)} 0 R >>"
+
+    annotation("Link", "40 335 100 355", "/Border [0 0 0] /A << /S /URI /URI (https://example.com) >>")
+    look = drawn(
+        "/M gs 0.5 1 0.5 rg 40 335 110 20 re 40 305 80 20 re f",
+        "40 305 150 355",
+        "/Resources << /ExtGState << /M << /BM /Multiply >> >> >> ",
+    )
+    mark = len(objects) + 1
+    annotation(
+        "Highlight",
+        "40 305 150 355",
+        f"/F 4 /C [0.5 1 0.5] /CA 0.8 /T (Reader one) /Contents (Look\\rhere) /M (D:20240229101530+05'00') "
+        f"/QuadPoints [40 355 150 355 40 335 150 335 40 325 120 325 40 305 120 305] /Popup {mark + 1} 0 R {look}",
+    )
+    annotation("Popup", "200 300 290 360", f"/F 28 /Parent {mark} 0 R")
+    answer = len(objects) + 1
+    annotation(
+        "Text",
+        "40 335 60 355",
+        f"/F 28 /IRT {mark} 0 R /T (Reader two) /Contents (I agree) /M (D:20240301) /Popup {answer + 1} 0 R",
+    )
+    annotation("Popup", "200 200 290 260", f"/F 28 /Parent {answer} 0 R")
+    tick = annotation("Text", "40 335 60 355", f"/F 28 /IRT {mark} 0 R /StateModel (Review) /State (Accepted)")
+    annotation("Text", "40 335 60 355", f"/F 30 /IRT {mark} 0 R /Contents (Hidden answer)")
+    annotation("Text", "40 335 60 355", f"/F 28 /IRT {tick} 0 R /Contents (Answer to a tick)")
+    insertion = annotation("Caret", "150 330 160 340", "/F 4 /C [0 0 1] /Contents (other words)")
+    annotation(
+        "StrikeOut",
+        "100 335 150 355",
+        f"/F 4 /QuadPoints [100 355 150 355 100 335 150 335] /IRT {insertion} 0 R /RT /Group",
+    )
+    annotation(
+        "FreeText",
+        "40 250 140 270",
+        "/F 4 /DA (/Helv 12 Tf 0 g) /Contents (Written on the page) "
+        + drawn("BT /F1 12 Tf 42 255 Td (Written on the page) Tj ET", "40 250 140 270", "/Resources 8 0 R "),
+    )
+    annotation(
+        "Ink",
+        "40 200 100 240",
+        "/F 4 /C [1 0 0] /BS << /W 3 >> /InkList [[42 202 70 238 98 202] [42 238 98 238]] "
+        + drawn("1 0 0 RG 3 w 42 202 m 70 238 l 98 202 l S 42 238 m 98 238 l S", "40 200 100 240"),
+    )
+    annotation("Square", "120 200 180 240", "/F 4 /C [0 0 1] /BS << /W 2 >> /Contents (No look of its own)")
+    annotation(
+        "Text",
+        "200 200 220 220",
+        "/F 28 /C [0 1 1 0] /Contents (Plain) /RC (<body><p><b>Plain</b></p></body>) /Name /Comment",
+    )
+    annotation("Text", "200 170 220 190", "/F 668 /C [1 1 0] /Contents (Locked)")
+    annotation("Stamp", "200 100 280 160", "/F 196 " + drawn("0 0 1 rg 200 100 80 60 re f", "200 100 280 160"))
+    annotation("Text", "240 200 260 220", "/F 30 /Contents (Hidden)")
+    annotation(
+        "Text",
+        "70 180 90 200",
+        "/F 28 /C [1 0.8 0] /Contents <FEFF078B07A8078807AC078007A8> /M (yesterday)",
+        second,
+    )
+    second.append("999 0 R")
+    annotation("Underline", "120 80 140 300", "/QuadPoints [120 80 120 300 140 80 140 300]", second)
+
+    page = "/Type /Page /Parent 2 0 R /Contents 7 0 R /Resources 8 0 R"
+    objects[0] = (
+        "<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R] /DA (/Helv 12 Tf 0 g) "
+        "/DR << /Font << /Helv 3 0 R >> >> >> /StructTreeRoot << /Type /StructTreeRoot "
+        f"/K << /S /Annot /K << /Type /OBJR /Obj {insertion} 0 R /Pg 4 0 R >> >> >> >>"
+    )
+    objects[3] = f"<< {page} /MediaBox [0 0 300 400] /Annots [{' '.join(first)}] >>"
+    objects[5] = (
+        f"<< {page} /MediaBox [0 0 300 400] /CropBox [20 50 280 390] /Rotate 90 /Annots [{' '.join(second)}] >>"
+    )
+    raw_pdf(objects, "commented.pdf")
+
+
+def comments_only():
+    """Opens without a password. Its author allows nothing but comments."""
+    writer = PdfWriter(clone_from=PdfReader(os.path.join(OUT, "commented.pdf")))
+    writer.encrypt("", "owner", algorithm="AES-256", permissions_flag=0xFFFFF0C0 | 0x20)
+    writer.write(os.path.join(OUT, "comments_only.pdf"))
+
+
 turned()
 offset_box()
 nested()
@@ -526,3 +637,5 @@ limited()
 everything()
 pictures()
 locked_pictures()
+commented()
+comments_only()

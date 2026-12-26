@@ -340,4 +340,76 @@ class NativePdfiumLibrary extends PdfiumLibrary {
       read.close();
     }
   }
+
+  @override
+  int annotationIndex(int page, int annotation) => _pdfium.FPDFPage_GetAnnotIndex(_p(page), _p(annotation));
+
+  @override
+  int linkedAnnotation(int annotation, int key) =>
+      _pdfium.FPDFAnnot_GetLinkedAnnot(_p(annotation), _p(key)).address;
+
+  @override
+  int annotationText(int annotation, int key, int buffer, int size) =>
+      _pdfium.FPDFAnnot_GetStringValue(_p(annotation), _p(key), _p(buffer), size);
+
+  @override
+  int setAnnotationText(int annotation, int key, int text) =>
+      _pdfium.FPDFAnnot_SetStringValue(_p(annotation), _p(key), _p(text));
+
+  @override
+  int annotationLook(int annotation, int buffer, int size) =>
+      _pdfium.FPDFAnnot_GetAP(_p(annotation), 0, _p(buffer), size);
+
+  @override
+  int setAnnotationLook(int annotation, int text) => _pdfium.FPDFAnnot_SetAP(_p(annotation), 0, _p(text));
+
+  @override
+  int annotationColor(int annotation, int red, int green, int blue, int alpha) => _pdfium.FPDFAnnot_GetColor(
+    _p(annotation),
+    bindings.FPDFANNOT_COLORTYPE.FPDFANNOT_COLORTYPE_Color,
+    _p(red),
+    _p(green),
+    _p(blue),
+    _p(alpha),
+  );
+
+  @override
+  int setAnnotationColor(int annotation, int red, int green, int blue, int alpha) =>
+      _pdfium.FPDFAnnot_SetColor(
+        _p(annotation),
+        bindings.FPDFANNOT_COLORTYPE.FPDFANNOT_COLORTYPE_Color,
+        red,
+        green,
+        blue,
+        alpha,
+      );
+
+  @override
+  int annotationBorder(int annotation, int across, int up, int width) =>
+      _pdfium.FPDFAnnot_GetBorder(_p(annotation), _p(across), _p(up), _p(width));
+
+  @override
+  int setAnnotationBorder(int annotation, double across, double up, double width) =>
+      _pdfium.FPDFAnnot_SetBorder(_p(annotation), across, up, width);
+
+  @override
+  int quadCount(int annotation) => _pdfium.FPDFAnnot_CountAttachmentPoints(_p(annotation));
+
+  @override
+  int quadAt(int annotation, int index, int quad) =>
+      _pdfium.FPDFAnnot_GetAttachmentPoints(_p(annotation), index, _p(quad));
+
+  @override
+  int addQuad(int annotation, int quad) => _pdfium.FPDFAnnot_AppendAttachmentPoints(_p(annotation), _p(quad));
+
+  @override
+  int strokeCount(int annotation) => _pdfium.FPDFAnnot_GetInkListCount(_p(annotation));
+
+  @override
+  int strokeAt(int annotation, int index, int points, int count) =>
+      _pdfium.FPDFAnnot_GetInkListPath(_p(annotation), index, _p(points), count);
+
+  @override
+  int addStroke(int annotation, int points, int count) =>
+      _pdfium.FPDFAnnot_AddInkStroke(_p(annotation), _p(points), count);
 }
