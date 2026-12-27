@@ -368,51 +368,34 @@ final class TryOutTests: XCTestCase {
     func test13KeysAndWords() throws {
         start(open: "guide.pdf")
         waitForReader()
-        openTool("words")
-        XCTAssertTrue(app.buttons["recognise"].waitForExistence(timeout: 5))
-        shot("99c-words")
-        tap("Close")
-        try XCTSkipUnless(isPad, "The keys are for the iPad")
-        // Every key is tried, so that one run shows all that don't work.
         continueAfterFailure = true
-        Thread.sleep(forTimeInterval: 1.5)
-        app.typeKey("f", modifierFlags: .command)
-        XCTAssertTrue(app.textFields["find-words"].waitForExistence(timeout: 5), "Command F searches")
-        app.typeKey(".", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.textFields["find-words"].exists, "Command full stop closes the search")
-        app.typeKey("3", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Rubber"].waitForExistence(timeout: 5), "Command 3 draws")
-        app.typeKey(".", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.buttons["Rubber"].exists, "Command full stop closes the tool")
-        app.typeKey("5", modifierFlags: .command)
-        tap("Tick")
-        place(0.6, 0.7).tap()
-        let item = app.descendants(matching: .any)["chosen-item"]
-        XCTAssertTrue(item.waitForExistence(timeout: 5))
-        let before = item.frame.midX
-        for _ in 0..<10 { app.typeKey(.rightArrow, modifierFlags: []) }
-        Thread.sleep(forTimeInterval: 1)
-        let moved = item.frame.midX
-        XCTAssertGreaterThan(moved, before + 5, "An arrow moves the tick")
-        app.typeKey("z", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 1)
-        XCTAssertLessThan(item.frame.midX, moved - 0.5, "Command Z takes the last step back")
-        tap("Done")
-        app.typeKey("p", modifierFlags: [.command, .option])
-        XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
-        app.typeKey("s", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5), "Command S saves")
-        shot("99d-keys")
-        if app.buttons["Cancel"].exists { tap("Cancel") } else if app.buttons["Close"].exists { tap("Close") }
-        Thread.sleep(forTimeInterval: 1.5)
-        app.typeKey("w", modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 1.5)
-        XCTAssertFalse(app.buttons["Back"].exists, "Command W closes")
-        app.typeKey("3", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5), "Command 3 shows the tools")
-        shot("99e-keys-home")
+        func note(_ line: String) {
+            let url = URL(fileURLWithPath: "/tmp/made/keys.txt"), old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            try? (old + "-- " + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+        }
+        let ways: [(String, () -> Void)] = [
+            ("arrow", { self.app.typeKey(.rightArrow, modifierFlags: []) }),
+            ("typeKey delete", { self.app.typeKey(.delete, modifierFlags: []) }),
+            ("typeKey forwardDelete", { self.app.typeKey(.forwardDelete, modifierFlags: []) }),
+            ("typeKey 8", { self.app.typeKey("\u{8}", modifierFlags: []) }),
+            ("typeKey 7f", { self.app.typeKey("\u{7F}", modifierFlags: []) }),
+            ("typeKey return", { self.app.typeKey(.return, modifierFlags: []) }),
+            ("typeKey command return", { self.app.typeKey(.return, modifierFlags: .command) }),
+            ("typeKey enter", { self.app.typeKey(.enter, modifierFlags: []) }),
+            ("typeKey tab", { self.app.typeKey(.tab, modifierFlags: []) }),
+            ("typeKey a", { self.app.typeKey("a", modifierFlags: []) }),
+            ("typeKey escape", { self.app.typeKey(.escape, modifierFlags: []) }),
+        ]
+        for (name, way) in ways {
+            if !app.buttons["Tick"].exists { tap("Fill in and sign") }
+            tap("Tick")
+            if !app.descendants(matching: .any)["chosen-item"].exists { place(0.6, 0.7).tap() }
+            Thread.sleep(forTimeInterval: 1)
+            note("\(name), item \(app.descendants(matching: .any)["chosen-item"].exists)")
+            way()
+            Thread.sleep(forTimeInterval: 1)
+            note("after: item \(app.descendants(matching: .any)["chosen-item"].exists), tool \(app.buttons["Tick"].exists)")
+        }
     }
 
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.

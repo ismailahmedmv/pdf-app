@@ -214,7 +214,18 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         ]
     }
 
+    static func note(_ line: String) {
+        let url = URL(fileURLWithPath: "/tmp/made/keys.txt"), old = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        try? (old + line + "\n").write(to: url, atomically: true, encoding: .utf8)
+    }
+
+    override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        for press in presses { Self.note("press \(press.key?.keyCode.rawValue ?? -1) \(press.key?.charactersIgnoringModifiers.debugDescription ?? "-") first \(isFirstResponder)") }
+        super.pressesBegan(presses, with: event)
+    }
+
     @objc private func pressed(_ command: UIKeyCommand) {
+        Self.note("command \(command.input.debugDescription)")
         switch command.input {
         case UIKeyCommand.inputEscape: model.closeTool()
         case UIKeyCommand.inputUpArrow: model.nudgeSelected(right: 0, up: 2)
