@@ -8,6 +8,7 @@ import 'package:path/path.dart' as p;
 import '../files/app_storage.dart';
 import '../files/app_storage_native.dart';
 import '../files/content_key.dart';
+import 'draft_stay.dart';
 
 /// What is in a PDF: in memory, in a file of the app, or in both.
 class Contents {
@@ -70,6 +71,7 @@ class DraftFolder {
 
   static const _indexName = 'draft.json';
   static const _lockName = 'lock';
+  static const _notesName = 'stay.json';
   static const _pieceSize = 1024 * 1024;
 
   Future<Directory>? _made;
@@ -180,7 +182,10 @@ class DraftFolder {
     }
   });
 
-  Future<bool> hasIndex() async => File(p.join((await _folder()).path, _indexName)).exists();
+  Future<bool> hasIndex() async => File(p.join(await _path(), _indexName)).exists();
+
+  /// When the index was written, whether it can be read or not.
+  Future<DateTime> indexTime() async => (await File(p.join(await _path(), _indexName)).stat()).modified;
 
   Future<({DateTime at, Map<String, Object?> draft})> readIndex() async {
     final index = jsonDecode((await _storage.read(_indexName))!) as Map<String, Object?>;
@@ -195,7 +200,7 @@ class DraftFolder {
   Future<void> writeIndex(String draft, Set<Contents> contents, {required bool Function() isWanted}) =>
       _index.add(() async {
         if (_isClosed || !isWanted() || draft == _draft) return;
-        await _storage.write(_indexName, '{"at":${DateTime.now().millisecondsSinceEpoch},"draft":$draft}');
+        await _storage.write(_indexName, '{"at":${draftClock().millisecondsSinceEpoch},"draft":$draft}');
         _draft = draft;
         _indexed = contents;
       });
@@ -207,29 +212,44 @@ class DraftFolder {
     _indexed = const {};
   });
 
+  /// Folders from before there were notes have none. Damaged ones say nothing either.
+  Future<StayNotes> readNotes() async {
+    try {
+      return StayNotes.fromJson(jsonDecode((await _storage.read(_notesName))!) as Map<String, Object?>);
+    } on Object {
+      return const StayNotes();
+    }
+  }
+
+  Future<void> writeNotes(StayNotes notes) => _storage.write(_notesName, jsonEncode(notes));
+
   /// Takes over a folder that was left behind: [contents] are what its index speaks of, and the rest goes.
   Future<void> takeOver(Set<Contents> contents) async {
     _indexed = contents;
     _contents.addAll(contents);
-    final names = {_indexName, _lockName, for (final known in contents) known.fileName};
+    final names = {_indexName, _lockName, _notesName, for (final known in contents) known.fileName};
     await for (final entry in (await _folder()).list()) {
       if (entry is File && !names.contains(p.basename(entry.path))) await _delete(entry);
     }
   }
 
-  /// Deletes everything, the index first.
-  Future<void> delete() async {
-    if (_isClosed) return;
+  /// Deletes everything, the index first. Without it the rest is of no use, and the next start deletes what is left. False
+  /// when the system does not let go of the index, so that the work is still there.
+  Future<bool> delete() async {
+    if (_isClosed) return true;
     _isClosed = true;
     await deleteIndex();
     await _files.add(() async {});
-    if (_lock == null) return;
+    if (_lock == null) return true;
+    final isDeleted = !await hasIndex();
     await unlock();
+    if (!isDeleted) return false;
     try {
       await Directory(await _path()).delete(recursive: true);
     } on FileSystemException {
       // The next start tries again.
     }
+    return true;
   }
 
   static Future<void> _delete(File file) async {

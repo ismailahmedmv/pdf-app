@@ -667,7 +667,7 @@
       }
     }
   },
-  "clearRecentTitle": "Clear the list of recent files?",
+  "clearRecentTitle": "Delete the copies of recent files?",
   "@clearRecentTitle": {
     "description": "Title"
   },
@@ -680,19 +680,10 @@
       }
     }
   },
-  "clearEverything": "Clear everything",
-  "@clearEverything": {
-    "description": "Button"
-  },
   "keepStarred": "Keep starred",
   "@keepStarred": {
     "description": "Button. Clears the list, but not the files with a star"
   },
-  "clearList": "Clear the list",
-  "@clearList": {
-    "description": "Button"
-  },
-  "listCleared": "The list was cleared.",
   "stopKeepingTitle": "Keep no list of recent files?",
   "@stopKeepingTitle": {
     "description": "Title"
@@ -713,12 +704,24 @@
   "@listIsOff": {
     "description": "Title, on the first screen when the person has turned the list off"
   },
-  "listIsOffText": "You turned it off, so files are not listed here. You can turn it on again in the settings.",
-  "openSettings": "Open the settings",
-  "@openSettings": {
-    "description": "Button"
+  "listIsOffText": "You turned it off, so files are not listed here. You can turn it on again in the settings, under “{page}”.",
+  "@listIsOffText": {
+    "description": "The page is whatAppKeeps",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
   },
-  "starNeedsList": "A star needs the list of recent files. Turn it on in the settings of the app.",
+  "starNeedsList": "A star needs the list of recent files. Turn it on in the settings of the app, under “{page}”.",
+  "@starNeedsList": {
+    "description": "The page is whatAppKeeps",
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
   "@_settings": {
     "description": "Settings"
   },
@@ -753,9 +756,8 @@
     "description": "Below the switch while it is off"
   },
   "settingNotKept": "The app could not remember this choice for next time.",
-  "savedSignature": "Saved signature",
   "savedSignatureNone": "None yet. You can keep one when you sign a file.",
-  "savedSignatureKept": "Kept only inside this app",
+  "savedSignatureKept": "Kept because you asked for it",
   "yourSignature": "Your signature",
   "@yourSignature": {
     "description": "Title, and for screen readers on the picture of the signature"
@@ -767,11 +769,6 @@
   },
   "signatureDeleted": "Your signature was deleted from this device.",
   "signatureNotDeleted": "Your signature could not be deleted. Please try again.",
-  "clearRecent": "Clear the list of recent files",
-  "@clearRecent": {
-    "description": "Button"
-  },
-  "clearRecentHint": "Asks first. Your own files stay",
   "licences": "Licences",
   "@licences": {
     "description": "Button"
@@ -787,8 +784,6 @@
   },
   "aboutPrivacy": "Your files stay on this device. There are no accounts and no adverts, and this app does no tracking.",
   "aboutScanner": "Scanning opens the scanner of Google Play services. It works on this device, but Google may count how often it is used.",
-  "aboutRecent": "For the list of recent files, the app keeps private copies of them, and the page where you stopped. Clearing the list deletes both.",
-  "aboutUnfinished": "The app keeps your unfinished work on this device until you save it or throw it away.",
   "@_arrange": {
     "description": "Arranging pages"
   },
@@ -3056,11 +3051,11 @@
   "@bringingBack": {
     "description": "While the app is busy"
   },
-  "workNotRead": "This work could not be read. It stays here until you throw it away.",
+  "workNotRead": "This work could not be read. It is still here.",
   "@workNotRead": {
     "description": "On the first screen"
   },
-  "workNotReadAtHome": "This work could not be read. It stays on the home screen until you throw it away.",
+  "workNotReadAtHome": "This work could not be read. It is still on the home screen.",
   "@workNotReadAtHome": {
     "description": "Home is homeTab"
   },
@@ -3068,7 +3063,7 @@
   "@workNeedsOwner": {
     "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
   },
-  "workNotOpened": "This work could not be opened. It stays here until you throw it away.",
+  "workNotOpened": "This work could not be opened. It is still here.",
   "@workNotOpened": {
     "description": "On the first screen"
   },
@@ -3146,6 +3141,208 @@
   "@_kept": {
     "description": "What this app keeps"
   },
+  "keptOnDevice": "Only on this device, in private folders of this app. Your own files are not part of it.",
+  "@keptOnDevice": {
+    "description": "Below the size of everything that the app keeps"
+  },
+  "keptInBrowser": "Only in this browser. The app keeps no files here.",
+  "@keptInBrowser": {
+    "description": "Like keptOnDevice, in a browser"
+  },
+  "keptCounting": "Counting…",
+  "@keptCounting": {
+    "description": "In the place of a size or a number, while the app looks"
+  },
+  "keptNone": "None",
+  "@keptNone": {
+    "description": "Such as no recent files"
+  },
+  "keptNotRead": "This could not be read.",
+  "keptRecent": "Recent files",
+  "@keptRecent": {
+    "description": "Title"
+  },
+  "keptCopies": "{count, plural, =1{1 copy, {size}} other{{count} copies, {size}}}",
+  "@keptCopies": {
+    "description": "Such as: 8 copies, 34 MB",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "keptWork": "{count, plural, =1{1 file, {size}} other{{count} files, {size}}}",
+  "@keptWork": {
+    "description": "Below unfinishedWork, such as: 2 files, 4 MB",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "workStays": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before.",
+  "@workStays": {
+    "description": "Home is homeTab",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "keptOpen": "Files that are open",
+  "@keptOpen": {
+    "description": "Title"
+  },
+  "keptOpenText": "{size} for your work and for undo. It goes when you close them.",
+  "@keptOpenText": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "readingPlaces": "Reading places and bookmarks",
+  "@readingPlaces": {
+    "description": "Title. A reading place is the page where the person stopped"
+  },
+  "readingPlacesOf": "{count, plural, =1{For 1 file} other{For {count} files}}",
+  "@readingPlacesOf": {
+    "description": "Below readingPlaces",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "temporaryCopies": "Temporary copies",
+  "@temporaryCopies": {
+    "description": "Title"
+  },
+  "temporaryCopiesText": "Another app may still need a file that you shared, so they stay for an hour.",
+  "@temporaryCopiesText": {
+    "description": "Below temporaryCopies and their size"
+  },
+  "show": "Show",
+  "@show": {
+    "description": "Button"
+  },
+  "showSignature": "Show your signature",
+  "@showSignature": {
+    "description": "Button, for screen readers"
+  },
+  "deleteName": "Delete {name}",
+  "@deleteName": {
+    "description": "Button, for screen readers. The name is a title, such as keptRecent",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteAllCopies": "Delete all",
+  "@deleteAllCopies": {
+    "description": "Button. Beside keepStarred"
+  },
+  "deleteWorkTitle": "Delete all unfinished work?",
+  "@deleteWorkTitle": {
+    "description": "Title"
+  },
+  "deleteWorkText": "{count, plural, =1{What you did in 1 file goes ({size}). It cannot be brought back. The file you opened stays as it is.} other{What you did in {count} files goes ({size}). It cannot be brought back. The files you opened stay as they are.}}",
+  "@deleteWorkText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteNewWork": "A new file that you never saved, such as a scan, goes too.",
+  "forgetPlacesTitle": "Delete your bookmarks?",
+  "@forgetPlacesTitle": {
+    "description": "Title"
+  },
+  "forgetPlacesText": "{bookmarks, plural, =1{Your bookmark goes, and so does the page where you stopped in each file. This cannot be undone. Your own files stay as they are.} other{Your {bookmarks} bookmarks go, and so does the page where you stopped in each file. This cannot be undone. Your own files stay as they are.}}",
+  "@forgetPlacesText": {
+    "placeholders": {
+      "bookmarks": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteTemporaryTitle": "Delete the temporary copies?",
+  "@deleteTemporaryTitle": {
+    "description": "Title"
+  },
+  "deleteTemporaryText": "An app that is not done with a file you shared, such as an email that is not sent yet, may lose it. Your own files stay as they are.",
+  "deleteEverything": "Delete everything",
+  "@deleteEverything": {
+    "description": "Button"
+  },
+  "deleteEverythingTitle": "Delete all of this?",
+  "@deleteEverythingTitle": {
+    "description": "Title"
+  },
+  "deleteEverythingText": "This goes, and cannot be brought back:",
+  "@deleteEverythingText": {
+    "description": "Above a list with titles such as keptRecent"
+  },
+  "starredGoToo": "{count, plural, =1{1 file with a star is among them.} other{{count} files with a star are among them.}}",
+  "@starredGoToo": {
+    "description": "Below keptRecent, in the question about everything",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "everythingElseStays": "Your own files stay, and so do the language and the other settings.",
+  "openFilesStay": "Files that are open stay open, with your work in them.",
+  "partsDeleted": "Deleted: {names}",
+  "@partsDeleted": {
+    "description": "The names are titles, such as keptRecent",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "partsNotDeleted": "Could not be deleted: {names}. Please try again.",
+  "@partsNotDeleted": {
+    "description": "The names are titles, such as keptRecent",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "everythingDeleted": "Everything was deleted.",
+  "settingsKeptToo": "The app also remembers your settings, such as the language.",
+  "workGoesInDays": "{days, plural, =1{It will be deleted tomorrow.} other{It will be deleted in {days} days.}}",
+  "@workGoesInDays": {
+    "description": "On the first screen, about unfinished work",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "workGoesNextTime": "It will be deleted the next time the app starts.",
+  "@workGoesNextTime": {
+    "description": "Like workGoesInDays"
+  },
+  "goOnKeepsWork": "Go on with it to keep it.",
+  "@goOnKeepsWork": {
+    "description": "After workGoesInDays. The button is goOnWithIt"
+  },
+  "workNotDeleted": "This work could not be deleted. Please try again.",
   "@_help": {
     "description": "Good to know"
   },

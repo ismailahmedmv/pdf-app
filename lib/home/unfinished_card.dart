@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../drafts/draft_store.dart';
 import '../words/name_text.dart';
 import '../words/words.dart';
 import 'file_list.dart';
+import 'when_seen.dart';
 
 /// The work that was left when the app was stopped, on the home screen. Takes no room when there is none.
 class UnfinishedCard extends StatelessWidget {
@@ -71,6 +74,13 @@ class UnfinishedCard extends StatelessWidget {
           maxLines: 3,
         ),
         Text(work.at == null ? words.unreadableWorkText : _timeText(context, work.at!)),
+        if (work.daysLeft case final days?)
+          WhenSeen(
+            key: ValueKey(work.id),
+            about: days,
+            onSeen: () => unawaited(drafts.noteSeen(work)),
+            child: _buildEnd(context, days, canGoOn: name != null),
+          ),
         OverflowBar(
           alignment: MainAxisAlignment.end,
           overflowAlignment: OverflowBarAlignment.end,
@@ -93,6 +103,30 @@ class UnfinishedCard extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+
+  /// When the work goes, and how to keep it.
+  Widget _buildEnd(BuildContext context, int days, {required bool canGoOn}) {
+    final words = context.words;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Icon(Icons.schedule, size: 20, color: Theme.of(context).colorScheme.onSecondaryContainer),
+          Expanded(
+            child: Text(
+              [
+                days > 0 ? words.workGoesInDays(days) : words.workGoesNextTime,
+                if (canGoOn) words.goOnKeepsWork,
+              ].join(' '),
+              style: const TextStyle(fontWeight: FontWeight.w500),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

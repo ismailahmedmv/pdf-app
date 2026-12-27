@@ -186,10 +186,29 @@ class ReadingMemory {
         });
       });
 
-  Future<void> forget(String file) => _queue.add(() => _changeAll((files) => files.remove(file)));
+  Future<void> forget(String file) => _forget((other) => other == file);
 
-  Future<void> forgetAll({Set<String> except = const {}}) =>
-      _queue.add(() => _changeAll((files) => files.removeWhere((key, _) => !except.contains(key))));
+  Future<void> forgetAll({Set<String> except = const {}}) => _forget((file) => !except.contains(file));
+
+  Future<void> _forget(bool Function(String file) isMeant) => _queue.add(() async {
+    await _changeAll((files) => files.removeWhere((file, _) => isMeant(file)));
+    _forgotten.value = isMeant;
+  });
+
+  /// Says of each file whether it was meant when the person last had something forgotten. An open file must not bring
+  /// that back.
+  ValueListenable<bool Function(String file)> get forgotten => _forgotten;
+  final _forgotten = ValueNotifier<bool Function(String file)>((_) => false);
+
+  /// For how many files something is remembered, with how many bookmarks, and how much room that takes.
+  Future<({int files, int bookmarks, int size})> extent() => _queue.add(() async {
+    final files = await _readNotes();
+    return (
+      files: files.length,
+      bookmarks: files.values.fold(0, (sum, notes) => sum + notes.bookmarks.length),
+      size: files.isEmpty ? 0 : utf8.encode(await _storage.read(_notesName) ?? '').length,
+    );
+  });
 
   Future<void> _changeAll(void Function(Map<String, ReadingNotes> files) change) async {
     final files = await _readNotes();

@@ -207,13 +207,9 @@ void main() {
   }
 
   test('sizes are short and never nothing', () {
-    expect([1, 1024, 75000, 1024 * 1024 - 1, 1024 * 1024, 9122611].map(fileSizeText), [
-      '1 KB',
-      '1 KB',
-      '74 KB',
-      '1.0 MB',
-      '1.0 MB',
-      '8.7 MB',
-    ]);
+    expect(
+      [1, 1024, 75000, 1024 * 1024 - 1, 1024 * 1024, 9122611, 5 * 1024 * 1024 * 1024].map(fileSizeText),
+      ['1 KB', '1 KB', '74 KB', '1.0 MB', '1.0 MB', '8.7 MB', '5.0 GB'],
+    );
   });
 }

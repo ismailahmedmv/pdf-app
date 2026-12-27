@@ -152,6 +152,21 @@ void main() {
     expect(((await memory.notesOf('b')).page, (await memory.notesOf('c')).page), (1, 2));
   });
 
+  test('says for how many files it remembers something, and how much room that takes', () async {
+    final memory = open();
+    expect(await memory.extent(), (files: 0, bookmarks: 0, size: 0));
+    await memory.changeNotes('a', (old) => old.withPage(3));
+    await memory.changeNotes(
+      'b',
+      (old) => old.withBookmark(const Bookmark(1, 'ކުލި')).withBookmark(const Bookmark(2)),
+    );
+    final (:files, :bookmarks, :size) = await memory.extent();
+    expect((files, bookmarks), (2, 2));
+    expect(size, notesFile().lengthSync());
+    await memory.forgetAll();
+    expect(await memory.extent(), (files: 0, bookmarks: 0, size: 0));
+  });
+
   test('damage costs only what is damaged', () async {
     notesFile().writeAsStringSync('{"a":{"page":"x"},"b":{"page":3},"c":[],"d":{"page":2,"bookmarks":[{}]}}');
     final memory = open();

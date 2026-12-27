@@ -24,7 +24,6 @@ import 'help_view.dart';
 import 'kept_view.dart';
 import 'language_question.dart';
 import 'pick_file.dart';
-import 'recent_dialogs.dart';
 import 'settings_view.dart';
 import 'tool_cards.dart';
 import 'unfinished_card.dart';
@@ -258,8 +257,6 @@ class _HomePageState extends State<HomePage> {
     await _recentFiles.remove(recent);
   });
 
-  int get _starred => _recentFiles.files.where((file) => file.isStarred).length;
-
   /// Whether the person wants a list at all.
   bool get _keepsFiles => _recentFiles.memory?.current.value.keepsFiles ?? true;
 
@@ -268,21 +265,6 @@ class _HomePageState extends State<HomePage> {
     null => false,
     final settings => settings.language == null,
   };
-
-  Future<void> _keepFiles(bool keeps) => _change(() async {
-    if (keeps || await askToStopKeeping(context, starred: _starred)) await _recentFiles.keepFiles(keeps);
-  });
-
-  Future<void> _clear() => _change(() async {
-    final starred = _starred;
-    final keepStarred = await showDialog<bool>(
-      context: context,
-      builder: (context) => ClearRecentDialog(starred: starred),
-    );
-    if (keepStarred == null) return;
-    await _recentFiles.clear(keepStarred: keepStarred);
-    if (mounted) showMessage(context, context.words.listCleared);
-  });
 
   // Layout
 
@@ -344,9 +326,12 @@ class _HomePageState extends State<HomePage> {
           header: true,
           child: Text(context.words.listIsOff, style: Theme.of(context).textTheme.headlineSmall),
         ),
-        Text(context.words.listIsOffText, style: Theme.of(context).textTheme.bodyLarge),
+        Text(
+          context.words.listIsOffText(context.words.whatAppKeeps),
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
         _buildOpenButton(),
-        TextButton(onPressed: () => _show(HomeView.settings), child: Text(context.words.openSettings)),
+        TextButton(onPressed: () => _show(HomeView.kept), child: Text(context.words.whatAppKeeps)),
       ],
     ),
   );
@@ -358,14 +343,10 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  Widget _buildSettings() => SettingsView(
-    onShow: _show,
-    keepsFiles: _keepsFiles,
-    onKeepFiles: _keepFiles,
-    onClear: _keepsFiles || _recentFiles.files.isNotEmpty ? _clear : null,
-  );
-
   // Phone and tablet
+
+  /// Smaller where the letters are too large for the bar, rather than cut off.
+  Widget _buildTitle(String title) => FittedBox(fit: BoxFit.scaleDown, child: Text(title));
 
   /// Whether the button to open a file lies over the list. In a low window it would cover the tools, and with unfinished
   /// work the buttons for that. Then it comes before the list.
@@ -385,19 +366,15 @@ class _HomePageState extends State<HomePage> {
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => _show(view.parent),
               ),
-        // Some are too long for a small phone with large letters.
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(switch (view) {
-            HomeView.home => appName,
-            HomeView.files => context.words.filesTab,
-            HomeView.tools => context.words.toolsTab,
-            HomeView.search => context.words.search,
-            HomeView.settings => context.words.settingsAndAbout,
-            HomeView.kept => context.words.whatAppKeeps,
-            HomeView.help => context.words.goodToKnow,
-          }),
-        ),
+        title: _buildTitle(switch (view) {
+          HomeView.home => appName,
+          HomeView.files => context.words.filesTab,
+          HomeView.tools => context.words.toolsTab,
+          HomeView.search => context.words.search,
+          HomeView.settings => context.words.settingsAndAbout,
+          HomeView.kept => context.words.whatAppKeeps,
+          HomeView.help => context.words.goodToKnow,
+        }),
         actions: [
           if (view == HomeView.home)
             IconButton(
@@ -417,8 +394,8 @@ class _HomePageState extends State<HomePage> {
           HomeView.files => _buildAllFiles(context),
           HomeView.tools => _buildTools(context),
           HomeView.search => _buildSearch(context),
-          HomeView.settings => _buildSettings(),
-          HomeView.kept => const KeptView(),
+          HomeView.settings => SettingsView(onShow: _show),
+          HomeView.kept => KeptView(workspace: widget.workspace),
           HomeView.help => const HelpView(),
         },
       ),
@@ -669,8 +646,11 @@ class _HomePageState extends State<HomePage> {
                 Expanded(
                   child: switch (view) {
                     HomeView.tools => _buildComputerTools(),
-                    HomeView.settings => _buildComputerPage(null, _buildSettings()),
-                    HomeView.kept => _buildComputerPage(context.words.whatAppKeeps, const KeptView()),
+                    HomeView.settings => _buildComputerPage(null, SettingsView(onShow: _show)),
+                    HomeView.kept => _buildComputerPage(
+                      context.words.whatAppKeeps,
+                      KeptView(workspace: widget.workspace),
+                    ),
                     HomeView.help => _buildComputerPage(context.words.goodToKnow, const HelpView()),
                     _ => _buildComputerFiles(context),
                   },

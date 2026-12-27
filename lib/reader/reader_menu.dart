@@ -56,7 +56,13 @@ class MoreButton extends StatelessWidget {
     final needsList = controller.canHaveStar && !file.reading.isRemembered;
     final star = [
       if (needsList)
-        _Choice(Icons.star_border, words.addStar, () {}, isPossible: false, note: words.starNeedsList)
+        _Choice(
+          Icons.star_border,
+          words.addStar,
+          () {},
+          isPossible: false,
+          note: words.starNeedsList(words.whatAppKeeps),
+        )
       else if (controller.canHaveStar && !isPhone)
         _Choice(
           controller.isStarred ? Icons.star : Icons.star_border,

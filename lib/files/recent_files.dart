@@ -10,6 +10,7 @@ import 'app_folder.dart';
 import 'app_storage.dart';
 import 'app_storage_native.dart';
 import 'content_key.dart';
+import 'folder_size.dart';
 import 'reading_memory.dart';
 
 class RecentFile {
@@ -276,6 +277,9 @@ class RecentFiles extends ChangeNotifier {
     await _deleteUnlisted();
     await memory?.forgetAll(except: {for (final file in _files) ?file.content});
   });
+
+  /// The copies, with the room they take.
+  Future<FilesOnDisk> onDisk() async => kIsWeb ? (count: 0, size: 0) : filesIn(await _dir(), ending: '.pdf');
 
   List<RecentFile> _without(RecentFile recent) => [..._files.where((f) => f.id != recent.id)];
 

@@ -691,7 +691,7 @@ class _FileViewState extends State<FileView> implements FileController {
     try {
       // Another window of the app may have turned the list off.
       if (!await widget.workspace.recentFiles.keepsFiles()) {
-        _tell((words) => words.starNeedsList);
+        _tell((words) => words.starNeedsList(words.whatAppKeeps));
         return false;
       }
       isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);

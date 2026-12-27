@@ -27,11 +27,11 @@ class ClearRecentDialog extends StatelessWidget {
       if (starred > 0) ...[
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: Text(context.words.clearEverything),
+          child: Text(context.words.deleteAllCopies),
         ),
         FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.keepStarred)),
       ] else
-        FilledButton(onPressed: () => Navigator.pop(context, false), child: Text(context.words.clearList)),
+        FilledButton(onPressed: () => Navigator.pop(context, false), child: Text(context.words.delete)),
     ],
   );
 }
