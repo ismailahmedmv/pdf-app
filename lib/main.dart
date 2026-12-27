@@ -11,6 +11,8 @@ import 'files/incoming_files.dart';
 import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
 import 'files/share_folder.dart';
+import 'words/dhivehi_frame.dart';
+import 'words/words.dart';
 import 'workspace/workspace.dart';
 import 'workspace/workspace_page.dart';
 
@@ -19,6 +21,12 @@ Future<void> main(List<String> arguments) async {
   await pdfrxFlutterInitialize();
   _registerFontLicences();
   unawaited(ShareFolder().tidy());
+  try {
+    // So that the first screen is in the language of the person.
+    await readingMemory.settings();
+  } on Object {
+    // Then it follows the device.
+  }
   runApp(
     PdfApp(
       workspace: Workspace(recentFiles: RecentFiles(memory: readingMemory)),
@@ -34,11 +42,21 @@ class PdfApp extends StatelessWidget {
   final IncomingFiles incomingFiles;
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    title: appName,
-    theme: buildTheme(Brightness.light),
-    darkTheme: buildTheme(Brightness.dark),
-    home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: readingMemory.current,
+    builder: (context, settings, _) => MaterialApp(
+      title: appName,
+      theme: buildTheme(Brightness.light),
+      darkTheme: buildTheme(Brightness.dark),
+      locale: settings.language.locale,
+      supportedLocales: Words.supportedLocales,
+      localizationsDelegates: [Words.delegate, ...dhivehiFrame],
+      builder: (context, child) {
+        currentWords = context.words;
+        return child!;
+      },
+      home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles),
+    ),
   );
 }
 

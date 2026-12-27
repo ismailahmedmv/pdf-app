@@ -9,32 +9,27 @@ import '../files/reading_memory.dart';
 /// Reading one file: where the person is, their bookmarks, and how pages are shown. Keeps all of it in a
 /// [ReadingMemory].
 class ReadingSession extends ChangeNotifier {
-  ReadingSession._(this._memory, this._key, this._settings, this._notes) : _page = _notes.page {
+  ReadingSession._(this._memory, this._key, this._notes) : _page = _notes.page {
     _settings.addListener(notifyListeners);
   }
-
-  /// The choices are the same for all open files, so they change together.
-  static final _shared = Expando<ValueNotifier<ReadingSettings>>();
 
   /// Starts with nothing remembered when the memory does not work, because reading matters more.
   static Future<ReadingSession> start(ReadingMemory memory, PdfFile file) async {
     final key = await contentKey(file.bytes);
-    final settings = _shared[memory] ??= ValueNotifier(const ReadingSettings());
     var notes = const ReadingNotes();
     try {
-      settings.value = await memory.settings();
+      await memory.settings();
       notes = await memory.notesOf(key);
     } on Object {
       // See above.
     }
-    return ReadingSession._(memory, key, settings, notes);
+    return ReadingSession._(memory, key, notes);
   }
 
   /// How long the person stays on a page before it is kept as their place.
   static const _pause = Duration(milliseconds: 500);
 
   final ReadingMemory _memory;
-  final ValueNotifier<ReadingSettings> _settings;
   String _key;
   ReadingNotes _notes;
   int _page;
@@ -42,6 +37,9 @@ class ReadingSession extends ChangeNotifier {
 
   /// Whether the notes are about the pages as they are on disk. Only then they are remembered.
   bool _areKept = true;
+
+  /// The same for all open files, so they change together.
+  ValueListenable<ReadingSettings> get _settings => _memory.current;
 
   bool get darkPages => _settings.value.darkPages;
   bool get onePage => _settings.value.onePage;
@@ -103,11 +101,9 @@ class ReadingSession extends ChangeNotifier {
     }
   }
 
-  Future<void> setDarkPages(bool darkPages) =>
-      _changeSettings((old) => ReadingSettings(darkPages: darkPages, onePage: old.onePage));
+  Future<void> setDarkPages(bool darkPages) => _changeSettings((old) => old.copyWith(darkPages: darkPages));
 
-  Future<void> setOnePage(bool onePage) =>
-      _changeSettings((old) => ReadingSettings(darkPages: old.darkPages, onePage: onePage));
+  Future<void> setOnePage(bool onePage) => _changeSettings((old) => old.copyWith(onePage: onePage));
 
   /// Takes effect at once. Throws when it will not be there next time.
   Future<void> setBookmark(Bookmark bookmark) {
@@ -129,7 +125,6 @@ class ReadingSession extends ChangeNotifier {
   }
 
   Future<void> _changeSettings(ReadingSettings Function(ReadingSettings old) change) async {
-    _settings.value = change(_settings.value);
     try {
       await _memory.changeSettings(change);
     } on Object {

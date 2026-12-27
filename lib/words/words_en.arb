@@ -1,0 +1,1956 @@
+{
+  "@@locale": "en",
+  "@_common": {
+    "description": "Used in many places"
+  },
+  "close": "Close",
+  "cancel": "Cancel",
+  "ok": "OK",
+  "back": "Back",
+  "@back": {
+    "description": "To the screen before"
+  },
+  "goBack": "Go back",
+  "@goBack": {
+    "description": "Button in a question. Nothing is done then"
+  },
+  "goOn": "Continue",
+  "@goOn": {
+    "description": "Button in a question. The change is made then"
+  },
+  "open": "Open",
+  "@open": {
+    "description": "Button"
+  },
+  "add": "Add",
+  "@add": {
+    "description": "Button"
+  },
+  "remove": "Remove",
+  "@remove": {
+    "description": "Button. Takes something out of a list"
+  },
+  "delete": "Delete",
+  "@delete": {
+    "description": "Button"
+  },
+  "change": "Change",
+  "@change": {
+    "description": "Button beside the chosen pages, to choose others"
+  },
+  "rename": "Rename",
+  "@rename": {
+    "description": "Button"
+  },
+  "save": "Save",
+  "@save": {
+    "description": "Button"
+  },
+  "saveCopy": "Save a copy",
+  "@saveCopy": {
+    "description": "Button"
+  },
+  "share": "Share",
+  "@share": {
+    "description": "Button. Sends the file with another app"
+  },
+  "print": "Print",
+  "@print": {
+    "description": "Button"
+  },
+  "undo": "Undo",
+  "@undo": {
+    "description": "Button. Takes the last change back"
+  },
+  "redo": "Redo",
+  "@redo": {
+    "description": "Button. Makes the change again that was taken back"
+  },
+  "stop": "Stop",
+  "@stop": {
+    "description": "Button. Ends work that takes long"
+  },
+  "more": "More",
+  "@more": {
+    "description": "Button with three dots, which opens a menu"
+  },
+  "search": "Search",
+  "@search": {
+    "description": "Button and title"
+  },
+  "addStar": "Add star",
+  "@addStar": {
+    "description": "A file with a star stays in the list of recent files"
+  },
+  "removeStar": "Remove star",
+  "allTools": "All tools",
+  "pages": "Pages",
+  "@pages": {
+    "description": "Title"
+  },
+  "comments": "Comments",
+  "@comments": {
+    "description": "Title and button"
+  },
+  "contentsPagesBookmarks": "Contents, pages and bookmarks",
+  "@contentsPagesBookmarks": {
+    "description": "Button. Contents is the list of chapters in the PDF"
+  },
+  "oneMoment": "One moment…",
+  "@oneMoment": {
+    "description": "While the app is busy"
+  },
+  "makingCopy": "Making your copy…",
+  "@makingCopy": {
+    "description": "While the app is busy"
+  },
+  "makingPdf": "Making your PDF…",
+  "@makingPdf": {
+    "description": "While the app is busy"
+  },
+  "adding": "Adding…",
+  "@adding": {
+    "description": "While the app is busy"
+  },
+  "goodToKnow": "Good to know",
+  "@goodToKnow": {
+    "description": "Title above notes about the chosen files"
+  },
+  "progress": "Progress",
+  "@progress": {
+    "description": "For screen readers, on a bar that fills up"
+  },
+  "pageNumber": "Page {page}",
+  "@pageNumber": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "pageOf": "Page {page} of {count}",
+  "@pageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@pageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "previousPage": "Previous page",
+  "@previousPage": {
+    "description": "Button"
+  },
+  "nextPage": "Next page",
+  "@nextPage": {
+    "description": "Button"
+  },
+  "listGap": ", ",
+  "@listGap": {
+    "description": "Between the things of a list, such as names of files"
+  },
+  "listEnd": "{start} and {last}",
+  "@listEnd": {
+    "description": "The end of a list. {start} is everything before the last one",
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "fileNotRead": "That file could not be read.",
+  "sharingFailed": "Sharing did not work.",
+  "@_open": {
+    "description": "Opening files and passwords"
+  },
+  "fileNotOpened": "{name} could not be opened. It may be damaged or not a PDF.",
+  "@fileNotOpened": {
+    "description": "{name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordTitle": "This file has a password",
+  "@passwordTitle": {
+    "description": "Title. A field for the password is below"
+  },
+  "password": "Password",
+  "@password": {
+    "description": "On a field, and the name of a tool"
+  },
+  "passwordWrong": "That password did not work. Try again.",
+  "showPassword": "Show password",
+  "@showPassword": {
+    "description": "Button with an eye"
+  },
+  "hidePassword": "Hide password",
+  "@hidePassword": {
+    "description": "Button with an eye"
+  },
+  "formNotUsableTitle": "This form cannot be used here",
+  "@formNotUsableTitle": {
+    "description": "Title"
+  },
+  "formNotUsable": "It is an old kind of form, called XFA, that most apps cannot show or change. Ask whoever sent it for an ordinary PDF.",
+  "notAllowedTitle": "This is not allowed",
+  "@notAllowedTitle": {
+    "description": "Title"
+  },
+  "changeNotAllowed": "The author of {name} does not allow this change.",
+  "@changeNotAllowed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadySignedTitle": "This file is already signed",
+  "@alreadySignedTitle": {
+    "description": "Title"
+  },
+  "alreadySigned": "It has a certificate signature. Your copy will no longer count as signed by that certificate. The original file stays as it is.",
+  "@alreadySigned": {
+    "description": "A certificate signature is a digital one, not a picture of a signature"
+  },
+  "@_page_choice": {
+    "description": "Choosing pages"
+  },
+  "allPages": "All pages",
+  "@allPages": {
+    "description": "One of three buttons beside each other"
+  },
+  "allPagesShort": "All",
+  "@allPagesShort": {
+    "description": "The same button where there is little room"
+  },
+  "thisPage": "This page",
+  "@thisPage": {
+    "description": "One of three buttons beside each other"
+  },
+  "thisPageShort": "This",
+  "@thisPageShort": {
+    "description": "The same button where there is little room"
+  },
+  "somePages": "Some pages",
+  "@somePages": {
+    "description": "One of three buttons beside each other, and the title of the list to choose from"
+  },
+  "somePagesShort": "Some",
+  "@somePagesShort": {
+    "description": "The same button where there is little room"
+  },
+  "chosenPages": "{count, plural, =1{Page {numbers}} other{Pages {numbers}}}",
+  "@chosenPages": {
+    "description": "{numbers} are page numbers, such as 1-4, 8",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "numbers": {
+        "type": "String"
+      }
+    }
+  },
+  "choosePages": "Choose pages",
+  "@choosePages": {
+    "description": "On a button that is grey until a page is chosen"
+  },
+  "usePages": "{count, plural, =1{Use 1 page} other{Use {count} pages}}",
+  "@usePages": {
+    "description": "Button",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesExample": "Such as {example}",
+  "@pagesExample": {
+    "description": "Below a field for page numbers. {example} is 1-4, 8",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "pagesNotUnderstood": "Type pages such as {example}.",
+  "@pagesNotUnderstood": {
+    "description": "{example} is 1-4, 8",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
+  },
+  "onlyPageOne": "This file has only page 1.",
+  "pagesUpTo": "This file has pages 1 to {count}.",
+  "@pagesUpTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@_tools": {
+    "description": "The tools"
+  },
+  "groupWrite": "Write and mark",
+  "@groupWrite": {
+    "description": "Title above some tools"
+  },
+  "groupSave": "Save and protect",
+  "@groupSave": {
+    "description": "Title above some tools"
+  },
+  "toolComment": "Comment",
+  "@toolComment": {
+    "description": "The name of a tool"
+  },
+  "toolCommentHint": "Notes, highlights and drawings",
+  "toolSign": "Fill in and sign",
+  "@toolSign": {
+    "description": "The name of a tool. It fills in forms"
+  },
+  "toolSignHint": "Type, tick and sign",
+  "toolArrange": "Arrange pages",
+  "@toolArrange": {
+    "description": "The name of a tool"
+  },
+  "toolArrangeHint": "Move, turn or delete",
+  "@toolArrangeHint": {
+    "description": "About pages"
+  },
+  "toolCombine": "Combine files",
+  "@toolCombine": {
+    "description": "The name of a tool"
+  },
+  "toolCombineShort": "Combine",
+  "@toolCombineShort": {
+    "description": "The same tool where there is little room, and its main button"
+  },
+  "toolCombineHint": "Join several into one",
+  "@toolCombineHint": {
+    "description": "About files"
+  },
+  "toolCrop": "Crop pages",
+  "@toolCrop": {
+    "description": "The name of a tool"
+  },
+  "toolCropHint": "Cut away wide margins",
+  "toolScan": "Scan paper",
+  "@toolScan": {
+    "description": "The name of a tool"
+  },
+  "toolScanShort": "Scan",
+  "@toolScanShort": {
+    "description": "The same tool where there is little room"
+  },
+  "toolScanHint": "Use the camera",
+  "toolPictures": "Make a PDF from pictures",
+  "@toolPictures": {
+    "description": "The name of a tool"
+  },
+  "toolPicturesHint": "Then put them in order",
+  "@toolPicturesHint": {
+    "description": "About pictures"
+  },
+  "toolShrink": "Make smaller",
+  "@toolShrink": {
+    "description": "The name of a tool, and its main button"
+  },
+  "toolShrinkHint": "Easier to send",
+  "toolProtectHint": "Add one or remove it",
+  "@toolProtectHint": {
+    "description": "About a password"
+  },
+  "toolExport": "Save as pictures or text",
+  "@toolExport": {
+    "description": "The name of a tool"
+  },
+  "toolExportHint": "For other apps",
+  "quickHighlight": "Highlight",
+  "@quickHighlight": {
+    "description": "Button. Marks words"
+  },
+  "quickDraw": "Draw",
+  "@quickDraw": {
+    "description": "Button"
+  },
+  "quickText": "Text",
+  "@quickText": {
+    "description": "Button. Puts typed text on the page"
+  },
+  "quickFill": "Fill in",
+  "@quickFill": {
+    "description": "Button. Fills in a form"
+  },
+  "@_home": {
+    "description": "The first screen"
+  },
+  "homeTab": "Home",
+  "@homeTab": {
+    "description": "Tab at the bottom"
+  },
+  "filesTab": "Files",
+  "@filesTab": {
+    "description": "Tab at the bottom"
+  },
+  "toolsTab": "Tools",
+  "@toolsTab": {
+    "description": "Tab at the bottom"
+  },
+  "settingsAndAbout": "Settings and about",
+  "@settingsAndAbout": {
+    "description": "Title. About is what there is to know about the app"
+  },
+  "openPdf": "Open a PDF",
+  "@openPdf": {
+    "description": "The main button"
+  },
+  "welcomeBrowser": "Read a PDF",
+  "@welcomeBrowser": {
+    "description": "Title, in a browser"
+  },
+  "welcome": "Open your first PDF",
+  "@welcome": {
+    "description": "Title, before a file was opened"
+  },
+  "welcomeText": "Read it, write on it, sign it or change its pages. Your files stay on this device.",
+  "recent": "Recent",
+  "@recent": {
+    "description": "Title and button: the files that were opened last"
+  },
+  "starred": "Starred",
+  "@starred": {
+    "description": "Title and button: the files with a star"
+  },
+  "noneStarred": "No file has a star. Tap the star beside a file to keep it here.",
+  "noneNamed": "No recent file has this in its name.",
+  "browseDevice": "Browse this device",
+  "@browseDevice": {
+    "description": "Button. Opens the window of the system to choose a file"
+  },
+  "browseDeviceHint": "In the device's own window",
+  "openedInApp": "Opened in this app",
+  "@openedInApp": {
+    "description": "Title above a list of files"
+  },
+  "byName": "By name",
+  "@byName": {
+    "description": "Button that shows how the files are sorted"
+  },
+  "newestFirst": "Newest first",
+  "@newestFirst": {
+    "description": "Button that shows how the files are sorted"
+  },
+  "byNameLabel": "Sorted by name. Change",
+  "@byNameLabel": {
+    "description": "The same button for screen readers"
+  },
+  "newestFirstLabel": "Newest first. Change",
+  "@newestFirstLabel": {
+    "description": "The same button for screen readers"
+  },
+  "namesFound": "{count, plural, =1{1 file name matches} other{{count} file names match}}",
+  "@namesFound": {
+    "description": "The result of a search",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nameSearchNote": "This looks through the names of files you opened in this app. To find words inside a PDF, open it and use Search there.",
+  "searchNames": "Search file names",
+  "@searchNames": {
+    "description": "In an empty field"
+  },
+  "clearSearch": "Clear the search",
+  "@clearSearch": {
+    "description": "Button. Empties the field"
+  },
+  "toolsYouMayWant": "Tools you may want",
+  "@toolsYouMayWant": {
+    "description": "Title"
+  },
+  "toolNeedsFile": "Choosing a tool here asks for a file first.",
+  "filesStayOnComputer": "Your files stay on this computer.",
+  "nameColumn": "Name",
+  "@nameColumn": {
+    "description": "Above a column: the name of the file"
+  },
+  "openedColumn": "Opened",
+  "@openedColumn": {
+    "description": "Above a column: the day when the file was opened"
+  },
+  "sizeColumn": "Size",
+  "@sizeColumn": {
+    "description": "Above a column: how large the file is"
+  },
+  "today": "Today",
+  "yesterday": "Yesterday",
+  "starFile": "Star {name}",
+  "@starFile": {
+    "description": "Button with a star. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unstarFile": "Take the star off {name}",
+  "@unstarFile": {
+    "description": "Button with a star. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moreFor": "More for {name}",
+  "@moreFor": {
+    "description": "Button with three dots. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lastReadAt": "last read at page {page}",
+  "@lastReadAt": {
+    "description": "In a list after the size of the file, so it does not start with a capital letter",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "shareHint": "Sends the file itself",
+  "@shareHint": {
+    "description": "Below Share"
+  },
+  "removeFromList": "Remove from this list",
+  "@removeFromList": {
+    "description": "Button"
+  },
+  "removeFromListHint": "The file itself stays",
+  "@removeFromListHint": {
+    "description": "Below Remove from this list"
+  },
+  "fileGone": "{name} is no longer here.",
+  "@fileGone": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "listNotChanged": "The list could not be changed.",
+  "mostStars": "{count} files have a star, which is the most. Take one off first.",
+  "@mostStars": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "chooseFile": "Choose a file",
+  "@chooseFile": {
+    "description": "Title"
+  },
+  "promiseComment": "Add notes, highlights and drawings to a copy.",
+  "promiseSign": "Type, tick and sign on a copy.",
+  "promiseArrange": "Move, turn or delete pages in a copy.",
+  "promiseCrop": "Cut away wide margins in a copy.",
+  "promiseShrink": "You get a smaller copy. The original is not changed.",
+  "promiseProtect": "Add a password, or remove one from a locked file.",
+  "promiseExport": "For use in other apps.",
+  "picturesLeftOut": "Left out, because they may be damaged or not pictures: {names}.",
+  "@picturesLeftOut": {
+    "description": "{names} are the names of files",
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "@_recent": {
+    "description": "The list of recent files"
+  },
+  "removeFileTitle": "Remove {name}?",
+  "@removeFileTitle": {
+    "description": "Title. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFileText": "{bookmarks, plural, =0{This removes the copy in this app and the page where you stopped. Your own file stays.} =1{This removes the copy in this app, the page where you stopped and your bookmark. Your own file stays.} other{This removes the copy in this app, the page where you stopped and your {bookmarks} bookmarks. Your own file stays.}}",
+  "@removeFileText": {
+    "description": "The app forgets the page where the person stopped reading",
+    "placeholders": {
+      "bookmarks": {
+        "type": "int"
+      }
+    }
+  },
+  "removeStarredText": "{bookmarks, plural, =0{This removes the copy in this app, its star and the page where you stopped. Your own file stays.} =1{This removes the copy in this app, its star, the page where you stopped and your bookmark. Your own file stays.} other{This removes the copy in this app, its star, the page where you stopped and your {bookmarks} bookmarks. Your own file stays.}}",
+  "@removeStarredText": {
+    "description": "The same for a file with a star",
+    "placeholders": {
+      "bookmarks": {
+        "type": "int"
+      }
+    }
+  },
+  "clearRecentTitle": "Clear the list of recent files?",
+  "@clearRecentTitle": {
+    "description": "Title"
+  },
+  "clearRecentText": "Your own files are not deleted. The copies in this app go, and so do the pages and bookmarks it remembers.",
+  "clearRecentStarred": "{count, plural, =1{One file has a star. You can keep it, with its bookmarks.} other{{count} files have a star. You can keep them, with their bookmarks.}}",
+  "@clearRecentStarred": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "clearEverything": "Clear everything",
+  "@clearEverything": {
+    "description": "Button"
+  },
+  "keepStarred": "Keep starred",
+  "@keepStarred": {
+    "description": "Button. Clears the list, but not the files with a star"
+  },
+  "clearList": "Clear the list",
+  "@clearList": {
+    "description": "Button"
+  },
+  "listCleared": "The list was cleared.",
+  "stopKeepingTitle": "Keep no list of recent files?",
+  "@stopKeepingTitle": {
+    "description": "Title"
+  },
+  "stopKeepingText": "{starred, plural, =0{This empties the list. The app also forgets the page where you stopped in each file, and your bookmarks. From now on it keeps none of these. Your own files are not deleted.} =1{This empties the list, and takes out the file with a star too. The app also forgets the page where you stopped in each file, and your bookmarks. From now on it keeps none of these. Your own files are not deleted.} other{This empties the list, and takes out the {starred} files with a star too. The app also forgets the page where you stopped in each file, and your bookmarks. From now on it keeps none of these. Your own files are not deleted.}}",
+  "@stopKeepingText": {
+    "placeholders": {
+      "starred": {
+        "type": "int"
+      }
+    }
+  },
+  "stopKeeping": "Empty the list",
+  "@stopKeeping": {
+    "description": "Button. Empties the list and turns it off"
+  },
+  "listIsOff": "The app keeps no list of recent files",
+  "@listIsOff": {
+    "description": "Title, on the first screen when the person has turned the list off"
+  },
+  "listIsOffText": "You turned it off, so files are not listed here. You can turn it on again in the settings.",
+  "openSettings": "Open the settings",
+  "@openSettings": {
+    "description": "Button"
+  },
+  "starNeedsList": "A star needs the list of recent files. Turn it on in the settings of the app.",
+  "@_settings": {
+    "description": "Settings"
+  },
+  "language": "Language",
+  "@language": {
+    "description": "Title"
+  },
+  "languageOfDevice": "Same as this device",
+  "@languageOfDevice": {
+    "description": "The first choice below Language"
+  },
+  "keepRecent": "Keep a list of recent files",
+  "@keepRecent": {
+    "description": "A switch"
+  },
+  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
+  "@keepRecentOn": {
+    "description": "Below the switch while it is on"
+  },
+  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files",
+  "@keepRecentOff": {
+    "description": "Below the switch while it is off"
+  },
+  "settingNotKept": "The app could not remember this choice for next time.",
+  "savedSignature": "Saved signature",
+  "savedSignatureNone": "None yet. You can keep one when you sign a file.",
+  "savedSignatureKept": "Kept only inside this app",
+  "yourSignature": "Your signature",
+  "@yourSignature": {
+    "description": "Title, and for screen readers on the picture of the signature"
+  },
+  "signatureKeptText": "Kept only inside this app.",
+  "deleteSignature": "Delete from this device",
+  "@deleteSignature": {
+    "description": "Button. Deletes the saved signature"
+  },
+  "signatureDeleted": "Your signature was deleted from this device.",
+  "signatureNotDeleted": "Your signature could not be deleted. Please try again.",
+  "clearRecent": "Clear the list of recent files",
+  "@clearRecent": {
+    "description": "Button"
+  },
+  "clearRecentHint": "Asks first. Your own files stay",
+  "licences": "Licences",
+  "@licences": {
+    "description": "Button"
+  },
+  "licencesHint": "The free software used to make this app",
+  "version": "Version {version}",
+  "@version": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "aboutPrivacy": "Your files stay on this device. There are no accounts, no adverts and no tracking.",
+  "aboutRecent": "For the list of recent files, the app keeps private copies of them, and the page where you stopped. Clearing the list deletes both.",
+  "@_arrange": {
+    "description": "Arranging pages"
+  },
+  "filesNotAdded": "Those files could not be added.",
+  "cannotDeleteAll": "A PDF needs at least one page, so you cannot delete all of them.",
+  "pagesStillHere": "{problem} Your pages are still here.",
+  "@pagesStillHere": {
+    "description": "{problem} is a sentence that says what went wrong",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "answersTitle": "Deleted pages had answers",
+  "@answersTitle": {
+    "description": "Title. The answers were typed into a form"
+  },
+  "answersText": "What was filled in on the deleted pages stays hidden inside the form, where others could find it.",
+  "answersLeaveOut": "Leaving it out also means that the copy can no longer be filled in, and has no contents list.",
+  "answersLeaveOutPassword": "Leaving it out also means that the copy can no longer be filled in, and has no contents list or password.",
+  "keepForm": "Keep the form",
+  "@keepForm": {
+    "description": "Button"
+  },
+  "leaveAnswersOut": "Leave answers out",
+  "@leaveAnswersOut": {
+    "description": "Button"
+  },
+  "pagesMustStay": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into a new file.",
+  "@pagesMustStay": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "newFileTitle": "{count, plural, =1{New file with 1 page} other{New file with {count} pages}}",
+  "@newFileTitle": {
+    "description": "Title",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newFileText": "The selected pages are copied into a file of their own. The pages here stay as they are.",
+  "newFileNoPassword": "The new file will not be protected with a password.",
+  "selectedCount": "{count} selected",
+  "@selectedCount": {
+    "description": "How many pages are chosen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "arrangeSelected": "Arrange pages, {count} selected",
+  "@arrangeSelected": {
+    "description": "Title while pages are chosen",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noneSelected": "No pages selected",
+  "addPdfFiles": "Add PDF files",
+  "@addPdfFiles": {
+    "description": "Button"
+  },
+  "addPdf": "Add PDF",
+  "@addPdf": {
+    "description": "The same button where there is little room. It has a picture of a sheet with a plus sign"
+  },
+  "addPictures": "Add pictures",
+  "@addPictures": {
+    "description": "Button"
+  },
+  "selectAll": "Select all",
+  "@selectAll": {
+    "description": "Button. Chooses all pages, or all of a text"
+  },
+  "selectNone": "Select none",
+  "@selectNone": {
+    "description": "Button. Then no page is chosen any more"
+  },
+  "moveEarlier": "Move earlier",
+  "@moveEarlier": {
+    "description": "Button. Moves a page towards the first one"
+  },
+  "moveEarlierShort": "Earlier",
+  "@moveEarlierShort": {
+    "description": "The same button where there is little room"
+  },
+  "moveLater": "Move later",
+  "@moveLater": {
+    "description": "Button. Moves a page towards the last one"
+  },
+  "moveLaterShort": "Later",
+  "@moveLaterShort": {
+    "description": "The same button where there is little room"
+  },
+  "turnLeft": "Turn left",
+  "@turnLeft": {
+    "description": "Button. Turns a page"
+  },
+  "turnRight": "Turn right",
+  "@turnRight": {
+    "description": "Button. Turns a page"
+  },
+  "newFile": "New file",
+  "@newFile": {
+    "description": "Button. Copies the chosen pages into a file of their own"
+  },
+  "arrangeHint": "Tap pages to select them. Hold and drag to move them.",
+  "arrangeHintMouse": "Click pages to select them. Drag to move them.",
+  "pageFrom": "Page {page}, from {name}",
+  "@pageFrom": {
+    "description": "For screen readers. {name} is the name of the file",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "@_combine": {
+    "description": "Combining files"
+  },
+  "opening": "Opening…",
+  "@opening": {
+    "description": "While the app is busy"
+  },
+  "joining": "Joining your files…",
+  "@joining": {
+    "description": "While the app is busy"
+  },
+  "filesStillHere": "{problem} Your files are still here.",
+  "@filesStillHere": {
+    "description": "{problem} is a sentence that says what went wrong",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "joinFailed": "Your files could not be joined. They are still here.",
+  "leaveCombineTitle": "Leave without combining?",
+  "@leaveCombineTitle": {
+    "description": "Title"
+  },
+  "leaveCombineText": "This list will be gone. The files themselves stay as they are.",
+  "backToList": "Go back to the list",
+  "@backToList": {
+    "description": "Button"
+  },
+  "leave": "Leave",
+  "@leave": {
+    "description": "Button"
+  },
+  "combineHint": "They are joined from top to bottom. Drag a file to move it.",
+  "combineHintArrows": "They are joined from top to bottom. Drag a file, or use the arrows.",
+  "opensWithPassword": "The new file will open with the password of {name}.",
+  "@opensWithPassword": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "oneFilePages": "One file, {count} pages",
+  "@oneFilePages": {
+    "description": "What the joined file will be",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addFilesToJoin": "Add the files to join.",
+  "addAnotherToJoin": "Add another file to join.",
+  "arrangeItsPages": "Arrange its pages",
+  "@arrangeItsPages": {
+    "description": "Button. Joins the files, and then opens the tool to arrange pages"
+  },
+  "moveNameUp": "Move {name} up",
+  "@moveNameUp": {
+    "description": "Button with an arrow. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "moveNameDown": "Move {name} down",
+  "@moveNameDown": {
+    "description": "Button with an arrow. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "removeName": "Remove {name}",
+  "@removeName": {
+    "description": "Button with a cross. {name} is the name of the file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "picturesNotAdded": "{count, plural, =1{{names} could not be added. It may be damaged or not a picture.} other{{names} could not be added. They may be damaged or not pictures.}}",
+  "@picturesNotAdded": {
+    "description": "{names} are the names of files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "fileNotPrepared": "{name} could not be prepared for changes, so it was left out.",
+  "@fileNotPrepared": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileIsOldForm": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out.",
+  "@fileIsOldForm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileNotArrangeable": "The author of {name} does not allow its pages to be changed, so it was left out.",
+  "@fileNotArrangeable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileNotCopyable": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it.",
+  "@fileNotCopyable": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileIsSigned": "{name} is signed with a certificate. The new file will not count as signed.",
+  "@fileIsSigned": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordGetsLost": "{count, plural, =1{{names} has a password, but the new file will not be protected.} other{{names} have a password, but the new file will not be protected.}}",
+  "@passwordGetsLost": {
+    "description": "{names} are the names of files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "@_crop": {
+    "description": "Cropping pages"
+  },
+  "topLeftCorner": "Top left corner",
+  "@topLeftCorner": {
+    "description": "For screen readers"
+  },
+  "topRightCorner": "Top right corner",
+  "@topRightCorner": {
+    "description": "For screen readers"
+  },
+  "bottomLeftCorner": "Bottom left corner",
+  "@bottomLeftCorner": {
+    "description": "For screen readers"
+  },
+  "bottomRightCorner": "Bottom right corner",
+  "@bottomRightCorner": {
+    "description": "For screen readers"
+  },
+  "cornerHint": "Move it with the arrow keys",
+  "@cornerHint": {
+    "description": "For screen readers"
+  },
+  "cropDrag": "Drag the corners on the page.",
+  "startAgain": "Start again",
+  "@startAgain": {
+    "description": "Button. Shows all pages whole again"
+  },
+  "cropCount": "{count, plural, =1{Crop 1 page} other{Crop {count} pages}}",
+  "@cropCount": {
+    "description": "Button",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cropNote": "Cropping hides the edges. The hidden part stays in the file, so do not use it to remove private details.",
+  "pageNotCropped": "Page {page} is not one of them and stays as it is.",
+  "@pageNotCropped": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "hideButtons": "Hide the buttons",
+  "@hideButtons": {
+    "description": "Button"
+  },
+  "useButtons": "Use buttons instead",
+  "@useButtons": {
+    "description": "Button. Shows plus and minus buttons, for whoever does not want to drag"
+  },
+  "edgeName": "{edge, select, top{Top} bottom{Bottom} left{Left} other{Right}}",
+  "@edgeName": {
+    "description": "The edges of a page",
+    "placeholders": {
+      "edge": {
+        "type": "String"
+      }
+    }
+  },
+  "cutLess": "{edge, select, top{Cut less off at the top} bottom{Cut less off at the bottom} left{Cut less off at the left} other{Cut less off at the right}}",
+  "@cutLess": {
+    "description": "Button with a minus sign",
+    "placeholders": {
+      "edge": {
+        "type": "String"
+      }
+    }
+  },
+  "cutMore": "{edge, select, top{Cut more off at the top} bottom{Cut more off at the bottom} left{Cut more off at the left} other{Cut more off at the right}}",
+  "@cutMore": {
+    "description": "Button with a plus sign",
+    "placeholders": {
+      "edge": {
+        "type": "String"
+      }
+    }
+  },
+  "cutOff": "{edge, select, top{{percent} cut off at the top} bottom{{percent} cut off at the bottom} left{{percent} cut off at the left} other{{percent} cut off at the right}}",
+  "@cutOff": {
+    "description": "For screen readers. {percent} is such as 12%",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "edge": {
+        "type": "String"
+      }
+    }
+  },
+  "@_shrink": {
+    "description": "Making a file smaller"
+  },
+  "noGain": "The file does not get smaller this way. It has no large photos, or they are small already. There is nothing to save.",
+  "keepSmallerTitle": "Keep the smaller pictures?",
+  "@keepSmallerTitle": {
+    "description": "Title"
+  },
+  "keepSmallerText": "They are less sharp than before. Nothing is saved yet.",
+  "backToOld": "Go back to the old ones",
+  "@backToOld": {
+    "description": "Button"
+  },
+  "keepThem": "Keep them",
+  "@keepThem": {
+    "description": "Button. Keeps the smaller pictures"
+  },
+  "shrinking": "Making the pictures smaller. This can take some minutes for a large file.",
+  "balanced": "Balanced",
+  "@balanced": {
+    "description": "A choice between smallest and sharpest"
+  },
+  "balancedHint": "Good on screens and for printing",
+  "smallest": "Smallest",
+  "@smallest": {
+    "description": "A choice: the smallest file"
+  },
+  "smallestHint": "For sending. Photos look softer, and very small print in scans can become unreadable",
+  "sharpest": "Sharpest",
+  "@sharpest": {
+    "description": "A choice: the clearest pictures"
+  },
+  "sharpestHint": "For printing photos",
+  "shrinkNote": "Only pictures are made smaller. Words stay sharp, except on scanned pages, which are pictures too. You see the new size before you save.",
+  "sizeBefore": "Before",
+  "@sizeBefore": {
+    "description": "Beside the size of the file"
+  },
+  "sizeAfter": "After",
+  "@sizeAfter": {
+    "description": "Beside the size of the file"
+  },
+  "smallerIsOpen": "The smaller copy is open at the right. Look through it before you save.",
+  "@smallerIsOpen": {
+    "description": "The screens in Dhivehi go the other way, so the copy is at the left there"
+  },
+  "smallerLookThrough": "The original is still there. Look through the pages before you send it.",
+  "lookAtPages": "Look at the pages",
+  "@lookAtPages": {
+    "description": "Button"
+  },
+  "tryAnotherSize": "Try another size",
+  "@tryAnotherSize": {
+    "description": "Button"
+  },
+  "smallerCopy": "Smaller copy, {size}",
+  "@smallerCopy": {
+    "description": "Title. {size} is such as 7.9 MB",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "@_export": {
+    "description": "Saving pages as pictures or text"
+  },
+  "noWordsToSave": "There are no words on these pages. They may be pictures, such as scans.",
+  "savedName": "Saved {name}.",
+  "@savedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "picturesSaved": "{count} pictures are saved.",
+  "@picturesSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "picturesSavedStopped": "Stopped. {done} of {count} pictures are saved.",
+  "@picturesSavedStopped": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exportFailed": "That could not be saved. Check that there is enough space, or try another folder.",
+  "exportNotAllowed": "The author of this file does not allow copying. Its pages cannot be saved as pictures or text.",
+  "stopping": "Stopping…",
+  "@stopping": {
+    "description": "On the button, after it was pressed"
+  },
+  "makingPage": "Making page {page}…",
+  "@makingPage": {
+    "description": "While the app is busy",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "makingPageOf": "Making page {page} of {count}…",
+  "@makingPageOf": {
+    "description": "While the app is busy",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pictures": "Pictures",
+  "@pictures": {
+    "description": "A choice"
+  },
+  "picturesHint": "One picture for each page",
+  "plainText": "Plain text",
+  "@plainText": {
+    "description": "A choice"
+  },
+  "plainTextHint": "Only the words, without the layout",
+  "plainTextNote": "Pages that are only a picture, such as scans, have no words to save.",
+  "pictureType": "Picture type",
+  "@pictureType": {
+    "description": "Title"
+  },
+  "jpegSmaller": "JPEG, smaller",
+  "@jpegSmaller": {
+    "description": "A choice. JPEG is the name of a kind of picture"
+  },
+  "pngSharper": "PNG, sharper",
+  "@pngSharper": {
+    "description": "A choice. PNG is the name of a kind of picture"
+  },
+  "shareToKeep": "To keep several pictures on this device, share them to your photos or files app.",
+  "sharePictures": "Share {count} pictures",
+  "@sharePictures": {
+    "description": "Button",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveText": "Save the text",
+  "@saveText": {
+    "description": "Button"
+  },
+  "savePictures": "{count, plural, =1{Save the picture} other{Save {count} pictures}}",
+  "@savePictures": {
+    "description": "Button",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "@_protect": {
+    "description": "Passwords"
+  },
+  "passwordsDiffer": "This is not the same password. Type it again.",
+  "isLocked": "Locked with a password",
+  "hasNoPassword": "No password yet",
+  "saveLockedCopy": "Save a locked copy",
+  "@saveLockedCopy": {
+    "description": "Button"
+  },
+  "removePassword": "Remove the password",
+  "@removePassword": {
+    "description": "A choice"
+  },
+  "removePasswordHint": "Anyone who has the copy can open it",
+  "changePassword": "Change the password",
+  "@changePassword": {
+    "description": "A choice"
+  },
+  "changePasswordHint": "Choose a new one for the copy",
+  "newPassword": "New password",
+  "@newPassword": {
+    "description": "On a field"
+  },
+  "newPasswordAgain": "Type it again",
+  "@newPasswordAgain": {
+    "description": "On the field below New password"
+  },
+  "passwordNote": "Write this password down. Nobody can open the file without it, and this app cannot find it for you.",
+  "lockedOriginalStays": "The locked original stays as it is. You get a copy.",
+  "@_read_aloud": {
+    "description": "Reading aloud"
+  },
+  "speedSlow": "Slow",
+  "@speedSlow": {
+    "description": "How fast the voice reads"
+  },
+  "speedNormal": "Normal",
+  "speedFaster": "A little faster",
+  "speedFast": "Fast",
+  "speedVeryFast": "Very fast",
+  "voiceHint": "Uses your device's own voice. If it has none for this language, the app tells you.",
+  "readAloudPreparing": "Getting ready to read…",
+  "readAloudPage": "Reading page {page} aloud",
+  "@readAloudPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "readAloudPaused": "Paused on page {page}",
+  "@readAloudPaused": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "readAloudFinished": "Finished reading",
+  "stopReadingAloud": "Stop reading aloud",
+  "@stopReadingAloud": {
+    "description": "Button with a cross"
+  },
+  "speed": "Speed",
+  "@speed": {
+    "description": "Button. How fast the voice reads"
+  },
+  "speedOf": "Speed {speed}",
+  "@speedOf": {
+    "description": "For screen readers. {speed} is such as 1.25",
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "sentenceBack": "Back one sentence",
+  "@sentenceBack": {
+    "description": "Button"
+  },
+  "sentenceForward": "Forward one sentence",
+  "@sentenceForward": {
+    "description": "Button"
+  },
+  "pause": "Pause",
+  "@pause": {
+    "description": "Button"
+  },
+  "play": "Play",
+  "@play": {
+    "description": "Button. The voice starts to read"
+  },
+  "noVoice": "This device has no voice that works without the internet. Look for text-to-speech in its settings.",
+  "@noVoice": {
+    "description": "Text-to-speech is what Android and other systems call it"
+  },
+  "voiceStopped": "The voice stopped. Press play to try again.",
+  "noTextOnPage": "There is no text on page {page}. It may be a scan or a picture.",
+  "@noTextOnPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "noVoiceFor": "This device has no voice for {language}.",
+  "@noVoiceFor": {
+    "description": "{language} is one of the names below",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "languageName": "{code, select, ar{Arabic} bn{Bengali} de{German} dv{Dhivehi} el{Greek} en{English} es{Spanish} fa{Persian} fr{French} gu{Gujarati} he{Hebrew} hi{Hindi} id{Indonesian} it{Italian} ja{Japanese} kn{Kannada} ko{Korean} ml{Malayalam} mr{Marathi} ne{Nepali} nl{Dutch} pa{Punjabi} pt{Portuguese} ru{Russian} si{Sinhala} ta{Tamil} te{Telugu} th{Thai} tr{Turkish} uk{Ukrainian} ur{Urdu} zh{Chinese} other{{code}}}",
+  "@languageName": {
+    "description": "Change only the names, not the letters before them",
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "@_scan": {
+    "description": "Scanning paper"
+  },
+  "scannerFailed": "The scanner did not work",
+  "@scannerFailed": {
+    "description": "Title"
+  },
+  "noScanner": "This device has no scanner we can use",
+  "@noScanner": {
+    "description": "Title"
+  },
+  "photosInstead": "You can also take photos with your camera app, then add them here. They become pages of a PDF.",
+  "checkScan": "Check the scan",
+  "@checkScan": {
+    "description": "Title"
+  },
+  "checkScanHint": "Add, turn or delete pages",
+  "notUndone": "That could not be undone.",
+  "onlyScannedPage": "This is the only page. Close the scan to throw it away.",
+  "pagesScanned": "{count, plural, =1{1 page scanned} other{{count} pages scanned}}",
+  "@pagesScanned": {
+    "description": "Title",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveAsPdf": "Save as PDF",
+  "@saveAsPdf": {
+    "description": "Button"
+  },
+  "addPage": "Add a page",
+  "@addPage": {
+    "description": "Button. Opens the camera"
+  },
+  "turn": "Turn",
+  "@turn": {
+    "description": "Button. Turns the page"
+  },
+  "scanNotPdf": "The scan could not be turned into a PDF. Try again with fewer pages.",
+  "scanNeedsPlay": "Scanning needs Google Play services, which this device does not have.",
+  "@scanNeedsPlay": {
+    "description": "Google Play services is a part of most Android phones"
+  },
+  "scanNoCamera": "This device has no camera that can scan paper.",
+  "scanCameraNotAllowed": "This app may not use the camera. Allow it in the settings of your device, then try again.",
+  "scanNotStarted": "The scanner could not start. Google Play services gets it from the internet the first time, so connect and try again. It does not work on phones with little memory.",
+  "scanFailed": "Scanning did not work. Try again.",
+  "@_reader": {
+    "description": "Reading a file"
+  },
+  "contents": "Contents",
+  "@contents": {
+    "description": "Title: the list of chapters in the PDF"
+  },
+  "bookmarks": "Bookmarks",
+  "@bookmarks": {
+    "description": "Title"
+  },
+  "findPlace": "Find your place",
+  "@findPlace": {
+    "description": "Title above contents, pages and bookmarks"
+  },
+  "addComment": "Add a comment",
+  "@addComment": {
+    "description": "Button"
+  },
+  "bookmarksNote": "Bookmarks are kept in this app. They do not travel with the file.",
+  "bookmarksNoteBrowser": "Bookmarks are kept in this browser. They do not travel with the file.",
+  "bookmarksNoteOff": "The list of recent files is turned off, so bookmarks last only until you close the file.",
+  "changeBookmark": "Change this bookmark",
+  "@changeBookmark": {
+    "description": "Button"
+  },
+  "bookmarkPage": "Bookmark page {page}",
+  "@bookmarkPage": {
+    "description": "Button",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookmarkThisPage": "Bookmark this page",
+  "@bookmarkThisPage": {
+    "description": "Button"
+  },
+  "changeBookmarkOn": "Change bookmark on page {page}",
+  "@changeBookmarkOn": {
+    "description": "Button with three dots",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookmarkOnPage": "Bookmark on page {page}",
+  "@bookmarkOnPage": {
+    "description": "Title",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "bookmarkName": "Name, if you like",
+  "@bookmarkName": {
+    "description": "On a field. The name may be left empty"
+  },
+  "contentsFailed": "The contents list could not be read.",
+  "contentsLoading": "Loading the contents list",
+  "@contentsLoading": {
+    "description": "For screen readers"
+  },
+  "contentsNone": "This file has no contents list.",
+  "untitled": "Untitled",
+  "@untitled": {
+    "description": "In place of a chapter title that is empty"
+  },
+  "hideParts": "Hide parts",
+  "@hideParts": {
+    "description": "Button. The smaller chapters inside a chapter"
+  },
+  "showParts": "Show parts",
+  "@showParts": {
+    "description": "Button. The smaller chapters inside a chapter"
+  },
+  "goToAPage": "Go to a page",
+  "@goToAPage": {
+    "description": "Button"
+  },
+  "pageOfGoTo": "Page {page} of {count}. Go to a page",
+  "@pageOfGoTo": {
+    "description": "The same button for screen readers",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "goToPage": "Go to page",
+  "@goToPage": {
+    "description": "Title. A field for the number is below"
+  },
+  "go": "Go",
+  "@go": {
+    "description": "Button. Goes to the page"
+  },
+  "pageRange": "Page, 1 to {count}",
+  "@pageRange": {
+    "description": "On the field for a page number",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageRangeWrong": "Enter a number from 1 to {count}.",
+  "@pageRangeWrong": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "linkTitle": "This link leaves the file",
+  "@linkTitle": {
+    "description": "Title"
+  },
+  "linkText": "This app works offline and does not open links. Copy it to use in another app.",
+  "copyLink": "Copy link",
+  "@copyLink": {
+    "description": "Button"
+  },
+  "linkCopied": "Link copied",
+  "printingNotAllowed": "The author of this file does not allow printing.",
+  "copyingNotAllowedShort": "Copying is not allowed",
+  "@copyingNotAllowedShort": {
+    "description": "In a small menu"
+  },
+  "undoLast": "Undo the last change",
+  "@undoLast": {
+    "description": "Button"
+  },
+  "viewSettings": "View settings",
+  "@viewSettings": {
+    "description": "Button and title: how the pages are shown"
+  },
+  "viewSettingsHintPhone": "Scrolling, dark pages, fit",
+  "@viewSettingsHintPhone": {
+    "description": "What is behind View settings"
+  },
+  "viewSettingsHint": "One page, dark pages, fit",
+  "@viewSettingsHint": {
+    "description": "What is behind View settings"
+  },
+  "readAloud": "Read aloud",
+  "@readAloud": {
+    "description": "Button. A voice reads the text"
+  },
+  "notInBrowser": "Not in this browser",
+  "@notInBrowser": {
+    "description": "Below a button that cannot be used"
+  },
+  "notOnLinux": "Not on Linux",
+  "@notOnLinux": {
+    "description": "Below a button that cannot be used. Linux is a computer system"
+  },
+  "scrollPages": "Scroll all pages",
+  "@scrollPages": {
+    "description": "A choice"
+  },
+  "scrollPagesHint": "Pages follow each other",
+  "onePage": "One page at a time",
+  "@onePage": {
+    "description": "A choice"
+  },
+  "onePageSwipe": "Swipe to turn the page",
+  "onePageFits": "Each page fits the window",
+  "darkPages": "Dark pages",
+  "@darkPages": {
+    "description": "A switch"
+  },
+  "darkPagesHint": "The page and the bars go dark",
+  "fitPage": "Fit the page",
+  "@fitPage": {
+    "description": "Button. The whole page is in sight then"
+  },
+  "fitWidth": "Fit to width",
+  "@fitWidth": {
+    "description": "Button. The page is as wide as the screen then"
+  },
+  "barsHint": "Tap the page to bring the bars back.",
+  "searching": "Searching",
+  "noMatches": "No matches",
+  "@noMatches": {
+    "description": "The result of a search"
+  },
+  "searchFailed": "Search did not work",
+  "matchesFound": "{count} found",
+  "@matchesFound": {
+    "description": "The result of a search",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "matchOf": "{index} of {count}",
+  "@matchOf": {
+    "description": "Which result of the search is in sight",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "closeSearch": "Close search",
+  "@closeSearch": {
+    "description": "Button"
+  },
+  "searchFile": "Search this file",
+  "@searchFile": {
+    "description": "In an empty field"
+  },
+  "clear": "Clear",
+  "@clear": {
+    "description": "Button. Empties a field"
+  },
+  "previousMatch": "Previous match",
+  "@previousMatch": {
+    "description": "Button"
+  },
+  "nextMatch": "Next match",
+  "@nextMatch": {
+    "description": "Button"
+  },
+  "@_problems": {
+    "description": "What can go wrong with a PDF"
+  },
+  "problemUnexpected": "Something went wrong while working on this PDF.",
+  "problemEmptyFile": "This file is empty.",
+  "problemNeedsPassword": "This PDF needs a password.",
+  "problemWrongPassword": "The password is not correct.",
+  "problemProtection": "This PDF uses a kind of protection that is not supported.",
+  "problemNotPdf": "This file is not a PDF, or it is damaged.",
+  "problemFormNotOpened": "The form in this PDF could not be opened.",
+  "problemPageDamaged": "Page {page} is damaged.",
+  "@problemPageDamaged": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "problemPageWithoutSize": "A page has no size.",
+  "@problemPageWithoutSize": {
+    "description": "Something is wrong inside the file"
+  },
+  "problemNotWritten": "The changed PDF could not be written.",
+  "problemFormUnchangeable": "The form in this PDF is of a kind that cannot be changed.",
+  "problemFieldNotFillable": "The field \"{field}\" cannot be filled in.",
+  "@problemFieldNotFillable": {
+    "description": "A field of a form. {field} is its name in the file",
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "problemFieldReadOnly": "The field \"{field}\" is read-only.",
+  "@problemFieldReadOnly": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "problemChoiceStays": "One choice of \"{field}\" has to stay selected.",
+  "@problemChoiceStays": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "problemFieldUnchangeable": "The field \"{field}\" cannot be changed.",
+  "@problemFieldUnchangeable": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "problemLetters": "The field \"{field}\" cannot show these letters. Put the text on the page instead.",
+  "@problemLetters": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "problemTooManyLetters": "The field \"{field}\" has room for only {limit} characters.",
+  "@problemTooManyLetters": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      },
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "problemTextTooLong": "The text does not fit in the field \"{field}\".",
+  "@problemTextTooLong": {
+    "placeholders": {
+      "field": {
+        "type": "String"
+      }
+    }
+  },
+  "problemFormNotFillable": "This kind of form cannot be filled in here.",
+  "problemNoFields": "This PDF has no fields to fill in.",
+  "problemStampHidden": "Something added to page {page} cannot be seen there. Move it, then try again.",
+  "@problemStampHidden": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "problemNoCommentsInForm": "Comments cannot be kept in this kind of form.",
+  "problemCommentMissing": "A comment to change is not in this PDF.",
+  "problemCommentLocked": "This comment is locked and cannot be removed.",
+  "problemCommentTextLocked": "The text of this comment cannot be changed.",
+  "problemCommentTextFailed": "The text of this comment could not be changed.",
+  "problemCommentNotRemoved": "The comment could not be removed.",
+  "problemCommentNotAdded": "The comment could not be added.",
+  "problemNoPages": "A PDF needs at least one page.",
+  "problemPageNotCopied": "A page is damaged and could not be copied.",
+  "problemFormPages": "The pages of this kind of form cannot be changed.",
+  "problemDeletePageToo": "Page {page} is damaged. Delete it too, and then the others can be changed.",
+  "@problemDeletePageToo": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "problemPagesUnchangeable": "Page {page} is damaged, so the pages of this file cannot be changed.",
+  "@problemPagesUnchangeable": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "problemOrder": "The pages could not be put in this order.",
+  "problemLimits": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits.",
+  "problemPasswordMissing": "Type a password first.",
+  "problemPasswordLetters": "Some PDF apps would not accept this password. Use letters from A to Z, numbers and common signs.",
+  "problemPasswordTooLong": "This password is too long. Use 60 characters or fewer.",
+  "problemFormPictures": "The pictures in this kind of form cannot be made smaller.",
+  "problemMemory": "There is not enough memory.",
+  "problemCropTooSmall": "The part to keep of page {page} is too small.",
+  "@problemCropTooSmall": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "problemPictureNotAdded": "The picture could not be added.",
+  "problemPictureTooLarge": "The picture is too large.",
+  "problemPageUnchangeable": "The page could not be changed.",
+  "problemFormNotCopied": "The form could not be copied.",
+  "@_system": {
+    "description": "Texts of windows and menus that come with Flutter. In English they are its own"
+  },
+  "dialog": "Dialog",
+  "@dialog": {
+    "description": "For screen readers, when a window opens over the screen"
+  },
+  "alert": "Alert",
+  "@alert": {
+    "description": "For screen readers, when a question opens over the screen"
+  },
+  "sheet": "Bottom Sheet",
+  "@sheet": {
+    "description": "For screen readers, on what comes up from the bottom of the screen"
+  },
+  "menu": "Popup menu",
+  "@menu": {
+    "description": "For screen readers"
+  },
+  "showMenu": "Show menu",
+  "@showMenu": {
+    "description": "Button"
+  },
+  "dismiss": "Dismiss",
+  "@dismiss": {
+    "description": "For screen readers, on what is beside an open window"
+  },
+  "closeNamed": "Close {name}",
+  "@closeNamed": {
+    "description": "For screen readers. {name} is a word such as menu",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copy": "Copy",
+  "@copy": {
+    "description": "In the small menu over a chosen text"
+  },
+  "cut": "Cut",
+  "@cut": {
+    "description": "In the small menu over a chosen text"
+  },
+  "paste": "Paste",
+  "@paste": {
+    "description": "In the small menu of a field"
+  },
+  "notSelected": "Not selected",
+  "@notSelected": {
+    "description": "For screen readers, on one of several choices"
+  },
+  "selected": "Selected",
+  "@selected": {
+    "description": "For screen readers, on one of several choices"
+  },
+  "tabOf": "Tab {index} of {count}",
+  "@tabOf": {
+    "description": "For screen readers",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moveUp": "Move up",
+  "@moveUp": {
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveDown": "Move down",
+  "@moveDown": {
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveLeft": "Move left",
+  "@moveLeft": {
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveRight": "Move right",
+  "@moveRight": {
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveToStart": "Move to the start",
+  "@moveToStart": {
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveToEnd": "Move to the end",
+  "@moveToEnd": {
+    "description": "For screen readers, to move something in a list"
+  },
+  "licenceCount": "{count, plural, =1{1 licence} other{{count} licences}}",
+  "@licenceCount": {
+    "description": "Below the name of a part of the app",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dateShort": "{day} {month}",
+  "@dateShort": {
+    "description": "A date of this year, such as 27 December",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "dateLong": "{day} {month} {year}",
+  "@dateLong": {
+    "description": "A date, such as 27 December 2026",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "monthName": "{number, select, 1{January} 2{February} 3{March} 4{April} 5{May} 6{June} 7{July} 8{August} 9{September} 10{October} 11{November} other{December}}",
+  "@monthName": {
+    "description": "Change only the names of the months",
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  }
+}
