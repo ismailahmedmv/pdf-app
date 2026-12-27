@@ -312,4 +312,27 @@ void main() {
     expect(copyName('lease.pdf', 'signed'), 'lease signed.pdf');
     expect(copyName('Lease.PDF', 'signed'), 'Lease signed.pdf');
   });
+
+  test('a long name is cut between letters, and keeps its endings', () {
+    int size(String name) => utf8.encode(name).length;
+    expect(shortName('lease.pdf'), 'lease.pdf');
+    // Letters of Dhivehi with their vowel signs, a family that is one sign, and an accent of its own.
+    for (final letter in ['ކު', '👨‍👩‍👧', 'e\u0301', 'w']) {
+      // Wherever the last byte with room falls.
+      for (var start = 0; start < size(letter); start++) {
+        final front = 'a' * start;
+        final name = shortName('$front${letter * 200}.pdf');
+        expect(size(name), inInclusiveRange(200 - size(letter) + 1, 200));
+        final whole = RegExp('^$front(?:$letter)+\\.pdf\$');
+        expect(name, matches(whole));
+        expect(shortName(name), name);
+        final copy = copyName(name, 'signed');
+        expect(size(copy), lessThanOrEqualTo(200));
+        expect(copy.replaceFirst(' signed', ''), matches(whole));
+      }
+    }
+    expect(copyName('${'a ' * 200}.pdf', 'signed 2'), endsWith('a signed 2.pdf'));
+    // Not every dot begins an extension.
+    expect(size(shortName('3. ${'ކު' * 200}')), lessThanOrEqualTo(200));
+  });
 }

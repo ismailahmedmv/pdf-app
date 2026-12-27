@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/share_folder.dart';
+import 'package:pdf_app/workspace/working_file.dart';
 
 void main() {
   test('copies for the share sheet keep their names, and go away after an hour', () async {
@@ -33,4 +34,15 @@ void main() {
       true,
     ]);
   }, testOn: 'linux');
+
+  test('a file with a long Dhivehi name can still be shared when it was signed', () async {
+    final temporary = Directory.systemTemp.createTempSync('share_folder');
+    addTearDown(() => temporary.deleteSync(recursive: true));
+    // Just short enough for a system.
+    final original = File('${temporary.path}/${'ކު' * 62}.pdf')..writeAsBytesSync([1, 2, 3]);
+    final file = PdfFile(name: p.basename(original.path), bytes: original.readAsBytesSync());
+    final copy = await ShareFolder(temporary: () async => temporary).add(nameCopy(file, {'signed'}));
+    expect(File(copy).readAsBytesSync(), file.bytes);
+    expect(p.basename(copy), allOf(startsWith('ކު' * 40), endsWith('ކު signed.pdf')));
+  });
 }
