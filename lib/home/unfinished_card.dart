@@ -74,6 +74,8 @@ class UnfinishedCard extends StatelessWidget {
         OverflowBar(
           alignment: MainAxisAlignment.end,
           overflowAlignment: OverflowBarAlignment.end,
+          // Going on comes first where the buttons are above each other.
+          overflowDirection: VerticalDirection.up,
           spacing: 8,
           children: [
             TextButton(

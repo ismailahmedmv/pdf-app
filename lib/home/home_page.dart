@@ -263,7 +263,13 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_recentFiles, _recentFiles.memory?.current, widget.view, _search]),
+    listenable: Listenable.merge([
+      _recentFiles,
+      _recentFiles.memory?.current,
+      widget.workspace.drafts,
+      widget.view,
+      _search,
+    ]),
     builder: (context, _) =>
         ScreenKind.of(context) == ScreenKind.computer ? _buildForComputer(context) : _buildWithTabs(context),
   );
@@ -332,6 +338,12 @@ class _HomePageState extends State<HomePage> {
 
   // Phone and tablet
 
+  /// Whether the button to open a file lies over the list. In a low window it would cover the tools, and with unfinished
+  /// work the buttons for that. Then it comes before the list.
+  bool _isButtonOverList(BuildContext context) =>
+      widget.workspace.drafts.unfinished.isEmpty &&
+      MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
+
   Widget _buildWithTabs(BuildContext context) {
     final view = widget.view.value;
     final colors = Theme.of(context).colorScheme;
@@ -373,7 +385,8 @@ class _HomePageState extends State<HomePage> {
           HomeView.settings => _buildSettings(),
         },
       ),
-      floatingActionButton: view == HomeView.home && _recentFiles.files.isNotEmpty
+      floatingActionButton:
+          view == HomeView.home && _recentFiles.files.isNotEmpty && _isButtonOverList(context)
           ? FloatingActionButton.extended(
               onPressed: _open,
               backgroundColor: colors.primary,
@@ -414,6 +427,7 @@ class _HomePageState extends State<HomePage> {
   Widget _buildHome(BuildContext context) {
     final files = _files;
     final isTablet = _isTablet(context);
+    final isButtonOverList = _isButtonOverList(context);
     final tools = [
       if (canScan) scanTool,
       signTool,
@@ -425,6 +439,14 @@ class _HomePageState extends State<HomePage> {
     return CustomScrollView(
       key: const PageStorageKey(HomeView.home),
       slivers: [
+        _buildUnfinished(),
+        if (_recentFiles.files.isNotEmpty && !isButtonOverList)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: _buildOpenButton()),
+            ),
+          ),
         SliverToBoxAdapter(
           child: ToolShortcuts(
             buttons: [
@@ -446,7 +468,6 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-        _buildUnfinished(),
         if (_recentFiles.files.isEmpty)
           SliverFillRemaining(hasScrollBody: false, child: _buildWelcome(context))
         else ...[
@@ -468,8 +489,7 @@ class _HomePageState extends State<HomePage> {
           ),
           if (files.isEmpty) _buildNote(context.words.noneStarred),
           _buildFiles(files),
-          // Room for the button over the list.
-          const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+          SliverPadding(padding: EdgeInsets.only(bottom: isButtonOverList ? 88 : 16)),
         ],
       ],
     );

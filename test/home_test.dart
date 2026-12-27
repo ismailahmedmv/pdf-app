@@ -169,6 +169,23 @@ void main() {
       expect(app.controller.file.file.name, 'Electricity bill.pdf');
     });
 
+    for (final (name, size, text) in [
+      ('small phone', smallPhone, 2.0),
+      ('turned phone', smallPhone.flipped, 1.0),
+    ]) {
+      testWidgets('on a $name, the button to open a file covers nothing', (tester) async {
+        await fill(tester, letters);
+        final app = await start(tester, size: size, text: text);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.text('Open a PDF').hitTestable(), findsOneWidget);
+        for (final tool in ['Scan', 'Fill in and sign']) {
+          expect(find.text(tool).hitTestable(), findsOneWidget);
+        }
+        await app.picture('$name home');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('the menu of a file shares it, opens tools and says what is known', (tester) async {
       await fill(tester, letters);
       final app = await start(tester);
