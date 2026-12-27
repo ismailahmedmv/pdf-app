@@ -421,6 +421,42 @@ final class PDFWorkTests: XCTestCase {
 
     // MARK: Signatures
 
+    func testWordsAreFoundInAScan() throws {
+        let size = CGSize(width: 1240, height: 1754)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let scan = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            for (row, words) in ["Harbour notice", "The ferry leaves at seven", "Bring your ticket"].enumerated() {
+                (words as NSString).draw(at: CGPoint(x: 120, y: 200 + row * 160), withAttributes: [.font: UIFont.systemFont(ofSize: 64)])
+            }
+        }
+        let document = try PDFWork.open(PDFWork.fromPictures([scan], packed: true))
+        XCTAssertEqual(PDFWork.pagesWithoutWords(document), 1)
+        let data = try XCTUnwrap(PDFWork.recognised(document), "No words were found")
+        keep(data, "recognised")
+        let after = try PDFWork.open(data)
+        XCTAssertEqual(PDFWork.pagesWithoutWords(after), 0)
+        XCTAssertEqual(after.findString("ferry", withOptions: .caseInsensitive).count, 1, after.page(at: 0)?.string ?? "")
+        let before = PDFWork.picture(of: document.page(at: 0)!, longestSide: 600), now = PDFWork.picture(of: after.page(at: 0)!, longestSide: 600)
+        XCTAssertLessThan(difference(before, now), 0.02, "The page looks the same")
+    }
+
+    func testWordsInPagesThatHaveThemStayAsTheyAre() throws {
+        let document = try sample("beta"), before = document.string
+        guard let data = try PDFWork.recognised(document) else { return }
+        XCTAssertEqual(try PDFWork.open(data).string, before)
+    }
+
+    func testDhivehiHasEveryText() throws {
+        let app = Bundle.main
+        let dhivehi = try XCTUnwrap(app.path(forResource: "dv", ofType: "lproj").flatMap(Bundle.init(path:)))
+        for text in ["Home", "Save a copy", "Page %lld of %lld", "Recognise words"] {
+            XCTAssertNotEqual(dhivehi.localizedString(forKey: text, value: "missing", table: nil), "missing", text)
+        }
+    }
+
     func testSignatureFromAPhoto() throws {
         let photo = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 400)).image { context in
             UIColor(white: 0.85, alpha: 1).setFill()

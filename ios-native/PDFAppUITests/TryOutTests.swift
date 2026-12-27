@@ -323,6 +323,68 @@ final class TryOutTests: XCTestCase {
         shot("94-turned-reader")
     }
 
+    func test11WorkIsKeptWhenTheAppStops() {
+        start(open: "guide.pdf")
+        waitForReader()
+        tap("Draw")
+        place(0.4, 0.55).press(forDuration: 0.05, thenDragTo: place(0.7, 0.65))
+        XCTAssertTrue(app.buttons["Undo"].isEnabled, "The line was drawn")
+        // Nothing is saved or closed, and the app does not hear that it ends.
+        Thread.sleep(forTimeInterval: 9)
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'before you saved'")).firstMatch.waitForExistence(timeout: 15))
+        shot("95-recovered")
+        tap("OK")
+        tap("tab-Files")
+        XCTAssertTrue(app.staticTexts["guide recovered"].waitForExistence(timeout: 5))
+    }
+
+    func test12Dhivehi() {
+        start(open: "guide.pdf", extra: ["-AppleLanguages", "(dv)"])
+        XCTAssertTrue(app.buttons["ފަހަތަށް"].waitForExistence(timeout: 15), "The app is in Dhivehi")
+        Thread.sleep(forTimeInterval: 1)
+        shot("96-dhivehi-reader")
+        tap("ފުރިހަމަކޮށް ސޮއިކުރޭ")
+        place(0.5, 0.6).tap()
+        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        app.typeText("Text")
+        shot("97-dhivehi-text")
+        app.navigationBars.buttons.element(boundBy: 1).tap()
+        shot("98-dhivehi-placed")
+        tap("ނިމުނީ")
+        app.terminate()
+        start(extra: ["-AppleLanguages", "(dv)"])
+        XCTAssertTrue(app.buttons["tab-Tools"].waitForExistence(timeout: 10))
+        shot("99-dhivehi-home")
+        tap("tab-Tools")
+        shot("99a-dhivehi-tools")
+        tap("tab-Home")
+        app.buttons["ސެޓިންގްސް"].firstMatch.tap()
+        shot("99b-dhivehi-settings")
+    }
+
+    func test13KeysAndWords() throws {
+        start(open: "guide.pdf")
+        waitForReader()
+        openTool("words")
+        XCTAssertTrue(app.buttons["recognise"].waitForExistence(timeout: 5))
+        shot("99c-words")
+        tap("Close")
+        try XCTSkipUnless(isPad, "The keys are for the iPad")
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["find-words"].waitForExistence(timeout: 5), "Command F searches")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Rubber"].waitForExistence(timeout: 5), "Command 3 draws")
+        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 5), "Command W closes")
+        app.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5), "Command 3 shows the tools")
+    }
+
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
     private func typeOnKeys(_ words: String) {
         for letter in words {

@@ -326,7 +326,7 @@ final class AppState: ObservableObject {
             library.forgetAll()
             library.ownFiles.forEach { try? library.delete($0) }
             SignatureStore.remove()
-            for key in ["layout", "darkPages"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["layout", "darkPages", "hasPencil", "pencilOnly"] { UserDefaults.standard.removeObject(forKey: key) }
         }
         if let place = arguments.firstIndex(of: "-files"), arguments.count > place + 1 {
             for path in arguments[place + 1].split(separator: "|") {

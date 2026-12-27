@@ -10,12 +10,12 @@ work on the device, no server, no account, few parts to maintain, our own words 
 | Folder | What it holds |
 | --- | --- |
 | `Config` | The name people see, the version and the app id (`App.xcconfig`), and `Info.plist` |
-| `PDFApp/App` | Start, `AppState` (tabs, opening files, starting tools), colours and small shared views |
+| `PDFApp/App` | Start, `AppState` (tabs, opening files, starting tools), keyboard shortcuts, colours and small shared views |
 | `PDFApp/Files` | The app's folder, recent files, reading files from other apps, and Apple's own windows |
 | `PDFApp/Home` | The four tabs, and the windows that open from them |
 | `PDFApp/Reader` | `ReaderModel` holds one open PDF, its changes and undo. `PDFScreen` holds Apple's PDF view and the gestures |
 | `PDFApp/Marks` | Comments, placed text and ticks, signatures |
-| `PDFApp/Tools` | Arrange, crop, combine, make smaller, password, save as pictures or text |
+| `PDFApp/Tools` | Arrange, crop, combine, make smaller, password, save as pictures or text, recognise words |
 | `PDFApp/Engine` | `PDFWork`: everything that makes a new PDF. Plain functions without screen code |
 
 Xcode picks up new files in these folders by itself. The project file doesn't list them.
@@ -33,12 +33,23 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **The original is never changed.** `FileReading.workingCopy` copies every file first. Only "Replace", which the person
   must confirm, writes over a file, and only over one of the app's own.
 - **Placed text is a `PlacedItem`**, which draws itself with Core Text, so that Dhivehi and Arabic are shaped correctly.
-  After saving and opening again it is an ordinary stamp that can be deleted but not edited.
+  It remembers how far the page was turned when it was placed (`turn`), so it turns along with the page. After saving and
+  opening again it is an ordinary stamp that can be deleted but not edited. Arrange, Crop and Recognise words make their
+  file from a copy without placed items (`workingCopy(placedItems: false)`), and `ReaderModel.replace` puts twins of them
+  on the new pages. That is what keeps them editable.
+- **Unsaved work is written down by itself.** `ReaderModel.draftSoon` does it a few seconds after every change, and
+  `leftTheScreen` when the app goes out of sight. Arrange and Crop take part through `coverDraft`. `Drafts` holds one file,
+  which a save or a decision to leave removes. If one is there at the start, it is saved in Files and the app says so.
+- **Every text that people see goes through the word list.** `Text("…")` does that by itself. A plain `String` needs
+  `String(localized: "…")`. Then add the Dhivehi to `Resources/dv.lproj/Localizable.strings`. The build on GitHub fails
+  when a translation is missing. Dhivehi turns the screens round, but the page, the crop area and the signature pad stay
+  left to right.
 - **Never save while dark pages are on.** `DarkPage` turns the colours round as the page is drawn. Use
   `DarkPage.withoutDark` around anything that makes a file or a picture.
 - **To make PDFKit draw an annotation again, take it off the page and put it back.** `ReaderModel.change` does this.
 - **`PDFWork.arrange` moves pages out of the documents it is given.** Give it fresh copies.
-- **One finger marks and two fingers scroll** in Highlight and Draw. `setScrollTouches` arranges this on the scroll view
+- **One finger marks and two fingers scroll** in Highlight and Draw. Once a Pencil has been used, the Pencil marks and one
+  finger scrolls, until the person chooses otherwise. `setTouches` arranges this on the scroll view
   inside Apple's PDF view. If a new iOS changes that view, look there first.
 - **`PlacedItem.draw` runs in two kinds of space.** For the screen, pictures and thumbnails PDFKit does not apply the
   turn or the origin of the page. When it saves, it does. `PlacedItem.saving` tells them apart.
@@ -71,6 +82,8 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
 - **Cropping hides, it doesn't remove.** The crop screen says so.
 - **Bookmarks are kept in the app**, not in the PDF.
+- **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
+- **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a release.
 - **Dark pages turn photos into negatives.**
 - **There is no Dhivehi voice in iOS as far as we know**, so Read aloud skips those pages and says so.
 - **On an iPad the top of the page can slide a little under the bar** when a panel or the keyboard opens.
@@ -82,10 +95,5 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 2. Open saved files in other PDF apps on other systems.
 3. Try the oldest system it supports, iOS 16.4. GitHub's Macs only have newer ones.
 4. App Store: a developer account, signing, screenshots, texts and a privacy page. All need the owner.
-
-Improvements that a review suggested, none of them approved yet: save unfinished work by itself, also in Arrange and Crop;
-wrap long typed text at the edge of the page; let the Apple Pencil draw while a finger scrolls; VoiceOver actions to move and
-resize a placed item; keyboard shortcuts on the iPad; recognise the words in scans on the device; the app itself in
-Dhivehi; keep placed text editable after Arrange and Crop.
 
 Changes to what the app does need the owner's yes first. So do merging, releases and anything that costs money.

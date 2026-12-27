@@ -8,14 +8,14 @@ struct ReaderSheetView: View {
     var body: some View {
         switch sheet {
         case .newNote(let spot):
-            WordsView(title: String(localized: "New note"), words: "", action: "Add") { model.addNote($0, at: spot) }
+            WordsView(title: String(localized: "New note"), words: "", action: String(localized: "Add")) { model.addNote($0, at: spot) }
         case .comment(let entry): CommentView(model: model, entry: entry)
         case .newText(let spot):
-            WordsView(title: String(localized: "Add text"), words: "", action: "Place") { words in
+            WordsView(title: String(localized: "Add text"), words: "", action: String(localized: "Place")) { words in
                 if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model.place(.text(words), at: spot) }
             }
         case .editText(let item):
-            WordsView(title: String(localized: "Change the words"), words: item.contents ?? "", action: "Done") { model.setText($0, on: item) }
+            WordsView(title: String(localized: "Change the words"), words: item.contents ?? "", action: String(localized: "Done")) { model.setText($0, on: item) }
         case .signature(let spot): SignatureView(model: model, spot: spot)
         case .panel: PanelView(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .allTools: AllToolsList(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
