@@ -1,13 +1,18 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/scan/scan_review.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
+import '../arrange/arrange_tools.dart';
 
 class _FilesWithPictures extends FakeFileService {
   _FilesWithPictures(this.pictures);
@@ -43,7 +48,7 @@ void main() {
     final app = await AppTester.start(tester, size: size, text: text);
     answer(pages: pages);
     await app.tapText('Scan a paper');
-    await app.settle(30);
+    await app.until(() => find.textContaining('scanned').evaluate().isNotEmpty);
     return app;
   }
 
@@ -91,6 +96,70 @@ void main() {
     expect(find.text('Your file is saved and open.'), findsOneWidget);
     expect(file.isChanged, isFalse);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a scan shows that it is being changed', (tester) async {
+    final app = await scan(tester);
+    final editor = WatchedEditor.install();
+    const changing = 'Making your changes…';
+    for (final (button, covers, pages) in [
+      ('Turn', [changing], 3),
+      ('Delete', [changing], 2),
+      ('Add a page', ['Adding…', changing], 4),
+    ]) {
+      answer(pages: 2);
+      final before = editor.calls.length;
+      var waits = editor.waits = Completer();
+      await tester.tap(find.text(button));
+      for (final cover in covers) {
+        await app.until(() => find.text(cover).evaluate().isNotEmpty);
+        expect(find.text(cover), findsOneWidget);
+        if (button == 'Turn') await app.picture('phone scan working');
+        // Nothing else can be started, and leaving has to wait.
+        await tester.tap(find.text('Delete'), warnIfMissed: false);
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.binding.handlePopRoute();
+        await tester.pump();
+        expect(find.text('Save this file?'), findsNothing);
+        final last = waits;
+        waits = editor.waits = Completer();
+        last.complete();
+      }
+      await app.until(() => find.text('$pages pages scanned').evaluate().isNotEmpty);
+      await app.settle();
+      expect(find.text(changing), findsNothing);
+      expect(editor.calls, hasLength(before + covers.length), reason: button);
+    }
+    // Neither does one that fails leave the cover there.
+    editor
+      ..waits = null
+      ..error = const PdfEditException(PdfEditReason.unexpected);
+    await app.tapText('Turn');
+    expect(find.text('Making your changes…'), findsNothing);
+    expect(find.text('4 pages scanned'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the small pictures follow at once when animations are off', (tester) async {
+    final app = await scan(tester, pages: 12);
+    expect(find.text('12 pages scanned'), findsOneWidget);
+    tester.platformDispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(
+      disableAnimations: true,
+    );
+    await tester.pump();
+    final row = tester.state<ScrollableState>(
+      find.ancestor(of: find.bySemanticsLabel('Page 5'), matching: find.byType(Scrollable)).first,
+    );
+    final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer)).controller!;
+    expect(row.position.pixels, 0);
+    await tester.tap(find.bySemanticsLabel('Page 5'));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+      final middle = (viewer.pageNumber! - 0.5) * 64 - row.position.viewportDimension / 2;
+      expect(row.position.pixels, moreOrLessEquals(middle.clamp(0, row.position.maxScrollExtent)));
+    }
+    expect(viewer.pageNumber, 5);
+    await app.settle();
   });
 
   testWidgets('leaving a scan asks first', (tester) async {

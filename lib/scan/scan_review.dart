@@ -43,9 +43,6 @@ class _ScanReviewState extends State<ScanReview> {
   late final _pages = PagesHandle(PdfViewerController(), _file.document, page: _file.reading.page);
   FileController? _controller;
 
-  /// While a change is made, before the frame covers the screen.
-  bool _isBusy = false;
-
   WorkingFile get _file => widget.file;
   int get _pageCount => _pages.pageCount;
 
@@ -71,9 +68,12 @@ class _ScanReviewState extends State<ScanReview> {
 
   /// Makes [picks] the pages of the scan, and shows [page], counted from 1, when it is another one than now.
   Future<void> _change(List<PagePick> picks, {PdfFile? added, int? page}) async {
-    setState(() => _isBusy = true);
     try {
-      final bytes = await pdfEditor.arrange(sources: [_file.file, ?added], pages: picks);
+      final bytes = await showCover(
+        context,
+        context.words.makingChanges,
+        () => pdfEditor.arrange(sources: [_file.file, ?added], pages: picks),
+      );
       if (!mounted) return;
       if (page != null) {
         _file
@@ -83,14 +83,12 @@ class _ScanReviewState extends State<ScanReview> {
       await _controller!.keep(_file.file.copyWith(bytes: bytes), 'changed');
     } on PdfEditException catch (problem) {
       if (mounted) showMessage(context, context.words.problem(problem));
-    } finally {
-      if (mounted) setState(() => _isBusy = false);
     }
   }
 
   Future<void> _undo() async {
     try {
-      await _file.undo();
+      await showCover(context, context.words.oneMoment, _file.undo);
     } on Object {
       if (mounted) showMessage(context, context.words.notUndone);
     }
@@ -147,7 +145,7 @@ class _ScanReviewState extends State<ScanReview> {
           IconButton(
             tooltip: context.words.undo,
             icon: const Icon(Icons.undo),
-            onPressed: _file.canUndo && !_isBusy ? _undo : null,
+            onPressed: _file.canUndo ? _undo : null,
           ),
           const SizedBox(width: 4),
         ],
@@ -157,39 +155,36 @@ class _ScanReviewState extends State<ScanReview> {
         color: colors.surfaceContainer,
         child: SafeArea(
           top: false,
-          child: AbsorbPointer(
-            absorbing: _isBusy,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasStrip) _PageStrip(pages: _pages),
-                _buildButtons(context, controller),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: OverflowBar(
-                    alignment: MainAxisAlignment.center,
-                    overflowAlignment: OverflowBarAlignment.center,
-                    spacing: 12,
-                    overflowSpacing: 8,
-                    children: [
-                      if (fileService.canShare)
-                        Builder(
-                          builder: (context) => OutlinedButton.icon(
-                            onPressed: () => controller.share(context, _file.copy),
-                            icon: const Icon(Icons.share_outlined),
-                            label: Text(context.words.share),
-                          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasStrip) _PageStrip(pages: _pages),
+              _buildButtons(context, controller),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.center,
+                  overflowAlignment: OverflowBarAlignment.center,
+                  spacing: 12,
+                  overflowSpacing: 8,
+                  children: [
+                    if (fileService.canShare)
+                      Builder(
+                        builder: (context) => OutlinedButton.icon(
+                          onPressed: () => controller.share(context, _file.copy),
+                          icon: const Icon(Icons.share_outlined),
+                          label: Text(context.words.share),
                         ),
-                      FilledButton.icon(
-                        onPressed: () => controller.saveCopy(_file.copy),
-                        icon: const Icon(Icons.save_alt),
-                        label: Text(context.words.saveAsPdf),
                       ),
-                    ],
-                  ),
+                    FilledButton.icon(
+                      onPressed: () => controller.saveCopy(_file.copy),
+                      icon: const Icon(Icons.save_alt),
+                      label: Text(context.words.saveAsPdf),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -258,13 +253,14 @@ class _PageStripState extends State<_PageStrip> {
     if (!mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
     final middle = (widget.pages.page.value - 0.5) * _width - position.viewportDimension / 2;
-    unawaited(
-      _scroll.animateTo(
-        middle.clamp(0.0, max(0.0, position.maxScrollExtent)),
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      ),
-    );
+    final double target = middle.clamp(0, max(0, position.maxScrollExtent));
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      unawaited(
+        _scroll.animateTo(target, duration: const Duration(milliseconds: 200), curve: Curves.easeOut),
+      );
+    }
   }
 
   @override

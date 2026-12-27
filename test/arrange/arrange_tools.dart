@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -28,6 +29,9 @@ class WatchedEditor implements PdfEditor {
   final calls = <ArrangeCall>[];
   PdfEditException? error;
 
+  /// Holds up [arrange] until it completes.
+  Completer<void>? waits;
+
   /// Said to be in every file, instead of its own.
   List<PdfField>? fields;
 
@@ -43,6 +47,7 @@ class WatchedEditor implements PdfEditor {
     required List<PagePick> pages,
     bool keepDocument = true,
   }) async {
+    await waits?.future;
     if (error case final error?) throw error;
     calls.add((sources: sources, pages: pages, keepDocument: keepDocument));
     return _real.arrange(sources: sources, pages: pages, keepDocument: keepDocument);
