@@ -134,6 +134,9 @@ simulator of an iPhone sometimes never starts the app, so the try-out ends that 
 Android 7 sometimes hung while adb handed the app over, so the try-out makes adb copy the file first. If the app is still not
 installed after 12 minutes, the phone starts again for one more try, and the log says so in a warning.
 
+When GitHub has no free Mac, `tool/mac_checks.sh tests 11` tries the Swift app of pull request 11 on a Mac that the owner lends.
+Ask the owner first. It is an earlier answer and replaces no check on GitHub, before a merge or a release.
+
 `safety.yml` looks for leaked keys in every commit, and for known holes in the libraries of both apps. When it fails,
 [RELEASING.md](RELEASING.md) says what to do.
 

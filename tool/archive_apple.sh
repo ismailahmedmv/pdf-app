@@ -2,7 +2,7 @@
 # Makes an archive for the App Store that Apple has not signed yet. Needs a Mac, and no key:
 #   tool/archive_apple.sh ios App.xcarchive 12    the Swift app for iPhone and iPad
 #   tool/archive_apple.sh mac App.xcarchive 12    the shared app for the Mac
-# The last word is the build number. tool/send_to_testflight.sh signs and sends the archive.
+# The last word is the build number. DERIVED_DATA can name a folder for what Xcode makes on the way. tool/send_to_testflight.sh signs and sends the archive.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 system=${1:?ios or mac}
@@ -13,7 +13,8 @@ trap 'rm -f "$log"' EXIT
 
 make_archive() {
   rm -rf "$archive"
-  if ! xcodebuild archive -configuration Release -archivePath "$archive" "$@" > "$log" 2>&1; then
+  if ! xcodebuild archive -configuration Release -archivePath "$archive" ${DERIVED_DATA:+-derivedDataPath "$DERIVED_DATA"} \
+    "$@" > "$log" 2>&1; then
     grep -E 'error:' "$log" | sort -u | head -40 >&2 || true
     tail -n 30 "$log" >&2
     exit 1
