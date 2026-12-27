@@ -162,7 +162,9 @@ final class ReaderModel: ObservableObject {
     @Published var mode = ReaderMode.reading { didSet { if mode != oldValue { modeChanged(from: oldValue) } } }
     @Published var barsShown = true
     @Published var sheet: ReaderSheet?
-    @Published var cover: ReaderCover?
+    @Published var cover: ReaderCover? {
+        didSet { if cover == nil { coverDraft = nil } }
+    }
     @Published var panel: PanelTab = .contents
     @Published var sidePanelShown = false
     @Published var allToolsShown = false
@@ -403,8 +405,12 @@ final class ReaderModel: ObservableObject {
         draftTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(4, min(90, (self?.draftCost ?? 0) * 40))))
             guard !Task.isCancelled else { return }
-            self?.draftTask = nil
-            self?.keepDraft()
+            guard let self else { return }
+            self.draftTask = nil
+            if self.screen?.isTouched == true { self.draftSoon(); return }
+            // Writing a very large file would hold up the person each time. It is still written when they leave the app.
+            let size = (try? FileManager.default.attributesOfItem(atPath: self.file.path)[.size] as? Int) ?? 0
+            if size < 80_000_000 { self.keepDraft() }
         }
     }
 
@@ -944,7 +950,7 @@ extension PlacedItem {
 
     /// The room that words need in another size. The lines break in the same places, unless they get too long for the page.
     func box(for text: String, fontSize size: CGFloat, on page: PDFPage) -> CGSize {
-        let turn = turn
+        let turn = self.turn
         let now = PlacedItem.upright(bounds.size, turn: turn).width, whole = PlacedItem.upright(page.bounds(for: .cropBox).size, turn: turn).width
         let width = min(now * size / max(fontSize, 1) * 1.02 + 3, whole)
         return PlacedItem.upright(PlacedItem.size(of: text, fontSize: size, within: width), turn: turn)

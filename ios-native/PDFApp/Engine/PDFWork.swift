@@ -274,10 +274,10 @@ enum PDFWork {
 
     /// Pages that are only a picture, as far as the app can tell.
     static func pagesWithoutWords(_ document: PDFDocument) -> Int {
-        (0..<document.pageCount).filter { index in
-            (document.page(at: index)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        }.count
+        (0..<document.pageCount).filter { index in document.page(at: index).map { !hasWords($0) } ?? false }.count
     }
+
+    static func hasWords(_ page: PDFPage) -> Bool { !(page.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     static func text(of document: PDFDocument) throws -> String {
         guard document.allowsCopying else { throw PDFProblem.restricted }

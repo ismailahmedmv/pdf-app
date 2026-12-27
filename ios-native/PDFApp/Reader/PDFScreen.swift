@@ -292,18 +292,15 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             let moved = drag.translation(in: view)
             let start = CGPoint(x: place.x - moved.x, y: place.y - moved.y)
             strokePage = pdfView.page(for: view.convert(start, to: pdfView), nearest: true)
-            stroke = [start, place]
+            stroke = strokePage.map { page in [start, place].map { onPage($0, page) } } ?? []
             liveStroke.strokeColor = model.penColor.color.cgColor
             liveStroke.lineWidth = model.penWidth * pdfView.scaleFactor
         case .changed:
-            stroke.append(place)
+            if let page = strokePage { stroke.append(onPage(place, page)) }
         case .ended:
             if let page = strokePage {
                 let room = page.bounds(for: .cropBox)
-                let points = stroke.map { point -> CGPoint in
-                    let point = pdfView.convert(view.convert(point, to: pdfView), to: page)
-                    return CGPoint(x: min(max(point.x, room.minX), room.maxX), y: min(max(point.y, room.minY), room.maxY))
-                }
+                let points = stroke.map { CGPoint(x: min(max($0.x, room.minX), room.maxX), y: min(max($0.y, room.minY), room.maxY)) }
                 model.addDrawing(points, on: page)
             }
             // Leave the line in sight until PDFKit has drawn its own.
@@ -322,9 +319,15 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         }
         CATransaction.begin()
         CATransaction.setDisableActions(true)
-        liveStroke.path = Comments.smooth(stroke).cgPath
+        // A finger can scroll the page while the Pencil draws, so the line is kept in places on the page.
+        liveStroke.path = strokePage.map { page in Comments.smooth(stroke.map { view.convert(pdfView.convert($0, from: page), from: pdfView) }).cgPath }
         CATransaction.commit()
     }
+
+    private func onPage(_ point: CGPoint, _ page: PDFPage) -> CGPoint { pdfView.convert(view.convert(point, to: pdfView), to: page) }
+
+    /// While a line is drawn or an item is dragged, nothing slow may start.
+    var isTouched: Bool { [.began, .changed].contains(drag.state) || overlay.moving }
 
     private func rubDrag() {
         guard drag.state == .began || drag.state == .changed, let spot = spot(drag) else { return }
@@ -358,7 +361,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     private func place(of item: PlacedItem) -> String {
         guard let place = item.page?.shownPlace(item) else { return "" }
         let across = Int((place.x * 100).rounded()), down = Int((place.y * 100).rounded())
-        return "\(across) percent across, \(down) percent down the page"
+        return String(localized: "\(across) percent across, \(down) percent down the page")
     }
 
     /// What people can do with the chosen item without dragging.
@@ -465,7 +468,7 @@ private final class Overlay: UIView {
     var smaller: (() -> Void)? { didSet { box.smaller = smaller } }
     private let box = ItemBox()
     private let corner = UIView()
-    private var moving = false
+    private(set) var moving = false
     private var start = CGRect.zero
 
     override init(frame: CGRect) {

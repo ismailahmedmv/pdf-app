@@ -142,6 +142,7 @@ final class AppState: ObservableObject {
     private var waiting: (URL, Tool?)?
     private var opening: Task<Void, Never>?
     private var openings = 0
+    private var lookedForWork = false
 
     // MARK: Opening
 
@@ -272,9 +273,13 @@ final class AppState: ObservableObject {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-clean") { Drafts.clear() }
         #endif
-        guard let file = Drafts.files.first else { return }
-        defer { Drafts.clear() }
-        guard let data = try? Data(contentsOf: file), let saved = try? library.save(data, name: file.lastPathComponent) else { return }
+        // Later, a file here belongs to the PDF that is open.
+        guard !lookedForWork else { return }
+        lookedForWork = true
+        // Without room to save it, it stays for the next start.
+        guard let file = Drafts.files.first, let data = try? Data(contentsOf: file),
+              let saved = try? library.save(data, name: file.lastPathComponent) else { return }
+        Drafts.clear()
         message = String(localized: "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”.")
     }
 

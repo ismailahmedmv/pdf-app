@@ -63,6 +63,7 @@ struct WordsView: View {
                             dismiss()
                             done(words)
                         }
+                        .accessibilityIdentifier("words-done")
                     }
                 }
         }

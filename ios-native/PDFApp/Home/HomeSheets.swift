@@ -10,7 +10,7 @@ struct AddView: View {
     var body: some View {
         NavigationStack {
             List {
-                row(String(localized: "Open a PDF"), "folder", "From this device or a cloud drive") { browsing = true }
+                row(String(localized: "Open a PDF"), "folder", String(localized: "From this device or a cloud drive")) { browsing = true }
                 row(Tool.scan.name, Tool.scan.symbol, Tool.scan.detail) { then { app.start(.scan) } }
                 row(Tool.pictures.name, Tool.pictures.symbol, Tool.pictures.detail) { then { app.start(.pictures) } }
                 row(Tool.combine.name, Tool.combine.symbol, Tool.combine.detail) { then { app.start(.combine) } }

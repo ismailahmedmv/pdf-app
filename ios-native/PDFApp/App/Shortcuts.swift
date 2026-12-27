@@ -45,12 +45,19 @@ struct ReaderShortcuts: View {
     private var reading: Bool { model.mode == .reading }
     private var chosen: Bool { model.selected != nil }
 
+    /// Nothing may happen to the PDF behind a window, a question or a message.
+    private var isInFront: Bool {
+        model.sheet == nil && model.cover == nil && model.message == nil && !model.askForPage && !model.askBeforeLeaving && !model.busy
+    }
+
     var body: some View {
-        ZStack {
-            files
-            tools
-            pages
-            item
+        if isInFront {
+            ZStack {
+                files
+                tools
+                pages
+                item
+            }
         }
     }
 

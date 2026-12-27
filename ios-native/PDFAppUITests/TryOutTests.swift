@@ -351,7 +351,7 @@ final class TryOutTests: XCTestCase {
         XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
         app.typeText("Text")
         shot("97-dhivehi-text")
-        app.navigationBars.buttons.element(boundBy: 1).tap()
+        app.buttons["words-done"].firstMatch.tap()
         shot("98-dhivehi-placed")
         tap("ނިމުނީ")
         app.terminate()

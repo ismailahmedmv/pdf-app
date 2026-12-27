@@ -348,3 +348,13 @@
 "Every page has words already." = "ހުރިހާ ޞަފްޙާއެއްގައި މިހާރު ވެސް ބަސް އެބަހުއްޓެވެ.";
 "The words can be searched now" = "މިހާރު ބަސްތައް ހޯދޭނެ";
 "No words were found on these pages." = "މި ޞަފްޙާތަކަކުން ބަހެއް ނުފެނުނެވެ.";
+
+/* Counted and spoken */
+"1 page deleted" = "1 ޞަފްޙާ ފޮހެވިއްޖެ";
+"%lld pages deleted" = "%lld ޞަފްޙާ ފޮހެވިއްޖެ";
+"1 picture" = "1 ފޮޓޯ";
+"%lld pictures" = "%lld ފޮޓޯ";
+"%lld percent across, %lld percent down the page" = "ޞަފްޙާގެ ވާތުން %1$lld އިންސައްތަ، މަތިން %2$lld އިންސައްތަ";
+"From this device or a cloud drive" = "މި ޑިވައިހުން ނުވަތަ ކްލައުޑް ޑްރައިވަކުން";
+"Pictures stay sharp for printing" = "ޕްރިންޓްކުރުމަށް ފޮޓޯތައް ސާފުކޮށް ހުންނާނެ";
+"Pictures are fine on a screen" = "ސްކްރީނުން ބަލަން ފޮޓޯތައް އެކަށީގެންވާ ވަރަށް ސާފު";

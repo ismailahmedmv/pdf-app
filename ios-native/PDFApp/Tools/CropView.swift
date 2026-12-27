@@ -45,9 +45,9 @@ struct CropView: View {
             Divider()
             VStack(spacing: 8) {
                 HStack {
-                    IconButton(name: String(localized: "Page before"), symbol: "chevron.left") { show(index - 1) }.disabled(index == 0)
+                    IconButton(name: String(localized: "Page before"), symbol: "chevron.backward") { show(index - 1) }.disabled(index == 0)
                     Text("Page \(index + 1) of \(model.pageCount)").font(.subheadline.monospacedDigit())
-                    IconButton(name: String(localized: "Next page"), symbol: "chevron.right") { show(index + 1) }.disabled(index >= model.pageCount - 1)
+                    IconButton(name: String(localized: "Next page"), symbol: "chevron.forward") { show(index + 1) }.disabled(index >= model.pageCount - 1)
                     Spacer()
                     Button("Whole page") { keep = whole }.disabled(keep == whole).frame(minHeight: 44)
                 }

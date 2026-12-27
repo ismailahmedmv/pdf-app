@@ -444,9 +444,7 @@ final class PDFWorkTests: XCTestCase {
     }
 
     func testWordsInPagesThatHaveThemStayAsTheyAre() throws {
-        let document = try sample("beta"), before = document.string
-        guard let data = try PDFWork.recognised(document) else { return }
-        XCTAssertEqual(try PDFWork.open(data).string, before)
+        XCTAssertNil(try PDFWork.recognised(sample("beta")), "Words must not be added twice")
     }
 
     func testDhivehiHasEveryText() throws {

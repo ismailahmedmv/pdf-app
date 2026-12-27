@@ -10,7 +10,9 @@ struct RootView: View {
         ZStack {
             tabs
                 .accessibilityHidden(app.reader != nil)
-            if app.reader == nil, !app.busy { HomeShortcuts() }
+            if app.reader == nil, app.sheet == nil, app.locked == nil, app.message == nil, !app.busy, !app.scanning, !app.choosingPictures {
+                HomeShortcuts()
+            }
             if let reader = app.reader {
                 ReaderView(model: reader)
                     .id(ObjectIdentifier(reader))

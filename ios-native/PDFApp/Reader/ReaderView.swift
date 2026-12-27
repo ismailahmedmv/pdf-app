@@ -148,7 +148,7 @@ struct ReaderView: View {
 
     private var readingTop: some View {
         HStack(spacing: 0) {
-            IconButton(name: String(localized: "Back"), symbol: "chevron.left") { model.close() }
+            IconButton(name: String(localized: "Back"), symbol: "chevron.backward") { model.close() }
             if wide {
                 Button { model.allToolsShown.toggle() } label: { Label("All tools", systemImage: "wrench.and.screwdriver").frame(minHeight: 44) }
                     .padding(.horizontal, 8)

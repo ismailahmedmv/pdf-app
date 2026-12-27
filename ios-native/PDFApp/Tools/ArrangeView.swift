@@ -263,7 +263,7 @@ struct ArrangeView: View {
         if arrange.chosen.count == arrange.pages.count { message = PDFProblem.noPagesLeft.errorDescription; return }
         let count = arrange.chosen.count
         arrange.delete()
-        toast = count == 1 ? "1 page deleted" : "\(count) pages deleted"
+        toast = count == 1 ? String(localized: "1 page deleted") : String(localized: "\(count) pages deleted")
     }
 
     private func add(_ urls: [URL]) {

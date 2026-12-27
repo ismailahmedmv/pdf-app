@@ -177,6 +177,8 @@ private struct DrawingPad: View {
             }
         }
         .contentShape(Rectangle())
+        // A signature is not turned round in Dhivehi.
+        .environment(\.layoutDirection, .leftToRight)
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { drag in

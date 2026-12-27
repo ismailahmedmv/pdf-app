@@ -14,8 +14,8 @@ struct SmallerView: View {
         NavigationStack {
             Form {
                 Section {
-                    if helps(.light) { row(.light, String(localized: "Good quality"), "Pictures stay sharp for printing") }
-                    row(.strong, String(localized: "Smallest"), "Pictures are fine on a screen")
+                    if helps(.light) { row(.light, String(localized: "Good quality"), String(localized: "Pictures stay sharp for printing")) }
+                    row(.strong, String(localized: "Smallest"), String(localized: "Pictures are fine on a screen"))
                 } footer: { Text("Only pictures are changed. A PDF with mostly words may not get smaller.") }
                 Section("Size") {
                     LabeledContent("Now", value: size(before))
@@ -253,7 +253,16 @@ struct RecogniseView: View {
             .navigationTitle("Recognise words")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(busy) } }
-            .task { without = PDFWork.pagesWithoutWords(model.document) }
+            .task {
+                var count = 0
+                for index in 0..<model.pageCount {
+                    if let page = model.document.page(at: index), !PDFWork.hasWords(page) { count += 1 }
+                    // Lets the screen go on in a long file.
+                    await Task.yield()
+                    if Task.isCancelled { return }
+                }
+                without = count
+            }
             .problem($message)
         }
         .interactiveDismissDisabled(busy)
