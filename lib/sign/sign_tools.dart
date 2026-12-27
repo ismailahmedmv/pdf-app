@@ -14,6 +14,8 @@ class SignActions {
     required this.stepField,
     required this.placeText,
     required this.changeSignature,
+    required this.moveToPage,
+    required this.repeat,
   });
   final void Function(SignTool tool) chooseTool;
   final void Function(int step) stepField;
@@ -21,6 +23,10 @@ class SignActions {
   /// Moves what is typed in a field onto the page.
   final void Function(PdfField field) placeText;
   final VoidCallback changeSignature;
+
+  /// These ask where to. Null in a file with one page.
+  final VoidCallback? moveToPage;
+  final VoidCallback? repeat;
 }
 
 extension SignToolLook on SignTool {
@@ -449,22 +455,33 @@ List<Widget> _sizeButtons(SignSession session) => [
   ),
 ];
 
+/// What can be done with the selected item on other pages.
+List<({IconData icon, String label, VoidCallback action})> _pageActions(
+  SignSession session,
+  SignActions actions,
+) => [
+  if (session.selected != null && session.editing == null) ...[
+    if (actions.moveToPage case final move?)
+      (icon: Icons.drive_file_move_outlined, label: 'Move to another page…', action: move),
+    if (actions.repeat case final repeat?)
+      (icon: Icons.copy_all_outlined, label: 'Repeat on other pages…', action: repeat),
+  ],
+];
+
 /// What can be done with the selected item, or the way to stop adding more.
-List<Widget> _itemButtons(SignSession session, SignActions actions) {
+///
+/// Another tap on a text also edits it, so [canEditText] is off where there is too little room.
+List<Widget> _itemButtons(SignSession session, SignActions actions, {bool canEditText = true}) {
   final item = session.selected;
   return [
-    if (item is TextItem)
-      session.editing != null
-          ? IconButton(
-              tooltip: 'Finish typing',
-              onPressed: session.finishEditing,
-              icon: const Icon(Icons.check),
-            )
-          : IconButton(
-              tooltip: 'Edit text',
-              onPressed: () => session.startEditing(item.id),
-              icon: const Icon(Icons.edit_outlined),
-            ),
+    if (item is TextItem && session.editing != null)
+      IconButton(tooltip: 'Finish typing', onPressed: session.finishEditing, icon: const Icon(Icons.check))
+    else if (item is TextItem && canEditText)
+      IconButton(
+        tooltip: 'Edit text',
+        onPressed: () => session.startEditing(item.id),
+        icon: const Icon(Icons.edit_outlined),
+      ),
     if (item is SignatureItem)
       IconButton(
         tooltip: 'Change the signature',
@@ -494,18 +511,50 @@ class _StyleRow extends StatelessWidget {
       final (:ink, :size) = _stylesOf(session);
       final buttons = _itemButtons(session, actions);
       final number = MediaQuery.textScalerOf(context).scale(28);
-      final needed = 48 * (InkColor.values.length + (size ? 2 : 0) + buttons.length) + (size ? number : 0);
+      final others = _pageActions(session, actions);
+      bool fits({required int colors}) {
+        final count = (ink ? colors : 0) + (size ? 2 : 0) + buttons.length + (others.isEmpty ? 0 : 1);
+        return 48 * count + (size ? number : 0) + 8 <= constraints.maxWidth;
+      }
+
+      final canEditText = fits(colors: 1);
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           children: [
             if (ink)
-              needed + 8 <= constraints.maxWidth
+              fits(colors: InkColor.values.length)
                   ? InkRow(chosen: session.ink, onChosen: session.setInk)
                   : _InkMenu(session: session),
             const Spacer(),
             if (size) ..._sizeButtons(session),
-            ...buttons,
+            ...canEditText ? buttons : _itemButtons(session, actions, canEditText: false),
+            if (others.isNotEmpty)
+              PopupMenuButton<VoidCallback>(
+                tooltip: 'More for this item',
+                onSelected: (action) => action(),
+                itemBuilder: (context) => [
+                  for (final (:icon, :label, :action) in [
+                    if (!canEditText)
+                      (
+                        icon: Icons.edit_outlined,
+                        label: 'Edit text',
+                        action: () => session.startEditing(session.selected!.id),
+                      ),
+                    ...others,
+                  ])
+                    PopupMenuItem(
+                      value: action,
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          Icon(icon),
+                          Expanded(child: Text(label)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       );
@@ -540,6 +589,14 @@ class _StyleSection extends StatelessWidget {
                 const Expanded(child: Text('Text size')),
                 ..._sizeButtons(session),
               ],
+            ),
+          for (final (:icon, :label, :action) in _pageActions(session, actions))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 8, end: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(onPressed: action, icon: Icon(icon), label: Text(label)),
+              ),
             ),
         ],
       ),

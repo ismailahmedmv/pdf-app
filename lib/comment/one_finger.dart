@@ -8,7 +8,7 @@ class OneFingerRecognizer extends OneSequenceGestureRecognizer {
   OneFingerRecognizer() : super(allowedButtonsFilter: (buttons) => buttons == kPrimaryButton);
 
   /// These get places on the screen.
-  late void Function(Offset position) onStart;
+  late void Function(Offset position, PointerDeviceKind device) onStart;
   late void Function(Offset position) onMove;
   late void Function() onEnd;
 
@@ -37,7 +37,7 @@ class OneFingerRecognizer extends OneSequenceGestureRecognizer {
     } else if (_pointer == null) {
       _pointer = event.pointer;
       _from = event.position;
-      onStart(event.position);
+      onStart(event.position, event.kind);
       event.kind == PointerDeviceKind.touch ? _timer = Timer(_patience, _makeSure) : _makeSure();
     } else if (_isSure) {
       // A hand that rests on the screen does not move the pages.

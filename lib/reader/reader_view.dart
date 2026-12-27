@@ -42,9 +42,10 @@ class ReaderView extends StatefulWidget {
   /// while the person searches or listens.
   final Widget? note;
 
-  /// Gets a tap on a page that no link has used: the page, counted from 0, and the point on it, measured like
-  /// `PdfComment.rect`. Returns whether it has used the tap. Otherwise the bars come or go.
-  final bool Function(int page, Offset point)? onTapPage;
+  /// Gets a tap on a page that no link has used: the page, counted from 0, the point on it, measured like
+  /// `PdfComment.rect`, and how many pixels one of those points is. Returns whether it has used the tap. Otherwise the
+  /// bars come or go.
+  final bool Function(int page, Offset point, double scale)? onTapPage;
 
   @override
   State<ReaderView> createState() => _ReaderViewState();
@@ -519,8 +520,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final index = _viewer.layout.pageLayouts.indexWhere((page) => page.contains(position));
     if (index < 0) return false;
     final place = _viewer.layout.pageLayouts[index];
-    final point = (position - place.topLeft) * _document.pages[index].width / place.width;
-    return widget.onTapPage?.call(index, point) ?? false;
+    final scale = place.width / _document.pages[index].width;
+    return widget.onTapPage?.call(index, (position - place.topLeft) / scale, scale * _viewer.currentZoom) ??
+        false;
   }
 
   /// A computer has room for them. With a screen reader they would be hard to bring back.

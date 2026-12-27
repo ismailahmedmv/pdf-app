@@ -7,15 +7,24 @@ import 'placed_item.dart';
 const _pixelsPerPoint = 4.0;
 const _longestSide = 4096;
 
-/// Draws [item] as a see-through picture that fills exactly its place on the page.
-Future<PictureStamp> drawStamp(PlacedItem item) async {
-  final rect = item.rect;
-  final density = min(_pixelsPerPoint, _longestSide / rect.longestSide);
-  final width = max(1, (rect.width * density).ceil());
-  final height = max(1, (rect.height * density).ceil());
+/// Draws each of [items] as a see-through picture that fills exactly its place on the page. Items that look the same,
+/// such as a signature on every page, share one picture.
+Future<List<PictureStamp>> drawStamps(List<PlacedItem> items) async {
+  final pictures = <Object, RgbaPicture>{};
+  return [
+    for (final item in items)
+      PictureStamp(page: item.page, rect: item.rect, picture: pictures[item.look] ??= await _draw(item)),
+  ];
+}
+
+Future<RgbaPicture> _draw(PlacedItem item) async {
+  final size = item.size;
+  final density = min(_pixelsPerPoint, _longestSide / size.longestSide);
+  final width = max(1, (size.width * density).ceil());
+  final height = max(1, (size.height * density).ceil());
 
   final recorder = ui.PictureRecorder();
-  final canvas = ui.Canvas(recorder)..scale(width / rect.width, height / rect.height);
+  final canvas = ui.Canvas(recorder)..scale(width / size.width, height / size.height);
   item.paint(canvas);
   final drawing = recorder.endRecording();
   final image = await drawing.toImage(width, height);
@@ -24,11 +33,7 @@ Future<PictureStamp> drawStamp(PlacedItem item) async {
     final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
     if (data == null) throw const PdfEditException('The picture could not be drawn');
     final pixels = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    return PictureStamp(
-      page: item.page,
-      rect: rect,
-      picture: RgbaPicture(pixels: pixels, width: width, height: height),
-    );
+    return RgbaPicture(pixels: pixels, width: width, height: height);
   } finally {
     image.dispose();
   }

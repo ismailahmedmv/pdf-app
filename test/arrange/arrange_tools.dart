@@ -82,12 +82,16 @@ Finder tile(int number, [String? name]) =>
     find.bySemanticsLabel(name == null ? 'Page $number' : 'Page $number, from $name');
 
 /// A PDF with [pageCount] blank pages.
-PdfFile emptyPdf(String name, {int pageCount = 1}) {
-  final kids = [for (var i = 0; i < pageCount; i++) '${i + 3} 0 R'].join(' ');
+PdfFile emptyPdf(String name, {int pageCount = 1}) =>
+    pdfWithPages(name, List.filled(pageCount, '/MediaBox[0 0 200 300]'));
+
+/// Each of [pages] is what the PDF says about that page.
+PdfFile pdfWithPages(String name, List<String> pages) {
+  final kids = [for (var i = 0; i < pages.length; i++) '${i + 3} 0 R'].join(' ');
   final objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Count $pageCount/Kids[$kids]>>',
-    for (var i = 0; i < pageCount; i++) '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]>>',
+    '<</Type/Pages/Count ${pages.length}/Kids[$kids]>>',
+    for (final page in pages) '<</Type/Page/Parent 2 0 R$page>>',
   ];
   final text = StringBuffer('%PDF-1.4\n');
   final offsets = <int>[];

@@ -118,7 +118,7 @@ class PageOverlay extends StatelessWidget {
                     ),
                   ),
               for (final item in session.items)
-                if (item.page == page && item.id != editing?.id)
+                if (item.page == page && item.id != editing?.id && !session.isCarried(item))
                   _at(
                     item.rect,
                     key: ValueKey('item ${item.id}'),
@@ -127,7 +127,7 @@ class PageOverlay extends StatelessWidget {
                       selected: session.selected?.id == item.id,
                       button: true,
                       onTap: () => session.select(item.id),
-                      child: CustomPaint(painter: _ItemPainter(item, scale), child: const SizedBox.expand()),
+                      child: CustomPaint(painter: ItemPainter(item, scale), child: const SizedBox.expand()),
                     ),
                   ),
               if (editing != null && editing.page == page)
@@ -147,8 +147,9 @@ class PageOverlay extends StatelessWidget {
   );
 }
 
-class _ItemPainter extends CustomPainter {
-  const _ItemPainter(this.item, this.scale);
+/// Draws [item], where one point has [scale] pixels.
+class ItemPainter extends CustomPainter {
+  const ItemPainter(this.item, this.scale);
   final PlacedItem item;
   final double scale;
 
@@ -160,7 +161,7 @@ class _ItemPainter extends CustomPainter {
 
   // Repaints always, as the size of text can change with the system's fonts.
   @override
-  bool shouldRepaint(_ItemPainter old) => true;
+  bool shouldRepaint(ItemPainter old) => true;
 
   @override
   bool? hitTest(Offset position) => false;

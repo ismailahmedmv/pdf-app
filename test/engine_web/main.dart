@@ -151,6 +151,21 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
     true,
   );
 
+  final repeated = _twoColours();
+  final everywhere = _result(
+    'repeated',
+    await pdfEditor.fill(
+      fields,
+      stamps: [
+        for (var page = 0; page < 2; page++)
+          PictureStamp(page: page, rect: const Rect.fromLTWH(500, 700, 80, 40), picture: repeated),
+      ],
+    ),
+  );
+  for (var page = 0; page < 2; page++) {
+    check('repeated on page $page', await _colorAt(everywhere, page, 510, 720), 'ff0000');
+  }
+
   final boxes = await pdfEditor.readFields(await _fixture('engine/boxes.pdf'));
   check('tick values', [for (final box in boxes) box.tickValue], ['A', 'B', 'Yes', 'Yes']);
   for (final (name, y) in [('clipped', 60.0), ('covered', 75.0)]) {

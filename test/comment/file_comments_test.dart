@@ -45,6 +45,31 @@ void main() {
       expect(commentAt(marks, 0, const Offset(50, 15))?.id, 'above');
       expect(commentAt(marks, 0, const Offset(50, 44), reach: 20)?.id, 'far');
     });
+
+    test('takes the line that is on top where several are near, unless another is clearly nearer', () {
+      PdfComment line(String id, Offset from, Offset to) => PdfComment(
+        id: id,
+        page: 0,
+        kind: CommentKind.drawing,
+        rect: Rect.zero,
+        strokes: [
+          [from, to],
+        ],
+        strokeWidth: 2,
+      );
+      final lines = [
+        line('below', const Offset(0, 50), const Offset(100, 50)),
+        line('above', const Offset(50, 0), const Offset(50, 100)),
+      ];
+      String? at(double x, double y) => commentAt(lines, 0, Offset(x, y), reach: 3, lineReach: 24)?.id;
+      expect(at(50, 50), 'above');
+      // Nearer to the lower one, but a finger cannot tell.
+      expect(at(56, 52), 'above');
+      expect(at(70, 52), 'below');
+      expect(at(120, 50), 'below');
+      expect(at(130, 50), isNull);
+      expect(commentAt(lines, 0, const Offset(20, 60), reach: 3), isNull);
+    });
   });
 
   group('PageWords', () {
