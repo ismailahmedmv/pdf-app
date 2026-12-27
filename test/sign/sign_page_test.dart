@@ -484,12 +484,12 @@ void main() {
     await app.tapText('Place it');
     tester.view.viewInsets = FakeViewPadding.zero;
     await app.settle();
-    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Text: ދިވެހި on page 1,')), findsOneWidget);
     expect(find.byKey(const Key('move')), findsOneWidget);
     expect(tester.widget<EditableText>(fieldBox('name')).controller.text, '');
     await app.tapButton('Undo');
     expect(tester.widget<EditableText>(fieldBox('name')).controller.text, 'ދިވެހި');
-    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^Text: ދިވެހި on page 1,')), findsNothing);
   });
 
   testWidgets('shows a text that is too long for its field before it is in the file', (tester) async {
@@ -610,12 +610,12 @@ void main() {
       await tester.enterText(find.byType(EditableText).last, 'Hello');
       await app.settle();
     }
-    expect(find.bySemanticsLabel('Text: Hello'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Text: Hello on page 1,')), findsOneWidget);
     await app.tapButton('Text');
     await app.tapButton('Fill in and sign');
     expect(isOn(QuickTool.fill), isTrue);
     expect(find.text('Tap the page where the text goes'), findsNothing);
-    expect(find.bySemanticsLabel('Text: Hello'), findsNWidgets(2));
+    expect(find.bySemanticsLabel(RegExp('^Text: Hello on page 1,')), findsNWidgets(2));
   });
 
   for (final text in [1.0, 2.0]) {

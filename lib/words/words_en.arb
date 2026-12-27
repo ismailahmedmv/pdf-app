@@ -3107,5 +3107,106 @@
   },
   "@_placing": {
     "description": "Placing things on a page with a keyboard or a screen reader"
+  },
+  "placeOn": "{tool, select, text{Put a text on page {page}} tick{Put a tick on page {page}} cross{Put a cross on page {page}} day{Put the date on page {page}} other{Put the signature on page {page}}}",
+  "@placeOn": {
+    "description": "For screen readers. The whole page is this button. {tool} is the kind of thing",
+    "placeholders": {
+      "tool": {
+        "type": "String"
+      },
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "goesInMiddle": "It goes in the middle of the screen. Then you can move it.",
+  "@goesInMiddle": {
+    "description": "For screen readers, after placeOn"
+  },
+  "enterHint": "Press Enter to put it in the middle",
+  "@enterHint": {
+    "description": "In place of textHint and the others like it, for a person who works with keys"
+  },
+  "itemOnPage": "{item} on page {page}, {place}",
+  "@itemOnPage": {
+    "description": "For screen readers, such as: Signature on page 1, 9 cm from the top, 5 cm from the left. {place} is placeOfItem",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      },
+      "page": {
+        "type": "int"
+      },
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "placeOfItem": "{top} cm from the top, {left} cm from the left",
+  "@placeOfItem": {
+    "description": "For screen readers. How far something is from the edges of its page",
+    "placeholders": {
+      "top": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "itemWidth": "{width} cm wide",
+  "@itemWidth": {
+    "description": "For screen readers, after itemLarger or itemSmaller",
+    "placeholders": {
+      "width": {
+        "type": "String"
+      }
+    }
+  },
+  "itemLarger": "Larger",
+  "@itemLarger": {
+    "description": "For screen readers. Makes a signature, a text or a mark larger"
+  },
+  "itemSmaller": "Smaller",
+  "@itemSmaller": {
+    "description": "For screen readers. Makes a signature, a text or a mark smaller"
+  },
+  "itemDeleted": "It was deleted.",
+  "@itemDeleted": {
+    "description": "For screen readers. A signature, a text or a mark"
+  },
+  "keys": "Keys",
+  "@keys": {
+    "description": "Title of a list of keys on the keyboard and what they do"
+  },
+  "moveFar": "Move far",
+  "@moveFar": {
+    "description": "In the list of keys"
+  },
+  "moveALittle": "Move a little",
+  "@moveALittle": {
+    "description": "In the list of keys"
+  },
+  "nextItem": "Next item",
+  "@nextItem": {
+    "description": "In the list of keys. Goes to the next signature, text, mark or field"
+  },
+  "toButtons": "To the buttons",
+  "@toButtons": {
+    "description": "In the list of keys. Goes from the pages to the buttons of the tool"
+  },
+  "arrowKeys": "Arrows",
+  "@arrowKeys": {
+    "description": "In the list of keys"
+  },
+  "arrowKeysWith": "{key} + arrows",
+  "@arrowKeysWith": {
+    "description": "In the list of keys. {key} is Shift, Ctrl or Option",
+    "placeholders": {
+      "key": {
+        "type": "String"
+      }
+    }
   }
 }

@@ -17,6 +17,8 @@ class SignActions {
     required this.changeSignature,
     required this.moveToPage,
     required this.repeat,
+    required this.toolFocus,
+    required this.itemFocus,
   });
   final void Function(SignTool tool) chooseTool;
   final void Function(int step) stepField;
@@ -28,6 +30,10 @@ class SignActions {
   /// These ask where to. Null in a file with one page.
   final VoidCallback? moveToPage;
   final VoidCallback? repeat;
+
+  /// For the button of each tool, and around the buttons for what is selected. So the keys can go there from the pages.
+  final Map<SignTool, FocusNode> toolFocus;
+  final FocusNode itemFocus;
 }
 
 extension SignToolLook on SignTool {
@@ -64,6 +70,14 @@ extension SignToolLook on SignTool {
   };
 }
 
+/// Around the button that has the keys. The light colour that a system button gets then does not show on a chosen one.
+BorderSide _focusRing(BuildContext context, {required bool hasFocus}) =>
+    hasFocus ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2.5) : BorderSide.none;
+
+WidgetStateProperty<BorderSide> _focusRings(BuildContext context) => WidgetStateProperty.resolveWith(
+  (states) => _focusRing(context, hasFocus: states.contains(WidgetState.focused)),
+);
+
 /// The bar at the bottom of a phone and a tablet.
 class SignBar extends StatelessWidget {
   const SignBar({super.key, required this.session, required this.actions});
@@ -97,7 +111,10 @@ class SignBar extends StatelessWidget {
                   ),
               FieldSteps(session: session, actions: actions, isInBar: true, isTyping: isTyping),
             ] else if (hasStyle)
-              _StyleRow(session: session, actions: actions),
+              _ItemButtons(
+                focus: actions.itemFocus,
+                child: _StyleRow(session: session, actions: actions),
+              ),
             if (!isTyping) ...[
               if (field != null || hasStyle) const Divider(height: 1),
               if (isPhone)
@@ -108,6 +125,7 @@ class SignBar extends StatelessWidget {
                         child: _ToolButton(
                           tool: tool,
                           isChosen: session.shownTool == tool,
+                          focus: actions.toolFocus[tool]!,
                           onPressed: () => actions.chooseTool(tool),
                         ),
                       ),
@@ -124,6 +142,7 @@ class SignBar extends StatelessWidget {
                         _WideToolButton(
                           tool: tool,
                           isChosen: session.shownTool == tool,
+                          focus: actions.toolFocus[tool]!,
                           onPressed: () => actions.chooseTool(tool),
                         ),
                     ],
@@ -137,10 +156,32 @@ class SignBar extends StatelessWidget {
   }
 }
 
+/// Around the buttons for what is selected or placed next. The keys go to the first of them.
+class _ItemButtons extends StatelessWidget {
+  const _ItemButtons({required this.focus, required this.child});
+  final FocusNode focus;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: focus,
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    child: child,
+  );
+}
+
 class _ToolButton extends StatelessWidget {
-  const _ToolButton({required this.tool, required this.isChosen, required this.onPressed});
+  const _ToolButton({
+    required this.tool,
+    required this.isChosen,
+    required this.focus,
+    required this.onPressed,
+  });
   final SignTool tool;
   final bool isChosen;
+  final FocusNode focus;
   final VoidCallback onPressed;
 
   @override
@@ -156,6 +197,7 @@ class _ToolButton extends StatelessWidget {
       child: Tooltip(
         message: tool.tooltip(context.words),
         child: InkWell(
+          focusNode: focus,
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -190,9 +232,15 @@ class _ToolButton extends StatelessWidget {
 
 /// With its name beside the picture, where a tablet has the room.
 class _WideToolButton extends StatelessWidget {
-  const _WideToolButton({required this.tool, required this.isChosen, required this.onPressed});
+  const _WideToolButton({
+    required this.tool,
+    required this.isChosen,
+    required this.focus,
+    required this.onPressed,
+  });
   final SignTool tool;
   final bool isChosen;
+  final FocusNode focus;
   final VoidCallback onPressed;
 
   @override
@@ -203,11 +251,12 @@ class _WideToolButton extends StatelessWidget {
       child: Tooltip(
         message: tool.tooltip(context.words),
         child: TextButton.icon(
+          focusNode: focus,
           onPressed: onPressed,
           style: TextButton.styleFrom(
             foregroundColor: isChosen ? colors.onSecondaryContainer : colors.onSurface,
             backgroundColor: isChosen ? colors.secondaryContainer : null,
-          ),
+          ).copyWith(side: _focusRings(context)),
           icon: Icon(tool.icon),
           label: Text(tool.label(context.words)),
         ),
@@ -237,16 +286,29 @@ class SignPanel extends StatelessWidget {
             // Its own surface, or else the colour of the chosen one would stay in sight while the panel scrolls.
             child: Material(
               type: MaterialType.transparency,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                minTileHeight: 48,
-                shape: const StadiumBorder(),
-                selected: session.shownTool == tool,
-                selectedTileColor: colors.secondaryContainer,
-                selectedColor: colors.onSecondaryContainer,
-                leading: Icon(tool.icon),
-                title: Text(tool.label(context.words)),
-                onTap: () => actions.chooseTool(tool),
+              child: ListenableBuilder(
+                listenable: actions.toolFocus[tool]!,
+                builder: (context, child) => DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(
+                      side: _focusRing(context, hasFocus: actions.toolFocus[tool]!.hasFocus),
+                    ),
+                  ),
+                  child: child,
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  minTileHeight: 48,
+                  shape: const StadiumBorder(),
+                  selected: session.shownTool == tool,
+                  selectedTileColor: colors.secondaryContainer,
+                  selectedColor: colors.onSecondaryContainer,
+                  leading: Icon(tool.icon),
+                  title: Text(tool.label(context.words)),
+                  focusNode: actions.toolFocus[tool],
+                  onTap: () => actions.chooseTool(tool),
+                ),
               ),
             ),
           ),
@@ -259,7 +321,10 @@ class SignPanel extends StatelessWidget {
         ],
         if (hasStyle) ...[
           const Divider(height: 32, indent: 16, endIndent: 16),
-          _StyleSection(session: session, actions: actions),
+          _ItemButtons(
+            focus: actions.itemFocus,
+            child: _StyleSection(session: session, actions: actions),
+          ),
         ],
         if (session.editableFields.isNotEmpty) ...[
           const Divider(height: 32, indent: 16, endIndent: 16),
@@ -665,7 +730,11 @@ class InkRow extends StatelessWidget {
       for (final ink in InkColor.values)
         IconButton(
           tooltip: context.words.inkNamed(ink.name),
-          padding: EdgeInsets.zero,
+          // Large enough for the ring around the one that has the keys to stay clear of the ring of the chosen one.
+          style: const ButtonStyle(
+            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+            fixedSize: WidgetStatePropertyAll(Size.square(48)),
+          ).copyWith(side: _focusRings(context)),
           isSelected: ink == chosen,
           onPressed: () => onChosen(ink),
           icon: InkDot(ink: ink, isChosen: ink == chosen),

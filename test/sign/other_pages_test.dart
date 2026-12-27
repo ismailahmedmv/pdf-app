@@ -266,7 +266,7 @@ void main() {
 
       // The keys still move and delete it.
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-      expect(session().selected!.rect.left, closeTo(moved.rect.left + 1, 0.01));
+      expect(session().selected!.rect.left, closeTo(moved.rect.left + 0.2 * 72 / 2.54, 0.01));
       await tester.sendKeyEvent(LogicalKeyboardKey.delete);
       expect(session().items, isEmpty);
       session()

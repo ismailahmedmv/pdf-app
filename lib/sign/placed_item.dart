@@ -110,7 +110,11 @@ class TextItem extends PlacedItem {
   bool get splitsWords => _layout.minIntrinsicWidth > _layout.width;
 
   @override
-  String label(Words words) => isDate ? words.itemDate(text) : words.itemText(text);
+  String label(Words words) => switch (text) {
+    '' => words.quickText,
+    _ when isDate => words.itemDate(text),
+    _ => words.itemText(text),
+  };
 
   @override
   void paint(Canvas canvas) => _layout.paint(canvas, const Offset(padding, padding));

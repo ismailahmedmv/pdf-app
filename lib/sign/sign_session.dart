@@ -7,7 +7,9 @@ import '../engine/pdf_editor.dart';
 import '../workspace/tool_work.dart';
 import 'field_text.dart';
 import 'ink_color.dart';
+import 'item_words.dart';
 import 'placed_item.dart';
+import 'reading_order.dart';
 import 'same_place.dart';
 import 'sign_draft.dart';
 import 'signature_art.dart';
@@ -288,6 +290,39 @@ class SignSession extends ChangeNotifier {
     return index >= 0 && index < editableFields.length ? editableFields[index] : null;
   }
 
+  // Going from one thing to the next
+
+  /// The field or item [step] places on from the one in use, in the order to read them. When none is in use, the first
+  /// from [page] on. Null past the ends.
+  Object? neighbour(int step, {required int page}) {
+    final current = activeField ?? selected;
+    if (current == null && step < 0) return null;
+    final from = switch (current) {
+      PdfField(:final page) || PlacedItem(:final page) => page,
+      _ => page,
+    };
+    final here = _thingsOn(from);
+    final index = current == null ? 0 : here.indexOf(current) + step;
+    if (index >= 0 && index < here.length) return here[index];
+    final others = {
+      for (final field in editableFields) field.page,
+      for (final item in items) item.page,
+    }.where((page) => step > 0 ? page > from : page < from);
+    if (others.isEmpty) return null;
+    return step > 0 ? _thingsOn(others.reduce(min)).first : _thingsOn(others.reduce(max)).last;
+  }
+
+  List<Object> _thingsOn(int page) => inReadingOrder(
+    [
+      for (final field in editableFields)
+        if (field.page == page) field,
+    ],
+    [
+      for (final item in items)
+        if (item.page == page) item,
+    ],
+  );
+
   // Tools and style
 
   SignTool? _tool;
@@ -433,51 +468,74 @@ class SignSession extends ChangeNotifier {
   /// Uses the chosen tool at [point]. Ticks and crosses stay chosen, as a form
   /// often needs several. [today] is the text for the date tool.
   void placeAt(int page, Offset point, {String today = ''}) {
-    final tool = _tool;
-    if (tool == null) return;
-    final id = _nextId++;
+    final item = _made(page, point, today);
+    if (item != null) _put(item, isSelected: item is! MarkItem);
+  }
+
+  /// Uses the chosen tool without a finger, with [point] in the middle of what is placed. That is then selected, so that
+  /// it can be moved.
+  void placeAround(int page, Offset point, {String today = ''}) {
+    final made = _made(page, point, today);
+    if (made == null) return;
+    var item = _inside(made.movedTo(point - made.size.center(Offset.zero)));
+    // A second one goes below the first, instead of covering it. At the end of the page there is no more room.
+    for (var i = 0; i < 40 && items.any((other) => _isAt(other, item)); i++) {
+      item = _inside(item.movedTo(item.position + const Offset(0, 24)));
+    }
+    _put(item, isSelected: true);
+  }
+
+  void _put(PlacedItem item, {required bool isSelected}) {
+    if (_tool == SignTool.text) _editingId = item.id;
+    if (isSelected) {
+      _tool = null;
+      _selectedId = item.id;
+    }
+    _add(item, mergeKey: item is TextItem ? 'item ${item.id}' : null);
+  }
+
+  static bool _isAt(PlacedItem a, PlacedItem b) =>
+      a.page == b.page && (a.rect.centerLeft - b.rect.centerLeft).distance < 4;
+
+  /// What the chosen tool puts at [point].
+  PlacedItem? _made(int page, Offset point, String today) {
     final limit = pageSize(page);
-    switch (tool) {
+    switch (_tool) {
+      case null:
+        return null;
       case SignTool.tick || SignTool.cross:
         final side = min(14.0, limit.shortestSide);
-        final mark = MarkItem(
-          id: id,
+        return MarkItem(
+          id: _nextId++,
           page: page,
           position: point - Offset(side / 2, side / 2),
-          mark: tool == SignTool.tick ? Mark.tick : Mark.cross,
+          mark: _tool == SignTool.tick ? Mark.tick : Mark.cross,
           side: side,
           ink: _ink,
         );
-        _add(mark);
       case SignTool.text || SignTool.date:
-        final text = TextItem(
-          id: id,
+        final item = TextItem(
+          id: _nextId++,
           page: page,
           position: point,
-          text: tool == SignTool.date ? today : '',
+          text: _tool == SignTool.date ? today : '',
           fontSize: _fontSize,
           ink: _ink,
           maxWidth: limit.width,
-          isDate: tool == SignTool.date,
-        );
-        final item = text.madeToFit(limit);
-        _tool = null;
-        _selectedId = id;
-        if (tool == SignTool.text) _editingId = id;
-        _add(item.movedTo(point - Offset(TextItem.padding, item.size.height / 2)), mergeKey: 'item $id');
+          isDate: _tool == SignTool.date,
+        ).madeToFit(limit);
+        return item.movedTo(point - Offset(TextItem.padding, item.size.height / 2));
       case SignTool.signature:
         final art = _signature;
-        if (art == null) return;
+        if (art == null) return null;
         final item = SignatureItem(
-          id: id,
+          id: _nextId++,
           page: page,
           position: Offset.zero,
           art: art,
           width: 1,
         ).resizedTo(_signatureSize(art), Size(limit.width * 0.8, min(60, limit.height * 0.8)));
-        _tool = null;
-        _selectedId = id;
-        _add(item.movedTo(point - item.size.center(Offset.zero)));
+        return item.movedTo(point - item.size.center(Offset.zero));
     }
   }
 
@@ -524,6 +582,16 @@ class SignSession extends ChangeNotifier {
     );
     if (!_fits(resized)) return;
     _replace(_inside(resized), mergeKey: 'resize ${item.id}');
+  }
+
+  /// Makes the selected item one step larger, or smaller when [step] is -1. A text changes the size of its letters.
+  void growSelected(int step) {
+    final item = selected;
+    if (item == null) return;
+    if (item is TextItem) return setFontSize(item.fontSize + step);
+    final wider = centimetre * step * (item is SignatureItem ? 0.5 : 0.1);
+    final grown = item.resizedTo(Size(item.size.width + wider, 0), pageSize(item.page));
+    _replace(_inside(grown), mergeKey: 'resize ${item.id}');
   }
 
   void endGesture() => _mergeKey = null;
