@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/words/words.dart';
 
 Map<String, Object?> _read(String language) =>
@@ -97,6 +98,21 @@ void main() {
     expect(words.savePictures(1), isNot(words.savePictures(2)));
     expect(words.monthName('12'), 'ޑިސެންބަރު');
     expect(words.monthName('1'), 'ޖަނަވަރީ');
+  });
+
+  test('every problem with a PDF has a sentence in both languages', () {
+    final thaana = RegExp('[\u0780-\u07bf]');
+    for (final reason in PdfEditReason.values) {
+      final problem = PdfEditException(reason, page: 7, field: 'Name', limit: 12);
+      final sentence = englishWords.problem(problem);
+      final translated = lookupWords(const Locale('dv')).problem(problem);
+      expect(sentence, matches(RegExp(r'^[A-Z].*\.$')), reason: reason.name);
+      expect(translated, contains(thaana), reason: reason.name);
+      for (final detail in ['7', '\u2068Name\u2069', '12']) {
+        final inEnglish = sentence.contains(detail.replaceAll(RegExp('[\u2068\u2069]'), ''));
+        expect(translated.contains(detail), inEnglish, reason: '${reason.name}: $detail');
+      }
+    }
   });
 
   test('a Latin name stays in one piece among Dhivehi words, and the other way round', () {
