@@ -51,6 +51,7 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
         pdfium,
         PdfSource.fromRequest(request['file']),
         request['password'] as String?,
+        onlyForThisApp: request['onlyForThisApp']! as bool,
       ),
       _ => throw ArgumentError.value(method, 'method'),
     };

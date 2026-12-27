@@ -6,6 +6,7 @@ import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import '../arrange/arrange_tools.dart';
@@ -16,10 +17,10 @@ const _password = 'Correct-Horse-7';
 void main() {
   setUpAll(AppTester.prepare);
 
-  Future<PdfFile> locked(WidgetTester tester, String fixture) async {
+  Future<PdfFile> locked(WidgetTester tester, String fixture, {String password = _password}) async {
     final file = AppTester.read('test/fixtures/$fixture');
-    final bytes = await tester.runAsync(() => pdfEditor.setPassword(file, _password));
-    return file.copyWith(bytes: bytes, password: _password);
+    final bytes = await tester.runAsync(() => pdfEditor.setPassword(file, password, onlyForThisApp: true));
+    return file.copyWith(bytes: bytes, password: password);
   }
 
   /// Every PDF that is kept needs the password, and nothing says what it is.
@@ -117,6 +118,41 @@ void main() {
     await device.goOn();
     expect((app.controller.file.file.password, app.controller.file.file.name), (null, 'form arranged.pdf'));
   });
+
+  // Other apps may have locked the file in such a way.
+  for (final (kind, password) in [('Dhivehi letters', 'ދިވެހި ބަސް'), ('130 letters', 'a' * 130)]) {
+    testWidgets('a file that has lost a password of $kind is locked too', (tester) async {
+      final device = DraftTester(tester);
+      var app = await device.start();
+      await app.openFile(await locked(tester, 'form.pdf', password: password));
+      final open = app.controller.file.file;
+      final bytes = await tester.runAsync(
+        () => pdfEditor.arrange(
+          sources: [open],
+          pages: const [PagePick(source: 0, page: 1)],
+          keepDocument: false,
+        ),
+      );
+      app.controller.keep(PdfFile(name: open.name, bytes: bytes!), 'arranged').ignore();
+      await app.settle();
+      await device.wait();
+      // A long one takes longer.
+      for (var i = 0; i < 20 && device.drafts == 0; i++) {
+        await device.rest();
+      }
+      expect(find.text(englishWords.noRoomToKeep), findsNothing);
+      await expectSafe(device, pdfs: 2);
+      app = await device.stopAndStart();
+      await device.goOn();
+      await type(app, password);
+      await device.rest();
+      final file = app.controller.file;
+      expect((file.file.password, file.facts!.isEncrypted, device.turns.length), (null, false, 1));
+      app.controller.undo();
+      await app.settle();
+      expect((file.file.password, device.turns.length), (password, 3));
+    });
+  }
 
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {
     final device = DraftTester(tester);

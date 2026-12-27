@@ -246,6 +246,26 @@ void main() {
         await expectLater(pdfEditor.setPassword(beta, password), refusedWith('too long'));
       }
     });
+
+    test('of any kind lock a copy that only this app will open', () async {
+      isSound = false;
+      addTearDown(() => isSound = true);
+      for (final password in ['ދިވެހި ބަސް', 'e\u0301', '😀', 'a' * 128, 'ދިވެހި' * 60, 'x' * 1000]) {
+        final bytes = await pdfEditor.setPassword(beta, password, onlyForThisApp: true);
+        final locked = result(bytes, password: password);
+        expect(await titles(locked), ['Beta page 1', 'Beta page 2'], reason: password);
+        // The end of a long one counts too.
+        final other = '${password.substring(0, password.length - 1)}?';
+        for (final wrong in [null, other]) {
+          await expectLater(
+            pdfEditor.inspect(locked.withPassword(wrong)),
+            refusedWith(wrong == null ? 'needs a password' : 'not correct'),
+          );
+        }
+        final open = await pdfEditor.setPassword(locked, null);
+        expect((await pdfEditor.inspect(result(open))).isEncrypted, isFalse);
+      }
+    });
   });
 
   group('rewriting', () {
