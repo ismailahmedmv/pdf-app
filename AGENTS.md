@@ -15,14 +15,17 @@ upgrading Flutter.
 | --- | --- |
 | Read: scroll, zoom, search, contents, bookmarks, dark pages, one page at a time, passwords, print, share | Done |
 | Comment: highlight, underline, strike through, draw, notes | Done |
-| Arrange: move, turn, delete, extract, combine, add photos | Done |
+| Arrange: move, turn, delete, extract, combine, add pictures | Done |
 | Crop, make smaller, passwords, pages as pictures or text | Done |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
 | A separate app for iPhone and iPad, in Swift | In `ios-native`, with its own guide. It takes the place of the Flutter app there, so the iOS parts of the Flutter app get nothing new |
-| Unfinished work comes back after the system has stopped the app | Done. Tested by killing the Linux app. Not tried on Android |
+| Unfinished work comes back after the system has stopped the app, and goes after 30 days | Done. Tested by killing the Linux app. Not tried on Android |
 | English and Dhivehi, from right to left | Done. No Dhivehi reader has checked the words yet |
+| First screen, question for the language, help page, page of what the app keeps, lock on limited files | Done |
+| Placing things with the keyboard or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
+| "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
@@ -47,8 +50,8 @@ upgrading Flutter.
 | Folder | What it holds |
 | --- | --- |
 | `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, and `tool_frame.dart` the screen of a tool |
-| `lib/home` | First screen: recent files, the tools and settings |
-| `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write |
+| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers |
+| `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write, and `draft_stay.dart` when old work goes |
 | `lib/words` | Every text that a person can see, in `words_en.arb` and `words_dv.arb`. `words.dart` has the ways to reach them |
 | `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices |
 | `lib/comment` | Highlights, drawings and notes. `comment_session.dart` holds the work and undo |
@@ -102,6 +105,13 @@ never mirrored.
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
   back asks, and so does a file that another app sends.
+- **Old work goes only after its notice was seen.** `draft_stay.dart` has the rule. Tests set the time with `draftClock`.
+- **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
+- **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
+  question comes again. Tests show the question with `asksLanguage`.
+- **Do not put a `Localizations` inside another one.** It changes the language of the whole app for a screen reader.
+- **A screen reader hears a change through a live region on Android, and through `sendAnnouncement` on computers.** From
+  Flutter's code, neither way works everywhere.
 - **Never write a password or an unlocked copy of a locked file to disk.** `lib/drafts` keeps locked files locked, and
   asks for the password again.
 - **An open file reads its older versions from disk.** Compare `Contents`, not bytes, and expect that reading can fail.
@@ -192,7 +202,12 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 - Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
   colours for printing (CMYK), and those that are also in a note or a pattern.
 - Cropping hides the rest of a page. It is still in the file.
-- Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
+- Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
+  reader.
+- On Windows, a PDF from File Explorer opens a second window of the app. A Microsoft Store package would bring its own
+  "Open with" entry, so the switch is hidden there, and `help_view.dart` should then leave out its answer about it.
+- When the system stops the app in the middle of a scan on Android, the scanner's pictures stay in the app's cache, where
+  the page of what the app keeps does not count them.
 - A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
 - A file of 1,000 pages shows its first page only after all pages are measured, and changing a file of 300 MB takes about
   4 GB of memory. `integration_test/speed.dart` measures both.
@@ -211,13 +226,9 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
 4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
    privacy policy, pictures and texts.
-
 5. Have somebody who reads Dhivehi check `lib/words/words_dv.arb`. An AI wrote it.
 
-Reviews of the app also suggested these changes. The owner has not chosen them yet.
+6. Try the switch for File Explorer on a real Windows 10 and Windows 11, and the page of default apps that it opens.
 
-1. Place text, ticks and signatures with a keyboard or a screen reader.
-2. On Windows, add the app to the "Open with" list. This needs an installer, the Microsoft Store, or entries that the app
-   writes itself under `HKCU\Software\Classes`.
-
-Changes to what the app does need the owner's yes first. So do releases and anything that costs money.
+New functions and visible changes of the design need the owner's choice first. So do releases and anything that costs
+money.
