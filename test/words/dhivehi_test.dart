@@ -7,10 +7,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/home/home_page.dart';
+import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
+import '../engine/damaged_files.dart';
 
 /// Runs the app in Dhivehi. The reader is in `layout_test.dart`.
 void main() {
@@ -245,6 +247,50 @@ void main() {
       await app.settle();
       await picture('combine');
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (name, size, text, variant) in dhivehiScreens) {
+    testWidgets('what the app asks about a file fits on a $name', variant: variant, (tester) async {
+      final app = await AppTester.start(tester, size: size, text: text, inDhivehi: true);
+      Future<void> look(String part) async {
+        await app.picture('Dhivehi $name $part');
+        expect(app.cutOff, isEmpty, reason: part);
+        expect(tester.takeException(), isNull, reason: part);
+      }
+
+      final form = AppTester.read('test/fixtures/form.pdf').bytes;
+      await app.openFile(PdfFile(name: 'lease.pdf', bytes: withBrokenPage(form, 1)));
+      expect(find.text(dhivehi.damageSomePages(1, dhivehi.chosenPages(1, '2'))), findsOneWidget);
+      await look('damage');
+      app.controller.open(signTool).ignore();
+      await app.settle();
+      await look('damage question');
+      await app.tapText(dhivehi.goOn);
+      final session = (app.controller.work! as SignSession)
+        ..chooseTool(SignTool.date)
+        ..placeAt(0, const Offset(200, 200), today: '27/12/2026');
+      await app.settle();
+      await look('date');
+      if (find.byTooltip(dhivehi.itemMore).evaluate().isNotEmpty) {
+        await app.tapButton(dhivehi.itemMore);
+        await look('date menu');
+      }
+      await app.tapText('${dhivehi.repeatOnPages}…');
+      await look('repeat');
+      await app.tapText(dhivehi.repeatOn(2));
+      expect(session.items, hasLength(3));
+      await look('repeated');
+      app.controller.dropTool().ignore();
+      await app.settle();
+      await app.tapText(dhivehi.throwAway);
+
+      await app.openFile(AppTester.read('test/fixtures/engine/restricted.pdf'));
+      app.controller.open(arrangeTool).ignore();
+      await app.settle();
+      await look('limits');
+      await app.tapText(dhivehi.haveOwnerPassword);
+      await look('owner password');
     });
   }
 }
