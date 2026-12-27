@@ -33,7 +33,6 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.pageShadowsEnabled = true
         pdfView.accessibilityIdentifier = "pages"
         pdfView.markSelection = { [weak self] style in self?.markSelection(style) }
-        pdfView.keepsTouch = { [weak self] point in self?.keepsFromPDFKit(point) ?? false }
         view.addSubview(pdfView)
 
         overlay.frame = view.bounds
@@ -194,21 +193,17 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     }
 
     @objc private func tapped() {
-        #if DEBUG
-        note()
-        #endif
         guard let spot = spot(tap) else {
             if model.selected != nil { model.deselect() } else if model.mode == .reading { model.barsShown.toggle() }
             return
         }
         let hit = spot.page.annotation(at: spot.point)
-        let isOwnField = hit.map(model.isOwnField) ?? false
-        let isFieldOrLink = isOwnField || hit?.type == "Link"
+        let isFieldOrLink = hit?.type == "Widget" || hit?.type == "Link"
         let comment = hit.flatMap { Comments.isComment($0) && !($0 is PlacedItem) ? $0 : nil }
 
         switch model.mode {
         case .reading:
-            if isOwnField { model.editingEnded() }
+            if hit?.type == "Widget" { model.editingEnded() }
             if isFieldOrLink || pdfView.currentSelection != nil { return }
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry); return }
             // With VoiceOver, hidden bars would be hard to find again.
@@ -226,7 +221,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
                 model.select(item)
             } else if model.selected != nil {
                 model.deselect()
-            } else if isOwnField {
+            } else if hit?.type == "Widget" {
                 model.editingEnded()
             } else {
                 view.endEditing(true)
@@ -234,28 +229,6 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             }
         }
     }
-
-    #if DEBUG
-    /// Writes down who else listens to a tap, for the try-out on the build machine.
-    private func note() {
-        guard let path = ProcessInfo.processInfo.environment["TAP_NOTES"] else { return }
-        let point = tap.location(in: pdfView)
-        var lines = ["mode \(model.mode) at \(point) keeps \(keepsFromPDFKit(point))"]
-        if let spot = spot(tap) {
-            for item in spot.page.annotations where item.type == "Widget" {
-                lines.append("widget \(item.bounds) own \(model.isOwnField(item)) name \(item.fieldName ?? "none")")
-            }
-        }
-        var touched = pdfView.hitTest(point, with: nil)
-        while let one = touched {
-            let gestures = (one.gestureRecognizers ?? []).map { "\(type(of: $0)):\($0.state.rawValue)" }
-            lines.append("view \(type(of: one)) \(gestures)")
-            touched = one.superview
-        }
-        let old = (try? String(contentsOfFile: path, encoding: .utf8)) ?? ""
-        try? (old + lines.joined(separator: "\n") + "\n\n").write(toFile: path, atomically: true, encoding: .utf8)
-    }
-    #endif
 
     @objc private func dragged() {
         switch model.mode {
@@ -393,18 +366,6 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
 
     // MARK: Gestures side by side
 
-    /// PDFKit offers to type wherever it sees an empty line, and marks words by itself. A tool in hand comes
-    /// first, except on the fields of a form. While reading, only the file's own fields can be typed in.
-    private func keepsFromPDFKit(_ point: CGPoint) -> Bool {
-        let hit = pdfView.page(for: point, nearest: false).flatMap { $0.annotation(at: pdfView.convert(point, to: $0)) }
-        let isOwnField = hit.map(model.isOwnField) ?? false
-        switch model.mode {
-        case .reading: return hit?.type == "Widget" && !isOwnField
-        case .fill: return !isOwnField
-        default: return true
-        }
-    }
-
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gesture === tap
     }
@@ -425,21 +386,6 @@ private final class Follower: NSObject {
 /// Adds the marks to the menu that opens when words are chosen.
 final class MarkablePDFView: PDFView {
     var markSelection: ((MarkupStyle) -> Void)?
-    /// Whether a touch at this place is for the app alone.
-    var keepsTouch: ((CGPoint) -> Bool)?
-
-    /// A kept touch goes to the scrolling view around the pages, so that scrolling, zooming and the app's
-    /// own gestures work, and PDFKit's gestures on the pages do not see it.
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        let touched = super.hitTest(point, with: event)
-        guard let touched, keepsTouch?(point) == true else { return touched }
-        var around: UIView? = touched
-        while let view = around, view !== self {
-            if view is UIScrollView && !(view is UITextView) { return view }
-            around = view.superview
-        }
-        return touched
-    }
 
     override func buildMenu(with builder: UIMenuBuilder) {
         super.buildMenu(with: builder)

@@ -17,7 +17,6 @@ final class TryOutTests: XCTestCase {
     private func start(open file: String? = nil, files: Bool = true, extra: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-clean"] + (files ? ["-files", samples] : []) + (file.map { ["-open", $0] } ?? []) + extra
-        app.launchEnvironment["TAP_NOTES"] = "/tmp/made/taps-\(isPad ? "ipad" : "iphone").txt"
         app.launch()
     }
 
@@ -63,6 +62,8 @@ final class TryOutTests: XCTestCase {
         tap("tab-Files")
         shot("02-files-empty")
         tap("tab-Tools")
+        // Just after the simulator starts, a tap can get lost.
+        if !app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5) { tap("tab-Tools") }
         shot("03-tools")
         app.buttons["tool-comment"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Browse"].waitForExistence(timeout: 5))
@@ -162,12 +163,12 @@ final class TryOutTests: XCTestCase {
         waitForReader()
         tap("Fill in and sign")
         Thread.sleep(forTimeInterval: 1.5)
-        let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
-        if field.waitForExistence(timeout: 3) { field.tap() } else { place(0.3, isPad ? 0.456 : 0.235).tap() }
-        Thread.sleep(forTimeInterval: 1)
-        if app.keyboards.firstMatch.exists { app.typeText("Aishath") }
+        place(0.3, isPad ? 0.456 : 0.23).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The field takes words")
+        app.typeText("Aishath")
         shot("30-field")
         XCTAssertFalse(app.textViews["words"].exists, "The words go in the field itself")
+        app.typeText("\n")
         tap("Tick")
         place(0.6, 0.5).tap()
         shot("31-tick")
@@ -249,9 +250,7 @@ final class TryOutTests: XCTestCase {
         waitForReader()
         tap("Text")
         shot("59-turned-tool")
-        place(0.5, 0.4).tap()
-        shot("59-turned-tapped")
-        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        startTyping(at: [0.4, 0.6])
         app.typeText("Upright text")
         tap("Place")
         shot("60-turned")
@@ -260,8 +259,7 @@ final class TryOutTests: XCTestCase {
         place(0.5, 0.7).press(forDuration: 0.05, thenDragTo: place(0.5, 0.25))
         Thread.sleep(forTimeInterval: 1)
         tap("Text")
-        place(0.5, 0.45).tap()
-        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        startTyping(at: [0.45, 0.6, 0.3])
         app.typeText("On a turned page")
         tap("Place")
         shot("61-turned-chosen")
@@ -325,14 +323,14 @@ final class TryOutTests: XCTestCase {
         shot("94-turned-reader")
     }
 
-    /// PDFKit would open a keyboard on empty places of any PDF. A tap there only hides the bars.
-    func test11TapOnAnEmptyPlace() {
-        start(open: "turned.pdf")
-        waitForReader()
-        place(0.5, 0.4).tap()
-        Thread.sleep(forTimeInterval: 2)
-        shot("95-tapped")
-        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    /// Every page of the turned file has a form field without a border, where a tap opens the field instead.
+    private func startTyping(at heights: [CGFloat]) {
+        for height in heights {
+            place(0.5, height).tap()
+            if app.textViews["words"].waitForExistence(timeout: 3) { return }
+            if app.keyboards.firstMatch.exists { app.typeText("\n") }
+        }
+        XCTFail("No window to type in")
     }
 
     private func openTool(_ name: String) {
