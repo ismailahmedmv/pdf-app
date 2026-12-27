@@ -6,7 +6,7 @@
 "Draw" = "ކުރަހާ";
 "Add text" = "ލިޔުން އިތުރުކުރޭ";
 "Fill in and sign" = "ފުރިހަމަކޮށް ސޮއިކުރޭ";
-"Fill & sign" = "ފުރާ އަދި ސޮއި";
+"Fill & sign" = "ފުރައި ސޮއިކުރޭ";
 "Arrange pages" = "ޞަފްޙާތައް ތަރުތީބުކުރޭ";
 "Crop pages" = "ޞަފްޙާގެ ކައިރިތައް ކަނޑާ";
 "Combine files" = "ފައިލްތައް އެއްކުރޭ";
@@ -85,7 +85,7 @@
 "This PDF can't be printed from this device." = "މި ޑިވައިހުން މި ޕީޑީއެފް އެއް ޕްރިންޓެއް ނުކުރެވޭނެއެވެ.";
 "This file can't be renamed." = "މި ފައިލުގެ ނަމެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.";
 "This file can't be deleted." = "މި ފައިލެއް ފޮހެއެއް ނުލެވޭނެއެވެ.";
-"The scanner stopped. Check in the Settings app that this app may use the camera." = "ސްކޭނަރ ހުއްޓިއްޖެއެވެ. މި އެޕަށް ކެމެރާގެ ހުއްދަ ދީފައިވޭތޯ ފޯނުގެ ސެޓިންގްސްއިން ބައްލަވާށެވެ.";
+"The scanner stopped. Check in the Settings app that this app may use the camera." = "ސްކޭނަރު ހުއްޓިއްޖެއެވެ. މި އެޕަށް ކެމެރާގެ ހުއްދަ ދީފައިވޭތޯ ފޯނުގެ ސެޓިންގްސްއިން ބައްލަވާށެވެ.";
 "These pictures can't be read." = "މި ފޮޓޯތަކެއް ނުކިޔޭ.";
 "%lld of %lld pictures could be read." = "%2$lld ފޮޓޯގެ ތެރެއިން %1$lld ފޮޓޯ ކިޔުނެވެ.";
 "The owner of this PDF doesn't allow printing." = "މި ޕީޑީއެފްގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.";
@@ -99,7 +99,7 @@
 "iCloud Drive, this device and other cloud apps" = "އައިކްލައުޑް ޑްރައިވް، މި ޑިވައިސް އަދި އެހެން ކްލައުޑް އެޕްތައް";
 "Saved in this app" = "މި އެޕުގައި ސޭވްކޮށްފައިވާ";
 "Scans and copies that you save are kept here." = "ސޭވްކުރައްވާ ސްކޭންތަކާއި ކޮޕީތައް މިތަނުގައި ރައްކާކުރެވޭނެއެވެ.";
-"More for %@" = "%@ އާއި ބެހޭ އިތުރު ކަންތައްތައް";
+"More for %@" = "%@ އާ ބެހޭ އިތުރު ކަންތައްތައް";
 "Delete “%@”?" = "“%@” ފޮހެލަންވީތަ؟";
 "It is deleted from this device. This can't be undone." = "މި ޑިވައިހުން އެ ފޮހެވޭނެއެވެ. އެއަށްފަހު އަނބުރާ ނުގެނެވޭނެއެވެ.";
 "File or tool name" = "ފައިލެއްގެ ނުވަތަ ޓޫލެއްގެ ނަން";
@@ -133,10 +133,10 @@
 "Clear the recent files?" = "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ސާފުކުރަންވީތަ؟";
 "Stars and bookmarks go too. The files themselves are not deleted." = "ތަރިތަކާއި ބުކްމާކުތައް ވެސް ފޮހެވޭނެއެވެ. އެކަމަކު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ.";
 "Privacy" = "ޕްރައިވެސީ";
-"Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking." = "ޕީޑީއެފްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އަޕްލޯޑެއް، އިޝްތިހާރެއް އަދި ޓްރެކިންގއެއް ނެތެވެ.";
+"Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking." = "ޕީޑީއެފްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އަޕްލޯޑެއް، އިޝްތިހާރެއް އަދި ޓްރެކްކުރުމެއް ނެތެވެ.";
 "The app changes a copy. Your original file stays as it is, unless you choose to replace it." = "އެޕުން ބަދަލު ގެންނަނީ ކޮޕީއަކަށެވެ. އަސްލު ފައިލް ބަދަލުކުރުމަށް ތިޔަބޭފުޅަކު އިޚްތިޔާރުނުކުރައްވާނަމަ، އެ ހުންނާނީ ހުރި ގޮތަކަށެވެ.";
-"About" = "މި އެޕާއި ބެހޭ";
-"Version" = "ވަރޝަން";
+"About" = "މި އެޕާ ބެހޭ";
+"Version" = "ވާޝަން";
 "Font licences" = "ފޮންޓުގެ ލައިސަންސްތައް";
 "Language" = "ބަސް";
 "The language changes when you close the app and open it again." = "ބަސް ބަދަލުވާނީ އެޕް ބަންދުކޮށްފައި އަލުން ހުޅުވުމުންނެވެ.";
@@ -250,7 +250,7 @@
 "Choose a page from 1 to %lld" = "1 އާއި %lld އާ ދެމެދުގެ ޞަފްޙާއެއް އިޚްތިޔާރުކުރައްވާ";
 "Zoom in" = "ކައިރިކުރޭ";
 "Zoom out" = "ދުރުކުރޭ";
-"Fit the page" = "ޞަފްޙާ ފެތޭވަރު ކުރޭ";
+"Fit the page" = "ޞަފްޙާގެ ފުޅާމިނަށް ދައްކާ";
 "View" = "ފެންނަ ގޮތް";
 "Continuous" = "މެދުނުކެނޑި";
 "One page at a time" = "އެއްފަހަރާ އެއް ޞަފްޙާ";
@@ -304,8 +304,8 @@
 "Files, in the order they are joined" = "ފައިލްތައް، ގުޅުވޭ ތަރުތީބުން";
 "Add at least two." = "މަދުވެގެން ދެ ފައިލް އިތުރުކުރައްވާ.";
 "Drag the handles to change the order." = "ތަރުތީބު ބަދަލުކުރުމަށް ކައިރީގައިވާ ރޮނގުތަކުގައި ހިއްޕަވައިގެން ދައްމަވާ.";
-"Add PDFs" = "ޕީޑީއެފްތައް އިތުރުކުރޭ";
-"Add pictures" = "ފޮޓޯތައް އިތުރުކުރޭ";
+"Add PDFs" = "ޕީޑީއެފް އިތުރުކުރޭ";
+"Add pictures" = "ފޮޓޯ އިތުރުކުރޭ";
 "Add a recent file" = "އެންމެ ފަހުގެ ފައިލެއް އިތުރުކުރޭ";
 "Combine" = "އެއްކުރޭ";
 "Whole page" = "މުޅި ޞަފްޙާ";
