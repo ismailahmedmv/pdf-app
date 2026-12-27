@@ -57,8 +57,9 @@ void main() {
   testWidgets('another language takes effect at once, and an open tool keeps its work', variant: onComputer, (
     tester,
   ) async {
+    await AppTester.loadFonts(tester);
     final app = await AppTester.start(tester, size: computer);
-    await app.openFile(AppTester.read('test/reader/guide.pdf'));
+    await app.openFile(AppTester.read('test/fixtures/engine/pictures.pdf'));
     app.controller.open(cropTool).ignore();
     await app.settle();
     await app.tapText(englishWords.useButtons);
