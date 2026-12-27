@@ -18,7 +18,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
-import 'package:pdf_app/files/app_storage_native.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/files/reading_memory.dart';
@@ -27,6 +26,8 @@ import 'package:pdf_app/main.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+import '../test/reader/memory_storage.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -38,9 +39,8 @@ void main() {
     fileService = files = _Files(PdfFile(name: 'lease.pdf', bytes: _lease()));
     // Beside the app's own list and settings, which stay as they are.
     final folder = Directory(p.join((await getApplicationSupportDirectory()).path, 'try_out'));
-    await folder.create(recursive: true);
-    readingMemory = ReadingMemory(storage: FolderStorage(() async => folder));
-    recentFiles = RecentFiles(directory: folder, memory: readingMemory);
+    readingMemory = ReadingMemory(storage: MemoryStorage());
+    recentFiles = RecentFiles(directory: await folder.create(recursive: true), memory: readingMemory);
     addTearDown(() => folder.delete(recursive: true));
   });
 
