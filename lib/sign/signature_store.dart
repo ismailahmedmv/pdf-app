@@ -30,6 +30,13 @@ class SignatureStore {
     }
   }
 
+  /// How much room it takes, whether it can be read or not. 0 when there is none.
+  Future<int> size() async {
+    if (!isAvailable) return 0;
+    final file = await _file();
+    return await file.exists() ? file.length() : 0;
+  }
+
   Future<void> save(SignatureArt art) async {
     if (!isAvailable) return;
     final file = await _file();

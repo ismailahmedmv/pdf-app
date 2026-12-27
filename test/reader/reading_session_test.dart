@@ -72,6 +72,77 @@ void main() {
     expect((again.isRemembered, again.page, again.bookmarkOn(3)?.name), (true, 5, 'Rent'));
   });
 
+  group('what the person has deleted', () {
+    late ReadingMemory kept;
+    late ReadingSession session;
+    late String key;
+    setUp(() async {
+      kept = memory();
+      key = await contentKey(file.bytes);
+      session = await ReadingSession.start(kept, file);
+      session.page = 5;
+      await session.setBookmark(const Bookmark(3, 'Rent'));
+      await session.savePage();
+      expect((await kept.notesOf(key)).page, 5);
+    });
+
+    test('does not come back when the open file is closed or saved', () async {
+      var changes = 0;
+      session.addListener(() => changes++);
+      await kept.forgetAll();
+      expect((session.page, session.bookmarks.length, changes), (5, 0, 1), reason: 'the page stays in view');
+      final copy = PdfFile(name: 'copy.pdf', bytes: Uint8List.fromList([1, 2, 3, 4]));
+      await session.savePage();
+      expect((await kept.extent()).files, 0);
+      await session.goOnWith(copy);
+      expect((await kept.notesOf(await contentKey(copy.bytes))).bookmarks, isEmpty);
+      session.dispose();
+      await pumpEventQueue();
+      expect((await kept.extent()).bookmarks, 0);
+    });
+
+    test('is not kept by closing the file either', () async {
+      await kept.forget(key);
+      session.dispose();
+      await pumpEventQueue();
+      expect(await kept.extent(), (files: 0, bookmarks: 0, size: 0));
+    });
+
+    test('goes on being remembered from what the person does next', () async {
+      await kept.forgetAll();
+      session.page = 6;
+      session.page = 5;
+      await session.savePage();
+      expect((await kept.notesOf(key)).page, 5);
+      await kept.forgetAll();
+      await session.setBookmark(const Bookmark(5));
+      session.dispose();
+      await pumpEventQueue();
+      final notes = await kept.notesOf(key);
+      expect((notes.page, notes.bookmarks.single.page), (5, 5));
+    });
+
+    test('is not that of other files', () async {
+      await kept.forget('another');
+      await kept.forgetAll(except: {key});
+      expect(session.bookmarks, hasLength(1));
+    });
+
+    test('does not come back with the list of recent files', () async {
+      await kept.changeSettings((old) => old.copyWith(keepsFiles: false));
+      await kept.forgetAll();
+      await kept.changeSettings((old) => old.copyWith(keepsFiles: true));
+      await pumpEventQueue();
+      expect((await kept.notesOf(key)).bookmarks, isEmpty);
+    });
+
+    test('stays when it could not be deleted', () async {
+      storage.isBroken = true;
+      await expectLater(kept.forgetAll(), throwsStateError);
+      expect(session.bookmarks, hasLength(1));
+    });
+  });
+
   test('reading goes on when nothing can be kept', () async {
     storage.isBroken = true;
     final session = await ReadingSession.start(memory(), file);

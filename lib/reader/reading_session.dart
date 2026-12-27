@@ -12,6 +12,7 @@ class ReadingSession extends ChangeNotifier {
   ReadingSession._(this._memory, this._key, this._notes) : _page = _notes.page {
     _wasRemembered = isRemembered;
     _settings.addListener(_followSettings);
+    _memory.forgotten.addListener(_forget);
   }
 
   /// Starts with nothing remembered when the memory does not work, because reading matters more.
@@ -36,6 +37,10 @@ class ReadingSession extends ChangeNotifier {
   int _page;
   Timer? _timer;
 
+  /// The page in view when the person had everything about this file deleted. It is kept again after they have gone on
+  /// reading, and not because they close the file.
+  int? _forgottenPage;
+
   /// Whether the notes are about the pages as they are on disk. Only then they are remembered.
   bool _areKept = true;
 
@@ -56,6 +61,14 @@ class ReadingSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  void _forget() {
+    if (!_memory.forgotten.value(_key)) return;
+    _timer?.cancel();
+    _notes = const ReadingNotes();
+    _forgottenPage = _page;
+    notifyListeners();
+  }
+
   bool get darkPages => _settings.value.darkPages;
   bool get onePage => _settings.value.onePage;
 
@@ -69,6 +82,7 @@ class ReadingSession extends ChangeNotifier {
   @override
   void dispose() {
     _settings.removeListener(_followSettings);
+    _memory.forgotten.removeListener(_forget);
     unawaited(savePage());
     super.dispose();
   }
@@ -76,6 +90,7 @@ class ReadingSession extends ChangeNotifier {
   set page(int page) {
     if (page == _page) return;
     _page = page;
+    _forgottenPage = null;
     _timer?.cancel();
     _timer = Timer(_pause, savePage);
   }
@@ -84,7 +99,7 @@ class ReadingSession extends ChangeNotifier {
   Future<void> savePage() async {
     _timer?.cancel();
     final page = _page;
-    if (page == 1 && _notes.isEmpty) return;
+    if (page == _forgottenPage || page == 1 && _notes.isEmpty) return;
     try {
       await _changeNotes((notes) => notes.withPage(page));
     } on Object {
@@ -136,6 +151,7 @@ class ReadingSession extends ChangeNotifier {
 
   Future<void> _changeNotes(ReadingNotes Function(ReadingNotes old) change) {
     _notes = change(_notes);
+    _forgottenPage = null;
     return _areKept ? _memory.changeNotes(_key, change) : Future.value();
   }
 

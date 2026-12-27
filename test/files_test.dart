@@ -40,6 +40,19 @@ void main() {
     expect((await reloaded.open(reloaded.files.first))!.bytes, hasLength(3));
   });
 
+  test('says how many copies there are and how much room they take', () async {
+    final recent = RecentFiles(directory: dir);
+    expect(await recent.onDisk(), (count: 0, size: 0));
+    await recent.add(file('a.pdf', 100));
+    await recent.add(file('b.pdf', 50));
+    expect(await recent.onDisk(), (count: 2, size: 150));
+    // What is not in the list takes room too.
+    File('${dir.path}/left.pdf').writeAsBytesSync([1]);
+    expect(await recent.onDisk(), (count: 3, size: 151));
+    await recent.clear();
+    expect(await recent.onDisk(), (count: 0, size: 0));
+  });
+
   test('never stores passwords', () async {
     await RecentFiles(directory: dir).add(file('a.pdf'));
     expect(File('${dir.path}/index.json').readAsStringSync(), isNot(contains('secret')));
