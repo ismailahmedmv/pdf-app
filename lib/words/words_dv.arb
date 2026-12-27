@@ -3437,5 +3437,14 @@
   "noRoomToKeep": "ނުނިމި ހުރި މަސައްކަތް ރައްކާކުރެވޭނެ ޖާގައެއް މި އެޕަކަށް ނެތެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@noRoomToKeep": {
     "source_text": "The app has no room to keep your unfinished work. Save a copy soon."
+  },
+  "workNotLocked": "މި ފައިލް އަލުން އޭގެ ޕާސްވޯޑުން ތަޅެއް ނުލެވުނެވެ. އެހެންކަމުން ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކު ރައްކައެއް ނުކުރެއެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@workNotLocked": {
+    "source_text": "This file could not be locked with its password again, so the app does not keep your unfinished work. Save a copy soon.",
+    "description": "The person has taken the password off. Nobody else should find the pages without it"
+  },
+  "workNotKept": "ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވުނެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@workNotKept": {
+    "source_text": "The app could not keep your unfinished work. Save a copy soon."
   }
 }

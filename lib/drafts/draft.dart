@@ -89,11 +89,16 @@ class Draft {
   final DraftWork? work;
 
   /// Everything that has to be in files.
-  Set<Contents> get contents => {
+  Set<Contents> get contents => {?file.saved?.contents, ..._work};
+
+  /// The open file as it is now, and what its tool has added.
+  Set<Contents> get _work => {
     locked ?? file.now.contents,
-    ?file.saved?.contents,
     for (final item in work?.files ?? const <NamedContents>[]) item.contents,
   };
+
+  /// How large the work is, in bytes. What was opened does not count.
+  int get size => _work.fold(0, (sum, contents) => sum + contents.size);
 
   Map<String, Object?> toJson() {
     Map<String, Object?> describe(String name, Contents contents) => {

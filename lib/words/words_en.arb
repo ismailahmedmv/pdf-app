@@ -3056,5 +3056,10 @@
   "workIsElsewhere": "Another window of the app has opened this work, or thrown it away.",
   "toolWorkNotRead": "What you did in this tool could not be read. The rest is here.",
   "tooBigToKeep": "This file is too big for the app to keep your unfinished work. Save a copy now and then.",
-  "noRoomToKeep": "The app has no room to keep your unfinished work. Save a copy soon."
+  "noRoomToKeep": "The app has no room to keep your unfinished work. Save a copy soon.",
+  "workNotLocked": "This file could not be locked with its password again, so the app does not keep your unfinished work. Save a copy soon.",
+  "@workNotLocked": {
+    "description": "The person has taken the password off. Nobody else should find the pages without it"
+  },
+  "workNotKept": "The app could not keep your unfinished work. Save a copy soon."
 }

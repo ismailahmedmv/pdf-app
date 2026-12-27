@@ -7,13 +7,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/drafts/draft_keeper.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/scan/scan_review.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
+import '../arrange/arrange_tools.dart';
 import '../files/fake_incoming.dart';
 import 'draft_tester.dart';
 import 'letter_tool.dart';
@@ -414,27 +417,79 @@ void main() {
     expect(find.text('Go on'), findsOneWidget);
   });
 
-  testWidgets('says once on a phone when a file is too big to keep', (tester) async {
-    final size = DraftKeeper.maxSize;
-    addTearDown(() => DraftKeeper.maxSize = size);
-    DraftKeeper.maxSize = 1000;
+  for (final (name, size, variant) in [('phone', phone, onAndroid), ('computer', computer, onComputer)]) {
+    testWidgets('says once on a $name when a file is too big to keep', variant: variant, (tester) async {
+      _limit(1000);
+      final device = DraftTester(tester);
+      final app = await device.start(size: size);
+      await app.open('form.pdf');
+      await device.wait();
+      final message = find.textContaining('This file is too big');
+      expect(message, findsNothing, reason: 'there is nothing to lose');
+      await device.turnPage();
+      await device.wait();
+      expect(message, findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle();
+      expect(message, findsNothing);
+      await device.turnPage();
+      await device.wait();
+      expect((message.evaluate().length, device.drafts), (0, 0));
+      // Another file has not been spoken of.
+      await app.open('beta.pdf');
+      await device.turnPage();
+      await device.wait();
+      expect(message, findsOneWidget);
+    });
+  }
+
+  testWidgets('what was opened does not count for how big the work is', (tester) async {
     final device = DraftTester(tester);
-    final app = await device.start();
+    var app = await device.start();
     await app.open('form.pdf');
-    await device.wait();
-    final message = find.textContaining('This file is too big');
-    expect(message, findsNothing, reason: 'there is nothing to lose');
     await device.turnPage();
+    final changed = app.controller.file.file.bytes.length;
+    _limit(changed);
     await device.wait();
-    expect(message, findsOneWidget);
-    await tester.pump(const Duration(seconds: 5));
-    await tester.pump(const Duration(seconds: 5));
+    expect((find.textContaining('This file is too big').evaluate().length, device.drafts), (0, 1));
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(device.turns, [1, 0, 0]);
+    app.controller.undo();
     await app.settle();
-    expect(message, findsNothing);
-    await device.turnPage();
+    expect(app.controller.file.file.bytes, device.fixture('form.pdf'));
+
+    // The files of the open tool do.
+    app.controller.open(arrangeTool).ignore();
+    await app.settle();
+    app.files.chosen = [AppTester.read('test/fixtures/engine/pictures.pdf')];
+    _limit(device.fixture('form.pdf').length + app.files.chosen!.single.bytes.length - 1);
+    await app.press('Add PDF files');
     await device.wait();
-    expect((message.evaluate().length, device.drafts), (0, 0));
+    expect((find.textContaining('This file is too big').evaluate().length, device.drafts), (1, 0));
   });
+
+  test('says truthfully why work could not be kept', () async {
+    String says(Object error) => DraftKeeper.reason(error)(englishWords);
+    FileSystemException? full;
+    try {
+      // The system says that there is no room here.
+      File('/dev/full').writeAsBytesSync([1], flush: true);
+    } on FileSystemException catch (error) {
+      full = error;
+    }
+    expect(says(full!), englishWords.noRoomToKeep);
+    expect(says(const FileSystemException('In use')), englishWords.workNotKept);
+    expect(says(const PathAccessException('draft', OSError('Not allowed', 13))), englishWords.workNotKept);
+    expect(says(const PdfEditException(PdfEditReason.noMemory)), englishWords.workNotLocked);
+  }, testOn: 'linux');
+}
+
+void _limit(int size) {
+  final usual = DraftKeeper.maxSize;
+  addTearDown(() => DraftKeeper.maxSize = usual);
+  DraftKeeper.maxSize = size;
 }
 
 /// The scanner of the system.

@@ -95,7 +95,7 @@ void main() {
     expect(device.turns.first, 1);
   });
 
-  testWidgets('without room on disk, older versions stay in memory', (tester) async {
+  testWidgets('when nothing can be put on disk, older versions stay in memory', (tester) async {
     final device = DraftTester(tester);
     final app = await device.start();
     // Nothing can be put into a file.
@@ -105,7 +105,7 @@ void main() {
     await app.tapButton('Close without keeping');
     await device.turnPage();
     await device.wait();
-    expect(find.text('The app has no room to keep your unfinished work. Save a copy soon.'), findsOneWidget);
+    expect(find.text('The app could not keep your unfinished work. Save a copy soon.'), findsOneWidget);
     expect(app.controller.file.contents.every((contents) => contents.isInMemory), isTrue);
     app.controller.undo();
     await app.settle();
