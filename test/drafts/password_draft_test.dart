@@ -230,7 +230,7 @@ void main() {
       [0, 2, 0],
     ]);
     app.controller.finishTool().ignore();
-    await app.settle();
+    await app.until(() => app.controller.tool == null);
     await device.wait();
     expect(device.turns, [1, 0, 0]);
     expect(app.controller.file.file.password, _password);

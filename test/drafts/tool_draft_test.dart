@@ -63,6 +63,7 @@ void main() {
     expect([for (final file in work.draft!.files) file.name], ['two.pdf', 'sideways.jpg']);
     final watched = WatchedEditor.install();
     await app.press('Done');
+    await app.until(() => app.controller.tool == null);
     expect(watched.lastOrder, '0:1 0:0+1 0:2 1:0 1:1 2:0');
     expect((app.controller.tool, app.controller.file.copy.name), (null, 'form arranged.pdf'));
   });
@@ -107,7 +108,7 @@ void main() {
     expect((work().hasChanges, work().canUndo), (false, false));
     app.controller.redo();
     app.controller.finishTool().ignore();
-    await app.settle();
+    await app.until(() => app.controller.tool == null);
     expect(app.controller.file.document.pages[1].width, closeTo(595 * 0.8, 1.5));
   });
 

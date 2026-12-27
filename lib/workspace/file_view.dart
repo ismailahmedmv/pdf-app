@@ -394,6 +394,8 @@ class _FileViewState extends State<FileView> implements FileController {
     final work = this.work;
     if (tool != null && work != null && work.hasChanges) {
       final isDone = await _during(_makingChanges, () async {
+        // The system may stop the app while it makes them. This says itself when it does not work.
+        await _keeper.keepNow();
         final PdfFile? changed;
         try {
           changed = await work.finish();

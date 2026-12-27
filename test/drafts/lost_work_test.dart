@@ -88,7 +88,7 @@ void main() {
     expect(app.controller.file.isChanged, isFalse, reason: 'nothing was put into the file');
     // Now it goes into the file.
     app.controller.finishTool().ignore();
-    await app.settle();
+    await app.until(() => app.controller.tool == null);
     expect((app.controller.tool, app.controller.file.copy.name), (null, 'beta written.pdf'));
     await device.wait();
     app = await device.stopAndStart();
@@ -135,7 +135,7 @@ void main() {
 
     fileService = _SlowFiles();
     app.controller.saveCopy().ignore();
-    await app.settle();
+    await app.until(() => app.controller.tool == null);
     expect(
       [app.controller.tool, device.turns],
       [
@@ -155,6 +155,38 @@ void main() {
         [1],
       ],
     );
+  });
+
+  testWidgets('the work is on disk before Done makes the changes', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('beta.pdf', tool: letterTool);
+    int? drafts;
+    (app.controller.work! as Letter)
+      ..text.text = 'Dear neighbour'
+      ..write('')
+      ..isSlow = Completer()
+      ..onFinish = () => drafts = device.drafts;
+    await app.tapText('Done');
+    await device.rest();
+    expect(drafts, 1);
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect((app.controller.work! as Letter).text.text, 'Dear neighbour');
+  });
+
+  testWidgets('the changes are made even when nothing can be kept on disk', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    // Nothing can be put into a file.
+    File(device.folder.path).writeAsStringSync('');
+    await app.open('beta.pdf', tool: letterTool);
+    (app.controller.work! as Letter).text.text = 'Dear neighbour';
+    await app.tapText('Done');
+    await device.rest();
+    await app.settle();
+    expect((app.controller.tool, device.turns.first), (null, 1));
+    expect(find.text('The app could not keep your unfinished work. Save a copy soon.'), findsOneWidget);
   });
 
   testWidgets('a panel over the pages does not get in the way', (tester) async {
@@ -303,7 +335,7 @@ void main() {
     )).ignore();
     await app.settle();
     app.controller.finishTool().ignore();
-    await app.settle();
+    await app.until(() => app.controller.tool == null);
     await device.rest();
     app.controller.reader!.pages.goToPage(3);
     await app.settle();
