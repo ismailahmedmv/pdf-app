@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
+import 'package:pdf_app/drafts/draft_keeper.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/reading_memory.dart';
@@ -46,6 +47,8 @@ class DraftTester {
     required bool isDark,
     required bool inDhivehi,
   }) async {
+    // What a stopped app was doing never ends.
+    DraftKeeper.running.clear();
     app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
     readingMemory = ReadingMemory();
     await rest();
@@ -99,10 +102,13 @@ class DraftTester {
   }
 
   /// Lets files on the device answer, one step at a time, and the screen follow. No timer of the app ends meanwhile.
-  Future<void> rest([int rounds = 60]) async {
-    for (var i = 0; i < rounds; i++) {
+  Future<void> rest([int rounds = 60]) => _rest(rounds, tester.pump);
+
+  /// Goes on while the app keeps work, because a busy computer can take long to lock and to write a file.
+  Future<void> _rest(int rounds, Future<void> Function() follow) async {
+    for (var i = 0; i < rounds || DraftKeeper.running.isNotEmpty && i < 3000; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 3)));
-      await tester.pump();
+      await follow();
     }
   }
 
@@ -118,10 +124,7 @@ class DraftTester {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
     // Nothing is drawn meanwhile.
-    for (var i = 0; i < 60; i++) {
-      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 3)));
-      await tester.idle();
-    }
+    await _rest(60, tester.idle);
   }
 
   void show() {
@@ -164,7 +167,7 @@ class DraftTester {
         )
         .then((bytes) => app.controller.keep(file.copyWith(bytes: bytes), 'turned'))
         .ignore();
-    await app.settle();
+    await app.until(() => !identical(app.controller.file.file, file));
     await rest();
   }
 

@@ -210,6 +210,8 @@ class AppTester {
   FileController get controller => tester.widget<FileScope>(find.byType(FileScope).last).controller;
 
   Future<void> tap(Finder finder) async {
+    // A busy computer can take longer to show it.
+    if (finder.evaluate().isEmpty) await until(() => finder.evaluate().isNotEmpty);
     await tester.ensureVisible(finder);
     await tester.pump();
     await tester.tap(finder);

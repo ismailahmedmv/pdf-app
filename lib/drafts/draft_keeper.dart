@@ -90,8 +90,22 @@ class DraftKeeper {
     _latest = null;
   }
 
+  /// One entry for each [keepNow] that runs at this moment, for all files, so that tests can wait for the disk.
+  @visibleForTesting
+  static final running = <Object>{};
+
   /// Writes what is new, or deletes the draft when there is no unfinished work.
   Future<void> keepNow() async {
+    final run = Object();
+    running.add(run);
+    try {
+      await _keepNow();
+    } finally {
+      running.remove(run);
+    }
+  }
+
+  Future<void> _keepNow() async {
     final folder = _file.folder;
     if (isPaused || _isDisposed || folder == null) return;
     _stopWaiting();

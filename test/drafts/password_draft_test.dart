@@ -66,7 +66,7 @@ void main() {
     expect(device.turns, [1, 0, 0]);
     expect((file.file.password, file.facts!.isEncrypted, file.isChanged), (_password, true, true));
     app.controller.undo();
-    await app.settle();
+    await app.until(() => !file.isChanged);
     expect((device.turns.first, file.isChanged, file.file.password), (0, false, _password));
     await app.settle();
   });
@@ -137,10 +137,6 @@ void main() {
       app.controller.keep(PdfFile(name: open.name, bytes: bytes!), 'arranged').ignore();
       await app.settle();
       await device.wait();
-      // A long one takes longer.
-      for (var i = 0; i < 20 && device.drafts == 0; i++) {
-        await device.rest();
-      }
       expect(find.text(englishWords.noRoomToKeep), findsNothing);
       await expectSafe(device, pdfs: 2);
       app = await device.stopAndStart();
@@ -150,7 +146,7 @@ void main() {
       final file = app.controller.file;
       expect((file.file.password, file.facts!.isEncrypted, device.turns.length), (null, false, 1));
       app.controller.undo();
-      await app.settle();
+      await app.until(() => file.file.password == password);
       expect((file.file.password, device.turns.length), (password, 3));
       // The viewer still reads the other pages.
       await device.rest();
