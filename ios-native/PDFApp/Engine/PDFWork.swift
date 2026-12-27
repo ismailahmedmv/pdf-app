@@ -59,15 +59,19 @@ enum PDFWork {
     }
 
     /// PDFKit forgets the limits of a file when it writes a changed copy, and may forget its password. So both are set
-    /// again. Nobody can know the owner's own password, so the copy gets one that nobody has. When the file was opened
-    /// with the owner's password, PDFKit keeps it by itself.
+    /// again. Nobody can know the owner's own password, so the copy gets one that nobody has. A file that was opened with
+    /// the owner's password opens with that one afterwards.
     private static func keepingProtection(of document: PDFDocument) -> [PDFDocumentWriteOption: Any] {
-        guard document.isEncrypted, document.permissionsStatus != .owner else { return [:] }
+        guard document.isEncrypted else { return [:] }
         var options: [PDFDocumentWriteOption: Any] = [:]
         if let password = document.openedWith { options[.userPasswordOption] = password }
         if !mayChangeProtection(document) {
             options[.ownerPasswordOption] = UUID().uuidString
-            options[.accessPermissionsOption] = NSNumber(value: document.accessPermissions.rawValue)
+            var allowed = document.accessPermissions.rawValue
+            // PDFKit takes "may change the document" to include comments and answers. Where the author forbids one of
+            // those, the copy forbids other changes too: a copy may be stricter, but never freer.
+            if !document.allowsCommenting || !document.allowsFormFieldEntry { allowed &= ~(1 << 2) }
+            options[.accessPermissionsOption] = NSNumber(value: allowed)
         } else if let password = document.openedWith {
             options[.ownerPasswordOption] = password
         }

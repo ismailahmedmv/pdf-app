@@ -474,9 +474,17 @@ final class PDFWorkTests: XCTestCase {
         for name in ["limited", "no_comments", "restricted"] {
             let before = try sample(name), after = try PDFWork.open(PDFWork.write(try sample(name)))
             print("LIMITS \(name) \(before.accessPermissions.rawValue) then \(after.accessPermissions.rawValue)")
-            XCTAssertEqual(after.accessPermissions, before.accessPermissions, name)
+            // PDFKit counts reading aloud as allowed wherever copying is.
+            let added = after.accessPermissions.rawValue & ~before.accessPermissions.rawValue & ~(1 << 5)
+            XCTAssertEqual(added, 0, "Nothing becomes allowed: \(name)")
             XCTAssertEqual(after.allowsCommenting, before.allowsCommenting, name)
-            XCTAssertFalse(after.unlock(withPassword: ""), "Nobody gets the owner's rights: \(name)")
+            XCTAssertEqual(after.allowsDocumentAssembly, before.allowsDocumentAssembly, name)
+            XCTAssertEqual(after.allowsCopying, before.allowsCopying, name)
+            XCTAssertEqual(after.allowsPrinting, before.allowsPrinting, name)
+            // The empty password opens these files, but only with the limits.
+            _ = after.unlock(withPassword: "")
+            XCTAssertNotEqual(after.permissionsStatus, .owner, "Nobody gets the owner's rights: \(name)")
+            XCTAssertFalse(PDFWork.mayChangeProtection(after), name)
         }
         XCTAssertFalse(try PDFWork.open(PDFWork.unlocked(try sample("owned"))).isEncrypted, "A file without limits stays free")
     }
@@ -491,8 +499,9 @@ final class PDFWorkTests: XCTestCase {
             XCTAssertTrue(after.unlock(withPassword: "open"), name)
             XCTAssertEqual(after.allowsCopying, name == "two_passwords", name)
             let owner = try XCTUnwrap(PDFDocument(data: PDFWork.write(try sample(name, password: "boss"))))
-            print("LIMITS \(name) written by the owner: locked \(owner.isLocked) open \(owner.unlock(withPassword: "open")) copy \(owner.allowsCopying)")
-            XCTAssertTrue(try XCTUnwrap(PDFDocument(data: PDFWork.write(try sample(name, password: "boss")))).isLocked, name)
+            XCTAssertTrue(owner.isLocked, name)
+            XCTAssertTrue(owner.unlock(withPassword: "boss"), "Whoever saved it can open it again: \(name)")
+            XCTAssertTrue(PDFWork.mayChangeProtection(owner), name)
         }
     }
 
