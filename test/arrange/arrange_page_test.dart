@@ -120,6 +120,22 @@ void main() {
     expect(app.controller.file.document.pages, hasLength(3));
   });
 
+  testWidgets('a small window shows that its panel scrolls', variant: onComputer, (tester) async {
+    final app = await arrange(tester, 'form.pdf', size: const Size(800, 600));
+    await select(app, [1]);
+    final delete = find.text('Delete');
+    expect(delete.hitTestable(), findsNothing);
+    final bar = tester.widget<Scrollbar>(find.byType(Scrollbar).first);
+    expect(bar.thumbVisibility, isTrue);
+    expect(bar.controller!.position.maxScrollExtent, greaterThan(0));
+    await tester.drag(find.text('Turn left'), const Offset(0, -300), kind: PointerDeviceKind.trackpad);
+    await app.settle();
+    await tester.tap(delete);
+    await app.settle();
+    expect(tile(3), findsNothing);
+    await app.picture('arrange small window');
+  });
+
   testWidgets('a finger scrolls, and drags selected pages together after resting', (tester) async {
     final app = await AppTester.start(tester);
     await app.openFile(emptyPdf('long.pdf', pageCount: 40));

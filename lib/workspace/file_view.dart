@@ -720,7 +720,7 @@ class _FileViewState extends State<FileView> implements FileController {
               ? SidePanel(
                   title: 'All tools',
                   onClose: () => _showAllTools(false),
-                  child: SingleChildScrollView(child: ToolList(onChoose: _choose, showsDescriptions: false)),
+                  child: PanelScroll(child: ToolList(onChoose: _choose, showsDescriptions: false)),
                 )
               : null,
         ),

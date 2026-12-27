@@ -92,9 +92,11 @@ void main() {
     await _openFile(tester, recentFiles);
     await _openTool(tester, 'Arrange pages');
     await _tap(tester, find.bySemanticsLabel('Page 1'));
+    await _scrollTo(tester, find.text('Turn right'));
     await _tap(tester, find.byTooltip('Turn right'), orElse: find.text('Turn right'));
     await _tap(tester, find.bySemanticsLabel('Page 1'));
     await _tap(tester, find.bySemanticsLabel('Page 2'));
+    await _scrollTo(tester, find.text('Delete'));
     await _tap(tester, find.byTooltip('Delete'), orElse: find.text('Delete'));
     final document = await PdfDocument.openData((await _save(tester, files)).bytes);
     expect([for (final page in document.pages) page.size], [const Size(500, 400)]);
@@ -140,6 +142,13 @@ Future<void> _openTool(WidgetTester tester, String name) async {
     await tester.ensureVisible(inList.first);
   }
   await _tap(tester, inBar, orElse: inList);
+}
+
+/// In a small window, a tool's panel has more buttons than it can show at once.
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  await _until(tester, '$finder is there', () async => finder.evaluate().isNotEmpty);
+  await tester.ensureVisible(finder.first);
+  await tester.pump();
 }
 
 /// Puts the work into the file, where that is a step of its own, and saves the file.

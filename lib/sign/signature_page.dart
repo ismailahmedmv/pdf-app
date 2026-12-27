@@ -67,6 +67,9 @@ class _SignaturePageState extends State<SignaturePage> {
   bool _makesNew = false;
   bool _remember = false;
 
+  /// The signature is chosen, and the window closes once it is stored.
+  bool _isStoring = false;
+
   SignatureArt? get _earlier => _remembered ?? widget.lastUsed;
 
   @override
@@ -107,7 +110,9 @@ class _SignaturePageState extends State<SignaturePage> {
   }
 
   Future<void> _use(SignatureArt art) async {
+    if (_isStoring) return;
     if (_remember) {
+      setState(() => _isStoring = true);
       try {
         await signatureStore.save(art);
       } on Object {
@@ -144,9 +149,10 @@ class _SignaturePageState extends State<SignaturePage> {
     final earlier = _makesNew ? null : _earlier;
     final art = _art;
     return PopScope(
-      canPop: earlier != null || _earlier == null && !_isBegun,
+      canPop: !_isStoring && (earlier != null || _earlier == null && !_isBegun),
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _earlier == null ? _askToLeave() : setState(() => _makesNew = false);
+        if (didPop || _isStoring) return;
+        _earlier == null ? _askToLeave() : setState(() => _makesNew = false);
       },
       child: Scaffold(
         appBar: AppBar(title: const Text('Add a signature')),
@@ -177,7 +183,7 @@ class _SignaturePageState extends State<SignaturePage> {
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                     child: FilledButton(
-                      onPressed: art == null ? null : () => _use(art),
+                      onPressed: art == null || _isStoring ? null : () => _use(art),
                       child: const Text('Add to the page'),
                     ),
                   ),

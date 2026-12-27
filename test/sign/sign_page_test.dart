@@ -260,6 +260,7 @@ void main() {
     await tester.pump();
     await app.tapText('Remember on this device');
     await app.tap(use);
+    await waitForSignature(app);
     expect(File('${folder.path}/signature.json').existsSync(), isTrue);
 
     await tapPage(tester, const Offset(300, 400));
@@ -312,6 +313,22 @@ void main() {
     await app.tap(use);
     expect(folder.listSync(), isEmpty);
     expect(find.text('Tap the page where the signature goes'), findsOneWidget);
+  });
+
+  testWidgets('a second tap while a signature is stored does nothing', (tester) async {
+    signatureStore = SlowSignatureStore(folder);
+    await open(tester, FakeEditor(), fixture: 'beta.pdf');
+    await app.tapButton('Add a signature');
+    await tester.dragFrom(tester.getCenter(find.byType(SignaturePad)), const Offset(80, 30));
+    await tester.pump();
+    await app.tapText('Remember on this device');
+    await tester.tap(use);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.tap(use, warnIfMissed: false);
+    await waitForSignature(app);
+    await app.settle();
+    expect(find.text('Tap the page where the signature goes'), findsOneWidget);
+    expect(app.workspace.tabs, hasLength(1));
   });
 
   testWidgets('a drawn signature is not lost by a slip', (tester) async {

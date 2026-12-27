@@ -203,8 +203,13 @@ class _StarButton extends StatefulWidget {
 }
 
 class _StarButtonState extends State<_StarButton> {
+  bool _isBusy = false;
+
   Future<void> _toggle() async {
+    if (_isBusy) return;
+    _isBusy = true;
     final isDone = await widget.controller.toggleStar();
+    _isBusy = false;
     if (!mounted) return;
     // The reason is below the menu.
     isDone ? setState(() {}) : Navigator.pop(context);

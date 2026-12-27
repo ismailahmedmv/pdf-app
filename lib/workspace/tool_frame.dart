@@ -126,7 +126,7 @@ class _ToolFrameState extends State<ToolFrame> {
                   title: widget.title,
                   onBack: controller.toggleAllTools,
                   onClose: controller.finishTool,
-                  child: SingleChildScrollView(child: widget.panel),
+                  child: PanelScroll(child: widget.panel),
                 )
               : null,
           child: widget.child,
@@ -183,7 +183,7 @@ class PanelTool extends StatelessWidget {
       // It keeps its state in every layout.
       key: GlobalObjectKey(context),
       absorbing: isBusy,
-      child: SingleChildScrollView(padding: const EdgeInsets.all(16), child: child),
+      child: PanelScroll(padding: const EdgeInsets.all(16), child: child),
     );
     final kind = ScreenKind.of(context);
     if (kind == ScreenKind.computer) {

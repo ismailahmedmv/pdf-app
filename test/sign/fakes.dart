@@ -1,9 +1,14 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/sign/signature_art.dart';
+import 'package:pdf_app/sign/signature_page.dart';
+import 'package:pdf_app/sign/signature_store.dart';
 
 import '../app_tester.dart';
 
@@ -78,6 +83,24 @@ Future<void> waitForReader(AppTester app) async {
   }
   // The viewer opens the new document after that.
   await app.settle();
+}
+
+/// A signature that should be remembered is on the disk before the window closes.
+Future<void> waitForSignature(AppTester app) async {
+  for (var i = 0; i < 20 && find.byType(SignaturePage).evaluate().isNotEmpty; i++) {
+    await app.settle(3);
+  }
+}
+
+/// A disk that takes its time.
+class SlowSignatureStore extends SignatureStore {
+  SlowSignatureStore(Directory folder) : super(folder: () async => folder);
+
+  @override
+  Future<void> save(SignatureArt art) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    await super.save(art);
+  }
 }
 
 /// The two real fields of `form.pdf`, and some that it does not have.

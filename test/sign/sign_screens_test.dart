@@ -76,6 +76,7 @@ void main() {
     await app.tapText('Remember on this device');
     await picture('typed signature');
     await app.tapText('Add to the page');
+    await waitForSignature(app);
     await tapPage(const Offset(200, 235));
     await picture('signed');
     await app.tapButton('Change the signature');
