@@ -1,22 +1,29 @@
+import 'dart:async';
+
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Calls [onSeen] once for each [about], when [child] is really in front of the person: the app is in sight, no file or
-/// question covers the page, and the child is not scrolled away.
+/// Calls [onSeen] once for each [about], when the person had [time] to read [child]: the app was in front of others, no
+/// file or question covered the page, and the child was not scrolled away, all without a break.
 class WhenSeen extends StatefulWidget {
   const WhenSeen({super.key, required this.about, required this.onSeen, required this.child});
   final Object about;
   final VoidCallback onSeen;
   final Widget child;
 
+  static const time = Duration(seconds: 5);
+
   @override
   State<WhenSeen> createState() => _WhenSeenState();
 }
 
 class _WhenSeenState extends State<WhenSeen> {
-  late final _lifecycle = AppLifecycleListener(onShow: _lookSoon);
+  late final _lifecycle = AppLifecycleListener(onStateChange: (_) => _look());
   ScrollPosition? _scrolling;
   bool _isCovered = false;
+
+  /// Runs while the child is in sight.
+  Timer? _reading;
   Object? _seen;
 
   @override
@@ -43,6 +50,7 @@ class _WhenSeenState extends State<WhenSeen> {
 
   @override
   void dispose() {
+    _reading?.cancel();
     _scrolling?.removeListener(_lookSoon);
     _lifecycle.dispose();
     super.dispose();
@@ -57,21 +65,33 @@ class _WhenSeenState extends State<WhenSeen> {
   }
 
   void _look() {
-    if (!mounted || _isCovered || _seen == widget.about) return;
-    if (const {
-      AppLifecycleState.hidden,
-      AppLifecycleState.paused,
-      AppLifecycleState.detached,
-    }.contains(WidgetsBinding.instance.lifecycleState)) {
-      return;
+    if (!mounted || _seen == widget.about) return;
+    if (_isInSight) {
+      _reading ??= Timer(WhenSeen.time, _finish);
+    } else {
+      _reading?.cancel();
+      _reading = null;
     }
-    final box = context.findRenderObject()! as RenderBox;
-    if (!box.hasSize) return;
-    final middle = box.localToGlobal(box.size.center(Offset.zero));
-    final around = RenderAbstractViewport.maybeOf(box);
-    if (around case final RenderBox view when !view.size.contains(view.globalToLocal(middle))) return;
+  }
+
+  void _finish() {
+    _reading = null;
+    // The page may have grown above it.
+    if (!_isInSight) return;
     _seen = widget.about;
     widget.onSeen();
+  }
+
+  bool get _isInSight {
+    final state = WidgetsBinding.instance.lifecycleState ?? AppLifecycleState.resumed;
+    if (_isCovered || state != AppLifecycleState.resumed) return false;
+    final box = context.findRenderObject()! as RenderBox;
+    if (!box.hasSize) return false;
+    final middle = box.localToGlobal(box.size.center(Offset.zero));
+    return switch (RenderAbstractViewport.maybeOf(box)) {
+      final RenderBox view => view.size.contains(view.globalToLocal(middle)),
+      _ => true,
+    };
   }
 
   @override

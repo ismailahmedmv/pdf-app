@@ -3343,9 +3343,9 @@
     "source_text": "A file that cannot be read",
     "description": "In place of the name of the file"
   },
-  "unreadableWorkText": "އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ވެދާނެއެވެ. އެއާ މެދު ކުރެވޭނީ ހަމައެކަނި ދޫކޮށްލުމެވެ.",
+  "unreadableWorkText": "އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ވެދާނެއެވެ.",
   "@unreadableWorkText": {
-    "source_text": "It may be damaged. You can only throw it away."
+    "source_text": "It may be damaged."
   },
   "throwAwayUnreadable": "ނުކިޔޭ މަސައްކަތް ދޫކޮށްލާ",
   "@throwAwayUnreadable": {
@@ -3517,6 +3517,36 @@
   "@_kept": {
     "description": "What this app keeps"
   },
+  "keptAtLeast": "މަދުވެގެން {size}",
+  "@keptAtLeast": {
+    "source_text": "At least {size}",
+    "description": "In the place of the size of everything, when a part of it could not be read"
+  },
+  "deleteUnreadableTitle": "ތިޔަބޭފުޅާގެ ސޮއި ފޮހެލަންވީތަ؟",
+  "@deleteUnreadableTitle": {
+    "source_text": "Delete your signature?",
+    "description": "Title"
+  },
+  "deleteUnreadableText": "މި ސޮއެއް ނުކިޔޭނެއެވެ. ފައިލެއްގައި ސޮއިކުރައްވާއިރު އާ ސޮއެއް ހެއްދެވިދާނެއެވެ.",
+  "@deleteUnreadableText": {
+    "source_text": "It cannot be read. You can make a new one when you sign a file.",
+    "description": "About a signature that is damaged"
+  },
+  "keepName": "{name} ބަހައްޓާ",
+  "@keepName": {
+    "source_text": "Keep {name}",
+    "description": "What a screen reader says for keepIt, beside unfinished work"
+  },
+  "keepUnreadable": "ނުކިޔޭ މަސައްކަތް ބަހައްޓާ",
+  "@keepUnreadable": {
+    "source_text": "Keep the work that cannot be read",
+    "description": "Like keepName"
+  },
+  "keepDidNotWork": "މި ކަމެއް ނުވިއެވެ. އެހެންކަމުން މި މަސައްކަތް އަދިވެސް ފޮހެވިދާނެއެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@keepDidNotWork": {
+    "source_text": "This did not work, so the work may still be deleted. Please try again.",
+    "description": "After keepIt"
+  },
   "keptOnDevice": "މި ތަކެތި ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި ޑިވައިސްގައި، މި އެޕުގެ އަމިއްލަ ފޯލްޑަރުތަކުގައެވެ. އަސްލު ފައިލްތަކެއް މީގެ ތެރޭގައެއް ނުހިމެނެއެވެ.",
   "@keptOnDevice": {
     "source_text": "Only on this device, in private folders of this app. Your own files are not part of it.",
@@ -3556,9 +3586,9 @@
     "source_text": "{count, plural, =1{1 file, {size}} other{{count} files, {size}}}",
     "description": "Below unfinishedWork, such as: 2 files, 4 MB"
   },
-  "workStays": "{days} ދުވަހު ކުރިއަށް ނުގެންދަވާ މަސައްކަތް މި އެޕުން ފޮހެލާނެއެވެ. އެކަން އެއް ހަފްތާ ކުރިން \"ހޯމް\" އިން އެންގޭނެއެވެ.",
+  "workStays": "{days} ދުވަހު ކުރިއަށް ނުގެންދަވާ މަސައްކަތް މި އެޕުން ފޮހެލާނެއެވެ. އެކަން އެއް ހަފްތާ ކުރިން \"ހޯމް\" އިން އެންގޭނެއެވެ. ސޭވްކޮށްފައި ނުވާ ސްކޭންތަކާއި އެހެން އާ ފައިލްތައް ނުފޮހޭނެއެވެ.",
   "@workStays": {
-    "source_text": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before.",
+    "source_text": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before. Unsaved scans and other new files stay.",
     "description": "Home is homeTab"
   },
   "keptOpen": "ހުޅުވާފައިވާ ފައިލްތައް",
@@ -3697,11 +3727,6 @@
     "source_text": "It will be deleted the next time the app starts.",
     "description": "Like workGoesInDays"
   },
-  "goOnKeepsWork": "ގެއްލިގެން ނުވާނަމަ، މި މަސައްކަތް ކުރިއަށް ގެންދަވާށެވެ.",
-  "@goOnKeepsWork": {
-    "source_text": "Go on with it to keep it.",
-    "description": "After workGoesInDays. The button is goOnWithIt"
-  },
   "workNotDeleted": "މި މަސައްކަތެއް ނުފޮހެވުނެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
   "@workNotDeleted": {
     "source_text": "This work could not be deleted. Please try again."
@@ -3727,9 +3752,9 @@
     "source_text": "What if the app stops before I save?",
     "description": "Question"
   },
-  "helpStoppedText": "ނުނިމި ހުރި މަސައްކަތް މި އެޕުގައި {days} ދުވަހު ރައްކާކުރެއެވެ. އެޕް އަލުން ހުޅުއްވުމުން އެ ފެންނާނީ \"ހޯމް\" އިންނެވެ. އެންމެ ފަހުން ކުރެއްވި ކަމެއް އޭގައި ނުހިމެނިދާނެއެވެ. އަދި ވަރަށް ބޮޑެތި ފައިލްތަކުގެ މަސައްކަތެއް ރައްކައެއް ނުކުރެއެވެ. މަސައްކަތް ނިންމެވުމުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "helpStoppedText": "ނުނިމި ހުރި މަސައްކަތް މި އެޕުގައި {days} ދުވަހު ރައްކާކުރެއެވެ. އެޕް އަލުން ހުޅުއްވުމުން އެ ފެންނާނީ \"ހޯމް\" އިންނެވެ. ސޭވްކޮށްފައި ނުވާ ސްކޭންތަކާއި އެހެން އާ ފައިލްތައް ނުފޮހޭނެއެވެ. އެންމެ ފަހުން ކުރެއްވި ކަމެއް އޭގައި ނުހިމެނިދާނެއެވެ. އަދި ވަރަށް ބޮޑެތި ފައިލްތަކުގެ މަސައްކަތެއް ރައްކައެއް ނުކުރެއެވެ. މަސައްކަތް ނިންމެވުމުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@helpStoppedText": {
-    "source_text": "The app keeps your unfinished work for {days} days, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+    "source_text": "The app keeps your unfinished work for {days} days, and shows it on the home screen the next time. Unsaved scans and other new files stay. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
     "description": "Home is homeTab"
   },
   "helpSignature": "މި އެޕުން ޖައްސާ ސޮއި ފުދޭތަ؟",

@@ -244,6 +244,9 @@ void main() {
     });
     tearDown(() => draftClock = DateTime.now);
 
+    /// Work in a file that the person has opened, so that the file itself is still somewhere else.
+    Draft changed(int value) => draftOf(Contents(bytes(value)), saved: Contents(bytes(value + 100)));
+
     /// The app starts [days] later, and the person sees the home screen.
     Future<List<int?>> startAfter(int days, {DraftStore? window, bool isSeen = true}) async {
       now = now.add(Duration(days: days));
@@ -259,8 +262,8 @@ void main() {
     }
 
     test('goes 30 days later, whether it can be read or not', () async {
-      final whole = await leave(draftOf(Contents(bytes(1))));
-      final damaged = await leave(draftOf(Contents(bytes(2))));
+      final whole = await leave(changed(1));
+      final damaged = await leave(changed(2));
       File(p.join(damaged, 'draft.json')).writeAsStringSync('{');
       expect(await startAfter(22), [null, null]);
       expect(await startAfter(1), [7, 7]);
@@ -274,7 +277,7 @@ void main() {
     });
 
     test('of an older version of the app has its week too, and so has any with damaged notes', () async {
-      final paths = [for (var i = 0; i < 3; i++) await leave(draftOf(Contents(bytes(i))))];
+      final paths = [for (var i = 0; i < 3; i++) await leave(changed(i))];
       File(p.join(paths[1], 'stay.json')).writeAsStringSync('{"told":1,');
       Directory(p.join(paths[2], 'stay.json')).createSync();
       expect(await startAfter(100), [7, 7, 7]);
@@ -288,14 +291,14 @@ void main() {
     });
 
     test('stays when the person has not seen when it goes', () async {
-      await leave(draftOf(Contents(bytes(1))));
+      await leave(changed(1));
       for (final days in [23, 7, 1, 30]) {
         expect(await startAfter(days, isSeen: false), [7]);
       }
     });
 
     test('gets its days again when somebody goes on with it', () async {
-      final path = await leave(draftOf(Contents(bytes(1))));
+      final path = await leave(changed(1));
       await startAfter(29);
       final (draft: _, :folder) = await store.take(store.unfinished.single);
       // Open files stay, however old they are. This window knows its own, and others find them locked.
@@ -309,6 +312,49 @@ void main() {
       expect(await startAfter(1), [null]);
       expect(await startAfter(21), [null]);
       expect(await startAfter(1), [7]);
+    });
+
+    test('gets its days again when the person wants to keep it', () async {
+      final path = await leave(changed(1));
+      await leave(changed(2));
+      await startAfter(29);
+      UnfinishedWork find() => store.unfinished.firstWhere((work) => work.id == p.basename(path));
+      final before = find();
+      await store.keep(before);
+      expect(store.unfinished.map((work) => work.daysLeft), unorderedEquals([7, null]));
+      expect((find().daysLeft, find().at), (null, before.at), reason: 'that is when it was changed');
+      expect(await startAfter(6), unorderedEquals([1, null]));
+      expect(await startAfter(1), [null]);
+      expect(await startAfter(15), [null]);
+      expect(await startAfter(1), [7]);
+
+      // When that cannot be noted, the person has to know.
+      Directory(p.join(path, 'stay.json.new')).createSync();
+      await expectLater(
+        store.keep(store.unfinished.single),
+        throwsA(
+          isA<DraftException>().having(
+            (e) => e.message(englishWords),
+            'message',
+            contains('may still be deleted'),
+          ),
+        ),
+      );
+      expect(store.unfinished.single.daysLeft, 7);
+      Directory(p.join(path, 'stay.json.new')).deleteSync();
+      await store.keep(store.unfinished.single);
+      expect(store.unfinished.single.daysLeft, isNull);
+    });
+
+    test('stays when it is in no other place', () async {
+      final whole = await leave(draftOf(Contents(bytes(1))));
+      final damaged = await leave(draftOf(Contents(bytes(2))));
+      pdfs(damaged).single.writeAsBytesSync([1]);
+      for (final days in [23, 6, 1, 1, 300]) {
+        expect(await startAfter(days), [null, null]);
+      }
+      expect([for (final work in store.unfinished) work.isNew], [true, true]);
+      expect([Directory(whole).existsSync(), Directory(damaged).existsSync()], [true, true]);
     });
 
     test('is whole or gone, wherever the app is stopped while it deletes', () async {
@@ -346,7 +392,7 @@ void main() {
     });
 
     test('is still there when the system does not let go of it', () async {
-      final path = await leave(draftOf(Contents(bytes(1))));
+      final path = await leave(changed(1));
       await startAfter(23);
       await startAfter(6);
       await IOOverrides.runWithIOOverrides(() async {
@@ -370,7 +416,7 @@ void main() {
     });
 
     test('a day that begins while the app is open is noticed', () async {
-      await leave(draftOf(Contents(bytes(1))));
+      await leave(changed(1));
       expect(await startAfter(22), [null]);
       now = now.add(const Duration(days: 1));
       await store.loadOnNewDay();
@@ -419,7 +465,7 @@ void main() {
       expect(answer, 'locked');
       final before = {for (final entry in Directory(path).listSync()) entry.path: entry.statSync().modified};
       // This window does not know yet.
-      for (final action in [store.take, store.throwAway]) {
+      for (final action in [store.take, store.keep, store.throwAway]) {
         await expectLater(
           action(work),
           throwsA(
@@ -444,7 +490,7 @@ void main() {
     });
 
     test('its work does not go, however old it is', () async {
-      final path = await leave(draftOf(Contents(bytes(1))));
+      final path = await leave(draftOf(Contents(bytes(1)), saved: Contents(bytes(2))));
       var now = DateTime.now();
       draftClock = () => now;
       addTearDown(() => draftClock = DateTime.now);

@@ -3005,7 +3005,7 @@
   "@unreadableWork": {
     "description": "In place of the name of the file"
   },
-  "unreadableWorkText": "It may be damaged. You can only throw it away.",
+  "unreadableWorkText": "It may be damaged.",
   "throwAwayUnreadable": "Throw away the work that cannot be read",
   "@throwAwayUnreadable": {
     "description": "Button, for screen readers"
@@ -3141,6 +3141,40 @@
   "@_kept": {
     "description": "What this app keeps"
   },
+  "keptAtLeast": "At least {size}",
+  "@keptAtLeast": {
+    "description": "In the place of the size of everything, when a part of it could not be read",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteUnreadableTitle": "Delete your signature?",
+  "@deleteUnreadableTitle": {
+    "description": "Title"
+  },
+  "deleteUnreadableText": "It cannot be read. You can make a new one when you sign a file.",
+  "@deleteUnreadableText": {
+    "description": "About a signature that is damaged"
+  },
+  "keepName": "Keep {name}",
+  "@keepName": {
+    "description": "What a screen reader says for keepIt, beside unfinished work",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keepUnreadable": "Keep the work that cannot be read",
+  "@keepUnreadable": {
+    "description": "Like keepName"
+  },
+  "keepDidNotWork": "This did not work, so the work may still be deleted. Please try again.",
+  "@keepDidNotWork": {
+    "description": "After keepIt"
+  },
   "keptOnDevice": "Only on this device, in private folders of this app. Your own files are not part of it.",
   "@keptOnDevice": {
     "description": "Below the size of everything that the app keeps"
@@ -3186,7 +3220,7 @@
       }
     }
   },
-  "workStays": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before.",
+  "workStays": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before. Unsaved scans and other new files stay.",
   "@workStays": {
     "description": "Home is homeTab",
     "placeholders": {
@@ -3338,10 +3372,6 @@
   "@workGoesNextTime": {
     "description": "Like workGoesInDays"
   },
-  "goOnKeepsWork": "Go on with it to keep it.",
-  "@goOnKeepsWork": {
-    "description": "After workGoesInDays. The button is goOnWithIt"
-  },
   "workNotDeleted": "This work could not be deleted. Please try again.",
   "@_help": {
     "description": "Good to know"
@@ -3356,7 +3386,7 @@
   "@helpStopped": {
     "description": "Question"
   },
-  "helpStoppedText": "The app keeps your unfinished work for {days} days, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+  "helpStoppedText": "The app keeps your unfinished work for {days} days, and shows it on the home screen the next time. Unsaved scans and other new files stay. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
   "@helpStoppedText": {
     "description": "Home is homeTab",
     "placeholders": {

@@ -166,6 +166,7 @@ class _HomePageState extends State<HomePage> {
         child: UnfinishedCard(
           drafts: widget.workspace.drafts,
           onGoOn: _goOn,
+          onKeep: (work) => _withDraft(() => widget.workspace.drafts.keep(work)),
           onThrowAway: _throwAway,
           margin: margin,
         ),
