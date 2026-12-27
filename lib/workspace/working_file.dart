@@ -204,6 +204,9 @@ class WorkingFile extends ChangeNotifier {
   String? _password;
   bool _isClosed = false;
 
+  /// Whether the person changes the file although there may be too little memory for that.
+  bool goesOnWithLittleMemory = false;
+
   /// Where the last view of the pages was. The next one starts there.
   ViewPlace? place;
 

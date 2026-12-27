@@ -335,16 +335,13 @@ class _FileViewState extends State<FileView> implements FileController {
   /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
   Future<bool> _mayUse(DocumentTool tool) async {
     final facts = file.facts;
-    if (facts == null) return true;
     // Saving pages as pictures changes nothing, and asks for itself.
-    if (tool == exportTool && facts.isKnown) return true;
+    if (tool == exportTool && (facts?.isKnown ?? true)) return true;
     return mayChange(
       _context,
-      facts,
-      size: file.file.bytes.length,
+      file,
       isAllowed: allowsTool(facts, tool),
       liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
-      isFirstChange: !file.isChanged,
     );
   }
 
