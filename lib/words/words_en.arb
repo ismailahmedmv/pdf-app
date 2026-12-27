@@ -2900,13 +2900,9 @@
   "@noteNewNotSaved": {
     "description": "Below the pages"
   },
-  "noteChangesNotSaved": "Your changes are in the file, but not saved yet.",
+  "noteChangesNotSaved": "Your changes are not saved yet.",
   "@noteChangesNotSaved": {
     "description": "Below the pages"
-  },
-  "saveFile": "Save the file",
-  "@saveFile": {
-    "description": "Button"
   },
   "closeNote": "Close this note",
   "@closeNote": {

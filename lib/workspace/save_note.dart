@@ -38,7 +38,7 @@ class SaveNote extends StatelessWidget {
               child: Text(words.share),
             ),
           ),
-        FilledButton(onPressed: controller.saveCopy, child: Text(isNew ? words.saveFile : words.saveCopy)),
+        FilledButton(onPressed: controller.saveCopy, child: Text(controller.saveLabel(words))),
       ],
     );
   }

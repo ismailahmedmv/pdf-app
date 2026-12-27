@@ -33,7 +33,7 @@ class ComputerBar extends StatelessWidget {
     }
 
     final words = context.words;
-    final save = Text(hasLabels ? words.saveCopy : words.save);
+    final save = Text(controller.saveLabel(words));
     return Material(
       color: colors.surface,
       child: Container(

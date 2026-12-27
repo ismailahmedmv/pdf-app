@@ -91,7 +91,7 @@ void main() {
       ['name=Aishath', 'island=Addu', 'no=false', 'ok=true', 'yes=true'],
     );
     expect(editor.stamps, isEmpty);
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
@@ -420,7 +420,7 @@ void main() {
       await app.settle();
       await app.tapText('Place it');
       await app.tap(find.byTooltip('Larger text'));
-      await app.tapText('Save');
+      await app.saveCopy();
       expect(app.files.done, ['save form filled in.pdf']);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());

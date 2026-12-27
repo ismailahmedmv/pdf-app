@@ -3257,15 +3257,10 @@
     "source_text": "This new file is not saved yet.",
     "description": "Below the pages"
   },
-  "noteChangesNotSaved": "ގެންނެވި ބަދަލުތައް މި ފައިލަށް ގެނެވިއްޖެއެވެ. އެކަމަކު އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "noteChangesNotSaved": "ގެންނެވި ބަދަލުތައް އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
   "@noteChangesNotSaved": {
-    "source_text": "Your changes are in the file, but not saved yet.",
+    "source_text": "Your changes are not saved yet.",
     "description": "Below the pages"
-  },
-  "saveFile": "ފައިލް ސޭވްކުރޭ",
-  "@saveFile": {
-    "source_text": "Save the file",
-    "description": "Button"
   },
   "closeNote": "މި މެސެޖު ބަންދުކުރޭ",
   "@closeNote": {

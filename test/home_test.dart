@@ -430,7 +430,7 @@ void main() {
       await app.rest();
       expect(app.controller.tool, isNull);
       expect(app.controller.file.file.name, 'beach.pdf');
-      await app.press('Save');
+      await app.pressAt(find.text('Save').first);
       expect(files.done, ['save beach.pdf']);
       expect(find.text('Your file is saved and open.'), findsOneWidget);
       await app.pressButton('Back');

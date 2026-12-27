@@ -62,7 +62,7 @@ void main() {
     expect(app.controller.tool, isNull);
     final pages = app.controller.file.document.pages;
     expect([for (final page in pages) page.rotation.index], [0, 3]);
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save form arranged.pdf']);
   });
 
@@ -408,7 +408,7 @@ void main() {
     await app.settle();
     // The saved copy has them too.
     final copy = app.controller.file.copy;
-    await app.tapText('Save');
+    await app.saveCopy();
     await app.tapButton('Back');
     await app.openFile(copy);
     expect(shown(), '2: [2 End]');

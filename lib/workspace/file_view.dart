@@ -601,6 +601,9 @@ class _FileViewState extends State<FileView> implements FileController {
   }
 
   @override
+  String saveLabel(Words words) => file.isNew ? words.save : words.saveCopy;
+
+  @override
   Future<bool> saveNewFile(PdfFile made) async =>
       await _alone(() async {
         if (!await _save(made)) return false;
@@ -733,10 +736,7 @@ class _FileViewState extends State<FileView> implements FileController {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, _Leave.drop), child: Text(words.throwAway)),
             TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _Leave.save),
-              child: Text(file.isNew ? words.save : words.saveCopy),
-            ),
+            FilledButton(onPressed: () => Navigator.pop(context, _Leave.save), child: Text(saveLabel(words))),
           ],
         );
       },

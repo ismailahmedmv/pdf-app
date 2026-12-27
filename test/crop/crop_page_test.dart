@@ -61,7 +61,7 @@ void main() {
     expectSize(changed.last, changed.first);
     expect(app.controller.tool, isNull);
     await app.picture('crop phone done');
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save guide cropped.pdf']);
   });
 

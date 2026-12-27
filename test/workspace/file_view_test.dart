@@ -173,10 +173,10 @@ void main() {
     app.controller.undo();
     await app.settle();
     expect(file.isChanged, isFalse);
-    expect(find.text('Save'), findsNothing);
+    expect(find.text('Save a copy'), findsNothing);
     app.controller.redo();
     await app.settle();
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save beta turned.pdf']);
     expect(file.isChanged, isFalse);
     expect(find.text('beta turned'), findsOneWidget);
