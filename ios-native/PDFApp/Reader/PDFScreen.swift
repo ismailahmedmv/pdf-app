@@ -2,7 +2,7 @@ import PDFKit
 import SwiftUI
 
 /// Apple's PDF view, with the app's own gestures for tools on top.
-final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
+final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDelegate {
     let model: ReaderModel
     let pdfView = MarkablePDFView()
     private let overlay = Overlay()
@@ -15,6 +15,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     private var firstLayout = true
     private var shownLayout: PageLayout?
     private var redrawing = false
+    private var width: CGFloat = 0
 
     init(model: ReaderModel) {
         self.model = model
@@ -35,6 +36,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.semanticContentAttribute = .forceLeftToRight
         pdfView.accessibilityIdentifier = "pages"
         pdfView.markSelection = { [weak self] style in self?.markSelection(style) }
+        pdfView.delegate = self
         view.addSubview(pdfView)
 
         overlay.frame = view.bounds
@@ -61,6 +63,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.addGestureRecognizer(drag)
 
         NotificationCenter.default.addObserver(self, selector: #selector(pageChanged), name: .PDFViewPageChanged, object: pdfView)
+        NotificationCenter.default.addObserver(self, selector: #selector(voiceOverChanged), name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
         model.screen = self
         showDocument()
         applyMode()
@@ -76,8 +79,15 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
                 guard let self, let page = self.model.document.page(at: start) else { return }
                 if start > 0 { self.show(page) }
             }
+        } else if view.bounds.width != width {
+            // The device was turned, or a panel opened or closed.
+            setLimits()
         }
+        width = view.bounds.width
     }
+
+    /// With VoiceOver, hidden bars would be hard to find again.
+    @objc private func voiceOverChanged() { if UIAccessibility.isVoiceOverRunning { model.barsShown = true } }
 
     override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
@@ -123,12 +133,19 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
 
     private func fit() {
         pdfView.autoScales = true
+        setLimits()
         let size = pdfView.scaleFactorForSizeToFit
+        guard size > 0 else { return }
+        pdfView.scaleFactor = size
+        pdfView.autoScales = true
+    }
+
+    private func setLimits() {
+        let fits = pdfView.autoScales, size = pdfView.scaleFactorForSizeToFit
         guard size > 0 else { return }
         pdfView.minScaleFactor = size * 0.75
         pdfView.maxScaleFactor = max(size * 8, 5)
-        pdfView.scaleFactor = size
-        pdfView.autoScales = true
+        if fits { pdfView.autoScales = true }
     }
 
     /// Without a number, the page fills the width again.
@@ -251,7 +268,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
 
     @objc private func tapped() {
         guard let spot = spot(tap) else {
-            if model.selected != nil { model.deselect() } else if model.mode == .reading { model.barsShown.toggle() }
+            if model.selected != nil { model.deselect() } else if model.mode == .reading { model.barsShown = UIAccessibility.isVoiceOverRunning || !model.barsShown }
             return
         }
         let hit = spot.page.annotation(at: spot.point)
@@ -263,8 +280,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             if hit?.type == "Widget" { model.editingEnded() }
             if isFieldOrLink || pdfView.currentSelection != nil { return }
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry); return }
-            // With VoiceOver, hidden bars would be hard to find again.
-            if !UIAccessibility.isVoiceOverRunning { model.barsShown.toggle() }
+            if UIAccessibility.isVoiceOverRunning { model.barsShown = true } else { model.barsShown.toggle() }
         case .comment:
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry) } else { model.sheet = .newNote(spot) }
         case .highlight:
@@ -278,7 +294,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
                 model.select(item)
             } else if model.selected != nil {
                 model.deselect()
-            } else if hit?.type == "Widget" {
+            } else if hit?.type == "Widget", model.mode == .fill {
                 model.editingEnded()
             } else {
                 view.endEditing(true)
@@ -465,14 +481,31 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         return true
     }
 
+    /// Form fields and links work while reading and filling in. For the other tools they are part of the page.
+    private func keepsTap(from other: UIGestureRecognizer) -> Bool { model.mode != .reading && model.mode != .fill && other is UITapGestureRecognizer }
+
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
-        gesture === tap
+        gesture === tap && !keepsTap(from: other)
+    }
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        gesture === tap && keepsTap(from: other)
     }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRequireFailureOf other: UIGestureRecognizer) -> Bool {
         guard gesture === tap, model.mode == .reading, let other = other as? UITapGestureRecognizer else { return false }
         return other.numberOfTapsRequired > 1
     }
+
+    // MARK: Links
+
+    /// Without this, PDFKit opens every address at once. Anyone can put any address behind any words.
+    func pdfViewWillClick(onLink sender: PDFView, with url: URL) {
+        guard model.mode == .reading else { return }
+        if PDFScreen.mayOpen(url) { model.askToOpen = url } else { model.message = String(localized: "This kind of link can't be opened here.") }
+    }
+
+    static func mayOpen(_ url: URL) -> Bool { ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") }
 }
 
 /// Keeps the display link from holding on to the screen.

@@ -173,7 +173,11 @@ private struct SaveView: View {
             }
         }
         .onDisappear { if !acting { model.leaveAfterSaving = false } }
-        .onAppear { name = FileNames.base(model.name) + (model.isChanged ? " changed" : " copy") }
+        .onAppear {
+            let base = FileNames.base(model.name), ending = model.isChanged ? " changed" : " copy"
+            // Saving again adds a number, not the same word again.
+            name = base.hasSuffix(ending) ? base : base + ending
+        }
         .presentationDetents([.large])
     }
 

@@ -14,6 +14,7 @@ struct PDFAppMain: App {
                 .onAppear { app.recoverUnsavedWork() }
                 .onChange(of: phase) { phase in
                     if phase == .background { app.leftTheScreen() }
+                    if phase == .active { app.cameBack() }
                 }
                 #if DEBUG
                 .task { app.openForTests() }

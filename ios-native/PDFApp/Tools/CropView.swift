@@ -10,6 +10,8 @@ struct CropView: View {
     @State private var keep = CGRect(x: 0, y: 0, width: 1, height: 1)
     @State private var start: CGRect?
     @State private var everyPage = false
+    @State private var leaving = false
+    @State private var busy = false
     @State private var message: String?
 
     private let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -19,13 +21,14 @@ struct CropView: View {
             ZStack {
                 Text("Crop pages").font(.headline)
                 HStack {
-                    IconButton(name: String(localized: "Close"), symbol: "xmark") { dismiss() }.keyboardShortcut(.cancelAction)
+                    IconButton(name: String(localized: "Close"), symbol: "xmark") { if keep == whole { dismiss() } else { leaving = true } }.keyboardShortcut(.cancelAction)
                     Spacer()
                     Button("Done", action: finish).keyboardShortcut(.return).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44).disabled(keep == whole)
                 }
             }
             .padding(.horizontal, 6)
             .frame(height: 52)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             Divider()
             GeometryReader { room in
                 if let picture {
@@ -58,8 +61,16 @@ struct CropView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
             .frame(maxWidth: 640)
+            // The page itself needs most of the screen.
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .background(Color(.systemBackground).ignoresSafeArea())
+        .overlay { if busy { ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
+        .disabled(busy)
+        .confirmationDialog("Throw away your changes?", isPresented: $leaving, titleVisibility: .visible) {
+            Button("Throw away", role: .destructive) { dismiss() }
+            Button("Keep working", role: .cancel) {}
+        }
         .onAppear { show(model.pageIndex) }
         .onChange(of: keep) { _ in noteDraft() }
         .onChange(of: everyPage) { _ in noteDraft() }
@@ -151,25 +162,36 @@ struct CropView: View {
         return left ? String(localized: "Bottom left corner") : String(localized: "Bottom right corner")
     }
 
-    private func cropped(placedItems: Bool) throws -> Data {
-        let copy = try model.workingCopy(placedItems: placedItems)
+    /// `page` is nil for every page.
+    private nonisolated static func cropped(_ copy: PDFDocument, page: Int?, keep: CGRect) throws -> Data {
         var boxes: [Int: CGRect] = [:]
-        for place in everyPage ? Array(0..<copy.pageCount) : [index] {
+        for place in page.map({ [$0] }) ?? Array(0..<copy.pageCount) {
             if let page = copy.page(at: place) { boxes[place] = page.box(showing: keep) }
         }
         return try PDFWork.crop(copy, boxes: boxes)
     }
 
     private func noteDraft() {
-        model.coverDraft = keep == whole ? nil : { try cropped(placedItems: true) }
+        let page = everyPage ? nil : index, keep = keep
+        model.coverDraft = keep == whole ? nil : { try Self.cropped($0, page: page, keep: keep) }
         model.draftSoon()
     }
 
     private func finish() {
-        do {
-            model.replace(with: try cropped(placedItems: false), page: index)
-            dismiss()
-        } catch { message = error.localizedDescription }
+        let page = everyPage ? nil : index, keep = keep
+        busy = true
+        Task {
+            // Shows that the app is busy first, because a long file takes a moment.
+            try? await Task.sleep(for: .milliseconds(60))
+            defer { busy = false }
+            do {
+                let copy = try model.workingCopy(placedItems: false)
+                let data = try await Task.detached { Result { try Self.cropped(copy, page: page, keep: keep) } }.value.get()
+                model.replace(with: data, page: index)
+                dismiss()
+                model.toast = page == nil ? String(localized: "Every page is cropped") : String(localized: "Page \(index + 1) is cropped")
+            } catch { message = error.localizedDescription }
+        }
     }
 }
 

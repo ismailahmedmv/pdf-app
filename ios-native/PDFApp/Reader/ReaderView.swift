@@ -46,9 +46,9 @@ struct ReaderView: View {
         .onChange(of: wide) { model.hasRoom = $0 }
         // The bars stay where they are when the keyboard opens.
         .ignoresSafeArea(.keyboard, edges: .bottom)
-        .animation(.easeOut(duration: 0.2), value: model.barsShown)
-        .animation(.easeOut(duration: 0.2), value: model.allToolsShown)
-        .animation(.easeOut(duration: 0.2), value: model.sidePanelShown)
+        .glides(model.barsShown)
+        .glides(model.allToolsShown)
+        .glides(model.sidePanelShown)
         // Both panels together leave too little for the page on a small iPad.
         .onChange(of: model.allToolsShown) { if $0, room < 1000 { model.sidePanelShown = false } }
         .onChange(of: model.sidePanelShown) { if $0, room < 1000 { model.allToolsShown = false } }
@@ -78,6 +78,10 @@ struct ReaderView: View {
             Button("Leave without saving", role: .destructive) { model.leave() }
             Button("Keep working", role: .cancel) { app.stopWaiting() }
         }
+        .alert("Open this link?", isPresented: Binding(get: { model.askToOpen != nil }, set: { if !$0 { model.askToOpen = nil } }), presenting: model.askToOpen) { link in
+            Button("Open") { UIApplication.shared.open(link) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text(verbatim: $0.absoluteString) }
         .alert("Go to page", isPresented: $model.askForPage) {
             TextField("1 to \(model.pageCount)", text: $pageNumber).keyboardType(.numberPad)
             Button("Go") {
@@ -309,7 +313,7 @@ struct AllToolsList: View {
                             ToolRow(tool: tool) {
                                 close()
                                 // The list has to go before the next window can open.
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { model.start(tool) }
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { if model.isInFront { model.start(tool) } }
                             }
                         }
                     }

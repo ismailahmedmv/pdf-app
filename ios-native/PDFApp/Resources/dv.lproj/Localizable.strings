@@ -358,3 +358,7 @@
 "From this device or a cloud drive" = "މި ޑިވައިހުން ނުވަތަ ކްލައުޑް ޑްރައިވަކުން";
 "Pictures stay sharp for printing" = "ޕްރިންޓްކުރުމަށް ފޮޓޯތައް ސާފުކޮށް ހުންނާނެ";
 "Pictures are fine on a screen" = "ސްކްރީނުން ބަލަން ފޮޓޯތައް އެކަށީގެންވާ ވަރަށް ސާފު";
+"Open this link?" = "މި ލިންކް ހުޅުވަންވީތަ؟";
+"This kind of link can't be opened here." = "މި ބާވަތުގެ ލިންކެއް މިތަނުން ނުހުޅުވޭނެއެވެ.";
+"Every page is cropped" = "ހުރިހާ ޞަފްޙާއެއްގެ ކައިރިތައް ކަނޑައިފި";
+"Page %lld is cropped" = "ޞަފްޙާ %lld ގެ ކައިރިތައް ކަނޑައިފި";

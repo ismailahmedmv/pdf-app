@@ -1,2 +1,3 @@
 /* The question iOS asks before the first scan. */
 "NSCameraUsageDescription" = "ކަރުދާސް ސްކޭންކޮށްގެން ޕީޑީއެފް އެއް ހެއްދުމަށް ކެމެރާ ބޭނުންކުރެވޭނެއެވެ. ފޮޓޯތައް ހުންނާނީ މި ޑިވައިސްގައެވެ.";
+"NSPhotoLibraryAddUsageDescription" = "ފޮޓޯގެ ގޮތުގައި ޝެއަރކުރެވޭ ޞަފްޙާތައް ތިޔަ ފޮޓޯތަކުގެ ތެރޭގައި ސޭވްކުރެވޭނެއެވެ.";

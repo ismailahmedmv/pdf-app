@@ -166,8 +166,20 @@ extension View {
                     }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: message.wrappedValue)
+        .glides(message.wrappedValue)
     }
+}
+
+private struct Glides<Value: Equatable>: ViewModifier {
+    let value: Value
+    @Environment(\.accessibilityReduceMotion) private var calm
+
+    func body(content: Content) -> some View { content.animation(calm ? nil : .easeOut(duration: 0.2), value: value) }
+}
+
+extension View {
+    /// Moves when the value changes, unless the person asked their device for less movement.
+    func glides<Value: Equatable>(_ value: Value) -> some View { modifier(Glides(value: value)) }
 }
 
 private struct PlaceTitle: ViewModifier {

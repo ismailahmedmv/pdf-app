@@ -38,8 +38,17 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   file from a copy without placed items (`workingCopy(placedItems: false)`), and `ReaderModel.replace` puts twins of them
   on the new pages. That is what keeps them editable.
 - **Unsaved work is written down by itself.** `ReaderModel.draftSoon` does it a few seconds after every change, and
-  `leftTheScreen` when the app goes out of sight. Arrange and Crop take part through `coverDraft`. `Drafts` holds one file,
-  which a save or a decision to leave removes. If one is there at the start, it is saved in Files and the app says so.
+  `leftTheScreen` when the app goes out of sight. Arrange and Crop take part through `coverDraft`. `Drafts` holds one file
+  for each start of the app, which a save or a decision to leave removes. What an earlier start left behind is moved to
+  Files and the app says so.
+- **It is written away from the screen.** PDFKit can't write a document that changes, so everything in `ReaderModel` that
+  changes one calls `waitForDraft` first. PDFKit changes forms by itself, so those are written on the main thread.
+- **What `PDFWork` makes stays on the disk.** It gives back `Data` that is read from there when it is needed, because
+  whole copies of a long PDF don't fit in memory. Don't use `dataRepresentation`.
+- **Limits that the owner of a file set must stay.** Pages may only go into another file, and protection may only change,
+  when `PDFWork.mayChangeProtection` says so.
+- **Links ask first**, and only web and mail addresses open (`PDFScreen.mayOpen`).
+- **Things move with `glides`**, which keeps still for people who asked their device for less movement.
 - **Every text that people see goes through the word list.** `Text("…")` does that by itself. A plain `String` needs
   `String(localized: "…")`. Then add the Dhivehi to `Resources/dv.lproj/Localizable.strings`. The build on GitHub fails
   when a translation is missing. Dhivehi turns the screens round, but the page, the crop area and the signature pad stay

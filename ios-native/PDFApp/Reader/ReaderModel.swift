@@ -173,12 +173,14 @@ final class ReaderModel: ObservableObject {
     @Published var askBeforeLeaving = false
     @Published var askForPage = false
     @Published var askToDrop = false
+    /// The address of a link that the person tapped, until they say whether to open it.
+    @Published var askToOpen: URL?
     /// On a wide screen the lists open beside the page, not over it.
     var hasRoom = false
 
     /// Nothing may happen to the PDF behind a window, a question or a message.
     var isInFront: Bool {
-        sheet == nil && cover == nil && message == nil && !askForPage && !askBeforeLeaving && !askToDrop && !busy
+        sheet == nil && cover == nil && message == nil && !askForPage && !askBeforeLeaving && !askToDrop && askToOpen == nil && !busy
     }
     @Published var busy = false
     @Published private(set) var pageIndex = 0
@@ -240,8 +242,9 @@ final class ReaderModel: ObservableObject {
 
     // MARK: Drafts
 
-    /// Set while pages are arranged or cropped: makes the PDF as it would be if the person finished now.
-    var coverDraft: (() throws -> Data)?
+    /// Set while pages are arranged or cropped: makes the PDF as it would be if the person finished now, from
+    /// a copy of the open one. Runs away from the screen.
+    var coverDraft: ((PDFDocument) throws -> Data)?
     private var draftTask: Task<Void, Never>?
     private var draftCost: TimeInterval = 0
 
@@ -426,22 +429,37 @@ final class ReaderModel: ObservableObject {
             guard let self else { return }
             self.draftTask = nil
             if self.screen?.isTouched == true { self.draftSoon(); return }
-            // Writing a very large file would hold up the person each time. It is still written when they leave the app.
-            let size = (try? FileManager.default.attributesOfItem(atPath: self.savedFile.path)[.size] as? Int) ?? 0
-            if size < 80_000_000 { self.keepDraft() }
+            self.keepDraft()
         }
     }
 
-    func keepDraft() {
+    /// Writes away from the screen, because a long file takes seconds. Until it is done, `waitForDraft` holds back
+    /// every change, because PDFKit can't write a document that changes.
+    func keepDraft(leaving: Bool = false, done: @escaping () -> Void = {}) {
         noteAnswers()
-        guard isChanged || coverDraft != nil else { return }
-        let began = Date()
-        // Work that can't be made into a PDF yet must not lose what was done before it.
-        let inCover = coverDraft.flatMap { try? $0() }
-        guard let data = inCover ?? (isChanged ? try? DarkPage.withoutDark({ try PDFWork.write(document) }) : nil) else { return }
-        Drafts.write(data, name: FileNames.base(name) + " recovered")
-        draftCost = Date().timeIntervalSince(began)
+        guard isChanged || coverDraft != nil else { done(); return }
+        let document = document, password = password, cover = coverDraft, isChanged = isChanged
+        let name = FileNames.base(name) + " recovered", round = Drafts.currentRound
+        let work: @Sendable () -> Void = { [weak self] in
+            let began = Date()
+            DarkPage.withoutDark {
+                // Work that can't be made into a PDF yet must not lose what was done before it.
+                let inCover = cover.flatMap { finish in try? finish(PDFWork.open(PDFWork.write(document), password: password)) }
+                guard let data = inCover ?? (isChanged ? try? PDFWork.write(document) : nil) else { return }
+                Drafts.write(data, name: name, round: round)
+            }
+            let cost = Date().timeIntervalSince(began)
+            DispatchQueue.main.async {
+                self?.draftCost = cost
+                done()
+            }
+        }
+        // PDFKit fills in forms by itself, which nothing here can hold back. So a form is written at once,
+        // unless the app is out of sight.
+        if hasForm, !leaving { Drafts.queue.sync(execute: work) } else { Drafts.queue.async(execute: work) }
     }
+
+    func waitForDraft() { Drafts.queue.sync {} }
 
     func dropDraft() {
         draftTask?.cancel()
@@ -452,6 +470,7 @@ final class ReaderModel: ObservableObject {
     func undo() {
         noteAnswers()
         deselect()
+        waitForDraft()
         guard let change = undoList.popLast() else { return }
         change.undo()
         redoList.append(change)
@@ -460,6 +479,7 @@ final class ReaderModel: ObservableObject {
 
     func redo() {
         deselect()
+        waitForDraft()
         guard let change = redoList.popLast() else { return }
         change.redo()
         undoList.append(change)
@@ -468,6 +488,7 @@ final class ReaderModel: ObservableObject {
 
     func add(_ annotations: [(PDFPage, PDFAnnotation)]) {
         guard !annotations.isEmpty else { return }
+        waitForDraft()
         let put = { annotations.forEach { $0.0.addAnnotation($0.1) } }
         put()
         record(undo: { annotations.forEach { $0.0.removeAnnotation($0.1) } }, redo: put)
@@ -475,6 +496,7 @@ final class ReaderModel: ObservableObject {
 
     func remove(_ annotation: PDFAnnotation) {
         guard let page = annotation.page else { return }
+        waitForDraft()
         if selected === annotation { selected = nil }
         page.removeAnnotation(annotation)
         record(undo: { page.addAnnotation(annotation) }, redo: { page.removeAnnotation(annotation) })
@@ -482,6 +504,7 @@ final class ReaderModel: ObservableObject {
 
     /// Changes something about an annotation, then draws its page again.
     private func change(_ annotation: PDFAnnotation, _ redo: @escaping () -> Void, undo: @escaping () -> Void) {
+        waitForDraft()
         let apply = { [weak self] (work: @escaping () -> Void) in
             // Taking it off and putting it back is what makes PDFKit draw it again.
             let page = annotation.page
@@ -696,7 +719,7 @@ final class ReaderModel: ObservableObject {
         // Looking at every page takes time in long files, so ask first whether there is a form at all.
         var form: CGPDFDictionaryRef?
         guard let catalog = document.documentRef?.catalog, CGPDFDictionaryGetDictionary(catalog, "AcroForm", &form) else { return [:] }
-        return Dictionary(uniqueKeysWithValues: fields().map { (ObjectIdentifier($0), answer($0)) })
+        return Dictionary(fields().map { (ObjectIdentifier($0), answer($0)) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// PDFKit writes an answer just after its box closes or is ticked.
@@ -792,6 +815,7 @@ final class ReaderModel: ObservableObject {
         screen?.view.endEditing(true)
         noteAnswers()
         deselect()
+        waitForDraft()
         return try DarkPage.withoutDark {
             if final { return try PDFWork.flattened(document, password: password) }
             if undoList.last?.id == fileMark { return try Data(contentsOf: savedFile, options: .mappedIfSafe) }
@@ -807,6 +831,7 @@ final class ReaderModel: ObservableObject {
         screen?.view.endEditing(true)
         noteAnswers()
         deselect()
+        waitForDraft()
         let pages = items.map(\.page)
         for (item, page) in zip(items, pages) { page?.removeAnnotation(item) }
         defer { for (item, page) in zip(items, pages) { page?.addAnnotation(item) } }
