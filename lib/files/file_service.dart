@@ -51,15 +51,23 @@ class FileService {
   /// Like [saveCopy], for a file that is not a PDF. [name] includes the extension.
   Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
     final extension = p.extension(name).substring(1).toLowerCase();
-    final saved = await FilePicker.saveFile(
-      dialogTitle: currentWords.saveCopy,
-      fileName: name,
-      bytes: bytes,
-      mimeType: mimeType,
-      darwinOptions: DarwinOptions(saveExtensions: [extension]),
-      windowsOptions: WindowsOptions(saveExtensions: [extension]),
-      linuxOptions: LinuxOptions(saveExtensions: [extension]),
-    );
+    // Android takes only small pieces. It deletes a new file again when something goes wrong on the way.
+    final saved = FilePicker.supportsSaveFileFromStream
+        ? await FilePicker.saveFileFromStream(
+            dialogTitle: currentWords.saveCopy,
+            fileName: name,
+            data: Stream.value(bytes),
+            mimeType: mimeType,
+          )
+        : await FilePicker.saveFile(
+            dialogTitle: currentWords.saveCopy,
+            fileName: name,
+            bytes: bytes,
+            mimeType: mimeType,
+            darwinOptions: DarwinOptions(saveExtensions: [extension]),
+            windowsOptions: WindowsOptions(saveExtensions: [extension]),
+            linuxOptions: LinuxOptions(saveExtensions: [extension]),
+          );
     // A browser starts a download and cannot say where it went.
     return kIsWeb || saved != null;
   }
@@ -89,21 +97,26 @@ class FileService {
 
   /// Opens the system's share sheet. [origin] is where it points on iPad.
   Future<void> share(PdfFile file, {Rect? origin}) =>
-      shareFiles([file], mimeType: 'application/pdf', origin: origin);
+      shareFiles(Stream.value(file), mimeType: 'application/pdf', origin: origin);
 
-  /// Like [share], for files that need not be PDFs.
-  Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
+  /// Like [share], for files that need not be PDFs. Each goes to the disk as soon as it is made, because all of them may
+  /// not fit into the memory. Shares nothing when [files] breaks off with an error.
+  Future<void> shareFiles(Stream<PdfFile> files, {required String mimeType, Rect? origin}) async {
     final folder = ShareFolder();
     await folder.tidy();
+    final names = <String>[], copies = <XFile>[];
+    await for (final file in files) {
+      names.add(file.name);
+      copies.add(
+        kIsWeb
+            ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
+            : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
+      );
+    }
     await SharePlus.instance.share(
       ShareParams(
-        files: [
-          for (final file in files)
-            kIsWeb
-                ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
-                : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
-        ],
-        fileNameOverrides: [for (final file in files) file.name],
+        files: copies,
+        fileNameOverrides: names,
         sharePositionOrigin: origin,
         mailToFallbackEnabled: false,
       ),

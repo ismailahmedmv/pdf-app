@@ -18,7 +18,7 @@ class _PdfRewriter {
 
   final Uint8List _file;
   final Protection? _protection;
-  final _output = BytesBuilder();
+  final _output = BytesBuilder(copy: false);
 
   /// Where each object starts in [_file], by number.
   final _places = <int, int>{};
@@ -115,7 +115,7 @@ class _PdfRewriter {
     var data = Uint8List.sublistView(_file, from, from + _wholeNumber(length));
     _at = from + data.length;
     _expect('endstream');
-    // PDFium forgets to say how metadata is packed. Plain metadata starts with a '<' or a space.
+    // The older PDFium of the web forgets to say how metadata is packed. Plain metadata starts with a '<' or a space.
     if (type == '/Metadata' && filter.isEmpty && data.isNotEmpty) {
       if (data[0] == 0x78) addEntry('/Filter/FlateDecode');
       if (data[0] == 0x33) addEntry('/Filter/ASCIIHexDecode');

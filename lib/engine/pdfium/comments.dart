@@ -176,7 +176,7 @@ class _Annotation {
       return _pdfium.readFloats(border, 3).last;
     }
     // PDFium does not tell a width that is given in the newer way, but the look has it too.
-    final width = RegExp(r'(?:^|\s)(\d*\.?\d+)\s+w\s').firstMatch(look)?[1];
+    final width = RegExp(r'(?:^|\s)(\d+(?:\.\d+)?|\.\d+)\s+w\s').firstMatch(look)?[1];
     return width == null ? 1.0 : double.parse(width);
   });
 

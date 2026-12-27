@@ -386,6 +386,7 @@ class WorkingFile extends ChangeNotifier {
       bytes,
       sourceName: '$name#${identityHashCode(bytes)}',
       firstAttemptByEmptyPassword: password == null,
+      maxSizeToCacheOnMemory: largestCopy,
       passwordProvider: () => asked++ == 0 ? password : null,
     );
     final facts = await _inspect(PdfFile(name: name, bytes: bytes, password: password));

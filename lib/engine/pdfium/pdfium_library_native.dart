@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:ffi/ffi.dart';
 import 'package:pdfium_dart/pdfium_dart.dart' as bindings;
 
+import 'open_pdf.dart' show EngineFailure, PdfEditReason;
 import 'pdfium_library.dart';
 
 class NativePdfiumLibrary extends PdfiumLibrary {
@@ -17,7 +18,13 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   static Pointer<T> _p<T extends NativeType>(int address) => Pointer.fromAddress(address);
 
   @override
-  int allocate(int size) => calloc<Uint8>(size == 0 ? 1 : size).address;
+  int allocate(int size) {
+    try {
+      return calloc<Uint8>(size == 0 ? 1 : size).address;
+    } on ArgumentError {
+      throw const EngineFailure(PdfEditReason.noMemory);
+    }
+  }
 
   @override
   void free(int address) => calloc.free(_p<Uint8>(address));
@@ -47,12 +54,13 @@ class NativePdfiumLibrary extends PdfiumLibrary {
 
   @override
   Uint8List? save(int document, {bool withoutSecurity = false}) {
-    final output = BytesBuilder();
+    // Its own way of growing would leave a buffer of up to four times the size.
+    final output = BytesBuilder(copy: false);
     final write =
         NativeCallable<
           Int Function(Pointer<bindings.FPDF_FILEWRITE>, Pointer<Void>, UnsignedLong)
         >.isolateLocal((Pointer<bindings.FPDF_FILEWRITE> _, Pointer<Void> data, int size) {
-          output.add(data.cast<Uint8>().asTypedList(size));
+          output.add(Uint8List.fromList(data.cast<Uint8>().asTypedList(size)));
           return 1;
         }, exceptionalReturn: 0);
     final writer = calloc<bindings.FPDF_FILEWRITE>();

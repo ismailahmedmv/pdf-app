@@ -166,11 +166,20 @@ class _ExportPageState extends State<ExportPage> {
   Future<void> _share(BuildContext button) => _run((job) async {
     final box = button.findRenderObject()! as RenderBox;
     final origin = box.localToGlobal(Offset.zero) & box.size;
-    final files = _asText ? [?await _makeText(job)] : await _forEachPage(job, _makePicture).toList();
-    if (job.isStopped) return null;
-    await fileService.shareFiles(files, mimeType: _asText ? _textType : _type.mimeType, origin: origin);
+    final mimeType = _asText ? _textType : _type.mimeType;
+    await fileService.shareFiles(_makeForSharing(job), mimeType: mimeType, origin: origin);
     return null;
   }, failure: (words) => words.sharingFailed);
+
+  /// Breaks off when the person stops it, so that nothing is shared.
+  Stream<PdfFile> _makeForSharing(_Job job) async* {
+    if (!_asText) {
+      yield* _forEachPage(job, _makePicture);
+    } else if (await _makeText(job) case final text?) {
+      yield text;
+    }
+    if (job.isStopped) throw const _Unfinished(null);
+  }
 
   static const _textType = 'text/plain';
 
@@ -293,5 +302,7 @@ class _ExportPageState extends State<ExportPage> {
 /// Why nothing, or not everything, is saved.
 class _Unfinished implements Exception {
   const _Unfinished(this.message);
-  final Wording message;
+
+  /// Null when there is nothing to say.
+  final Wording? message;
 }

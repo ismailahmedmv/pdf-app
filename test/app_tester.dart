@@ -105,9 +105,9 @@ class FakeFileService extends FileService {
   }
 
   @override
-  Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
+  Future<void> shareFiles(Stream<PdfFile> files, {required String mimeType, Rect? origin}) async {
     shareOrigin = origin;
-    for (final file in files) {
+    for (final file in await files.toList()) {
       _do('share $mimeType', file);
       this.files.add(file);
     }

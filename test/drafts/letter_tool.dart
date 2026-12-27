@@ -21,6 +21,9 @@ class Letter extends ChangeNotifier implements ToolWork {
   /// [finish] waits for this.
   Completer<void>? isSlow;
 
+  /// Called when [finish] starts.
+  void Function()? onFinish;
+
   /// The work of a draft that it cannot read.
   static const unreadable = 'unreadable';
 
@@ -56,6 +59,7 @@ class Letter extends ChangeNotifier implements ToolWork {
   /// Turns the first page.
   @override
   Future<PdfFile?> finish() async {
+    onFinish?.call();
     await isSlow?.future;
     final bytes = await pdfEditor.arrange(
       sources: [file],

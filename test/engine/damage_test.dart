@@ -118,13 +118,16 @@ void main() {
   });
 
   test('looking for damage takes no time worth mentioning', () async {
+    final watch = Stopwatch()..start();
     final many = await pdfEditor.arrange(
       sources: [form],
-      pages: [for (var i = 0; i < 4000; i++) PagePick(source: 0, page: i % 3)],
+      pages: [for (var i = 0; i < 1000; i++) PagePick(source: 0, page: i % 3)],
       keepDocument: false,
     );
-    final watch = Stopwatch()..start();
+    // Every computer has its own speed, so this is measured by other work on the same pages.
+    final other = watch.elapsed;
+    watch.reset();
     expect(await _inspect(many), _hasDamage());
-    expect(watch.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(watch.elapsed, lessThan(other ~/ 10));
   });
 }

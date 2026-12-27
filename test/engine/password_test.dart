@@ -179,16 +179,25 @@ void main() {
     }
   });
 
-  test('packed metadata still says that it is packed', () async {
-    final start = RegExp(r'<</Filter/FlateDecode/Length (\d+)/Subtype/XML/Type/Metadata>>stream\r\n');
+  test('metadata can still be read, and says so when it is packed', () async {
+    final start = RegExp(r'<</Length (\d+)/Subtype/XML/Type/Metadata>>stream\r\n');
     for (final file in [fixture('engine/everything.pdf'), fixture('engine/packed.pdf', password: 'open')]) {
       final text = raw(await withPassword(file, null)), match = start.firstMatch(text)!;
-      final packed = text.substring(match.end, match.end + int.parse(match[1]!));
-      expect(String.fromCharCodes(zlib.decode(packed.codeUnits)), contains('Title in the metadata'));
+      expect(
+        text.substring(match.end, match.end + int.parse(match[1]!)),
+        allOf(startsWith('<x:xmpmeta'), contains('Title in the metadata'), endsWith('</x:xmpmeta>')),
+      );
     }
-    const hexMetadata = '<</Length 5/Subtype/XML/Type/Metadata>>stream\r\n3C3F>\r\nendstream';
-    final plain = plainFile(['<</Metadata 2 0 R /Type/Catalog>>', hexMetadata]);
-    expect(String.fromCharCodes(rewritePdf(plain, null)), contains('/Filter/ASCIIHexDecode/Length 5'));
+    // As the PDFium of the web leaves it.
+    final packed = String.fromCharCodes(zlib.encode('<x:xmpmeta/>'.codeUnits));
+    for (final (data, filter) in [(packed, 'FlateDecode'), ('3C3F>', 'ASCIIHexDecode')]) {
+      final metadata = '<</Length ${data.length}/Subtype/XML/Type/Metadata>>stream\r\n$data\r\nendstream';
+      final plain = plainFile(['<</Metadata 2 0 R /Type/Catalog>>', metadata]);
+      expect(
+        String.fromCharCodes(rewritePdf(plain, null)),
+        contains('/Filter/$filter/Length ${data.length}'),
+      );
+    }
   });
 
   test('locking twice never gives the same bytes', () async {

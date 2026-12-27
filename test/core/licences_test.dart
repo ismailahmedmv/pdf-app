@@ -35,16 +35,16 @@ void main() {
   });
 
   test('the licences are those of the PDFium that is in the app', () {
-    final packages =
-        jsonDecode(File('.dart_tool/package_config.json').readAsStringSync())['packages'] as List;
+    final list = File('.dart_tool/package_config.json');
+    final packages = jsonDecode(list.readAsStringSync())['packages'] as List;
     for (final (package, file, version, folder) in [
-      ('pdfium_dart', 'lib/src/pdfium_archive_integrity.dart', 'chromium%2F8125', 'pdfium'),
+      ('pdfium_dart', 'lib/src/pdfium_archive_integrity.dart', 'chromium%2F8230', 'pdfium'),
       ('pdfium_flutter', 'darwin/pdfium_flutter.podspec', 'chromium-8125', 'pdfium'),
       ('printing', 'windows/CMakeLists.txt', 'PDFIUM_VERSION "5200"', 'printing'),
     ]) {
       final root = packages.firstWhere((known) => known['name'] == package)['rootUri'] as String;
       expect(
-        File.fromUri(Uri.parse('$root/$file')).readAsStringSync(),
+        File.fromUri(list.absolute.uri.resolve('$root/$file')).readAsStringSync(),
         contains(version),
         reason:
             'It has another PDFium now. Put the LICENSE and the licenses of its download from pdfium-binaries into '

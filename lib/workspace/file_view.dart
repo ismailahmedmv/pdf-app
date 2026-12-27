@@ -337,6 +337,7 @@ class _FileViewState extends State<FileView> implements FileController {
     return mayChange(
       _context,
       facts,
+      size: file.file.bytes.length,
       isAllowed: allowsTool(facts, tool),
       liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
       isFirstChange: !file.isChanged,
@@ -394,6 +395,8 @@ class _FileViewState extends State<FileView> implements FileController {
     final work = this.work;
     if (tool != null && work != null && work.hasChanges) {
       final isDone = await _during(_makingChanges, () async {
+        // The system may stop the app while it makes them. This says itself when it does not work.
+        await _keeper.keepNow();
         final PdfFile? changed;
         try {
           changed = await work.finish();

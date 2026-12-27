@@ -175,6 +175,20 @@ void main() {
     expect(find.text('Save the picture'), findsOneWidget);
   });
 
+  testWidgets('sharing can be stopped, and shares nothing then', (tester) async {
+    final app = await start(tester);
+    app.files.canSaveFiles = false;
+    await app.tap(find.bySemanticsLabel('PNG, sharper'));
+    await tester.tap(find.text('Share 12 pictures'));
+    for (var i = 0; i < 100 && find.textContaining('of 12…').evaluate().isEmpty; i++) {
+      await app.settle(1);
+    }
+    await use(app, 'Stop');
+    expect(app.files.done, isEmpty);
+    expect(find.text('Share 12 pictures'), findsOneWidget);
+    expect(find.textContaining('did not work'), findsNothing);
+  });
+
   testWidgets('saves the words of all pages in order', (tester) async {
     final app = await start(tester);
     await app.tapText('Plain text');

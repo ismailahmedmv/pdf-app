@@ -521,8 +521,7 @@ void main() {
     await tester.enterText(find.byType(EditableText).first, 'Ali');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
-    await tester.pump();
-    await tester.pump();
+    await app.until(() => find.textContaining('1 of 6').evaluate().isEmpty);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
