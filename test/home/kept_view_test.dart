@@ -33,6 +33,23 @@ class _StuckSignature extends SignatureStore {
   Future<void> delete() async => throw const FileSystemException('stuck');
 }
 
+/// Can delete only the second time.
+class _HesitantSignature extends SignatureStore {
+  _HesitantSignature();
+  int _tries = 0;
+  @override
+  Future<void> delete() => _tries++ == 0 ? throw const FileSystemException('stuck') : super.delete();
+}
+
+/// Writes nothing while the device is full.
+class _Storage extends MemoryStorage {
+  bool Function() isFull = () => false;
+
+  @override
+  Future<void> write(String name, String text) =>
+      isFull() ? throw const FileSystemException('No space left on device') : super.write(name, text);
+}
+
 /// Says how much there is only when it is told to.
 class _SlowSignature extends SignatureStore {
   _SlowSignature();
@@ -45,7 +62,7 @@ class _SlowSignature extends SignatureStore {
 class _Device {
   _Device(this.tester);
   final WidgetTester tester;
-  final storage = MemoryStorage();
+  final storage = _Storage();
   late final Directory folder;
   late AppTester app;
 
@@ -341,6 +358,12 @@ void main() {
       await device.app.tapText('What this app keeps');
       await device.says(signature, 'This could not be read.');
       await device.delete(signature);
+      expect(find.textContaining('You can make a new one when you sign a file.'), findsOneWidget);
+      await device.app.picture('phone kept unreadable signature');
+      await device.answer('Cancel');
+      expect(device.hasSignature, isTrue);
+      await device.delete(signature);
+      await device.answer('Delete');
       await device.says(signature, startsWith('None yet.'));
       expect(device.hasSignature, isFalse);
     });
@@ -368,6 +391,7 @@ void main() {
         expect(said(part), findsOneWidget, reason: part);
       }
       expect(said('1 file with a star is among them.'), findsOneWidget);
+      expect(said('A new file that you never saved, such as a scan, goes too.'), findsOneWidget);
       expect(said('Your own files stay, and so do the language and the other settings.'), findsOneWidget);
       expect(said('Files that are open'), findsNothing);
       await device.app.picture('phone kept everything');
@@ -424,6 +448,19 @@ void main() {
       expect(device.hasSignature, isFalse);
     });
 
+    testWidgets('needs one tap also when the device is full', (tester) async {
+      final device = await open(tester);
+      signatureStore = _HesitantSignature();
+      device.storage.isFull = () =>
+          device.drafts > 0 || device.left('pdf_app_shared').isNotEmpty || device.left('recent').length > 1;
+      await device.app.tapText('Delete everything');
+      await device.answer('Delete everything');
+      expect(await device.message(), 'Everything was deleted.');
+      await device.app.until(() => device.total == '0 KB');
+      expect((device.total, device.hasSignature), ('0 KB', false));
+      expect(device.storage.texts['reading_notes.json'], '{}');
+    });
+
     testWidgets('leaves a file alone that is open', (tester) async {
       final device = await open(tester);
       await device.app.openFile(AppTester.read('test/fixtures/beta.pdf'));
@@ -439,6 +476,18 @@ void main() {
       await device.app.settle();
       expect((identical(device.app.controller.file.file, file), device.app.controller.canUndo), (true, true));
     });
+  });
+
+  testWidgets('says that the size may be larger when a part cannot be read', (tester) async {
+    final device = await open(tester);
+    expect(device.total, matches(r'^\d+ KB$'));
+    device.storage.isBroken = true;
+    await device.app.tapButton('Back');
+    await device.app.tapText('What this app keeps');
+    await device.says(places, 'This could not be read.');
+    await device.untilCounted();
+    expect(device.total, matches(r'^At least \d+ KB$'));
+    await device.app.picture('phone kept at least');
   });
 
   testWidgets('looks again when the page comes back into sight', (tester) async {
