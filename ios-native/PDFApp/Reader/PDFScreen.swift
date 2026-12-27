@@ -107,7 +107,11 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         pdfView.document = model.document
         shownLayout = nil
         applyLayout()
-        if !firstLayout, let page = model.document.page(at: page) { show(page) }
+        if !firstLayout, let page = model.document.page(at: page) {
+            show(page)
+            // PDFKit lays the pages out again a moment later, which can move them when their sizes changed.
+            DispatchQueue.main.async { [weak self] in if let self, page.document === self.model.document { self.show(page) } }
+        }
         selectionChanged()
     }
 

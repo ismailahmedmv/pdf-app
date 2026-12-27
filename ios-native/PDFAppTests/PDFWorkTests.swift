@@ -471,6 +471,29 @@ final class PDFWorkTests: XCTestCase {
         try checkLimits(try PDFWork.arrange([try sample("limited"), try sample("beta")], pages: [PageSource(file: 1, page: 0)]), "only pages of another file")
         let cropped = try sample("limited"), box = cropped.page(at: 0)!.box(showing: CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8))
         try checkLimits(try PDFWork.crop(cropped, boxes: [0: box]), "cropped")
+        for name in ["limited", "no_comments", "restricted"] {
+            let before = try sample(name), after = try PDFWork.open(PDFWork.write(try sample(name)))
+            print("LIMITS \(name) \(before.accessPermissions.rawValue) then \(after.accessPermissions.rawValue)")
+            XCTAssertEqual(after.accessPermissions, before.accessPermissions, name)
+            XCTAssertEqual(after.allowsCommenting, before.allowsCommenting, name)
+            XCTAssertFalse(after.unlock(withPassword: ""), "Nobody gets the owner's rights: \(name)")
+        }
+        XCTAssertFalse(try PDFWork.open(PDFWork.unlocked(try sample("owned"))).isEncrypted, "A file without limits stays free")
+    }
+
+    /// These open with "open", and their owner's password is "boss". The first one forbids copying and printing.
+    func testAnOpeningPasswordAndLimitsStayTogether() throws {
+        for name in ["two_passwords_limited", "two_passwords"] {
+            let data = try PDFWork.write(try sample(name, password: "open"))
+            keep(data, name)
+            let after = try XCTUnwrap(PDFDocument(data: data))
+            XCTAssertTrue(after.isLocked, name)
+            XCTAssertTrue(after.unlock(withPassword: "open"), name)
+            XCTAssertEqual(after.allowsCopying, name == "two_passwords", name)
+            let owner = try XCTUnwrap(PDFDocument(data: PDFWork.write(try sample(name, password: "boss"))))
+            print("LIMITS \(name) written by the owner: locked \(owner.isLocked) open \(owner.unlock(withPassword: "open")) copy \(owner.allowsCopying)")
+            XCTAssertTrue(try XCTUnwrap(PDFDocument(data: PDFWork.write(try sample(name, password: "boss")))).isLocked, name)
+        }
     }
 
     /// The memory that iOS counts for the app.

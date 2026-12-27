@@ -46,7 +46,9 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **What `PDFWork` makes stays on the disk.** It gives back `Data` that is read from there when it is needed, because
   whole copies of a long PDF don't fit in memory. Don't use `dataRepresentation`.
 - **Limits that the owner of a file set must stay.** Pages may only go into another file, and protection may only change,
-  when `PDFWork.mayChangeProtection` says so.
+  when `PDFWork.mayChangeProtection` says so. PDFKit itself forgets limits when it writes, so `PDFWork.write` sets them
+  again, with a new owner's password that nobody has. Open protected files with `PDFDocument.open(with:)`, not `unlock`,
+  so that the password is known when a copy is written.
 - **Links ask first**, and only web and mail addresses open (`PDFScreen.mayOpen`).
 - **Things move with `glides`**, which keeps still for people who asked their device for less movement.
 - **Every text that people see goes through the word list.** `Text("…")` does that by itself. A plain `String` needs

@@ -241,7 +241,7 @@ final class AppState: ObservableObject {
 
     /// Returns false when the password is wrong.
     func unlock(_ file: LockedFile, password: String) -> Bool {
-        guard file.document.unlock(withPassword: password) else { return false }
+        guard file.document.open(with: password) else { return false }
         locked = nil
         do {
             try show(file.document, copy: file.copy, original: file.original, password: password, tool: file.tool, wait: 0.6)

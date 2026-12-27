@@ -45,16 +45,33 @@ enum PDFWork {
     static func open(_ data: Data, password: String? = nil) throws -> PDFDocument {
         guard let document = PDFDocument(data: data) else { throw PDFProblem.unreadable }
         if document.isLocked {
-            guard let password, document.unlock(withPassword: password) else { throw PDFProblem.wrongPassword }
+            guard let password, document.open(with: password) else { throw PDFProblem.wrongPassword }
         } else if let password, document.isEncrypted {
             // Opens without a password, but the owner's password lifts its limits.
-            document.unlock(withPassword: password)
+            _ = document.open(with: password)
         }
         return document
     }
 
     static func write(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
-        try onDisk { file in PlacedItem.saving { options.isEmpty ? document.write(to: file) : document.write(to: file, withOptions: options) } }
+        let options = options.merging(keepingProtection(of: document)) { given, _ in given }
+        return try onDisk { file in PlacedItem.saving { options.isEmpty ? document.write(to: file) : document.write(to: file, withOptions: options) } }
+    }
+
+    /// PDFKit forgets the limits of a file when it writes a changed copy, and may forget its password. So both are set
+    /// again. Nobody can know the owner's own password, so the copy gets one that nobody has. When the file was opened
+    /// with the owner's password, PDFKit keeps it by itself.
+    private static func keepingProtection(of document: PDFDocument) -> [PDFDocumentWriteOption: Any] {
+        guard document.isEncrypted, document.permissionsStatus != .owner else { return [:] }
+        var options: [PDFDocumentWriteOption: Any] = [:]
+        if let password = document.openedWith { options[.userPasswordOption] = password }
+        if !mayChangeProtection(document) {
+            options[.ownerPasswordOption] = UUID().uuidString
+            options[.accessPermissionsOption] = NSNumber(value: document.accessPermissions.rawValue)
+        } else if let password = document.openedWith {
+            options[.ownerPasswordOption] = password
+        }
+        return options
     }
 
     /// Whole copies of a long PDF would fill the memory, so what is made stays on the disk and is read from there
@@ -300,6 +317,20 @@ enum PDFWork {
         let text = pages.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw PDFProblem.nothingToRead }
         return text + "\n"
+    }
+}
+
+extension PDFDocument {
+    private static var passwordKey: UInt8 = 0
+
+    /// The password that opened the document, in memory only, so that changed copies can keep it.
+    var openedWith: String? { objc_getAssociatedObject(self, &Self.passwordKey) as? String }
+
+    /// Use this in place of `unlock`.
+    func open(with password: String) -> Bool {
+        guard unlock(withPassword: password) else { return false }
+        objc_setAssociatedObject(self, &Self.passwordKey, password, .OBJC_ASSOCIATION_COPY_NONATOMIC)
+        return true
     }
 }
 
