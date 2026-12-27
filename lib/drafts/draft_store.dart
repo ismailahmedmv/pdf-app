@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../core/pdf_file.dart';
+import '../files/app_folder.dart';
 import '../files/app_storage.dart';
 import '../words/words.dart';
 import 'draft.dart';
@@ -57,7 +57,7 @@ class DraftStore extends ChangeNotifier {
   static const _youngest = Duration(minutes: 1);
 
   Future<String> _path() async {
-    _directory ??= Directory(p.join((await getApplicationSupportDirectory()).path, 'drafts'));
+    _directory ??= Directory(p.join((await appFolder()).path, 'drafts'));
     return _directory!.path;
   }
 

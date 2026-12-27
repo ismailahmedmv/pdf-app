@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../core/pdf_file.dart';
+import 'app_folder.dart';
 import 'app_storage.dart';
 import 'app_storage_native.dart';
 import 'content_key.dart';
@@ -98,8 +98,7 @@ class RecentFiles extends ChangeNotifier {
   static const _index = 'index.json';
 
   Future<Directory> _dir() async =>
-      _directory ??= await Directory(p.join((await getApplicationSupportDirectory()).path, 'recent'))
-          .create(recursive: true);
+      _directory ??= await Directory(p.join((await appFolder()).path, 'recent')).create(recursive: true);
 
   Future<File> _copyOf(String id) async => File(p.join((await _dir()).path, '$id.pdf'));
 
