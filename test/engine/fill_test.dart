@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -491,6 +492,35 @@ void main() {
       expect(drawing.ink(const Rect.fromLTWH(74, 137, 60, 23)), greaterThan(30));
       final again = await fill(file, values: const [FieldValue.checked('0:1', true)]);
       expect((await fieldsById(again))['0:1']!.isChecked, isTrue);
+    });
+
+    test('that show the same picture are in the file once, and look the same', () async {
+      const rect = Rect.fromLTWH(30, 220, 60, 40);
+      final random = Random(1);
+      final pixels = Uint8List.fromList(
+        List.generate(100 * 100 * 4, (i) => i % 4 == 3 ? 255 : random.nextInt(256)),
+      );
+      final noise = RgbaPicture(pixels: pixels, width: 100, height: 100);
+      final turned = fixture('engine/turned.pdf');
+      Future<PdfFile> stamped(Iterable<int> pages, RgbaPicture picture) => fill(
+        turned,
+        stamps: [for (final page in pages) PictureStamp(page: page, rect: rect, picture: picture)],
+      );
+      final one = await stamped([0], noise), four = await stamped([0, 1, 2, 3], noise);
+      expect(one.bytes.length, greaterThan(turned.bytes.length + 20000));
+      expect(four.bytes.length, lessThan(one.bytes.length + 3000));
+
+      final shared = await stamped([0, 1, 2, 3], quarters());
+      for (var page = 0; page < 4; page++) {
+        final together = await draw(shared, page),
+            alone = await draw(await stamped([page], quarters()), page);
+        expect([together.at(35, 225), together.at(85, 225), together.at(35, 255)], [red, green, blue]);
+        for (var y = 0; y < alone.height; y++) {
+          for (var x = 0; x < alone.width; x++) {
+            if (together.at(x, y) != alone.at(x, y)) fail('Page $page is not the same at $x, $y.');
+          }
+        }
+      }
     });
 
     test('blend with what is below', () async {
