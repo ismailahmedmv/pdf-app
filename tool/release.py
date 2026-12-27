@@ -238,6 +238,9 @@ def main(arguments):
         sys.exit(__doc__)
 
     if to != "rehearsal":
+        # What was sent is known from the tags, and GitHub makes those.
+        if release_check.git(ROOT, "fetch", "--quiet", "--tags", "origin").returncode:
+            print("Could not get the newest tags, so this may not know what was sent already. GitHub checks it again.")
         changed = prepare(ROOT, APPS[choice], arguments[0])
         if changed:
             print("Changed:", ", ".join(changed))

@@ -59,11 +59,12 @@ Only the owner can do this. Do it in this order: an environment that every branc
 2. **Environments.** In Settings, Environments of this repository, make `testflight`, `play-testing`, `stores` and
    `owner-yes`. In each, under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`. In
    `owner-yes`, turn on "Required reviewers" and add the owner. It holds no key. The release stops when any of this is missing.
-3. **Apple.** Join the Apple Developer Program. In App Store Connect, make one app for iOS and macOS with the id
-   `io.github.ismailahmedmv.pdfapp`. In TestFlight, make an internal group with automatic distribution. Under Users and
+3. **Apple.** Join the Apple Developer Program. At developer.apple.com, under Identifiers, register the explicit App ID
+   `io.github.ismailahmedmv.pdfapp` without extra capabilities. In App Store Connect, make one new app: platforms iOS and
+   macOS, primary language English (U.S.), that bundle ID, SKU `pdfapp`, full access. In TestFlight, make an internal group with automatic distribution. Under Users and
    Access, Integrations, make a team key with the role Admin, because Apple signs only for that role. Apple keeps the
    certificates, so there is nothing else to look after.
-4. **Google.** Open a Google Play developer account and make the app. Run `tool/setup_play.sh` in Google Cloud Shell: it lets
+4. **Google.** Open a Google Play developer account and make the app. Clone this repository in Google Cloud Shell and run `tool/setup_play.sh` there: it lets
    in only these jobs, without a key file, and prints four values. In Play Console, Users and permissions, invite the
    two accounts it made, for this app only: `pdf-app-play-testing` may release to testing tracks, and `pdf-app-stores` may
    also release to production. Make an upload key with the alias `upload` and one password for the file and the key. The
