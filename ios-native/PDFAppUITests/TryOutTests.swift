@@ -1,0 +1,369 @@
+import XCTest
+
+/// Uses the app as a person would, and keeps a picture of every screen in /tmp/shots.
+final class TryOutTests: XCTestCase {
+    private var app: XCUIApplication!
+
+    private var samples: String {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("PDFAppTests")
+        return ["guide", "form", "beta", "locked", "turned"].map { folder.appendingPathComponent("\($0).pdf").path }.joined(separator: "|")
+    }
+
+    override func setUp() {
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
+    }
+
+    private func start(open file: String? = nil, files: Bool = true, extra: [String] = []) {
+        app = XCUIApplication()
+        app.launchArguments = ["-clean"] + (files ? ["-files", samples] : []) + (file.map { ["-open", $0] } ?? []) + extra
+        app.launch()
+    }
+
+    private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    private func shot(_ name: String) {
+        // Let movement end first.
+        Thread.sleep(forTimeInterval: 0.9)
+        let image = XCUIScreen.main.screenshot().image
+        let side: CGFloat = isPad ? 1000 : 760
+        let scale = side / max(image.size.width, image.size.height)
+        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let data = UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.6) { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        let folder = URL(fileURLWithPath: "/tmp/shots/\(isPad ? "ipad" : "iphone")")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? data.write(to: folder.appendingPathComponent("\(name).jpg"))
+    }
+
+    private func tap(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        let button = app.buttons[name].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 8), "No button \(name)", file: file, line: line)
+        button.tap()
+    }
+
+    private var pages: XCUIElement { app.otherElements["pages"].firstMatch.exists ? app.otherElements["pages"].firstMatch : app.scrollViews.firstMatch }
+
+    /// A place on the screen, as parts of its width and height.
+    private func place(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+
+    private func middle(of element: XCUIElement) -> XCUICoordinate { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
+
+    private func waitForReader() {
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 15))
+        // The page slides in.
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    func test01Home() {
+        start(files: false)
+        shot("01-first-time")
+        tap("tab-Files")
+        shot("02-files-empty")
+        tap("tab-Tools")
+        // Just after the simulator starts, a tap can get lost.
+        if !app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5) { tap("tab-Tools") }
+        shot("03-tools")
+        app.buttons["tool-comment"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Browse"].waitForExistence(timeout: 5))
+        shot("04-choose-file")
+        tap("Close")
+        tap("Add a PDF")
+        shot("05-add")
+        tap("Close")
+    }
+
+    func test02ReadSearchAndPanels() {
+        start(open: "guide.pdf")
+        waitForReader()
+        shot("10-reader")
+        place(0.5, 0.6).tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons["Back"].exists && app.buttons["Back"].isHittable, "A tap hides the bars")
+        shot("11-reader-no-bars")
+        place(0.5, 0.6).tap()
+        waitForReader()
+        tap("find-in-pdf")
+        let words = app.textFields["find-words"]
+        XCTAssertTrue(words.waitForExistence(timeout: 5))
+        words.tap()
+        app.typeText("garden\n")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' of '")).firstMatch.waitForExistence(timeout: 10))
+        tap("Next match")
+        shot("12-search")
+        tap("Done")
+        tap("More")
+        shot("13-more")
+        tap("Dark pages")
+        shot("14-dark")
+        XCTAssertTrue(app.buttons["Page 1 of 12"].exists, "The page stays where it was")
+        tap("More")
+        tap("Dark pages")
+        tap("More")
+        tap("Bookmark this page")
+        if isPad { tap("Pages") } else { tap("More"); tap("Pages") }
+        shot("15-pages")
+        app.buttons["Page 4"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertTrue(app.buttons["Page 4 of 12"].waitForExistence(timeout: 5))
+        shot("16-page-4")
+        if isPad { tap("Contents") } else { tap("More"); tap("Contents") }
+        shot("17-contents")
+        if !isPad { tap("Close") }
+        tap("All tools")
+        shot("18-all-tools")
+        tap("Close all tools")
+        tap("Back")
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 5))
+        shot("19-home")
+    }
+
+    func test03Comments() throws {
+        start(open: "guide.pdf")
+        waitForReader()
+        tap("Highlight")
+        place(isPad ? 0.35 : 0.2, 0.38).press(forDuration: 0.05, thenDragTo: place(isPad ? 0.6 : 0.7, 0.44))
+        shot("20-highlight")
+        XCTAssertTrue(app.buttons["Undo"].isEnabled, "The words were marked")
+        tap("Done")
+        tap("Draw")
+        place(0.4, 0.55).press(forDuration: 0.05, thenDragTo: place(0.7, 0.65))
+        shot("21-draw")
+        tap("Done")
+        tap("Comment")
+        place(0.6, 0.3).tap()
+        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        app.typeText("Check this part")
+        shot("22-note")
+        tap("Add")
+        tap("Done")
+        shot("23-commented")
+        if isPad { tap("Comments") } else { tap("More"); tap("Comments") }
+        shot("24-comments")
+        XCTAssertTrue(app.staticTexts["Check this part"].waitForExistence(timeout: 5))
+        if !isPad { tap("Close") }
+        tap("Back")
+        XCTAssertTrue(app.buttons["Leave without saving"].waitForExistence(timeout: 5))
+        shot("25-leaving")
+        // The bar has a Save button too, at the top.
+        let save = app.buttons.matching(identifier: "Save").allElementsBoundByIndex.first { $0.frame.midY > 130 }
+        try XCTUnwrap(save).tap()
+        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5))
+        shot("26-save")
+        tap("Save a copy in the app")
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
+        tap("tab-Files")
+        XCTAssertTrue(app.staticTexts["guide changed"].waitForExistence(timeout: 5))
+        shot("27-files")
+    }
+
+    func test04FillAndSign() {
+        start(open: "form.pdf")
+        waitForReader()
+        tap("Fill in and sign")
+        Thread.sleep(forTimeInterval: 1.5)
+        place(0.3, isPad ? 0.456 : 0.23).tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The field takes words")
+        typeOnKeys("Aishath")
+        shot("30-field")
+        XCTAssertFalse(app.textViews["words"].exists, "The words go in the field itself")
+        endOnKeys()
+        tap("Tick")
+        place(0.6, 0.5).tap()
+        shot("31-tick")
+        tap("Text")
+        place(0.35, 0.6).tap()
+        if !app.textViews["words"].waitForExistence(timeout: 3) { place(0.35, 0.6).tap() }
+        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        app.typeText("Male, Maldives")
+        tap("Place")
+        shot("32-text")
+        tap("Sign")
+        XCTAssertTrue(app.buttons["Type"].waitForExistence(timeout: 5))
+        shot("33-signature-draw")
+        tap("Type")
+        let name = app.textFields["typed-signature"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Aishath")
+        shot("34-signature-type")
+        tap("Use")
+        Thread.sleep(forTimeInterval: 1)
+        place(0.5, 0.7).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["chosen-item"].waitForExistence(timeout: 5))
+        shot("35-signed")
+        let item = app.descendants(matching: .any)["chosen-item"]
+        let before = item.frame
+        middle(of: item).press(forDuration: 0.1, thenDragTo: place(0.5, 0.45))
+        Thread.sleep(forTimeInterval: 0.5)
+        XCTAssertGreaterThan(abs(item.frame.midY - before.midY), 40, "The signature moved")
+        shot("36-moved")
+        tap("Done")
+        tap("Save")
+        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5))
+        tap("Save a copy in the app")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved as'")).firstMatch.waitForExistence(timeout: 8))
+        shot("37-saved")
+    }
+
+    func test05PagesAndFiles() {
+        start(open: "guide.pdf")
+        waitForReader()
+        openTool("arrange")
+        XCTAssertTrue(app.buttons["Page 3"].waitForExistence(timeout: 10))
+        app.buttons["Page 2"].tap()
+        app.buttons["Page 3"].tap()
+        tap("Turn right")
+        shot("40-arrange")
+        tap("Delete")
+        tap("Done")
+        XCTAssertTrue(app.buttons["Page 1 of 10"].waitForExistence(timeout: 10))
+        openTool("crop")
+        let corner = app.descendants(matching: .any)["corner-0"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 5))
+        middle(of: corner).press(forDuration: 0.1, thenDragTo: place(0.35, 0.3))
+        shot("41-crop")
+        tap("Done")
+        shot("42-cropped")
+        openTool("smaller")
+        shot("43-smaller")
+        tap("Close")
+        openTool("password")
+        shot("44-password")
+        tap("Close")
+        openTool("export")
+        shot("45-export")
+        tap("Close")
+    }
+
+    func test06LockedFile() {
+        start(open: "locked.pdf")
+        XCTAssertTrue(app.buttons["Open"].waitForExistence(timeout: 10))
+        app.typeText("wrong\n")
+        shot("50-locked")
+        tap("Cancel")
+    }
+
+    func test07TurnedPages() {
+        start(open: "turned.pdf")
+        waitForReader()
+        tap("Text")
+        shot("59-turned-tool")
+        startTyping(at: isPad ? [0.6, 0.65] : [0.4, 0.6])
+        app.typeText("Upright text")
+        tap("Place")
+        shot("60-turned")
+        tap("Done")
+        // The next page is turned by a quarter.
+        place(0.5, 0.7).press(forDuration: 0.05, thenDragTo: place(0.5, 0.25))
+        Thread.sleep(forTimeInterval: 1)
+        tap("Text")
+        startTyping(at: [0.45, 0.6, 0.3])
+        app.typeText("On a turned page")
+        tap("Place")
+        shot("61-turned-chosen")
+        tap("Done")
+        shot("62-turned-done")
+    }
+
+    func test08DarkMode() {
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = .light }
+        start(open: "guide.pdf", extra: ["-dark"])
+        waitForReader()
+        shot("70-dark-reader")
+        tap("Back")
+        tap("tab-Tools")
+        shot("71-dark-tools")
+        tap("tab-Search")
+        shot("72-search")
+        tap("tab-Home")
+        app.buttons["Combine files"].firstMatch.tap()
+        for _ in 0..<2 {
+            Thread.sleep(forTimeInterval: 1)
+            tap("Add a recent file")
+            Thread.sleep(forTimeInterval: 1)
+            shot("73-choose-recent")
+            tap("guide")
+        }
+        shot("74-combine")
+        tap("Combine")
+        XCTAssertTrue(app.buttons["Page 1 of 24"].waitForExistence(timeout: 10))
+        shot("75-combined")
+    }
+
+    func test09ToolFromHome() {
+        start(open: "form.pdf")
+        waitForReader()
+        tap("Back")
+        tap("tab-Tools")
+        let row = app.buttons["tool-password"].firstMatch
+        if !row.waitForExistence(timeout: 3) || !row.isHittable { app.swipeUp() }
+        row.tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'form'")).firstMatch.tap()
+        XCTAssertTrue(app.secureTextFields["password-1"].waitForExistence(timeout: 10), "The tool opens with the chosen file")
+        shot("80-password-from-tools")
+    }
+
+    func test10LargeTextAndSideways() {
+        start(open: "guide.pdf", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        waitForReader()
+        shot("90-large-text")
+        tap("Fill in and sign")
+        shot("91-large-text-tool")
+        tap("Done")
+        tap("Back")
+        shot("92-large-text-home")
+        XCUIDevice.shared.orientation = isPad ? .portrait : .landscapeLeft
+        shot("93-turned-home")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'guide'")).firstMatch.tap()
+        waitForReader()
+        tap("Highlight")
+        shot("94-turned-reader")
+    }
+
+    /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
+    private func typeOnKeys(_ words: String) {
+        for letter in words {
+            let key = app.keyboards.keys[String(letter)].firstMatch
+            let other = app.keyboards.keys[letter.isUppercase ? letter.lowercased() : letter.uppercased()].firstMatch
+            if key.waitForExistence(timeout: 2) { key.tap() } else { other.tap() }
+        }
+    }
+
+    private func endOnKeys() {
+        let names = ["return", "done", "go", "next"]
+        let key = app.keyboards.buttons.allElementsBoundByIndex.first {
+            names.contains($0.label.lowercased()) || names.contains($0.identifier.lowercased())
+        }
+        if let key { key.tap() } else {
+            XCTFail("No key to end with: \(app.keyboards.buttons.allElementsBoundByIndex.map { "\($0.label)/\($0.identifier)" })")
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
+    /// Every page of the turned file has a form field without a border, where a tap opens the field instead.
+    private func startTyping(at heights: [CGFloat]) {
+        for height in heights {
+            place(0.5, height).tap()
+            if app.textViews["words"].waitForExistence(timeout: 3) { return }
+            if app.keyboards.firstMatch.exists { endOnKeys() }
+        }
+        XCTFail("No window to type in")
+    }
+
+    private func openTool(_ name: String) {
+        tap("All tools")
+        let row = app.buttons["tool-\(name)"].firstMatch
+        Thread.sleep(forTimeInterval: 1)
+        // Rows that are out of sight aren't made yet.
+        for _ in 0..<5 where !(row.exists && row.isHittable) {
+            place(isPad ? 0.12 : 0.5, 0.85).press(forDuration: 0.05, thenDragTo: place(isPad ? 0.12 : 0.5, 0.45))
+            Thread.sleep(forTimeInterval: 0.6)
+        }
+        XCTAssertTrue(row.exists, "No tool \(name)")
+        row.tap()
+        Thread.sleep(forTimeInterval: 1.2)
+    }
+}

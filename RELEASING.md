@@ -1,0 +1,153 @@
+# Releasing a version
+
+For the shared app (`app`) and the Swift app for iPhone and iPad (`ios`). Nothing has been released yet, so these steps have
+not been used on a real release. Correct them as you learn.
+
+Never write a leaked key, or how to abuse a weakness that is still open, in this repository, a pull request or a build log.
+Everybody can read them. Tell the owner in private.
+
+## The steps
+
+1. Raise the version, in `pubspec.yaml` or in `ios-native/Config/App.xcconfig`, and merge it. Every check must pass.
+2. Do the full test below. Fix what it finds and repeat the parts that failed.
+3. Have the security review done on the same commit.
+4. Write both results in `releases/app-1.0.0.md` or `releases/ios-1.0.0.md`, and merge that.
+5. Run `python3 tool/release_check.py app` (or `ios`). It fails when a result is missing, is a Block, or when the app
+   changed after the commit that was checked.
+6. Ask the owner for a yes to this version on these stores. Write down the rollback for each store first.
+7. Put the tag `app-v1.0.0` or `ios-v1.0.0` on `main`. The Safety run for the tag repeats the scans and the release check.
+   Build and upload only when it is green.
+8. Do the checks after 30 minutes and after 24 hours.
+
+The record starts with these lines. A result is `Pass`, `Pass with notes` or `Block`.
+
+```
+Commit: the 40 characters of the commit that was tested and reviewed
+Reviewer: who or which model, and that they did not write the code
+Security review: Pass
+Full test: Pass with notes
+Not checked: what could not be checked, and why
+```
+
+Below them comes one list: what works, what was fixed, what is still broken, and what was not tested and why.
+
+## Scans on every change
+
+`safety.yml` runs them. Both scanners are free, and their versions are fixed in that file.
+
+| Scan | Looks at | Does not see |
+| --- | --- | --- |
+| Gitleaks | Every commit of every branch | Keys in a form it does not know |
+| OSV-Scanner | The Dart packages, the libraries in the Android app, and Swift packages if there ever are any | PDFium, Flutter itself, Apple's and Google's own system parts, and the tools that only build the app |
+
+**A leaked key.** Treat it as stolen: the owner makes it invalid first. Deleting it from the code is not enough, because the
+old commits stay readable. A false alarm goes in `.gitleaksignore`, by the fingerprint that the log shows.
+
+**A known hole.** Update the library. If there is no safe version, find out whether the app uses the faulty part. Only when
+it cannot do harm here, add it to `osv-scanner.toml` with the reason and a date, at most three months away, on which the scan
+will ask again. A hole can become known at any time, so this scan can fail on a change that did not cause it.
+
+Before each release, raise both scanners to their newest versions in `safety.yml`. The job also checks each time that
+OSV-Scanner still finds two known holes, so that a broken scan cannot pass.
+
+When the scans were set up on 27 December 2026, neither had anything to put on such a list of known findings.
+
+## Security review
+
+The reviewer has not written any of the code. An AI reviewer starts in a new session, preferably with another model than
+the writer. The reviewer changes nothing. Give the reviewer this text:
+
+> Review the security of this app at commit COMMIT. Look at everything that changed since the tag of its last release, or at
+> the whole app if there is none. Start with AGENTS.md. Do not change anything.
+>
+> Look for: damaged or hostile PDFs that crash the app, hang it, use up the memory or run code; file names and files from
+> other apps that lead outside the app's folders; passwords and limits of a PDF that are lost, weakened or kept; private
+> copies, logs or backups that hold more than the README says; anything that leaves the device; permissions; what the web
+> page may load; text, links or scripts in a PDF that the app trusts; new packages, scripts and build steps, and whether they
+> are fixed to a version or checksum.
+>
+> Compare the PDFium version with the security fixes in Chrome since then, because no scan does. The version is in
+> `pdfium_archive_integrity.dart` of the package `pdfium_dart`, and the Mac's is in `Package.swift` of `pdfium_flutter`.
+> Do the same for Flutter.
+>
+> Answer with Pass, Pass with notes or Block. Block when somebody could run code, read or lose a person's files, get past a
+> password, or make the app send something. For each finding give the file and line, how it could be abused, how sure you
+> are, and the fix. Then say plainly what you could not check.
+
+A Block stops the release. Fix the finding, add a test, and have the reviewer look again at the new commit. Only the owner can
+decide that a finding was wrongly called a Block, and the record then says so.
+
+## Full test
+
+On every system the app is on, with made-up documents only. "Automatic" says what the checks on GitHub already do.
+The rest is done by hand, or by an agent on emulators, simulators and desktops.
+
+| Part | Automatic | Still to do for a release |
+| --- | --- | --- |
+| Unit and screen tests | `flutter test`, and the tests of the Swift app | Read the results |
+| A walk through every screen, button and setting | `try-out.yml` opens, fills in, signs, arranges and saves on every system. `TryOutTests.swift` opens the screens of the Swift app | Everything else, with a list of what was pressed |
+| Pictures of every screen, light and dark, normal and large text | `layout_test.dart` fails when something in the reader does not fit. `--dart-define=screens=true` makes the pictures | Make them for every screen and look at each: nothing cut off or crowded |
+| Random taps | Nothing yet | At least 10 minutes on each system |
+| Accessibility: names of buttons, size, contrast, a screen reader | Some names of buttons | All of it |
+| Speed: start, scrolling, a PDF of 1,000 pages and one of 300 MB | Nothing yet | Measure, and compare with the version before |
+| Update from the version before | Nothing yet. The first release has none | Install the old version, open files, leave work unfinished and change settings. After the update all of it must still be there |
+| The core: open, edit, sign, fill in, scan, Dhivehi text, save, share | The engine tests, and `try-out.yml` for part of it | Scan with a real camera, share, print |
+| Saved files in other apps | Nothing yet | Open them in at least two other PDF apps, and compare the pages, text, fields and comments with the original |
+| Crashes and hangs from testers | None: the app sends nothing | Ask the testers, and read the reports in the stores' own pages |
+
+Then three separate reviewers, none of whom wrote the code: a **critic** who looks for anything wrong or annoying, one for
+**movement and animations**, and one for **speed**.
+
+Lost or changed contents of a document, a crash in the core, or a screen that cannot be used is a Block.
+
+## After the release
+
+The app sends nothing to us. So the only signs are the stores' own reports, reviews, messages, issues here, and what we see
+when we install it. The stores' reports come late and only from people who agreed to share them. "No reports" after 30 minutes
+therefore proves little, and our own try is what counts then.
+
+**After 30 minutes**
+
+- The store shows the right version, name, pictures and price. If it is not there yet, count the 30 minutes from when it is.
+- Install it from the store as a new user, and as an update over the version before. Old files, bookmarks and settings are
+  still there.
+- Open, fill in, sign, save, and open the saved file in another PDF app.
+- Android asks for no permission that the version before did not have.
+- For the web: load the page fresh, and look for errors in the browser.
+
+**After 24 hours**
+
+- Read crashes and hangs in Google Play Console, App Store Connect and Partner Center, and compare with the version before.
+- Read every new review, message and issue.
+- Run the scans on the tag again: Actions, Safety, Run workflow.
+- Only then let more people get it. Write in the record what was found.
+
+**Stop or roll back at once when**
+
+- a document is lost, damaged or saved with other contents, even for one person and not yet explained;
+- the app sends anything, or shows a file, a password or a key to somebody else;
+- it does not start, or a step of the core fails, on any system it is offered for;
+- an update loses files, bookmarks or settings;
+- the same crash is reported by three people, or crashes are clearly more frequent than in the version before;
+- a leaked key or a serious weakness is found in this version;
+- a store warns about it.
+
+Anything smaller goes in the next version. Stopping a rollout is safe and can be undone, so when in doubt, stop first and
+look afterwards. It still changes something live, so ask the owner in step 6 to allow it beforehand.
+
+**How to roll back**
+
+No store can take a version off a device. People who have it need a new, higher version with the old code or the fix.
+
+| Where | Stop | Go back |
+| --- | --- | --- |
+| Google Play | Release updates in stages and halt the stage. A full release can be halted too, but not the first one on a track | Halting a full release gives everybody else the version before. For the others, upload a higher version code |
+| App Store | Release updates in phases, over 7 days. A phase can be paused for 30 days in total. Anybody can still update by hand | Submit a higher version and ask for a fast review. In the worst case remove the app from sale |
+| Microsoft Store | Release updates as a gradual package rollout and halt it | Submit a higher version |
+| Snap Store | Release with `--progressive`, or `--pause` it | `snapcraft release <name> <older revision> stable` |
+| Web | Put the build before it back | The same. Keep that build at hand |
+
+A first release has no version before and cannot be released in stages on Google Play. Offer it to testers or in one small
+country first. These rules of the stores were checked in December 2026, so check them again before the first release.
+
+After a rollback, write in the record what happened, and add a test that would have caught it.

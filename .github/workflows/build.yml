@@ -3,9 +3,10 @@ name: Build
 on:
   push:
     branches: [main]
-    paths-ignore: ['**.md']
+    # The Swift app has its own build.
+    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
   pull_request:
-    paths-ignore: ['**.md']
+    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
   # When the repository is made public.
   public:
   workflow_dispatch:

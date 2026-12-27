@@ -1,0 +1,185 @@
+import PhotosUI
+import SwiftUI
+
+struct SignatureView: View {
+    private enum Way: String, CaseIterable, Identifiable {
+        case draw = "Draw", type = "Type", photo = "Photo"
+        var id: String { rawValue }
+    }
+
+    @ObservedObject var model: ReaderModel
+    /// Where to put it straight away, if the person tapped the page first.
+    let spot: Spot?
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.verticalSizeClass) private var height
+    @State private var way = Way.draw
+    @State private var strokes: [[CGPoint]] = []
+    @State private var name = ""
+    @State private var photo: PhotosPickerItem?
+    @State private var fromPhoto: UIImage?
+    @State private var photoFailed = false
+    @State private var ink = Palette.black
+    @State private var remember = true
+    @State private var changing = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                Group { if showsSaved, let saved = model.signature { savedSignature(saved) } else { maker } }
+                    .padding(16)
+                    .frame(maxWidth: 600)
+                    .frame(maxWidth: .infinity)
+            }
+            // A stroke on the pad must not move the window.
+            .scrollDisabled(way == .draw && !showsSaved)
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("Signature")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                // At the top, where the keyboard can't cover it.
+                ToolbarItem(placement: .confirmationAction) {
+                    if !showsSaved { Button("Use") { if let picture = made { use(picture, remember: remember) } }.disabled(!ready) }
+                }
+            }
+        }
+        .interactiveDismissDisabled(!strokes.isEmpty)
+        .presentationDetents([.large])
+    }
+
+    private var showsSaved: Bool { model.signature != nil && !changing }
+
+    private func savedSignature(_ picture: UIImage) -> some View {
+        VStack(spacing: 16) {
+            Image(uiImage: picture).resizable().scaledToFit().padding(16).frame(height: 180).frame(maxWidth: .infinity)
+                .background(.white, in: RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.2)))
+                .accessibilityLabel("Your saved signature")
+            Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
+            Button { changing = true } label: { Text("Make a new one").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
+            Button("Delete it from this device", role: .destructive) { model.forgetSignature() }.padding(.top, 8)
+        }
+    }
+
+    private var maker: some View {
+        VStack(spacing: 16) {
+            Picker("How to sign", selection: $way) { ForEach(Way.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+            ZStack {
+                RoundedRectangle(cornerRadius: 12).fill(.white)
+                switch way {
+                case .draw: DrawingPad(strokes: $strokes, ink: Color(ink.color))
+                case .type:
+                    TextField("Your name", text: $name, prompt: Text("Your name").foregroundColor(.gray))
+                        .font(Font(Fonts.signature(44)))
+                        .foregroundStyle(Color(ink.color))
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.4)
+                        .autocorrectionDisabled()
+                        .padding(20)
+                        .accessibilityIdentifier("typed-signature")
+                case .photo:
+                    if let fromPhoto { Image(uiImage: fromPhoto).resizable().scaledToFit().padding(20) } else {
+                        PhotosPicker(selection: $photo, matching: .images) {
+                            Label(photoFailed ? "Try another photo" : "Choose a photo", systemImage: "photo")
+                        }
+                        .buttonStyle(.bordered)
+                        .environment(\.colorScheme, .light)
+                    }
+                }
+                RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.2)).allowsHitTesting(false)
+            }
+            .frame(height: height == .compact ? 130 : 200)
+            Text(tip).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            HStack {
+                ColorDots(choices: Palette.inks, chosen: ink.color) { choice in
+                    ink = choice
+                    if fromPhoto != nil { readPhoto() }
+                }
+                Spacer()
+                Button("Clear") {
+                    strokes = []
+                    name = ""
+                    photo = nil
+                    fromPhoto = nil
+                }
+                .frame(minHeight: 44)
+            }
+            Toggle("Keep it on this device for next time", isOn: $remember)
+        }
+        .onChange(of: photo) { _ in readPhoto() }
+    }
+
+    private var tip: String {
+        switch way {
+        case .draw: return "Sign with a finger or a pencil. This is a picture of your signature, not a certificate."
+        case .type: return "This is a picture of your name, not a certificate."
+        case .photo: return photoFailed ? "No signature was found. Use dark ink on plain white paper." : "Sign on white paper with a dark pen, and take a photo in good light."
+        }
+    }
+
+    private var ready: Bool {
+        switch way {
+        case .draw: return strokes.contains { $0.count > 1 }
+        case .type: return !name.trimmingCharacters(in: .whitespaces).isEmpty
+        case .photo: return fromPhoto != nil
+        }
+    }
+
+    private var made: UIImage? {
+        switch way {
+        case .draw: return SignatureMaker.drawn(strokes, ink: ink.color)
+        case .type: return SignatureMaker.typed(name, ink: ink.color)
+        case .photo: return fromPhoto
+        }
+    }
+
+    private func readPhoto() {
+        guard let photo else { return }
+        let ink = ink.color
+        Task {
+            let data = try? await photo.loadTransferable(type: Data.self)
+            let picture = await Task.detached { data.flatMap(UIImage.init(data:)).flatMap { SignatureMaker.photographed($0, ink: ink) } }.value
+            fromPhoto = picture
+            photoFailed = picture == nil
+        }
+    }
+
+    private func use(_ picture: UIImage, remember: Bool? = nil) {
+        if let remember { model.keep(signature: picture, remember: remember) }
+        model.fillTool = .signature
+        dismiss()
+        if let spot { model.place(.picture(picture), at: spot) } else { model.toast = "Tap the page where you want to sign" }
+    }
+}
+
+private struct DrawingPad: View {
+    @Binding var strokes: [[CGPoint]]
+    let ink: Color
+    @State private var drawing = false
+
+    var body: some View {
+        Canvas { context, size in
+            var line = Path()
+            line.move(to: CGPoint(x: 24, y: size.height * 0.75))
+            line.addLine(to: CGPoint(x: size.width - 24, y: size.height * 0.75))
+            context.stroke(line, with: .color(.gray.opacity(0.4)), lineWidth: 1)
+            for stroke in strokes {
+                context.stroke(Path(Comments.smooth(stroke).cgPath), with: .color(ink), style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(minimumDistance: 0)
+                .onChanged { drag in
+                    if drawing, !strokes.isEmpty { strokes[strokes.count - 1].append(drag.location) } else {
+                        drawing = true
+                        strokes.append([drag.location])
+                    }
+                }
+                .onEnded { _ in drawing = false }
+        )
+        .accessibilityLabel("Drawing area")
+        .accessibilityIdentifier("drawing-area")
+        .accessibilityAddTraits(.allowsDirectInteraction)
+    }
+}
