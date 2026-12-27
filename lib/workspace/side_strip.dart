@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
 import 'button_in_use.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
@@ -31,7 +32,7 @@ class SideStrip extends StatelessWidget {
                       const SizedBox(height: 4),
                       for (final list in SideList.values)
                         IconButton(
-                          tooltip: list.label,
+                          tooltip: list.label(context.words),
                           icon: Icon(list.icon),
                           isSelected: controller.sideList == list,
                           style: styleInUse(context, isInUse: controller.sideList == list),

@@ -247,7 +247,7 @@ void main() {
 
   testWidgets('says when the files cannot be joined, and keeps the list', (tester) async {
     final app = await combine(tester, ['form.pdf', 'beta.pdf']);
-    editor.error = const PdfEditException('Page 2 is damaged.');
+    editor.error = const PdfEditException(PdfEditReason.pageDamaged, page: 2);
     await app.press('Combine');
     expect(find.text('Page 2 is damaged. Your files are still here.'), findsOneWidget);
     editor.error = null;

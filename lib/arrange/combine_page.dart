@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../words/words.dart';
 import 'page_grid.dart';
 import 'source_files.dart';
 
@@ -50,7 +51,7 @@ class _CombinePageState extends State<_CombinePage> {
   final _files = <SourceFile>[];
 
   /// What is going on, shown over the list. Null when nothing is.
-  String? _busy = 'Opening…';
+  Wording? _busy = (words) => words.opening;
 
   /// Whether the person has added, moved or removed a file, which would have to be done again.
   bool _isChanged = false;
@@ -76,7 +77,7 @@ class _CombinePageState extends State<_CombinePage> {
     try {
       opened = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
     } on Object {
-      notes.add('Those files could not be added.');
+      notes.add(currentWords.filesNotAdded);
     }
     if (!mounted) {
       for (final file in opened) {
@@ -95,13 +96,13 @@ class _CombinePageState extends State<_CombinePage> {
     try {
       final picked = await pick();
       if (picked.isEmpty || !mounted) return;
-      setState(() => _busy = 'Adding…');
+      setState(() => _busy = (words) => words.adding);
       _isChanged = true;
       await _open(picked, arePictures: arePictures);
     } on Object {
       if (!mounted) return;
       setState(() => _busy = null);
-      showMessage(context, 'Those files could not be added.');
+      showMessage(context, context.words.filesNotAdded);
     }
   }
 
@@ -123,7 +124,7 @@ class _CombinePageState extends State<_CombinePage> {
   SourceFile get _base => _files.firstWhere((file) => !file.isPicture, orElse: () => _files.first);
 
   Future<void> _join({bool arrangesPages = false}) async {
-    setState(() => _busy = 'Joining your files…');
+    setState(() => _busy = (words) => words.joining);
     try {
       // Lets the cover show before the work starts.
       await WidgetsBinding.instance.endOfFrame;
@@ -145,11 +146,11 @@ class _CombinePageState extends State<_CombinePage> {
     } on PdfEditException catch (problem) {
       if (!mounted) return;
       setState(() => _busy = null);
-      showMessage(context, '${problem.message} Your files are still here.');
+      showMessage(context, context.words.filesStillHere(context.words.problem(problem)));
     } on Object {
       if (!mounted) return;
       setState(() => _busy = null);
-      showMessage(context, 'Your files could not be joined. They are still here.');
+      showMessage(context, context.words.joinFailed);
     }
   }
 
@@ -157,10 +158,10 @@ class _CombinePageState extends State<_CombinePage> {
     if (!_isChanged) return Navigator.pop(context);
     final leaves = await askYesOrNo(
       context,
-      title: 'Leave without combining?',
-      text: 'This list will be gone. The files themselves stay as they are.',
-      no: 'Go back to the list',
-      yes: 'Leave',
+      title: context.words.leaveCombineTitle,
+      text: context.words.leaveCombineText,
+      no: context.words.backToList,
+      yes: context.words.leave,
     );
     if (leaves && mounted) Navigator.pop(context);
   }
@@ -169,7 +170,9 @@ class _CombinePageState extends State<_CombinePage> {
 
   @override
   Widget build(BuildContext context) {
-    final cover = [if (_busy case final busy?) Positioned.fill(child: WorkingCover(label: busy))];
+    final cover = [
+      if (_busy case final busy?) Positioned.fill(child: WorkingCover(label: busy(context.words))),
+    ];
     return PopScope(
       canPop: _busy == null && _files.length < 2,
       onPopInvokedWithResult: (didPop, _) {
@@ -198,7 +201,7 @@ class _CombinePageState extends State<_CombinePage> {
   }
 
   Widget _buildScreen() => Scaffold(
-    appBar: AppBar(leading: const _CloseButton(), titleSpacing: 4, title: const Text('Combine files')),
+    appBar: AppBar(leading: const _CloseButton(), titleSpacing: 4, title: Text(context.words.toolCombine)),
     body: _buildList(true),
     bottomNavigationBar: Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -214,13 +217,13 @@ class _CombinePageState extends State<_CombinePage> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+        padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 0),
         child: Row(
           children: [
             Expanded(
               child: Semantics(
                 header: true,
-                child: Text('Combine files', style: Theme.of(context).textTheme.titleLarge),
+                child: Text(context.words.toolCombine, style: Theme.of(context).textTheme.titleLarge),
               ),
             ),
             const _CloseButton(),
@@ -242,12 +245,12 @@ class _CombinePageState extends State<_CombinePage> {
       OutlinedButton.icon(
         onPressed: () => _add(fileService.pickPdfs),
         icon: const Icon(Icons.note_add_outlined),
-        label: const Text('Add PDF'),
+        label: Text(context.words.addPdf),
       ),
       OutlinedButton.icon(
         onPressed: () => _add(fileService.pickPictures, arePictures: true),
         icon: const Icon(Icons.add_photo_alternate_outlined),
-        label: const Text('Add pictures'),
+        label: Text(context.words.addPictures),
       ),
     ];
     return ReorderableListView.builder(
@@ -275,7 +278,7 @@ class _CombinePageState extends State<_CombinePage> {
       header: Padding(
         padding: const EdgeInsets.only(bottom: 12),
         child: Text(
-          'They are joined from top to bottom. ${isPhone ? 'Drag a file to move it.' : 'Drag a file, or use the arrows.'}',
+          isPhone ? context.words.combineHint : context.words.combineHintArrows,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       ),
@@ -301,8 +304,8 @@ class _CombinePageState extends State<_CombinePage> {
           if (locked.isNotEmpty)
             Text(
               _base.file.password == null
-                  ? lostPasswordNote(locked)
-                  : 'The new file will open with the password of ${_base.file.name}.',
+                  ? lostPasswordNote(context.words, locked)
+                  : context.words.opensWithPassword(context.words.apart(_base.file.name)),
             ),
         ],
       ),
@@ -316,21 +319,21 @@ class _CombinePageState extends State<_CombinePage> {
       liveRegion: true,
       child: Text(
         canJoin
-            ? 'One file, $pages pages'
+            ? context.words.oneFilePages(pages)
             : _files.isEmpty
-            ? 'Add the files to join.'
-            : 'Add another file to join.',
+            ? context.words.addFilesToJoin
+            : context.words.addAnotherToJoin,
         style: Theme.of(context).textTheme.titleSmall,
       ),
     );
     final arrange = TextButton(
       onPressed: canJoin ? () => _join(arrangesPages: true) : null,
-      child: const Text('Arrange its pages'),
+      child: Text(context.words.arrangeItsPages),
     );
     final join = FilledButton.icon(
       onPressed: canJoin ? _join : null,
       icon: const Icon(Icons.library_add_outlined),
-      label: const Text('Combine'),
+      label: Text(context.words.toolCombineShort),
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -364,7 +367,7 @@ class _CloseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'Close',
+    tooltip: context.words.close,
     icon: const Icon(Icons.close),
     onPressed: () => Navigator.maybePop(context),
   );
@@ -395,7 +398,8 @@ class _FileRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final name = file.file.name;
+    final words = context.words;
+    final name = words.apart(file.file.name);
     final count = file.document.pages.length;
     return _RowDragListener(
       index: index,
@@ -426,23 +430,27 @@ class _FileRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall,
                       ),
-                      Text(count == 1 ? '1 page' : '$count pages', style: theme.textTheme.bodyMedium),
+                      Text(words.pageCount(count), style: theme.textTheme.bodyMedium),
                     ],
                   ),
                 ),
                 if (hasArrows) ...[
                   IconButton(
-                    tooltip: 'Move $name up',
+                    tooltip: words.moveNameUp(name),
                     icon: const Icon(Icons.arrow_upward),
                     onPressed: onMoveUp,
                   ),
                   IconButton(
-                    tooltip: 'Move $name down',
+                    tooltip: words.moveNameDown(name),
                     icon: const Icon(Icons.arrow_downward),
                     onPressed: onMoveDown,
                   ),
                 ],
-                IconButton(tooltip: 'Remove $name', icon: const Icon(Icons.close), onPressed: onRemove),
+                IconButton(
+                  tooltip: words.removeName(name),
+                  icon: const Icon(Icons.close),
+                  onPressed: onRemove,
+                ),
                 if (!hasArrows)
                   ReorderableDragStartListener(
                     index: index,

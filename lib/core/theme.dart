@@ -43,6 +43,12 @@ ThemeData buildTheme(Brightness brightness) {
   return ThemeData(
     colorScheme: colors,
     fontFamilyFallback: scriptFonts,
+    typography: Typography.material2021(
+      platform: defaultTargetPlatform,
+      colorScheme: colors,
+      // For Dhivehi, whose signs above and below the letters need room.
+      tall: Typography.tall2021.apply(heightFactor: 1.2),
+    ),
     appBarTheme: AppBarTheme(backgroundColor: colors.surface, scrolledUnderElevation: 1),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
     // A question on a wide window is easier to read when its lines are short.

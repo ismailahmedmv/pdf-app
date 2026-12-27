@@ -5,15 +5,24 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart';
 import '../core/open_document.dart';
+import '../files/reading_memory.dart';
 import '../sign/signature_art.dart';
 import '../sign/signature_store.dart';
+import '../words/words.dart';
+import 'recent_dialogs.dart';
 
 /// What the app keeps, and what it is.
 class SettingsView extends StatefulWidget {
-  const SettingsView({super.key, required this.onClear});
+  const SettingsView({super.key, required this.keepsFiles, required this.onKeepFiles, required this.onClear});
 
-  /// Clears the list of recent files, after a question.
-  final VoidCallback onClear;
+  /// Whether there is a list of recent files.
+  final bool keepsFiles;
+
+  /// Starts the list, or ends it after a question.
+  final ValueChanged<bool> onKeepFiles;
+
+  /// Clears the list, after a question. Null when there is none.
+  final VoidCallback? onClear;
 
   @override
   State<SettingsView> createState() => _SettingsViewState();
@@ -41,16 +50,31 @@ class _SettingsViewState extends State<SettingsView> {
     if (deletes != true) return;
     try {
       await signatureStore.delete();
-      if (mounted) showMessage(context, 'Your signature was deleted from this device.');
+      if (mounted) showMessage(context, context.words.signatureDeleted);
     } on Object {
-      if (mounted) showMessage(context, 'Your signature could not be deleted. Please try again.');
+      if (mounted) showMessage(context, context.words.signatureNotDeleted);
     }
     await _loadSignature();
+  }
+
+  Future<void> _chooseLanguage(AppLanguage now) async {
+    final language = await showDialog<AppLanguage>(
+      context: context,
+      builder: (context) => LanguageDialog(chosen: now),
+    );
+    if (language == null) return;
+    try {
+      await readingMemory.changeSettings((old) => old.copyWith(language: language));
+    } on Object {
+      if (mounted) showMessage(context, context.words.settingNotKept);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final words = context.words;
+    final language = readingMemory.current.value.language;
     final signature = _signature;
     Widget tile(IconData icon, String title, String subtitle, VoidCallback? onTap) => ListTile(
       leading: Icon(icon, color: theme.colorScheme.primary),
@@ -61,32 +85,31 @@ class _SettingsViewState extends State<SettingsView> {
     return ListView(
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
+        tile(Icons.language, words.language, language.label(words), () => _chooseLanguage(language)),
         if (signatureStore.isAvailable)
           tile(
             Icons.draw_outlined,
-            'Saved signature',
-            signature == null
-                ? 'None yet. You can keep one when you sign a file.'
-                : 'Kept only inside this app',
+            words.savedSignature,
+            signature == null ? words.savedSignatureNone : words.savedSignatureKept,
             signature == null ? null : () => _showSignature(signature),
           ),
         // Browsers keep no list.
-        if (!kIsWeb)
-          tile(
-            Icons.delete_outline,
-            'Clear the list of recent files',
-            'Asks first. Your own files stay',
-            widget.onClear,
+        if (!kIsWeb) ...[
+          SwitchListTile(
+            secondary: Icon(Icons.history, color: theme.colorScheme.primary),
+            title: Text(words.keepRecent),
+            subtitle: Text(widget.keepsFiles ? words.keepRecentOn : words.keepRecentOff),
+            value: widget.keepsFiles,
+            onChanged: widget.onKeepFiles,
           ),
+          if (widget.onClear case final onClear?)
+            tile(Icons.delete_outline, words.clearRecent, words.clearRecentHint, onClear),
+        ],
         tile(
           Icons.info_outline,
-          'Licences',
-          'The free software used to make this app',
-          () => showLicensePage(
-            context: context,
-            applicationName: appName,
-            applicationVersion: 'Version $appVersion',
-          ),
+          words.licences,
+          words.licencesHint,
+          () => Navigator.push<void>(context, MaterialPageRoute(builder: _buildLicences)),
         ),
         const Divider(height: 32),
         Padding(
@@ -96,15 +119,9 @@ class _SettingsViewState extends State<SettingsView> {
             spacing: 8,
             children: [
               Text(appName, style: theme.textTheme.headlineSmall),
-              const Text(
-                'Your files stay on this device. There are no accounts, no adverts and no tracking.',
-              ),
-              if (!kIsWeb)
-                const Text(
-                  'For the list of recent files, the app keeps private copies of them, and the page where you '
-                  'stopped. Clearing the list deletes both.',
-                ),
-              Text('Version $appVersion', style: theme.textTheme.bodySmall),
+              Text(words.aboutPrivacy),
+              if (!kIsWeb && widget.keepsFiles) Text(words.aboutRecent),
+              Text(words.version(words.apart(appVersion)), style: theme.textTheme.bodySmall),
             ],
           ),
         ),
@@ -112,6 +129,15 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 }
+
+/// The licences are in English, whatever language the app is in.
+Widget _buildLicences(BuildContext context) => Directionality(
+  textDirection: TextDirection.ltr,
+  child: LicensePage(
+    applicationName: appName,
+    applicationVersion: context.words.version(context.words.apart(appVersion)),
+  ),
+);
 
 /// Pops with true to delete the signature.
 class _SignatureDialog extends StatelessWidget {
@@ -121,7 +147,7 @@ class _SignatureDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: const Text('Your signature'),
+    title: Text(context.words.yourSignature),
     content: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
@@ -138,19 +164,19 @@ class _SignatureDialog extends StatelessWidget {
           ),
           child: Semantics(
             image: true,
-            label: 'Your signature',
+            label: context.words.yourSignature,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               child: CustomPaint(size: signature.size, painter: _SignaturePainter(signature)),
             ),
           ),
         ),
-        const Text('Kept only inside this app.'),
+        Text(context.words.signatureKeptText),
       ],
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Delete from this device')),
-      FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
+      TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.deleteSignature)),
+      FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.close)),
     ],
   );
 }

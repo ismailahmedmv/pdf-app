@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/words.dart';
+
 /// The file's own contents list, with entries that open and close.
 class ContentsList extends StatefulWidget {
   const ContentsList({super.key, required this.outline, required this.currentPage, required this.onOpen});
@@ -36,12 +38,12 @@ class _ContentsListState extends State<ContentsList> {
   Widget build(BuildContext context) => FutureBuilder(
     future: widget.outline,
     builder: (context, snapshot) {
-      if (snapshot.hasError) return const _Note('The contents list could not be read.');
+      if (snapshot.hasError) return _Note(context.words.contentsFailed);
       final nodes = snapshot.data;
       if (nodes == null) {
-        return const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading the contents list'));
+        return Center(child: CircularProgressIndicator(semanticsLabel: context.words.contentsLoading));
       }
-      if (nodes.isEmpty) return const _Note('This file has no contents list.');
+      if (nodes.isEmpty) return _Note(context.words.contentsNone);
       final rows = _visible(nodes).toList();
       return ValueListenableBuilder(
         valueListenable: widget.currentPage,
@@ -73,6 +75,7 @@ class _ContentsListState extends State<ContentsList> {
   }
 
   Widget _buildRow(PdfOutlineNode node, int depth, {required bool isHere}) {
+    final words = context.words;
     final colors = Theme.of(context).colorScheme;
     final dest = node.dest;
     final isExpanded = _expanded.contains(node);
@@ -84,7 +87,7 @@ class _ContentsListState extends State<ContentsList> {
       selectedColor: colors.onSecondaryContainer,
       selectedTileColor: colors.secondaryContainer,
       title: Text(
-        title.isEmpty ? 'Untitled' : title,
+        title.isEmpty ? words.untitled : words.apart(title),
         maxLines: 3,
         overflow: TextOverflow.ellipsis,
         style: isHere ? const TextStyle(fontWeight: FontWeight.w600) : null,
@@ -97,12 +100,12 @@ class _ContentsListState extends State<ContentsList> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (dest != null) Text('${dest.pageNumber}', semanticsLabel: 'Page ${dest.pageNumber}'),
+          if (dest != null) Text('${dest.pageNumber}', semanticsLabel: words.pageNumber(dest.pageNumber)),
           if (node.children.isEmpty)
             const SizedBox(width: 12)
           else
             IconButton(
-              tooltip: isExpanded ? 'Hide parts' : 'Show parts',
+              tooltip: isExpanded ? words.hideParts : words.showParts,
               icon: Icon(isExpanded ? Icons.expand_less : Icons.expand_more),
               onPressed: () => _toggle(node),
             ),

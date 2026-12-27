@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import '../workspace/tool_work.dart';
 import 'comment_look.dart';
 import 'file_comments.dart';
@@ -378,7 +379,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
       );
       return _file.copyWith(bytes: bytes);
     } on PdfEditException catch (problem) {
-      onProblem('${problem.message} Your comments are still here.');
+      onProblem('${currentWords.problem(problem)} Your comments are still here.');
       return null;
     }
   }

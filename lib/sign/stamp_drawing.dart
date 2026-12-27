@@ -22,7 +22,7 @@ Future<PictureStamp> drawStamp(PlacedItem item) async {
   drawing.dispose();
   try {
     final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
-    if (data == null) throw const PdfEditException('The picture could not be drawn');
+    if (data == null) throw const PdfEditException(PdfEditReason.pictureNotAdded);
     final pixels = data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
     return PictureStamp(
       page: item.page,

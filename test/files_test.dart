@@ -240,6 +240,62 @@ void main() {
     );
   });
 
+  group('without a list', () {
+    late ReadingMemory memory;
+    late RecentFiles recent;
+    late String key;
+    setUp(() async {
+      memory = ReadingMemory(storage: FolderStorage(() async => dir));
+      recent = RecentFiles(directory: dir, memory: memory);
+      key = await contentKey(other('a.pdf', 1).bytes);
+      await recent.add(other('a.pdf', 1));
+      await recent.add(other('b.pdf', 2));
+      await recent.setStarred(named(recent, 'a.pdf'), true);
+      await memory.changeNotes(key, (old) => old.withPage(4).withBookmark(const Bookmark(2)));
+    });
+
+    test('everything goes, also what has a star, and nothing is kept from then on', () async {
+      await recent.keepFiles(false);
+      expect((recent.files.length, copies()), (0, 0));
+      expect((await memory.notesOf(key)).isEmpty, isTrue);
+
+      await recent.add(other('c.pdf', 3));
+      await memory.changeNotes(key, (old) => old.withPage(5));
+      expect((recent.files.length, copies()), (0, 0));
+      expect((await memory.notesOf(key)).isEmpty, isTrue);
+
+      // The next start of the app, and another window that was open all the time.
+      final next = ReadingMemory(storage: FolderStorage(() async => dir));
+      final reloaded = RecentFiles(directory: dir, memory: next);
+      await reloaded.load();
+      await reloaded.add(other('c.pdf', 3));
+      expect((next.current.value.keepsFiles, reloaded.files.length, copies()), (false, 0, 0));
+
+      await reloaded.keepFiles(true);
+      await recent.add(other('d.pdf', 4));
+      expect(names(recent), ['d.pdf']);
+      expect(copies(), 1);
+    });
+
+    test('a list that the app could not empty in time is emptied at the next start', () async {
+      await memory.changeSettings((old) => old.copyWith(keepsFiles: false));
+      expect(copies(), 2);
+      final reloaded = RecentFiles(directory: dir, memory: memory);
+      await reloaded.load();
+      expect((reloaded.files.length, copies()), (0, 0));
+      expect((await memory.notesOf(key)).isEmpty, isTrue);
+    });
+
+    test('a choice that cannot be kept is reported, and changes nothing', () async {
+      final block = Directory('${dir.path}/reading_settings.json.new')..createSync();
+      await expectLater(recent.keepFiles(false), throwsA(isA<FileSystemException>()));
+      block.deleteSync();
+      expect(memory.current.value.keepsFiles, isTrue);
+      expect(names(recent), ['b.pdf', 'a.pdf']);
+      expect((await memory.notesOf(key)).page, 4);
+    });
+  });
+
   test('finds files by words in their names', () {
     final files = [
       for (final name in ['Lease 2026.pdf', 'lease draft.pdf', 'Bill.pdf'])

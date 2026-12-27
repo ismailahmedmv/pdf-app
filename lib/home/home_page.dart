@@ -13,6 +13,7 @@ import '../files/recent_files.dart';
 import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
+import '../words/words.dart';
 import '../workspace/workspace.dart';
 import 'file_list.dart';
 import 'file_menu.dart';
@@ -82,7 +83,7 @@ class _HomePageState extends State<HomePage> {
     try {
       await action();
     } on Object {
-      if (mounted) showMessage(context, 'That file could not be read.');
+      if (mounted) showMessage(context, context.words.fileNotRead);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -113,7 +114,7 @@ class _HomePageState extends State<HomePage> {
   Future<void> _with(RecentFile recent, Future<void> Function(PdfFile file) action) => _run(() async {
     final file = await _recentFiles.open(recent);
     if (file != null) return action(file);
-    if (mounted) showMessage(context, goneText(recent));
+    if (mounted) showMessage(context, context.words.fileGone(context.words.apart(recent.name)));
   });
 
   void _openRecent(RecentFile recent, {DocumentTool? tool}) =>
@@ -123,12 +124,13 @@ class _HomePageState extends State<HomePage> {
     try {
       await fileService.share(file, origin: origin);
     } on Object {
-      if (mounted) showMessage(context, 'Sharing did not work.');
+      if (mounted) showMessage(context, context.words.sharingFailed);
     }
   });
 
   void _showMenu(BuildContext button, RecentFile recent) {
     final origin = placeOf(button);
+    final words = context.words;
     unawaited(
       showFileMenu(
         button,
@@ -137,22 +139,22 @@ class _HomePageState extends State<HomePage> {
         recentFiles: _recentFiles,
         actions: [
           recent.isStarred
-              ? FileAction(Icons.star, 'Remove star', () => _star(recent))
-              : FileAction(Icons.star_border, 'Add star', () => _star(recent)),
+              ? FileAction(Icons.star, words.removeStar, () => _star(recent))
+              : FileAction(Icons.star_border, words.addStar, () => _star(recent)),
           if (fileService.canShare)
             FileAction(
               Icons.share_outlined,
-              'Share',
+              words.share,
               () => _share(recent, origin),
-              note: 'Sends the file itself',
+              note: words.shareHint,
             ),
           for (final tool in [signTool, arrangeTool, shrinkTool])
-            FileAction(tool.icon, tool.label, () => _openRecent(recent, tool: tool)),
+            FileAction(tool.icon, tool.label(words), () => _openRecent(recent, tool: tool)),
           FileAction(
             Icons.close,
-            'Remove from this list',
+            words.removeFromList,
             () => _remove(recent),
-            note: 'The file itself stays',
+            note: words.removeFromListHint,
           ),
         ],
       ),
@@ -164,17 +166,14 @@ class _HomePageState extends State<HomePage> {
     try {
       await change();
     } on Object {
-      if (mounted) showMessage(context, 'The list could not be changed.');
+      if (mounted) showMessage(context, context.words.listNotChanged);
     }
   }
 
   Future<void> _star(RecentFile recent) => _change(() async {
     final hasRoom = await _recentFiles.setStarred(recent, !recent.isStarred);
     if (hasRoom || !mounted) return;
-    showMessage(
-      context,
-      '${_recentFiles.maxStarred} files have a star, which is the most. Take one off first.',
-    );
+    showMessage(context, context.words.mostStars(_recentFiles.maxStarred));
   });
 
   Future<void> _remove(RecentFile recent) => _change(() async {
@@ -183,32 +182,43 @@ class _HomePageState extends State<HomePage> {
     if (recent.isStarred || bookmarks > 0) {
       final confirmed = await askYesOrNo(
         context,
-        title: 'Remove ${recent.name}?',
-        text: removeText(isStarred: recent.isStarred, bookmarks: bookmarks),
-        no: 'Cancel',
-        yes: 'Remove',
+        title: context.words.removeFileTitle(context.words.apart(recent.name)),
+        text: recent.isStarred
+            ? context.words.removeStarredText(bookmarks)
+            : context.words.removeFileText(bookmarks),
+        no: context.words.cancel,
+        yes: context.words.remove,
       );
       if (!confirmed) return;
     }
     await _recentFiles.remove(recent);
   });
 
+  int get _starred => _recentFiles.files.where((file) => file.isStarred).length;
+
+  /// Whether the person wants a list at all.
+  bool get _keepsFiles => _recentFiles.memory?.current.value.keepsFiles ?? true;
+
+  Future<void> _keepFiles(bool keeps) => _change(() async {
+    if (keeps || await askToStopKeeping(context, starred: _starred)) await _recentFiles.keepFiles(keeps);
+  });
+
   Future<void> _clear() => _change(() async {
-    final starred = _recentFiles.files.where((file) => file.isStarred).length;
+    final starred = _starred;
     final keepStarred = await showDialog<bool>(
       context: context,
       builder: (context) => ClearRecentDialog(starred: starred),
     );
     if (keepStarred == null) return;
     await _recentFiles.clear(keepStarred: keepStarred);
-    if (mounted) showMessage(context, 'The list was cleared.');
+    if (mounted) showMessage(context, context.words.listCleared);
   });
 
   // Layout
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_recentFiles, widget.view, _search]),
+    listenable: Listenable.merge([_recentFiles, _recentFiles.memory?.current, widget.view, _search]),
     builder: (context, _) =>
         ScreenKind.of(context) == ScreenKind.computer ? _buildForComputer(context) : _buildWithTabs(context),
   );
@@ -230,29 +240,34 @@ class _HomePageState extends State<HomePage> {
   Widget _buildOpenButton() => FilledButton.icon(
     onPressed: _open,
     icon: const Icon(Icons.folder_open),
-    label: const Text('Open a PDF'),
+    label: Text(context.words.openPdf),
   );
 
-  Widget _buildWelcome(BuildContext context) => Padding(
+  /// Where the list would be.
+  Widget _buildWelcome(BuildContext context) {
+    final words = context.words;
+    if (!_keepsFiles) {
+      return _buildStart(context, words.listIsOff, words.listIsOffText, [
+        _buildOpenButton(),
+        TextButton(onPressed: () => _show(HomeView.settings), child: Text(words.openSettings)),
+      ]);
+    }
+    // A browser keeps no list, so nobody knows whether it is the first.
+    return _buildStart(context, kIsWeb ? words.welcomeBrowser : words.welcome, words.welcomeText, [
+      _buildOpenButton(),
+    ]);
+  }
+
+  Widget _buildStart(BuildContext context, String title, String text, List<Widget> buttons) => Padding(
     padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        Semantics(
-          header: true,
-          // A browser keeps no list, so nobody knows whether it is the first.
-          child: Text(
-            kIsWeb ? 'Read a PDF' : 'Open your first PDF',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-        ),
-        Text(
-          'Read it, write on it, sign it or change its pages. Your files stay on this device.',
-          style: Theme.of(context).textTheme.bodyLarge,
-        ),
-        _buildOpenButton(),
+        Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
+        Text(text, style: Theme.of(context).textTheme.bodyLarge),
+        ...buttons,
       ],
     ),
   );
@@ -264,8 +279,11 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  static const _noneStarred = 'No file has a star. Tap the star beside a file to keep it here.';
-  static const _noneFound = 'No recent file has this in its name.';
+  Widget _buildSettings() => SettingsView(
+    keepsFiles: _keepsFiles,
+    onKeepFiles: _keepFiles,
+    onClear: _keepsFiles || _recentFiles.files.isNotEmpty ? _clear : null,
+  );
 
   // Phone and tablet
 
@@ -276,22 +294,22 @@ class _HomePageState extends State<HomePage> {
       appBar: AppBar(
         leading: view == HomeView.settings
             ? IconButton(
-                tooltip: 'Back',
+                tooltip: context.words.back,
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => _show(HomeView.home),
               )
             : null,
         title: Text(switch (view) {
           HomeView.home => appName,
-          HomeView.files => 'Files',
-          HomeView.tools => 'Tools',
-          HomeView.search => 'Search',
-          HomeView.settings => 'Settings and about',
+          HomeView.files => context.words.filesTab,
+          HomeView.tools => context.words.toolsTab,
+          HomeView.search => context.words.search,
+          HomeView.settings => context.words.settingsAndAbout,
         }),
         actions: [
           if (view == HomeView.home)
             IconButton(
-              tooltip: 'Settings and about',
+              tooltip: context.words.settingsAndAbout,
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => _show(HomeView.settings),
             ),
@@ -307,7 +325,7 @@ class _HomePageState extends State<HomePage> {
           HomeView.files => _buildAllFiles(context),
           HomeView.tools => _buildTools(context),
           HomeView.search => _buildSearch(context),
-          HomeView.settings => SettingsView(onClear: _clear),
+          HomeView.settings => _buildSettings(),
         },
       ),
       floatingActionButton: view == HomeView.home && _recentFiles.files.isNotEmpty
@@ -316,7 +334,7 @@ class _HomePageState extends State<HomePage> {
               backgroundColor: colors.primary,
               foregroundColor: colors.onPrimary,
               icon: const Icon(Icons.folder_open),
-              label: const Text('Open a PDF'),
+              label: Text(context.words.openPdf),
             )
           : null,
       bottomNavigationBar: view == HomeView.settings
@@ -330,11 +348,14 @@ class _HomePageState extends State<HomePage> {
                   child: NavigationBar(
                     selectedIndex: view.index,
                     onDestinationSelected: (index) => _show(HomeView.values[index]),
-                    destinations: const [
-                      NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-                      NavigationDestination(icon: Icon(Icons.folder_outlined), label: 'Files'),
-                      NavigationDestination(icon: Icon(Icons.handyman_outlined), label: 'Tools'),
-                      NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                    destinations: [
+                      for (final (icon, label) in [
+                        (Icons.home_outlined, context.words.homeTab),
+                        (Icons.folder_outlined, context.words.filesTab),
+                        (Icons.handyman_outlined, context.words.toolsTab),
+                        (Icons.search, context.words.search),
+                      ])
+                        NavigationDestination(icon: Icon(icon), label: label),
                     ],
                   ),
                 ),
@@ -366,13 +387,17 @@ class _HomePageState extends State<HomePage> {
                 (
                   icon: tool.icon,
                   label: switch (tool) {
-                    scanTool when !isTablet => 'Scan',
-                    combineTool when !isTablet => 'Combine',
-                    _ => tool.label,
+                    _ when !isTablet && tool == scanTool => context.words.toolScanShort,
+                    _ when !isTablet && tool == combineTool => context.words.toolCombineShort,
+                    _ => tool.label(context.words),
                   },
                   onPressed: () => _use(tool),
                 ),
-              (icon: Icons.handyman_outlined, label: 'All tools', onPressed: () => _show(HomeView.tools)),
+              (
+                icon: Icons.handyman_outlined,
+                label: context.words.allTools,
+                onPressed: () => _show(HomeView.tools),
+              ),
             ],
           ),
         ),
@@ -387,7 +412,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   for (final starred in [false, true])
                     ChoiceChip(
-                      label: Text(starred ? 'Starred' : 'Recent'),
+                      label: Text(starred ? context.words.starred : context.words.recent),
                       selected: _onlyStarred == starred,
                       onSelected: (_) => setState(() => _onlyStarred = starred),
                     ),
@@ -395,7 +420,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          if (files.isEmpty) _buildNote(_noneStarred),
+          if (files.isEmpty) _buildNote(context.words.noneStarred),
           _buildFiles(files),
           // Room for the button over the list.
           const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
@@ -408,9 +433,9 @@ class _HomePageState extends State<HomePage> {
     final files = [..._recentFiles.files];
     if (_isByName) files.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final starts = [
-      (Icons.folder_open, 'Browse this device', 'In the device\'s own window', _open),
+      (Icons.folder_open, context.words.browseDevice, context.words.browseDeviceHint, _open),
       for (final tool in [picturesTool, if (canScan) scanTool])
-        (tool.icon, tool.label, tool.description, () => _use(tool)),
+        (tool.icon, tool.label(context.words), tool.description(context.words), () => _use(tool)),
     ];
     return CustomScrollView(
       key: const PageStorageKey(HomeView.files),
@@ -445,13 +470,13 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
               child: Row(
                 children: [
-                  const Expanded(child: SectionTitle('Opened in this app')),
+                  Expanded(child: SectionTitle(context.words.openedInApp)),
                   TextButton.icon(
                     onPressed: () => setState(() => _isByName = !_isByName),
                     icon: const Icon(Icons.sort),
                     label: Text(
-                      _isByName ? 'By name' : 'Newest first',
-                      semanticsLabel: _isByName ? 'Sorted by name. Change' : 'Newest first. Change',
+                      _isByName ? context.words.byName : context.words.newestFirst,
+                      semanticsLabel: _isByName ? context.words.byNameLabel : context.words.newestFirstLabel,
                     ),
                   ),
                 ],
@@ -491,16 +516,9 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             if (search.isNotEmpty)
-              _buildNote(switch (found.length) {
-                0 => _noneFound,
-                1 => '1 file name matches',
-                final count => '$count file names match',
-              }),
+              _buildNote(found.isEmpty ? context.words.noneNamed : context.words.namesFound(found.length)),
             _buildFiles(found),
-            _buildNote(
-              'This looks through the names of files you opened in this app. To find words inside a PDF, open it '
-              'and use Search there.',
-            ),
+            _buildNote(context.words.nameSearchNote),
           ],
         ),
       ),
@@ -517,14 +535,19 @@ class _HomePageState extends State<HomePage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildSideList(context, [
-            (Icons.history, 'Recent', showsFiles && !_onlyStarred, () => _show(HomeView.home)),
+            (Icons.history, context.words.recent, showsFiles && !_onlyStarred, () => _show(HomeView.home)),
             (
               Icons.star_border,
-              'Starred',
+              context.words.starred,
               showsFiles && _onlyStarred,
               () => _show(HomeView.home, onlyStarred: true),
             ),
-            (Icons.handyman_outlined, 'All tools', view == HomeView.tools, () => _show(HomeView.tools)),
+            (
+              Icons.handyman_outlined,
+              context.words.allTools,
+              view == HomeView.tools,
+              () => _show(HomeView.tools),
+            ),
           ]),
           const VerticalDivider(width: 1),
           Expanded(
@@ -538,7 +561,7 @@ class _HomePageState extends State<HomePage> {
                       alignment: AlignmentDirectional.topStart,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 680),
-                        child: SettingsView(onClear: _clear),
+                        child: _buildSettings(),
                       ),
                     ),
                     _ => _buildComputerFiles(context),
@@ -594,7 +617,7 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsets.all(12),
               child: item(
                 Icons.settings_outlined,
-                'Settings and about',
+                context.words.settingsAndAbout,
                 widget.view.value == HomeView.settings,
                 () => _show(HomeView.settings),
               ),
@@ -613,7 +636,7 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ToolCardGroups(onChoose: _use),
-        const Text('Choosing a tool here asks for a file first.'),
+        Text(context.words.toolNeedsFile),
       ],
     ),
   );
@@ -632,8 +655,9 @@ class _HomePageState extends State<HomePage> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
                     children: [
-                      const SectionTitle('Tools you may want'),
+                      SectionTitle(context.words.toolsYouMayWant),
                       ToolCards.of(
+                        context.words,
                         [signTool, arrangeTool, combineTool, shrinkTool],
                         onChoose: _use,
                         maxColumns: 4,
@@ -653,7 +677,7 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       runSpacing: 8,
                       children: [
-                        SectionTitle(_onlyStarred ? 'Starred' : 'Recent'),
+                        SectionTitle(_onlyStarred ? context.words.starred : context.words.recent),
                         ConstrainedBox(
                           constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(320)),
                           child: FileSearchField(controller: _search),
@@ -663,13 +687,15 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 if (files.isEmpty)
-                  _buildNote(_search.text.trim().isEmpty ? _noneStarred : _noneFound)
+                  _buildNote(
+                    _search.text.trim().isEmpty ? context.words.noneStarred : context.words.noneNamed,
+                  )
                 else
                   _buildFiles(files, isTable: true),
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(top: 20),
-                    child: Text('Your files stay on this computer.'),
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Text(context.words.filesStayOnComputer),
                   ),
                 ),
               ],

@@ -399,7 +399,7 @@ void main() {
     await app.tapButton('Add ticks');
     await tapPage(tester, const Offset(100, 100));
     await app.tapText('Done');
-    expect(find.text('That does not fit.'), findsOneWidget);
+    expect(find.text('The text does not fit in the field "Name".'), findsOneWidget);
     expect(find.byKey(const ValueKey('item 1')), findsOneWidget);
     editor.fails = false;
     await done();
@@ -435,7 +435,7 @@ void main() {
     await app.tapButton('Add ticks');
     await tapPage(tester, const Offset(100, 500));
     await app.tapText('Done');
-    expect(find.text('That does not fit.'), findsOneWidget);
+    expect(find.text('The text does not fit in the field "Name".'), findsOneWidget);
     expect(find.textContaining('1 of 6'), findsOneWidget);
   });
 

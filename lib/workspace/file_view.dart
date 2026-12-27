@@ -15,11 +15,11 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
-import '../reader/reader_dialogs.dart';
 import '../reader/reader_view.dart';
 import '../sign/form_note.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
+import '../words/words.dart';
 import 'computer_bar.dart';
 import 'file_controller.dart';
 import 'page_order.dart';
@@ -504,7 +504,7 @@ class _FileViewState extends State<FileView> implements FileController {
 
   @override
   Future<void> print() => _alone(() async {
-    if (!(file.facts?.allowsPrinting ?? true)) return _tell(printingNotAllowed);
+    if (!(file.facts?.allowsPrinting ?? true)) return _tell(context.words.printingNotAllowed);
     if (!await _finishTool()) return;
     const failure = 'This file could not be printed.';
     final PdfFile open;

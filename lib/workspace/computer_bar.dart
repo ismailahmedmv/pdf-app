@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../files/file_service.dart';
 import '../reader/reader_menu.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import 'button_in_use.dart';
 import 'file_controller.dart';
 
@@ -44,7 +45,12 @@ class ComputerBar extends StatelessWidget {
           children: [
             tool(Icons.handyman_outlined, 'All tools', controller.showsAllTools, controller.toggleAllTools),
             for (final shown in [arrangeTool, signTool])
-              tool(shown.icon, shown.label, controller.tool == shown, () => controller.open(shown)),
+              tool(
+                shown.icon,
+                shown.label(context.words),
+                controller.tool == shown,
+                () => controller.open(shown),
+              ),
             const Spacer(),
             IconButton(
               tooltip: 'Undo',

@@ -3,17 +3,23 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 
 /// Cards in as many columns as fit, for the tools and other ways to start.
 class ToolCards extends StatelessWidget {
   const ToolCards({super.key, required this.cards, this.maxColumns = 3});
 
   /// The cards of [tools].
-  ToolCards.of(List<Tool> tools, {super.key, required ValueChanged<Tool> onChoose, this.maxColumns = 3})
-    : cards = [
-        for (final tool in tools)
-          ToolCard(tool.icon, tool.label, tool.description, onTap: () => onChoose(tool)),
-      ];
+  ToolCards.of(
+    Words words,
+    List<Tool> tools, {
+    super.key,
+    required ValueChanged<Tool> onChoose,
+    this.maxColumns = 3,
+  }) : cards = [
+         for (final tool in tools)
+           ToolCard(tool.icon, tool.label(words), tool.description(words), onTap: () => onChoose(tool)),
+       ];
 
   final List<Widget> cards;
   final int maxColumns;
@@ -103,8 +109,8 @@ class ToolCardGroups extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final group in ToolGroup.values) ...[
-        Padding(padding: const EdgeInsets.only(bottom: 12), child: SectionTitle(group.label)),
-        ToolCards.of([
+        Padding(padding: const EdgeInsets.only(bottom: 12), child: SectionTitle(group.label(context.words))),
+        ToolCards.of(context.words, [
           for (final tool in allTools)
             if (tool.group == group) tool,
         ], onChoose: onChoose),

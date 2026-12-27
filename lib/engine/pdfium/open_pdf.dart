@@ -1,20 +1,54 @@
 import 'dart:typed_data';
 
+import '../pdf_edit_reason.dart';
 import 'page_geometry.dart';
 import 'pdfium_library.dart';
 
-/// A change that cannot be made, with a reason fit to show.
-class EngineFailure implements Exception {
-  const EngineFailure(this.message, {this.reason, this.fieldIds = const []});
-  final String message;
+export '../pdf_edit_reason.dart';
 
-  /// The name of a `PdfEditReason`, for problems that a screen can do something about.
-  final String? reason;
+/// A change that cannot be made.
+class EngineFailure implements Exception {
+  const EngineFailure(
+    this.reason, {
+    this.page,
+    this.field,
+    this.limit,
+    this.fieldIds = const [],
+    this.detail,
+  });
+
+  /// For what cannot happen unless the app has a mistake. [detail] is for whoever looks for it.
+  const EngineFailure.unexpected(String detail) : this(PdfEditReason.unexpected, detail: detail);
+
+  final PdfEditReason reason;
+
+  /// Counted from 1.
+  final int? page;
+
+  /// The name of a form field.
+  final String? field;
+
+  /// How many letters have room.
+  final int? limit;
 
   /// The form fields that are in the way, if any.
   final List<String> fieldIds;
+  final String? detail;
+
+  EngineFailure at(List<String> fieldIds) =>
+      EngineFailure(reason, page: page, field: field, limit: limit, fieldIds: fieldIds, detail: detail);
+
+  Map<String, Object?> toAnswer() => {
+    'error': reason.name,
+    'page': page,
+    'field': field,
+    'limit': limit,
+    'fieldIds': fieldIds,
+    'detail': detail,
+  };
+
   @override
-  String toString() => message;
+  String toString() => '${reason.name} ${detail ?? field ?? page ?? ''}';
 }
 
 class PdfSource {
@@ -35,13 +69,13 @@ class OpenPdf {
 
   factory OpenPdf.empty(PdfiumLibrary pdfium) {
     final document = pdfium.createDocument();
-    if (document == 0) throw const EngineFailure('Could not make a new PDF.');
+    if (document == 0) throw const EngineFailure.unexpected('Could not make a new PDF.');
     return OpenPdf._(pdfium, document, 0);
   }
 
   factory OpenPdf.open(PdfiumLibrary pdfium, PdfSource source) {
     final bytes = source.bytes;
-    if (bytes.isEmpty) throw const EngineFailure('This file is empty.');
+    if (bytes.isEmpty) throw const EngineFailure(PdfEditReason.emptyFile);
     final data = pdfium.allocate(bytes.length);
     pdfium.view(data, bytes.length).setAll(0, bytes);
     final password = source.password;
@@ -52,9 +86,9 @@ class OpenPdf {
       final error = pdfium.lastError();
       pdfium.free(data);
       throw EngineFailure(switch (error) {
-        4 => password == null ? 'This PDF needs a password.' : 'The password is not correct.',
-        5 => 'This PDF uses a kind of protection that is not supported.',
-        _ => 'This file is not a PDF, or it is damaged.',
+        4 => password == null ? PdfEditReason.needsPassword : PdfEditReason.wrongPassword,
+        5 => PdfEditReason.unknownProtection,
+        _ => PdfEditReason.notPdf,
       });
     }
     return OpenPdf._(pdfium, document, data);
@@ -80,7 +114,7 @@ class OpenPdf {
   int get form {
     if (_form == 0) {
       _form = pdfium.openForm(document);
-      if (_form == 0) throw const EngineFailure('The form in this PDF could not be opened.');
+      if (_form == 0) throw const EngineFailure(PdfEditReason.formNotOpened);
     }
     return _form;
   }
@@ -91,12 +125,12 @@ class OpenPdf {
   }
 
   void checkPage(int index) {
-    if (index < 0 || index >= pageCount) throw EngineFailure('There is no page ${index + 1} in this PDF.');
+    if (index < 0 || index >= pageCount) throw EngineFailure.unexpected('There is no page ${index + 1}.');
   }
 
   T withPage<T>(int index, T Function(int page) action) {
     final page = pdfium.loadPage(document, index);
-    if (page == 0) throw EngineFailure('Page ${index + 1} is damaged.');
+    if (page == 0) throw EngineFailure(PdfEditReason.pageDamaged, page: index + 1);
     try {
       return action(page);
     } finally {
@@ -113,9 +147,9 @@ class OpenPdf {
 
   Uint8List save({bool withoutSecurity = false}) {
     final bytes = pdfium.save(document, withoutSecurity: withoutSecurity);
-    if (bytes == null) throw const EngineFailure('The changed PDF could not be written.');
+    if (bytes == null) throw const EngineFailure(PdfEditReason.notWritten);
     if (_hasSecondForm && !_hideSecondForm(bytes)) {
-      throw const EngineFailure('The form in this PDF is of a kind that cannot be changed.');
+      throw const EngineFailure(PdfEditReason.formUnchangeable);
     }
     return bytes;
   }
@@ -178,7 +212,7 @@ T using<T>(OpenPdf pdf, T Function(OpenPdf pdf) action) {
 }
 
 PageGeometry readGeometry(PdfiumLibrary pdfium, int page) => pdfium.withMemory(16, (rect) {
-  if (pdfium.pageBounds(page, rect) == 0) throw const EngineFailure('A page has no size.');
+  if (pdfium.pageBounds(page, rect) == 0) throw const EngineFailure(PdfEditReason.pageWithoutSize);
   final [left, top, right, bottom] = pdfium.readFloats(rect, 4);
   return PageGeometry(
     left: left,

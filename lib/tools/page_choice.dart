@@ -3,17 +3,27 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../core/page_numbers.dart';
 import '../core/theme.dart';
+import '../words/words.dart';
 import 'panel_parts.dart';
 
 /// For which pages a tool does its work.
 enum PageScope {
-  all('All pages', 'All'),
-  current('This page', 'This'),
-  some('Some pages', 'Some');
+  all,
+  current,
+  some;
 
-  const PageScope(this.label, this.shortLabel);
-  final String label;
-  final String shortLabel;
+  String label(Words words) => switch (this) {
+    all => words.allPages,
+    current => words.thisPage,
+    some => words.somePages,
+  };
+
+  /// Where there is little room.
+  String shortLabel(Words words) => switch (this) {
+    all => words.allPagesShort,
+    current => words.thisPageShort,
+    some => words.somePagesShort,
+  };
 }
 
 /// Buttons for a [PageScope]. The person chooses the pages as soon as they tap 'Some pages'.
@@ -46,7 +56,8 @@ class PageScopeButtons extends StatelessWidget {
     children: [
       ChoiceButtons(
         choices: [
-          for (final scope in order) (value: scope, label: scope.label, shortLabel: scope.shortLabel),
+          for (final scope in order)
+            (value: scope, label: scope.label(context.words), shortLabel: scope.shortLabel(context.words)),
         ],
         chosen: scope,
         onChoose: (scope) => _choose(context, scope),
@@ -56,12 +67,12 @@ class PageScopeButtons extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                '${somePages.length == 1 ? 'Page' : 'Pages'} ${writePageNumbers(somePages)}',
+                context.words.chosenPages(somePages.length, context.words.apart(writePageNumbers(somePages))),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            TextButton(onPressed: () => _choose(context, scope), child: const Text('Change')),
+            TextButton(onPressed: () => _choose(context, scope), child: Text(context.words.change)),
           ],
         ),
     ],
@@ -106,7 +117,7 @@ class _PageChooser extends StatefulWidget {
 class _PageChooserState extends State<_PageChooser> {
   late Set<int> _pages = widget.chosen;
   late final _numbers = TextEditingController(text: writePageNumbers(_pages));
-  String? _problem;
+  PageNumberProblem? _problem;
 
   @override
   void dispose() {
@@ -145,11 +156,11 @@ class _PageChooserState extends State<_PageChooser> {
               Expanded(
                 child: Semantics(
                   header: true,
-                  child: Text('Some pages', style: Theme.of(context).textTheme.titleMedium),
+                  child: Text(context.words.somePages, style: Theme.of(context).textTheme.titleMedium),
                 ),
               ),
               IconButton(
-                tooltip: 'Close',
+                tooltip: context.words.close,
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.pop(context),
               ),
@@ -168,9 +179,11 @@ class _PageChooserState extends State<_PageChooser> {
                     onChanged: _read,
                     onSubmitted: (_) => _use(),
                     decoration: InputDecoration(
-                      labelText: 'Pages',
-                      helperText: 'Such as 1-4, 8',
-                      errorText: _numbers.text.trimRight().endsWith('-') ? null : _problem,
+                      labelText: context.words.pages,
+                      helperText: context.words.pagesExample(context.words.apart('1-4, 8')),
+                      errorText: _numbers.text.trimRight().endsWith('-')
+                          ? null
+                          : _problem?.describe(context.words, widget.document.pages.length),
                       errorMaxLines: 3,
                       border: const OutlineInputBorder(),
                     ),
@@ -203,7 +216,7 @@ class _PageChooserState extends State<_PageChooser> {
           minimum: const EdgeInsets.all(16),
           child: FilledButton(
             onPressed: _problem == null && _pages.isNotEmpty ? _use : null,
-            child: Text(_pages.isEmpty ? 'Choose pages' : 'Use ${countOf(_pages.length, 'page')}'),
+            child: Text(_pages.isEmpty ? context.words.choosePages : context.words.usePages(_pages.length)),
           ),
         ),
       ],
@@ -224,7 +237,7 @@ class _PageTile extends StatelessWidget {
     return Semantics(
       button: true,
       checked: isChosen,
-      label: 'Page $page',
+      label: context.words.pageNumber(page),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/words.dart';
 import 'read_aloud_session.dart';
 import 'reading_text.dart';
 import 'speaker.dart';
@@ -10,12 +11,12 @@ import 'spoken_mark.dart';
 
 export 'speaker.dart' show canReadAloud;
 
-const _speeds = [
-  (0.75, 'Slow'),
-  (1.0, 'Normal'),
-  (1.25, 'A little faster'),
-  (1.5, 'Fast'),
-  (2.0, 'Very fast'),
+final List<(double, Wording)> _speeds = [
+  (0.75, (words) => words.speedSlow),
+  (1.0, (words) => words.speedNormal),
+  (1.25, (words) => words.speedFaster),
+  (1.5, (words) => words.speedFast),
+  (2.0, (words) => words.speedVeryFast),
 ];
 
 /// Reads the document aloud, with its controls. Shown under the pages. Reading stops when it goes away.
@@ -156,7 +157,7 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
     spacing: 8,
     children: [
       Flexible(child: _buildScrolling(context, [_buildPlace(context), ?_buildNotice(context)])),
-      ..._buildControls(),
+      _buildControls(spacing: 8),
       _buildSpeed(),
       _buildClose(),
     ],
@@ -173,7 +174,7 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
           _buildClose(),
         ],
       ),
-      Row(mainAxisAlignment: MainAxisAlignment.center, spacing: 16, children: _buildControls()),
+      _buildControls(spacing: 16),
       if (_buildNotice(context) ?? _buildHint(context) case final text?)
         Padding(padding: const EdgeInsets.only(top: 8), child: _buildScrolling(context, [text])),
     ],
@@ -184,7 +185,7 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
       MediaQuery.heightOf(context) < MediaQuery.textScalerOf(context).scale(640)
       ? null
       : Text(
-          "Uses your device's own voice. If it has none for this language, the app tells you.",
+          context.words.voiceHint,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodySmall,
         );
@@ -198,35 +199,44 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
   );
 
   Widget _buildPlace(BuildContext context) {
+    final words = context.words;
     final page = _session.page;
     return Semantics(
       container: true,
       child: Text(switch (_session.state) {
-        ReadAloudState.preparing => 'Getting ready to read…',
-        ReadAloudState.reading => 'Reading page $page aloud',
-        ReadAloudState.paused => 'Paused on page $page',
-        ReadAloudState.finished => 'Finished reading',
+        ReadAloudState.preparing => words.readAloudPreparing,
+        ReadAloudState.reading => words.readAloudPage(page),
+        ReadAloudState.paused => words.readAloudPaused(page),
+        ReadAloudState.finished => words.readAloudFinished,
       }, style: Theme.of(context).textTheme.titleSmall),
     );
   }
 
-  Widget? _buildNotice(BuildContext context) => _session.notice == null
-      ? null
-      : Semantics(
-          liveRegion: true,
-          child: Text(_session.notice!, style: Theme.of(context).textTheme.bodyMedium),
-        );
+  Widget? _buildNotice(BuildContext context) => switch (_session.notice) {
+    null => null,
+    final notice => Semantics(
+      liveRegion: true,
+      child: Text(notice(context.words), style: Theme.of(context).textTheme.bodyMedium),
+    ),
+  };
 
-  Widget _buildClose() =>
-      IconButton(tooltip: 'Stop reading aloud', icon: const Icon(Icons.close), onPressed: widget.onClose);
+  Widget _buildClose() => IconButton(
+    tooltip: context.words.stopReadingAloud,
+    icon: const Icon(Icons.close),
+    onPressed: widget.onClose,
+  );
 
   Widget _buildSpeed() => PopupMenuButton<double>(
-    tooltip: 'Speed',
+    tooltip: context.words.speed,
     initialValue: _session.speed,
     onSelected: (speed) => _session.setSpeed(_speed = speed),
     itemBuilder: (context) => [
       for (final (speed, label) in _speeds)
-        CheckedPopupMenuItem(value: speed, checked: speed == _session.speed, child: Text(label)),
+        CheckedPopupMenuItem(
+          value: speed,
+          checked: speed == _session.speed,
+          child: Text(label(context.words)),
+        ),
     ],
     child: Container(
       constraints: const BoxConstraints(minWidth: 56, minHeight: 48),
@@ -238,30 +248,41 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
           borderRadius: BorderRadius.circular(12),
         ),
       ),
-      child: Text('${_session.speed}×', semanticsLabel: 'Speed ${_session.speed}'),
+      child: Text(
+        '${_session.speed}×',
+        textDirection: TextDirection.ltr,
+        semanticsLabel: context.words.speedOf('${_session.speed}'),
+      ),
     ),
   );
 
-  List<Widget> _buildControls() {
+  /// In the same order in every language, like the buttons of a music player.
+  Widget _buildControls({required double spacing}) {
+    final words = context.words;
     final isActive = _session.state == ReadAloudState.reading || _session.state == ReadAloudState.preparing;
-    return [
-      IconButton(
-        tooltip: 'Back one sentence',
-        icon: const Icon(Icons.skip_previous),
-        onPressed: _session.sentence == null ? null : () => _step(_session.previous),
-      ),
-      IconButton.filled(
-        tooltip: isActive ? 'Pause' : 'Play',
-        iconSize: 32,
-        padding: const EdgeInsets.all(12),
-        icon: Icon(isActive ? Icons.pause : Icons.play_arrow),
-        onPressed: isActive ? _session.pause : _play,
-      ),
-      IconButton(
-        tooltip: 'Forward one sentence',
-        icon: const Icon(Icons.skip_next),
-        onPressed: _session.sentence == null ? null : () => _step(_session.next),
-      ),
-    ];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      textDirection: TextDirection.ltr,
+      spacing: spacing,
+      children: [
+        IconButton(
+          tooltip: words.sentenceBack,
+          icon: const Icon(Icons.skip_previous),
+          onPressed: _session.sentence == null ? null : () => _step(_session.previous),
+        ),
+        IconButton.filled(
+          tooltip: isActive ? words.pause : words.play,
+          iconSize: 32,
+          padding: const EdgeInsets.all(12),
+          icon: Icon(isActive ? Icons.pause : Icons.play_arrow),
+          onPressed: isActive ? _session.pause : _play,
+        ),
+        IconButton(
+          tooltip: words.sentenceForward,
+          icon: const Icon(Icons.skip_next),
+          onPressed: _session.sentence == null ? null : () => _step(_session.next),
+        ),
+      ],
+    );
   }
 }

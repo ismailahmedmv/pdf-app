@@ -27,7 +27,7 @@ Uint8List arrange(
   List<PageChoice> choices, {
   required bool keepDocument,
 }) {
-  if (choices.isEmpty) throw const EngineFailure('A PDF needs at least one page.');
+  if (choices.isEmpty) throw const EngineFailure(PdfEditReason.noPages);
   final opened = _Sources(pdfium, sources);
   try {
     for (final choice in choices) {
@@ -48,7 +48,9 @@ class _Sources {
   final _opened = <int, OpenPdf>{};
 
   OpenPdf operator [](int index) {
-    if (index < 0 || index >= _sources.length) throw const EngineFailure('A chosen page has no file.');
+    if (index < 0 || index >= _sources.length) {
+      throw const EngineFailure.unexpected('A chosen page has no file.');
+    }
     return _opened[index] ??= OpenPdf.open(pdfium, _sources[index]);
   }
 
@@ -188,7 +190,7 @@ void _import(OpenPdf from, List<int> pages, OpenPdf target) {
     (indices) => pdfium.importPages(target.document, from.document, indices, pages.length, count),
   );
   if (result == 0 || target.pageCount != count + pages.length) {
-    throw const EngineFailure('A page is damaged and could not be copied.');
+    throw const EngineFailure(PdfEditReason.pageNotCopied);
   }
 }
 
@@ -227,7 +229,7 @@ PageGeometry _geometryOf(OpenPdf pdf, int index) =>
 
 /// Changes the pages of the first source, keeping everything else in it.
 Uint8List _rearrange(_Sources sources, List<PageChoice> choices) => using(sources.openFirstAgain(), (target) {
-  if (target.isDynamicForm) throw const EngineFailure('The pages of this kind of form cannot be changed.');
+  if (target.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
   final pdfium = sources.pdfium;
   final originalCount = target.pageCount;
   final originals = <int, int>{};
@@ -250,12 +252,10 @@ Uint8List _rearrange(_Sources sources, List<PageChoice> choices) => using(source
     // PDFium cannot delete a page that it cannot read, and crashes when it changes the pages beside one. So the good
     // pages go into a new document.
     if (damaged.where(originals.containsKey).firstOrNull case final page?) {
-      throw EngineFailure('Page ${page + 1} is damaged. Delete it too, and then the others can be changed.');
+      throw EngineFailure(PdfEditReason.deleteDamagedPageToo, page: page + 1);
     }
     if (damaged.isNotEmpty && target.isEncrypted) {
-      throw EngineFailure(
-        'Page ${damaged.first + 1} is damaged, so the pages of this file cannot be changed.',
-      );
+      throw EngineFailure(PdfEditReason.pagesFixedByDamage, page: damaged.first + 1);
     }
     if (damaged.isNotEmpty) return _extract(sources, choices);
   }
@@ -313,7 +313,7 @@ Set<int> _putInOrder(OpenPdf target, List<int> order) {
     order.insert(to, position);
     if (from == to) continue;
     final result = pdfium.withInts([from], (indices) => pdfium.movePages(target.document, indices, 1, to));
-    if (result == 0) throw const EngineFailure('The pages could not be put in this order.');
+    if (result == 0) throw const EngineFailure(PdfEditReason.orderFailed);
   }
   return moving.toSet();
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../files/recent_files.dart';
+import '../words/words.dart';
 import 'file_previews.dart';
 
 /// Recent files, in one or two columns, or as a table where there is room for it.
@@ -67,8 +68,13 @@ class SliverFiles extends StatelessWidget {
     contentPadding: EdgeInsetsDirectional.only(start: 16, end: onMore == null ? 16 : 4),
     horizontalTitleGap: 14,
     leading: FilePicture(file: file, previews: previews),
-    title: Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-    subtitle: Text('${openedText(context, file.openedAt)}, ${formatSize(file.size)}'),
+    title: Text(context.words.apart(file.name), maxLines: 2, overflow: TextOverflow.ellipsis),
+    subtitle: Text(
+      [
+        openedText(context, file.openedAt),
+        context.words.apart(formatSize(file.size)),
+      ].join(context.words.listGap),
+    ),
     trailing: onMore == null
         ? null
         : Row(mainAxisSize: MainAxisSize.min, children: _buildButtons(context, file)),
@@ -77,7 +83,9 @@ class SliverFiles extends StatelessWidget {
 
   List<Widget> _buildButtons(BuildContext context, RecentFile file) => [
     IconButton(
-      tooltip: file.isStarred ? 'Take the star off ${file.name}' : 'Star ${file.name}',
+      tooltip: file.isStarred
+          ? context.words.unstarFile(context.words.apart(file.name))
+          : context.words.starFile(context.words.apart(file.name)),
       isSelected: file.isStarred,
       color: file.isStarred ? Theme.of(context).colorScheme.primary : null,
       icon: const Icon(Icons.star_border),
@@ -86,7 +94,7 @@ class SliverFiles extends StatelessWidget {
     ),
     Builder(
       builder: (context) => IconButton(
-        tooltip: 'More for ${file.name}',
+        tooltip: context.words.moreFor(context.words.apart(file.name)),
         icon: const Icon(Icons.more_vert),
         onPressed: () => onMore?.call(context, file),
       ),
@@ -97,9 +105,9 @@ class SliverFiles extends StatelessWidget {
     style: Theme.of(context).textTheme.labelMedium,
     child: _buildCells(
       context,
-      name: const Text('Name'),
-      opened: const Text('Opened'),
-      size: const Text('Size'),
+      name: Text(context.words.nameColumn),
+      opened: Text(context.words.openedColumn),
+      size: Text(context.words.sizeColumn),
       buttons: const [SizedBox(width: 96)],
     ),
   );
@@ -118,11 +126,11 @@ class SliverFiles extends StatelessWidget {
           spacing: 12,
           children: [
             FilePicture(file: file, previews: previews, width: 26),
-            Expanded(child: Text(file.name, overflow: TextOverflow.ellipsis)),
+            Expanded(child: Text(context.words.apart(file.name), overflow: TextOverflow.ellipsis)),
           ],
         ),
         opened: Text(openedText(context, file.openedAt)),
-        size: Text(formatSize(file.size)),
+        size: Text(context.words.apart(formatSize(file.size))),
         buttons: _buildButtons(context, file),
       ),
     ),
@@ -178,7 +186,7 @@ class FileSearchField extends StatelessWidget {
     autofocus: autofocus,
     textInputAction: TextInputAction.search,
     decoration: InputDecoration(
-      hintText: 'Search file names',
+      hintText: context.words.searchNames,
       filled: true,
       prefixIcon: const Icon(Icons.search),
       border: const OutlineInputBorder(
@@ -190,7 +198,7 @@ class FileSearchField extends StatelessWidget {
         builder: (context, _) => controller.text.isEmpty
             ? const SizedBox.shrink()
             : IconButton(
-                tooltip: 'Clear the search',
+                tooltip: context.words.clearSearch,
                 icon: const Icon(Icons.close),
                 onPressed: controller.clear,
               ),
@@ -203,8 +211,8 @@ String openedText(BuildContext context, DateTime time, {DateTime? now}) {
   final texts = MaterialLocalizations.of(context);
   final today = DateUtils.dateOnly(now ?? DateTime.now());
   final day = DateUtils.dateOnly(time);
-  if (day == today) return 'Today';
-  if (day == DateUtils.addDaysToDate(today, -1)) return 'Yesterday';
+  if (day == today) return context.words.today;
+  if (day == DateUtils.addDaysToDate(today, -1)) return context.words.yesterday;
   return day.year == today.year ? texts.formatShortMonthDay(day) : texts.formatShortDate(day);
 }
 

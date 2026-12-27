@@ -244,7 +244,7 @@ class PanelTool extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+                          padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 0),
                           child: Row(
                             children: [
                               Expanded(

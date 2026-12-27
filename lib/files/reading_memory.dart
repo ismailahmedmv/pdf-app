@@ -1,21 +1,56 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
+import '../words/words.dart';
 import 'app_storage.dart';
 
-/// How the person likes to read, for all files.
+/// What the person has chosen for the whole app.
+@immutable
 class ReadingSettings {
-  const ReadingSettings({this.darkPages = false, this.onePage = false});
+  const ReadingSettings({
+    this.darkPages = false,
+    this.onePage = false,
+    this.language = AppLanguage.device,
+    this.keepsFiles = true,
+  });
 
   ReadingSettings.fromJson(Map<String, Object?> json)
     : darkPages = json['darkPages'] == true,
-      onePage = json['onePage'] == true;
+      onePage = json['onePage'] == true,
+      language = AppLanguage.values.asNameMap()[json['language']] ?? AppLanguage.device,
+      keepsFiles = json['keepsFiles'] != false;
 
   final bool darkPages;
 
   /// One page at a time, instead of scrolling through all of them.
   final bool onePage;
+  final AppLanguage language;
 
-  Map<String, Object?> toJson() => {'darkPages': darkPages, 'onePage': onePage};
+  /// Whether there is a list of recent files, with a private copy, the page and the bookmarks of each.
+  final bool keepsFiles;
+
+  ReadingSettings copyWith({bool? darkPages, bool? onePage, AppLanguage? language, bool? keepsFiles}) =>
+      ReadingSettings(
+        darkPages: darkPages ?? this.darkPages,
+        onePage: onePage ?? this.onePage,
+        language: language ?? this.language,
+        keepsFiles: keepsFiles ?? this.keepsFiles,
+      );
+
+  Map<String, Object?> toJson() => {
+    'darkPages': darkPages,
+    'onePage': onePage,
+    'language': language.name,
+    'keepsFiles': keepsFiles,
+  };
+
+  (bool, bool, AppLanguage, bool) get _all => (darkPages, onePage, language, keepsFiles);
+
+  @override
+  bool operator ==(Object other) => other is ReadingSettings && other._all == _all;
+  @override
+  int get hashCode => _all.hashCode;
 }
 
 /// The person's own mark on a page. It is kept in the app, never in the PDF.
@@ -93,10 +128,35 @@ class ReadingMemory {
   static const _settingsName = 'reading_settings.json';
   static const _notesName = 'reading_notes.json';
 
-  Future<ReadingSettings> settings() => _queue.add(_readSettings);
+  /// The settings as last read or changed, the same for the whole app.
+  ValueListenable<ReadingSettings> get current => _current;
+  final _current = ValueNotifier(const ReadingSettings());
 
-  Future<void> changeSettings(ReadingSettings Function(ReadingSettings old) change) =>
-      _queue.add(() async => _storage.write(_settingsName, jsonEncode(change(await _readSettings()))));
+  /// How many changes are not written yet. [current] has them already, so what is read meanwhile is too old for it.
+  int _waiting = 0;
+
+  Future<ReadingSettings> settings() => _queue.add(() async {
+    final stored = await _readSettings();
+    if (_waiting == 0) _current.value = stored;
+    return stored;
+  });
+
+  /// Takes effect at once, also when it cannot be kept for the next time.
+  Future<void> changeSettings(ReadingSettings Function(ReadingSettings old) change) {
+    _waiting++;
+    final written = _queue.add(() async {
+      try {
+        final changed = change(await _readSettings());
+        await _storage.write(_settingsName, jsonEncode(changed));
+        if (_waiting == 1) _current.value = changed;
+      } finally {
+        _waiting--;
+      }
+    });
+    // Comes last, so that what others then keep is written with the new settings.
+    _current.value = change(_current.value);
+    return written;
+  }
 
   Future<ReadingSettings> _readSettings() async =>
       ReadingSettings.fromJson(_parse(await _storage.read(_settingsName)));
@@ -104,27 +164,31 @@ class ReadingMemory {
   Future<ReadingNotes> notesOf(String file) =>
       _queue.add(() async => (await _readNotes())[file] ?? const ReadingNotes());
 
+  /// Does nothing while the person wants nothing to be kept about files.
   Future<void> changeNotes(String file, ReadingNotes Function(ReadingNotes old) change) =>
-      _changeAll((files) {
-        // Taken out and put back, because the file read last goes last.
-        final notes = change(files.remove(file) ?? const ReadingNotes());
-        if (!notes.isEmpty) files[file] = notes;
-        while (files.length > maxFiles) {
-          final others = files.keys.where((key) => files[key]!.bookmarks.isEmpty && key != file);
-          files.remove(others.firstOrNull ?? files.keys.first);
-        }
+      _queue.add(() async {
+        if (!(await _readSettings()).keepsFiles) return;
+        await _changeAll((files) {
+          // Taken out and put back, because the file read last goes last.
+          final notes = change(files.remove(file) ?? const ReadingNotes());
+          if (!notes.isEmpty) files[file] = notes;
+          while (files.length > maxFiles) {
+            final others = files.keys.where((key) => files[key]!.bookmarks.isEmpty && key != file);
+            files.remove(others.firstOrNull ?? files.keys.first);
+          }
+        });
       });
 
-  Future<void> forget(String file) => _changeAll((files) => files.remove(file));
+  Future<void> forget(String file) => _queue.add(() => _changeAll((files) => files.remove(file)));
 
   Future<void> forgetAll({Set<String> except = const {}}) =>
-      _changeAll((files) => files.removeWhere((key, _) => !except.contains(key)));
+      _queue.add(() => _changeAll((files) => files.removeWhere((key, _) => !except.contains(key))));
 
-  Future<void> _changeAll(void Function(Map<String, ReadingNotes> files) change) => _queue.add(() async {
+  Future<void> _changeAll(void Function(Map<String, ReadingNotes> files) change) async {
     final files = await _readNotes();
     change(files);
     await _storage.write(_notesName, jsonEncode(files));
-  });
+  }
 
   Future<Map<String, ReadingNotes>> _readNotes() async {
     final files = <String, ReadingNotes>{};

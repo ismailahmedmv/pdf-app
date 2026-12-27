@@ -37,7 +37,7 @@ void insertPictureOnTop(OpenPdf pdf, int page, Picture picture, List<double> mat
   const stamp = 13, print = 0x4, readOnly = 0x40, locked = 0x80;
   final pdfium = pdf.pdfium;
   final annotation = pdfium.newAnnotation(page, stamp);
-  if (annotation == 0) throw const EngineFailure('The picture could not be added.');
+  if (annotation == 0) throw const EngineFailure(PdfEditReason.pictureNotAdded);
   try {
     final [a, b, c, d, x, y] = matrix;
     final across = [x, x + a, x + c, x + a + c]..sort();
@@ -51,7 +51,7 @@ void insertPictureOnTop(OpenPdf pdf, int page, Picture picture, List<double> mat
             ], (rect) => pdfium.setAnnotationRect(annotation, rect)) !=
             0 &&
         pdfium.setAnnotationFlags(annotation, print | readOnly | locked) != 0;
-    if (!isPlaced) throw const EngineFailure('The picture could not be added.');
+    if (!isPlaced) throw const EngineFailure(PdfEditReason.pictureNotAdded);
     _withPicture(pdf, picture, matrix, (image) => pdfium.appendToAnnotation(annotation, image) != 0);
   } finally {
     pdfium.closeAnnotation(annotation);
@@ -64,7 +64,7 @@ void _withPicture(OpenPdf pdf, Picture picture, List<double> matrix, bool Functi
   final Picture(:pixels, :width, :height) = picture;
   final size = width * height * 4;
   if (width <= 0 || height <= 0 || pixels.length != size) {
-    throw const EngineFailure('The picture is not valid.');
+    throw const EngineFailure.unexpected('The picture is not valid.');
   }
   final image = pdfium.newImageObject(pdf.document);
   var isInserted = false;
@@ -81,10 +81,10 @@ void _withPicture(OpenPdf pdf, Picture picture, List<double> matrix, bool Functi
       }
       const bgrx = 3, bgra = 4;
       final bitmap = pdfium.newBitmap(width, height, isOpaque ? bgrx : bgra, address, width * 4);
-      if (bitmap == 0) throw const EngineFailure('The picture is too large.');
+      if (bitmap == 0) throw const EngineFailure(PdfEditReason.pictureTooLarge);
       try {
         if (pdfium.setImageBitmap(0, 0, image, bitmap) == 0) {
-          throw const EngineFailure('The picture could not be added.');
+          throw const EngineFailure(PdfEditReason.pictureNotAdded);
         }
       } finally {
         pdfium.destroyBitmap(bitmap);
@@ -92,14 +92,14 @@ void _withPicture(OpenPdf pdf, Picture picture, List<double> matrix, bool Functi
     });
     pdfium.withFloats(matrix, (address) => pdfium.setObjectMatrix(image, address));
     isInserted = insert(image);
-    if (!isInserted) throw const EngineFailure('The picture could not be added.');
+    if (!isInserted) throw const EngineFailure(PdfEditReason.pictureNotAdded);
   } finally {
     if (!isInserted) pdfium.destroyObject(image);
   }
 }
 
 void writeContent(PdfiumLibrary pdfium, int page) {
-  if (pdfium.generateContent(page) == 0) throw const EngineFailure('The page could not be changed.');
+  if (pdfium.generateContent(page) == 0) throw const EngineFailure(PdfEditReason.pageUnchangeable);
 }
 
 bool isWidget(PdfiumLibrary pdfium, int page, int index) {
@@ -154,13 +154,13 @@ void flattenFields(OpenPdf pdf, int index, {Set<int>? only}) {
         if (pdfium.removeObject(page, object) != 0) pdfium.destroyObject(object);
       }
       writeContent(pdfium, page);
-      if (pdfium.flattenPage(page, 0) == 0) throw const EngineFailure('The form could not be copied.');
+      if (pdfium.flattenPage(page, 0) == 0) throw const EngineFailure(PdfEditReason.formNotCopied);
       // The drawing made below already has the turn in it.
       pdfium.setRotation(page, 0);
     });
     final box = fieldsOnly.withPage(0, (page) => readGeometry(pdfium, page));
     final drawing = pdfium.newXObject(pdf.document, fieldsOnly.document, 0);
-    if (drawing == 0) throw const EngineFailure('The form could not be copied.');
+    if (drawing == 0) throw const EngineFailure(PdfEditReason.formNotCopied);
     try {
       pdf.withPage(index, (page) {
         if (only == null) {
@@ -234,7 +234,7 @@ Uint8List drawSmall(OpenPdf pdf, void Function(int bitmap) draw) {
   return pdfium.withMemory(size, (pixels) {
     pdfium.view(pixels, size).fillRange(0, size, 255);
     final bitmap = pdfium.newBitmap(drawingSide, drawingSide, bgrx, pixels, drawingSide * 4);
-    if (bitmap == 0) throw const EngineFailure('There is not enough memory.');
+    if (bitmap == 0) throw const EngineFailure(PdfEditReason.noMemory);
     try {
       draw(bitmap);
     } finally {

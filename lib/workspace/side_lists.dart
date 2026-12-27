@@ -81,7 +81,8 @@ Future<void> editBookmark(BuildContext context, WorkingFile file, int page) asyn
   final reading = file.reading;
   final answer = await showDialog<Object>(
     context: context,
-    builder: (context) => BookmarkDialog(page: page, name: reading.bookmarkOn(page)?.name),
+    builder: (context) =>
+        BookmarkDialog(page: page, name: reading.bookmarkOn(page)?.name, isKept: reading.isRemembered),
   );
   if (answer == null || !context.mounted) return;
   await _keepBookmark(

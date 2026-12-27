@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import '../reader/dark_pages.dart';
 import '../reader/find_place.dart';
+import '../words/words.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
 import 'quick_bar.dart';
@@ -57,7 +58,7 @@ class PagesFrame extends StatelessWidget {
         (list == null
             ? null
             : SidePanel(
-                title: hasTabs ? FindPlace.title : list.label,
+                title: hasTabs ? context.words.findPlace : list.label(context.words),
                 onClose: () => controller.showSideList(null),
                 child: list == SideList.comments && comments != null
                     ? comments!

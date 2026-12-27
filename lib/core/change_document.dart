@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'pdf_file.dart';
 
 /// Whether [file] may be changed. Tells the person why not, and asks when a change costs the file something.
@@ -18,14 +19,13 @@ Future<bool> mayChange(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(facts.isDynamicForm ? 'This form cannot be used here' : 'This is not allowed'),
+        title: Text(facts.isDynamicForm ? context.words.formNotUsableTitle : context.words.notAllowedTitle),
         content: Text(
           facts.isDynamicForm
-              ? 'It is an old kind of form, called XFA, that most apps cannot show or change. '
-                    'Ask whoever sent it for an ordinary PDF.'
-              : 'The author of ${file.name} does not allow this change.',
+              ? context.words.formNotUsable
+              : context.words.changeNotAllowed(context.words.apart(file.name)),
         ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Go back'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.goBack))],
       ),
     );
     return false;
@@ -33,12 +33,10 @@ Future<bool> mayChange(
   if (facts.certificateSignatures == 0 || !isFirstChange) return true;
   return askYesOrNo(
     context,
-    title: 'This file is already signed',
-    text:
-        'It has a certificate signature. Your copy will no longer count as signed by that certificate. '
-        'The original file stays as it is.',
-    no: 'Go back',
-    yes: 'Continue',
+    title: context.words.alreadySignedTitle,
+    text: context.words.alreadySigned,
+    no: context.words.goBack,
+    yes: context.words.goOn,
   );
 }
 

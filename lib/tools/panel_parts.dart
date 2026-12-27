@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/words.dart';
 import '../workspace/working_file.dart';
 
 /// The first page and the name of the file, at the top of a tool that hides the pages.
@@ -33,7 +34,7 @@ class FileSummary extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      file.file.name,
+                      context.words.apart(file.file.name),
                       maxLines: 3,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.titleMedium,
@@ -49,9 +50,6 @@ class FileSummary extends StatelessWidget {
     );
   }
 }
-
-/// `1 page` or `12 pages`.
-String countOf(int number, String thing) => number == 1 ? '1 $thing' : '$number ${thing}s';
 
 /// Something to know, in a box of its own.
 class InfoNote extends StatelessWidget {
@@ -205,7 +203,7 @@ class PanelProgress extends StatelessWidget {
       spacing: 16,
       children: [
         Semantics(liveRegion: true, child: Text(label)),
-        LinearProgressIndicator(value: done, semanticsLabel: 'Progress'),
+        LinearProgressIndicator(value: done, semanticsLabel: context.words.progress),
       ],
     ),
   );

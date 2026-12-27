@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/words.dart';
 import 'password_field.dart';
 import 'pdf_file.dart';
 import 'theme.dart';
@@ -45,7 +46,7 @@ Future<OpenDocument?> openDocument(
     );
   } on Object {
     if (!cancelled && context.mounted) {
-      final message = '${file.name} could not be opened. It may be damaged or not a PDF.';
+      final message = context.words.fileNotOpened(context.words.apart(file.name));
       onFailure == null ? showMessage(context, message) : onFailure(message);
     }
     return null;
@@ -104,7 +105,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         spacing: 16,
         children: [
           if (!isLarge) Icon(Icons.lock_outline, color: theme.colorScheme.primary),
-          const Expanded(child: Text('This file has a password')),
+          Expanded(child: Text(context.words.passwordTitle)),
         ],
       ),
       content: Column(
@@ -112,21 +113,21 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Text(widget.fileName),
+          Text(context.words.apart(widget.fileName)),
           PasswordField(
             controller: _password,
-            label: 'Password',
+            label: context.words.password,
             isHidden: _isHidden,
             onHide: (isHidden) => setState(() => _isHidden = isHidden),
-            problem: widget.wasWrong ? 'That password did not work. Try again.' : null,
+            problem: widget.wasWrong ? context.words.passwordWrong : null,
             autofocus: true,
             onSubmitted: _submit,
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _submit, child: const Text('Open')),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+        FilledButton(onPressed: _submit, child: Text(context.words.open)),
       ],
     );
   }

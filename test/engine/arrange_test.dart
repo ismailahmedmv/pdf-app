@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -270,7 +271,7 @@ void main() {
     Future<int> pagesAfter(List<PagePick> pages, {bool keep = true}) async =>
         withDocument(await arrange([file], pages, keep: keep), (document) async => document.pages.length);
     final tellsWhich = throwsA(
-      isA<PdfEditException>().having((error) => error.message, 'message', startsWith('Page 2 is damaged.')),
+      isA<PdfEditException>().having(englishWords.problem, 'message', startsWith('Page 2 is damaged.')),
     );
 
     await expectLater(pagesAfter(picks([0, 1, 2, 4])), tellsWhich);

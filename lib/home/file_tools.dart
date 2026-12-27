@@ -11,14 +11,15 @@ import '../scan/no_scanner_page.dart';
 import '../scan/scan_review.dart';
 import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import '../workspace/workspace.dart';
 
 /// Offered beside the files, not among the tools.
-const picturesTool = FileTool(
+final picturesTool = FileTool(
   ToolGroup.pages,
   Icons.add_photo_alternate_outlined,
-  'Make a PDF from pictures',
-  'Then put them in order',
+  (words) => words.toolPictures,
+  (words) => words.toolPicturesHint,
 );
 
 /// A new file, and the tool to go on with.
@@ -35,21 +36,21 @@ Future<void> startFileTool(
 }) async {
   try {
     final made = await switch (tool) {
-      scanTool => _scan(context),
-      picturesTool => _usePictures(context, files),
+      _ when tool == scanTool => _scan(context),
+      _ when tool == picturesTool => _usePictures(context, files),
       _ => _combine(context, first, files),
     };
     if (made != null && context.mounted) {
       await workspace.open(context, made.file, tool: made.tool, isNew: true);
     }
   } on Object {
-    if (context.mounted) showMessage(context, 'That file could not be read.');
+    if (context.mounted) showMessage(context, context.words.fileNotRead);
   }
 }
 
 Future<_NewFile?> _scan(BuildContext context) async {
   try {
-    final scan = await showCover(context, 'Making your PDF…', scanPaper);
+    final scan = await showCover(context, context.words.makingPdf, scanPaper);
     return scan == null ? null : (file: scan, tool: scanReviewTool);
   } on ScanException catch (error) {
     if (!context.mounted) return null;
@@ -66,7 +67,7 @@ Future<_NewFile?> _usePictures(BuildContext context, [List<PdfFile>? files]) asy
   if (pictures.isEmpty || !context.mounted) return null;
   final pages = <PdfFile>[];
   final unreadable = <String>[];
-  final bytes = await showCover(context, 'Making your PDF…', () async {
+  final bytes = await showCover(context, context.words.makingPdf, () async {
     for (final picture in pictures) {
       try {
         pages.add(await pictureAsPdf(picture));
@@ -81,9 +82,11 @@ Future<_NewFile?> _usePictures(BuildContext context, [List<PdfFile>? files]) asy
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Good to know'),
-        content: Text('Left out, because they may be damaged or not pictures: ${unreadable.join(', ')}.'),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+        title: Text(context.words.goodToKnow),
+        content: Text(
+          context.words.picturesLeftOut(unreadable.map(context.words.apart).join(context.words.listGap)),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.ok))],
       ),
     );
   }

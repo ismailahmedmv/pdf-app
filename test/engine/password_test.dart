@@ -9,6 +9,7 @@ import 'package:pdf_app/engine/pdfium/aes.dart';
 import 'package:pdf_app/engine/pdfium/open_pdf.dart' show EngineFailure;
 import 'package:pdf_app/engine/pdfium/pdf_rewriter.dart';
 import 'package:pdf_app/engine/pdfium/protection.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -24,7 +25,7 @@ Future<PdfFile> withPassword(PdfFile file, String? password) async =>
     result(await pdfEditor.setPassword(file, password), password: password);
 
 Matcher refusedWith(String part) =>
-    throwsA(isA<PdfEditException>().having((error) => error.message, 'message', contains(part)));
+    throwsA(isA<PdfEditException>().having(englishWords.problem, 'message', contains(part)));
 
 /// A file laid out as PDFium saves one. The first object is the catalog.
 Uint8List plainFile(List<String> objects) {
@@ -266,7 +267,11 @@ void main() {
         expect(
           () => rewritePdf(plainFile(['<</Pages 2 0 R /Type/Catalog>>', pages, object]), null),
           throwsA(
-            isA<EngineFailure>().having((failure) => failure.message, 'message', contains('not supported')),
+            isA<EngineFailure>().having(
+              (failure) => failure.reason,
+              'reason',
+              PdfEditReason.unknownProtection,
+            ),
           ),
         );
       }

@@ -130,13 +130,33 @@ class RecentFiles extends ChangeNotifier {
     return files;
   }
 
+  /// Whether the person wants the list. Asks what is stored, because another window of the app may have changed it.
+  Future<bool> _keepsFiles() async => memory == null || (await memory!.settings()).keepsFiles;
+
+  /// Starts the list, or empties it and keeps nothing from now on: no copies, pages or bookmarks.
+  Future<void> keepFiles(bool keeps) async {
+    try {
+      await memory!.changeSettings((old) => old.copyWith(keepsFiles: keeps));
+    } on Object {
+      // So that the switch shows what will be true next time.
+      await memory!.settings();
+      rethrow;
+    }
+    if (!keeps) await clear();
+  }
+
   Future<void> load() => _change(() async {
+    // The app was stopped before it had emptied the list.
+    if (_files.isNotEmpty && !await _keepsFiles()) {
+      await _keep(const []);
+      await memory?.forgetAll();
+    }
     await _deleteUnlisted();
     notifyListeners();
   });
 
   Future<void> add(PdfFile file) => _change(() async {
-    if (file.bytes.length > maxFileSize) return;
+    if (file.bytes.length > maxFileSize || !await _keepsFiles()) return;
     final content = await contentKey(file.bytes);
     final known = _files.where((f) => f.name == file.name && f.content == content).firstOrNull;
     final now = DateTime.now();

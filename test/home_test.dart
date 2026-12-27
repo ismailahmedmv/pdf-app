@@ -436,6 +436,49 @@ void main() {
       expect(find.text('Open your first PDF'), findsOneWidget);
     });
 
+    testWidgets('keeps no list of recent files when the person does not want one', (tester) async {
+      await fill(tester, letters, starred: {'Garden guide.pdf'});
+      final app = await start(tester);
+      final recent = app.workspace.recentFiles;
+      const keep = 'Keep a list of recent files';
+      await app.pressButton('Settings and about');
+      await app.press(keep);
+      expect(find.textContaining('takes out the file with a star too'), findsOneWidget);
+      await app.picture('phone no list');
+      await app.press('Cancel');
+      expect((recent.files.length, readingMemory.current.value.keepsFiles), (6, true));
+      await app.press(keep);
+      await app.press('Empty the list');
+      expect(recent.files, isEmpty);
+      expect(find.text('The app keeps no copies, pages or bookmarks of your files'), findsOneWidget);
+      expect(find.text('Clear the list of recent files'), findsNothing);
+      await app.pressButton('Back');
+      expect(find.text('The app keeps no list of recent files'), findsOneWidget);
+      await app.picture('phone home without a list');
+
+      // The file that is open now cannot have a star.
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf'));
+      expect(recent.files, isEmpty);
+      await app.pressButton('More');
+      expect(find.byTooltip('Add star'), findsNothing);
+      expect(find.textContaining('A star needs the list of recent files.'), findsOneWidget);
+      await app.picture('phone no star');
+      await app.press('Bookmark this page');
+      expect(find.textContaining('bookmarks last only until you close the file'), findsOneWidget);
+      await app.press('Add');
+      await app.pressButton('Back');
+
+      // On again, without a question.
+      await app.press('Open the settings');
+      await app.press(keep);
+      await app.pressButton('Back');
+      expect(find.text('Open your first PDF'), findsOneWidget);
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf'));
+      await app.pressButton('More');
+      await app.pressButton('Add star');
+      expect(recent.files.single.isStarred, isTrue);
+    });
+
     test('the version is that of the build', () {
       final version = RegExp(r'^version: ([\d.]+)', multiLine: true);
       expect(version.firstMatch(File('pubspec.yaml').readAsStringSync())![1], appVersion);

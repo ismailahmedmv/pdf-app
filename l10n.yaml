@@ -1,0 +1,8 @@
+# What people read in the app, one file for each language. `flutter pub get` and every build turn them into code.
+arb-dir: lib/words
+template-arb-file: words_en.arb
+output-dir: lib/words/generated
+output-localization-file: words_base.dart
+output-class: Words
+preferred-supported-locales: [en]
+format: true
