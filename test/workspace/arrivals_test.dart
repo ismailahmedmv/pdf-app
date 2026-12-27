@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/main.dart';
+import 'package:pdf_app/reader/reader_view.dart';
 import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
@@ -109,7 +110,10 @@ void main() {
     await app.settle(20);
     expect(names(app), ['beta.pdf', 'form.pdf']);
     expect(find.textContaining('song.mp3 is not a PDF.'), findsOneWidget);
+    // The message has the keyboard, and then the file.
+    expect(ModalRoute.of(primaryFocus!.context!)!.isFirst, isFalse);
     await app.tapText('OK');
+    expect(primaryFocus!.context!.findAncestorWidgetOfExactType<ReaderView>(), isNotNull);
     // Something with work in it asks first, once for all of them.
     app.files.chosen = [_pdf('beta'), _pdf('form')];
     app.workspace.show(null);

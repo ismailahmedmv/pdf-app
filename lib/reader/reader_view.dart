@@ -461,7 +461,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
           }
         },
       ),
-      keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
+      // Not while a question is open over it, which needs the keyboard itself.
+      keyHandlerParams: PdfViewerKeyHandlerParams(autofocus: ModalRoute.isCurrentOf(context) ?? true),
       textSelectionParams: PdfTextSelectionParams(onTextSelectionChange: _noteSelection),
       onKey: _onViewerKey,
       onGeneralTap: _onTap,

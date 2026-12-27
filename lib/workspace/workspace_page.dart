@@ -66,6 +66,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
     if (!mounted) return;
     final Arrival(:pdfs, :pictures, :refused) = arrival;
     if (pdfs.isNotEmpty) await _openArrived(pdfs);
+    // A file that comes in sight takes the keyboard, and a question after it needs that.
+    if (pdfs.isNotEmpty) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     if (pictures.isNotEmpty && await askToUsePictures(context, pictures) && await _leaveScreens(pictures)) {
       if (mounted) await startFileTool(context, _workspace, picturesTool, files: pictures);
