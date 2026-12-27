@@ -373,17 +373,32 @@ final class TryOutTests: XCTestCase {
         shot("99c-words")
         tap("Close")
         try XCTSkipUnless(isPad, "The keys are for the iPad")
+        // Every key is tried, so that one run shows all that don't work.
+        continueAfterFailure = true
+        Thread.sleep(forTimeInterval: 1.5)
         app.typeKey("f", modifierFlags: .command)
         XCTAssertTrue(app.textFields["find-words"].waitForExistence(timeout: 5), "Command F searches")
         app.typeKey(.escape, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.textFields["find-words"].exists, "Escape closes the search")
         app.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(app.buttons["Rubber"].waitForExistence(timeout: 5), "Command 3 draws")
         app.typeKey(.escape, modifierFlags: [])
-        app.typeKey("w", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 5), "Command W closes")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons["Rubber"].exists, "Escape closes the tool")
+        app.typeKey("p", modifierFlags: [.command, .option])
+        XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5), "Command S saves")
+        shot("99d-keys")
+        if app.buttons["Cancel"].exists { tap("Cancel") } else if app.buttons["Close"].exists { tap("Close") }
         Thread.sleep(forTimeInterval: 1.5)
+        app.typeKey("w", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.buttons["Back"].exists, "Command W closes")
         app.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5), "Command 3 shows the tools")
+        shot("99e-keys-home")
     }
 
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.

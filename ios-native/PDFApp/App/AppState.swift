@@ -1,3 +1,4 @@
+import Combine
 import PDFKit
 import SwiftUI
 
@@ -132,7 +133,8 @@ struct LockedFile: Identifiable {
 final class AppState: ObservableObject {
     let library = Library()
     @Published var tab = HomeTab.home
-    @Published var reader: ReaderModel?
+    @Published var reader: ReaderModel? { didSet { watchReader() } }
+    @Published private(set) var keys = KeyState()
     @Published var sheet: HomeSheet?
     @Published var locked: LockedFile?
     @Published var scanning = false
@@ -143,6 +145,23 @@ final class AppState: ObservableObject {
     private var opening: Task<Void, Never>?
     private var openings = 0
     private var lookedForWork = false
+    private var watching: [AnyCancellable] = []
+    private var watchingReader: AnyCancellable?
+
+    init() {
+        // These messages come just before a change, so look at the new state a moment later.
+        objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateKeys() }.store(in: &watching)
+        updateKeys()
+    }
+
+    private func watchReader() {
+        watchingReader = reader?.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateKeys() }
+    }
+
+    private func updateKeys() {
+        let now = KeyState(self)
+        if now != keys { keys = now }
+    }
 
     // MARK: Opening
 

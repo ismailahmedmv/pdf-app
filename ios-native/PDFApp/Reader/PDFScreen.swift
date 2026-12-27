@@ -539,7 +539,8 @@ private final class Overlay: UIView {
 
     private func place(_ frame: CGRect) {
         box.frame = frame
-        corner.center = CGPoint(x: frame.maxX, y: frame.maxY)
+        // A little outside, so that it doesn't cover the end of small text.
+        corner.center = CGPoint(x: frame.maxX + 9, y: frame.maxY + 9)
         box.setNeedsDisplay()
     }
 

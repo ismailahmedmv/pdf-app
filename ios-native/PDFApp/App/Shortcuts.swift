@@ -1,35 +1,139 @@
 import SwiftUI
 
+/// What the keys can do now. The menus are built again only when this changes.
+struct KeyState: Equatable {
+    var isHome = false, hasPDF = false, hasCover = false
+    /// Nothing is in front of the open PDF.
+    var isPDFInFront = false
+    var isReading = false, isSearching = false, hasMatches = false, hasItem = false, canUndo = false, canRedo = false
+
+    @MainActor init(_ app: AppState) {
+        guard let reader = app.reader else {
+            isHome = app.sheet == nil && app.locked == nil && app.message == nil && !app.busy && !app.scanning && !app.choosingPictures
+            return
+        }
+        hasPDF = true
+        hasCover = reader.cover != nil
+        isPDFInFront = reader.isInFront
+        isReading = reader.mode == .reading
+        isSearching = reader.searching
+        hasMatches = !reader.matches.isEmpty
+        hasItem = reader.selected != nil
+        canUndo = reader.canUndo
+        canRedo = reader.canRedo
+    }
+
+    init() {}
+}
+
 /// The keys of an iPad keyboard. They are menus, so iPadOS lists them while the Command key is held, and
 /// shows them in its menu bar where it has one. Text boxes get the plain keys, such as Delete, before a menu does.
 struct AppCommands: Commands {
     @ObservedObject var app: AppState
 
+    private var keys: KeyState { app.keys }
+    private var reader: ReaderModel? { app.reader }
+
     var body: some Commands {
-        CommandGroup(replacing: .appSettings) { HomeKeys(app: app) { ShortcutButton("Settings", ",") { app.sheet = .settings } } }
+        CommandGroup(replacing: .appSettings) {
+            if keys.isHome { ShortcutButton("Settings", ",") { app.sheet = .settings } }
+        }
         CommandGroup(replacing: .newItem) {
-            HomeKeys(app: app) {
+            if keys.isHome {
                 ShortcutButton("Open a PDF", "o") { app.sheet = .chooseFile(nil) }
                 ShortcutButton("Add a PDF", "n") { app.sheet = .add }
             }
         }
-        CommandGroup(replacing: .saveItem) { ReaderKeys(app: app) { FileKeys(model: $0) } }
-        CommandGroup(replacing: .undoRedo) { UndoKeys(app: app) }
-        CommandGroup(replacing: .textEditing) {
-            HomeKeys(app: app) { ShortcutButton("Search", "f") { app.tab = .search } }
-            ReaderKeys(app: app) { SearchKeys(model: $0) }
-        }
+        CommandGroup(replacing: .saveItem) { if keys.isPDFInFront { files } }
+        CommandGroup(replacing: .undoRedo) { undo }
+        CommandGroup(replacing: .textEditing) { if keys.isPDFInFront || keys.isHome { search } }
         // Bigger and Smaller use the keys for zooming.
         CommandGroup(replacing: .textFormatting) {}
         CommandMenu("View") {
-            HomeKeys(app: app) {
-                ForEach(Array(HomeTab.allCases.enumerated()), id: \.element) { place, tab in
-                    Button(tab.name) { app.tab = tab }.keyboardShortcut(KeyEquivalent(Character("\(place + 1)")))
-                }
-            }
-            ReaderKeys(app: app) { PageKeys(model: $0) }
+            if keys.isHome { places }
+            if keys.isPDFInFront { pages }
         }
-        CommandMenu("Tools") { ReaderKeys(app: app) { ToolKeys(model: $0) } }
+        CommandMenu("Tools") {
+            if keys.isPDFInFront {
+                tools
+                if keys.hasItem { item }
+            }
+        }
+    }
+
+    @ViewBuilder private var places: some View {
+        ForEach(Array(HomeTab.allCases.enumerated()), id: \.element) { place, tab in
+            Button(tab.name) { app.tab = tab }.keyboardShortcut(KeyEquivalent(Character("\(place + 1)")))
+        }
+    }
+
+    @ViewBuilder private var files: some View {
+        ShortcutButton("Save", "s") { reader?.sheet = .save }.disabled(!keys.isReading)
+        ShortcutButton("Print", "p") { reader?.printIt() }.disabled(!keys.isReading)
+        ShortcutButton("Close", "w") { reader?.close() }.disabled(!keys.isReading)
+    }
+
+    /// The app's own undo for the open PDF, and the system's for text boxes. Arrange has its own buttons with these keys.
+    @ViewBuilder private var undo: some View {
+        if keys.isPDFInFront {
+            ShortcutButton("Undo", "z") { reader?.undo() }.disabled(!keys.canUndo)
+            ShortcutButton("Redo", "z", [.command, .shift]) { reader?.redo() }.disabled(!keys.canRedo)
+        } else if !keys.hasCover {
+            ShortcutButton("Undo", "z") { UIApplication.shared.sendAction(Selector(("undo:")), to: nil, from: nil, for: nil) }
+            ShortcutButton("Redo", "z", [.command, .shift]) { UIApplication.shared.sendAction(Selector(("redo:")), to: nil, from: nil, for: nil) }
+        }
+    }
+
+    @ViewBuilder private var search: some View {
+        ShortcutButton("Search", "f") { if let reader { reader.searching = true } else { app.tab = .search } }.disabled(keys.hasPDF && !keys.isReading)
+        if keys.hasMatches {
+            ShortcutButton("Next match", "g") { if let reader { reader.showMatch(reader.matchIndex + 1) } }
+            ShortcutButton("Previous match", "g", [.command, .shift]) { if let reader { reader.showMatch(reader.matchIndex - 1) } }
+        }
+    }
+
+    @ViewBuilder private var pages: some View {
+        Section {
+            ShortcutButton("Go to page", "g", [.command, .option]) { reader?.askForPage = true }
+            ShortcutButton("Next page", .downArrow) { if let reader { reader.go(to: reader.pageIndex + 1) } }
+            ShortcutButton("Page before", .upArrow) { if let reader { reader.go(to: reader.pageIndex - 1) } }
+        }
+        Section {
+            ShortcutButton("Zoom in", "+") { reader?.screen?.zoom(by: 1.25) }
+            ShortcutButton("Zoom out", "-") { reader?.screen?.zoom(by: 0.8) }
+            ShortcutButton("Fit the page", "0") { reader?.screen?.zoom(by: nil) }
+        }
+        Section {
+            ShortcutButton("Comments", "c", [.command, .option]) { reader?.openPanel(.comments) }
+            ShortcutButton("Pages", "p", [.command, .option]) { reader?.openPanel(.pages) }
+            ShortcutButton("Bookmark this page", "d") { reader?.toggleBookmark() }
+        }
+        .disabled(!keys.isReading)
+    }
+
+    @ViewBuilder private var tools: some View {
+        Section {
+            ShortcutButton("Comment", "1") { reader?.start(ReaderMode.comment) }
+            ShortcutButton("Highlight", "2") { reader?.start(ReaderMode.highlight) }
+            ShortcutButton("Draw", "3") { reader?.start(ReaderMode.draw) }
+            ShortcutButton("Text", "4") { reader?.start(ReaderMode.text) }
+            ShortcutButton("Fill in and sign", "5") { reader?.start(ReaderMode.fill) }
+        }
+        .disabled(!keys.isReading)
+        if !keys.isReading {
+            ShortcutButton("Done", .return) { if let reader { reader.settle { reader.mode = .reading } } }
+            ShortcutButton("Close", .escape, []) { reader?.closeTool() }
+        } else if keys.isSearching {
+            ShortcutButton("Close", .escape, []) { reader?.closeSearch() }
+        }
+    }
+
+    @ViewBuilder private var item: some View {
+        ShortcutButton("Delete", .delete, []) { if let reader, let item = reader.selected { reader.remove(item) } }
+        ShortcutButton("Move up", .upArrow, []) { reader?.nudgeSelected(right: 0, up: 2) }
+        ShortcutButton("Move down", .downArrow, []) { reader?.nudgeSelected(right: 0, up: -2) }
+        ShortcutButton("Move left", .leftArrow, []) { reader?.nudgeSelected(right: -2, up: 0) }
+        ShortcutButton("Move right", .rightArrow, []) { reader?.nudgeSelected(right: 2, up: 0) }
     }
 }
 
@@ -47,135 +151,4 @@ private struct ShortcutButton: View {
     }
 
     var body: some View { Button(name, action: action).keyboardShortcut(key, modifiers: modifiers) }
-}
-
-/// Only while the first screens are in front.
-private struct HomeKeys<Keys: View>: View {
-    @ObservedObject var app: AppState
-    @ViewBuilder let keys: () -> Keys
-
-    var body: some View {
-        if app.reader == nil, app.sheet == nil, app.locked == nil, app.message == nil, !app.busy, !app.scanning, !app.choosingPictures { keys() }
-    }
-}
-
-/// Only while a PDF is open and nothing is in front of it.
-private struct ReaderKeys<Keys: View>: View {
-    @ObservedObject var app: AppState
-    @ViewBuilder let keys: (ReaderModel) -> Keys
-
-    var body: some View {
-        if let reader = app.reader { InFront(model: reader, keys: keys) }
-    }
-
-    private struct InFront: View {
-        @ObservedObject var model: ReaderModel
-        let keys: (ReaderModel) -> Keys
-        var body: some View { if model.isInFront { keys(model) } }
-    }
-}
-
-private struct FileKeys: View {
-    @ObservedObject var model: ReaderModel
-
-    var body: some View {
-        let reading = model.mode == .reading
-        ShortcutButton("Save", "s") { model.sheet = .save }.disabled(!reading)
-        ShortcutButton("Print", "p") { model.printIt() }.disabled(!reading)
-        ShortcutButton("Close", "w") { model.close() }.disabled(!reading)
-    }
-}
-
-/// The app's own undo for the open PDF, and the system's for text boxes in windows.
-private struct UndoKeys: View {
-    @ObservedObject var app: AppState
-
-    var body: some View {
-        if let reader = app.reader { ForReader(model: reader) } else { ForText() }
-    }
-
-    private struct ForReader: View {
-        @ObservedObject var model: ReaderModel
-
-        var body: some View {
-            if model.isInFront {
-                ShortcutButton("Undo", "z") { model.undo() }.disabled(!model.canUndo)
-                ShortcutButton("Redo", "z", [.command, .shift]) { model.redo() }.disabled(!model.canRedo)
-            } else if model.cover == nil {
-                // Arrange has its own buttons with these keys.
-                ForText()
-            }
-        }
-    }
-
-    private struct ForText: View {
-        var body: some View {
-            ShortcutButton("Undo", "z") { send("undo:") }
-            ShortcutButton("Redo", "z", [.command, .shift]) { send("redo:") }
-        }
-
-        private func send(_ name: String) { UIApplication.shared.sendAction(Selector(name), to: nil, from: nil, for: nil) }
-    }
-}
-
-private struct SearchKeys: View {
-    @ObservedObject var model: ReaderModel
-
-    var body: some View {
-        ShortcutButton("Search", "f") { model.searching = true }.disabled(model.mode != .reading)
-        ShortcutButton("Next match", "g") { model.showMatch(model.matchIndex + 1) }.disabled(model.matches.isEmpty)
-        ShortcutButton("Previous match", "g", [.command, .shift]) { model.showMatch(model.matchIndex - 1) }.disabled(model.matches.isEmpty)
-    }
-}
-
-private struct PageKeys: View {
-    @ObservedObject var model: ReaderModel
-
-    var body: some View {
-        Section {
-            ShortcutButton("Go to page", "g", [.command, .option]) { model.askForPage = true }
-            ShortcutButton("Next page", .downArrow) { model.go(to: model.pageIndex + 1) }
-            ShortcutButton("Page before", .upArrow) { model.go(to: model.pageIndex - 1) }
-        }
-        Section {
-            ShortcutButton("Zoom in", "+") { model.screen?.zoom(by: 1.25) }
-            ShortcutButton("Zoom out", "-") { model.screen?.zoom(by: 0.8) }
-            ShortcutButton("Fit the page", "0") { model.screen?.zoom(by: nil) }
-        }
-        Section {
-            ShortcutButton("Comments", "c", [.command, .option]) { model.openPanel(.comments) }
-            ShortcutButton("Pages", "p", [.command, .option]) { model.openPanel(.pages) }
-            ShortcutButton("Bookmark this page", "d") { model.toggleBookmark() }
-        }
-        .disabled(model.mode != .reading)
-    }
-}
-
-private struct ToolKeys: View {
-    @ObservedObject var model: ReaderModel
-
-    var body: some View {
-        let reading = model.mode == .reading
-        Section {
-            ShortcutButton("Comment", "1") { model.start(ReaderMode.comment) }
-            ShortcutButton("Highlight", "2") { model.start(ReaderMode.highlight) }
-            ShortcutButton("Draw", "3") { model.start(ReaderMode.draw) }
-            ShortcutButton("Text", "4") { model.start(ReaderMode.text) }
-            ShortcutButton("Fill in and sign", "5") { model.start(ReaderMode.fill) }
-        }
-        .disabled(!reading)
-        if !reading {
-            ShortcutButton("Done", .return) { model.settle { model.mode = .reading } }
-            ShortcutButton("Close", .escape, []) { model.closeTool() }
-        } else if model.searching {
-            ShortcutButton("Close", .escape, []) { model.closeSearch() }
-        }
-        if let item = model.selected {
-            ShortcutButton("Delete", .delete, []) { model.remove(item) }
-            ShortcutButton("Move up", .upArrow, []) { model.nudgeSelected(right: 0, up: 2) }
-            ShortcutButton("Move down", .downArrow, []) { model.nudgeSelected(right: 0, up: -2) }
-            ShortcutButton("Move left", .leftArrow, []) { model.nudgeSelected(right: -2, up: 0) }
-            ShortcutButton("Move right", .rightArrow, []) { model.nudgeSelected(right: 2, up: 0) }
-        }
-    }
 }
