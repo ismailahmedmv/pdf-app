@@ -285,7 +285,7 @@ void main() {
 
   testWidgets('respects a file that does not allow printing or copying', (tester) async {
     final app = await AppTester.start(tester);
-    await app.openGuide();
+    await app.openFile(AppTester.read('test/fixtures/limits/guide.pdf'));
     await app.tapButton('More');
     expect(find.text('The owner of this file does not allow printing.'), findsOneWidget);
     await app.tapText('Print');
