@@ -1,0 +1,87 @@
+name: Try the keys
+
+# Tries what the owner set up at Google and Apple, without sending anything. A release does this first, so that a wrong
+# key shows after two minutes and not after hours of tests. Start it by itself after a change to a key.
+# A trial of a key at Google opens a set of changes and throws it away. Google changes nothing before a commit.
+# The condition at the start of every job is explained in build.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: The same choice as in "Release to testers"
+        type: choice
+        options: [both, app, android, ios]
+        default: both
+  workflow_call:
+    inputs:
+      app:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  APP: ${{ inputs.app }}
+
+jobs:
+  gate:
+    name: Are the environments limited to main?
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/release.py gate "$APP" keys
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  google:
+    name: Google Play
+    needs: gate
+    if: ${{ inputs.app != 'ios' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: play-testing
+    permissions:
+      contents: read
+      # To prove to Google which job this is.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/play_store.py check
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+
+  apple:
+    name: App Store Connect
+    needs: gate
+    if: ${{ inputs.app != 'android' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: testflight
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/app_store.py check
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}

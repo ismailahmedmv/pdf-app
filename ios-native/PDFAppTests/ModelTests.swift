@@ -231,6 +231,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertTrue(Drafts.files.isEmpty, "Nothing changed yet")
         model.place(.text("Not saved"), at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
         model.keepDraft()
+        model.waitForDraft()
         XCTAssertEqual(Drafts.files.count, 1)
         let draft = try PDFWork.open(Data(contentsOf: Drafts.files[0]))
         XCTAssertGreaterThan(draft.page(at: 0)!.annotations.count, 0)
@@ -249,9 +250,121 @@ final class ReaderModelTests: XCTestCase {
         let model = ReaderModel(document: document, file: url, recent: recent, password: "secret", library: library)
         model.place(.tick, at: Spot(page: document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
         model.keepDraft()
+        model.waitForDraft()
         let draft = try XCTUnwrap(PDFDocument(url: XCTUnwrap(Drafts.files.first)))
         XCTAssertTrue(draft.isLocked)
         XCTAssertTrue(draft.unlock(withPassword: "secret"))
+    }
+
+    func testWorkCanGoOnWhileItIsWrittenDown() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("guide"), page = model.document.page(at: 0)!
+        let before = page.annotations.count
+        for step in 0..<20 {
+            model.place(.tick, at: Spot(page: page, point: CGPoint(x: 100 + step * 10, y: 300)))
+            model.keepDraft(leaving: step % 2 == 0)
+            if step % 5 == 4 { model.undo() }
+        }
+        model.keepDraft()
+        model.waitForDraft()
+        let draft = try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first)))
+        XCTAssertEqual(draft.page(at: 0)!.annotations.count, before + 16)
+    }
+
+    func testWorkThatWasGivenUpDoesNotComeBack() throws {
+        Drafts.clear()
+        let model = try open("guide")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        model.dropDraft()
+        model.waitForDraft()
+        XCTAssertTrue(Drafts.files.isEmpty)
+    }
+
+    func testUnsavedWorkInACropIsKept() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("beta")
+        let wide = model.document.page(at: 0)!.bounds(for: .cropBox).width
+        model.coverDraft = { try CropView.cropped($0, page: 0, keep: CGRect(x: 0, y: 0, width: 0.5, height: 1)) }
+        model.keepDraft()
+        model.waitForDraft()
+        let draft = try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first)))
+        XCTAssertEqual(draft.page(at: 0)!.bounds(for: .cropBox).width, wide / 2, accuracy: 1)
+        XCTAssertEqual(model.document.page(at: 0)!.bounds(for: .cropBox).width, wide, "The open PDF stays as it was")
+        model.coverClosed()
+        XCTAssertTrue(Drafts.files.isEmpty, "A frame that was given up is gone")
+    }
+
+    func testAnArrangementThatWasGivenUpDoesNotComeBack() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("guide")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.coverDraft = { try PDFWork.arrange([$0], pages: [PageSource(file: 0, page: 0)]) }
+        model.keepDraft()
+        model.waitForDraft()
+        XCTAssertEqual(try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first))).pageCount, 1)
+        model.coverClosed()
+        model.waitForDraft()
+        XCTAssertEqual(try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first))).pageCount, model.pageCount)
+    }
+
+    func testAnswersInAFormAreInUnsavedWork() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("form")
+        XCTAssertTrue(model.hasForm)
+        for (words, leaving) in [("First", false), ("Second", true)] {
+            let field = try XCTUnwrap(model.document.page(at: 0)?.annotations.first { $0.widgetFieldType == .text && $0.type == "Widget" })
+            field.widgetStringValue = words
+            model.keepDraft(leaving: leaving)
+            // Only a draft on the way out goes on in the background.
+            if leaving { model.waitForDraft() }
+            let draft = try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first)))
+            XCTAssertEqual(draft.page(at: 0)?.annotations.first { $0.widgetFieldType == .text && $0.type == "Widget" }?.widgetStringValue, words)
+        }
+    }
+
+    func testThePersonHearsWhenWorkCanNotBeKept() async throws {
+        Drafts.clearAll()
+        // A file in the place of the folder stops the writing, as a full device would.
+        let place = AppFolders.support.appendingPathComponent("unsaved")
+        try Data("x".utf8).write(to: place)
+        defer { Drafts.clearAll() }
+        let model = try open("beta")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        for _ in 0..<50 where model.message == nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNotNil(model.message)
+    }
+
+    func testLimitsStayInUnsavedWork() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("limited")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        model.waitForDraft()
+        let draft = try XCTUnwrap(PDFDocument(url: XCTUnwrap(Drafts.files.first)))
+        XCTAssertTrue(draft.isEncrypted)
+        XCTAssertFalse(draft.allowsCopying)
+    }
+
+    func testWorkLeftBehindIsMovedAndNeverWrittenOver() throws {
+        let old = AppFolders.support.appendingPathComponent("unsaved/earlier", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        try Data("work".utf8).write(to: old.appendingPathComponent("beta recovered.pdf"))
+        let model = try open("beta")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        model.waitForDraft()
+        Drafts.clear()
+        let left = try XCTUnwrap(Drafts.leftBehind.first { $0.lastPathComponent == "beta recovered.pdf" }, "A new draft must not remove it")
+        let saved = try library.move(left)
+        XCTAssertEqual(try Data(contentsOf: saved), Data("work".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: left.path))
     }
 
     func testAnOldListStillOpens() throws {

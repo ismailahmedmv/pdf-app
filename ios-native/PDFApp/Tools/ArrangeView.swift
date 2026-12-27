@@ -129,19 +129,25 @@ struct ArrangeView: View {
         .disabled(busy)
         .onAppear {
             guard files.isEmpty else { return }
-            do {
-                files = [try model.workingCopy()]
-                arrange = ArrangeModel(pageCount: files[0].pageCount)
-            } catch { message = error.localizedDescription }
+            busy = true
+            Task {
+                // Shows that the app is busy first, because a long file takes a moment.
+                try? await Task.sleep(for: .milliseconds(60))
+                defer { busy = false }
+                do {
+                    files = [try model.workingCopy()]
+                    arrange = ArrangeModel(pageCount: files[0].pageCount)
+                } catch { message = error.localizedDescription }
+            }
         }
         .onChange(of: arrange.pages) { _ in
-            model.coverDraft = arrange.isChanged ? { try PDFWork.arrange(freshFiles(), pages: arrange.sources) } : nil
+            let added = Array(files.dropFirst()), sources = arrange.sources
+            model.coverDraft = arrange.isChanged ? { copy in
+                try PDFWork.arrange([copy] + added.map { try PDFWork.open(PDFWork.write($0)) }, pages: sources)
+            } : nil
             model.draftSoon()
         }
-        .onDisappear {
-            model.coverDraft = nil
-            model.draftSoon()
-        }
+        .onDisappear { model.coverClosed() }
         .fileImporter(isPresented: $addingFile, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { add(urls) }
         }
@@ -184,7 +190,7 @@ struct ArrangeView: View {
                 ForEach(Array(arrange.pages.enumerated()), id: \.element.id) { place, page in tile(page, place: place) }
             }
             .padding(16)
-            .animation(.easeOut(duration: 0.2), value: arrange.pages)
+            .glides(arrange.pages)
         }
         .background(Color(.secondarySystemBackground))
     }
@@ -275,7 +281,8 @@ struct ArrangeView: View {
                     let copy = try await FileReading.workingCopy(of: url)
                     guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
                     if document.isLocked { throw PDFProblem.locked(url.lastPathComponent) }
-                    guard document.allowsDocumentAssembly else { throw PDFProblem.restricted }
+                    // Its limits would be lost in another file.
+                    guard document.allowsDocumentAssembly, PDFWork.mayChangeProtection(document) else { throw PDFProblem.restricted }
                     append(document)
                 } catch { message = error.localizedDescription }
             }
@@ -310,14 +317,15 @@ struct ArrangeView: View {
     }
 
     private func run(placedItems: Bool = true, _ work: @escaping ([PDFDocument]) throws -> Data, done: @escaping (Data) throws -> Void) {
-        do {
-            let files = try freshFiles(placedItems: placedItems)
-            busy = true
-            Task {
+        busy = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            defer { busy = false }
+            do {
+                let files = try freshFiles(placedItems: placedItems)
                 let result = await Task.detached { Result { try work(files) } }.value
-                busy = false
-                do { try done(result.get()) } catch { message = error.localizedDescription }
-            }
-        } catch { message = error.localizedDescription }
+                try done(result.get())
+            } catch { message = error.localizedDescription }
+        }
     }
 }

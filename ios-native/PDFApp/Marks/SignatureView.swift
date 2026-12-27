@@ -30,6 +30,7 @@ struct SignatureView: View {
     @State private var ink = Palette.black
     @State private var remember = true
     @State private var changing = false
+    @State private var forgetting = false
 
     var body: some View {
         NavigationStack {
@@ -41,6 +42,18 @@ struct SignatureView: View {
             }
             // A stroke on the pad must not move the window.
             .scrollDisabled(way == .draw && !showsSaved)
+            // Always in sight, because the window doesn't scroll while signing.
+            .safeAreaInset(edge: .bottom) {
+                if !showsSaved {
+                    Toggle("Keep it on this device for next time", isOn: $remember)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: 600)
+                        .frame(maxWidth: .infinity)
+                        .background(.bar)
+                }
+            }
             .scrollDismissesKeyboard(.interactively)
             .navigationTitle("Signature")
             .navigationBarTitleDisplayMode(.inline)
@@ -66,7 +79,10 @@ struct SignatureView: View {
                 .accessibilityLabel("Your saved signature")
             Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
             Button { changing = true } label: { Text("Make a new one").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
-            Button("Delete it from this device", role: .destructive) { model.forgetSignature() }.padding(.top, 8)
+            Button("Delete it from this device", role: .destructive) { forgetting = true }.padding(.top, 8)
+                .confirmationDialog("Delete your signature?", isPresented: $forgetting, titleVisibility: .visible) {
+                    Button("Delete", role: .destructive) { model.forgetSignature() }
+                }
         }
     }
 
@@ -97,8 +113,8 @@ struct SignatureView: View {
                 }
                 RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.2)).allowsHitTesting(false)
             }
-            .frame(height: height == .compact ? 130 : 200)
-            Text(tip).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            .frame(height: height == .compact ? 110 : 200)
+            if height != .compact || photoFailed { Text(tip).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center) }
             HStack {
                 ColorDots(choices: Palette.inks, chosen: ink.color) { choice in
                     ink = choice
@@ -113,7 +129,6 @@ struct SignatureView: View {
                 }
                 .frame(minHeight: 44)
             }
-            Toggle("Keep it on this device for next time", isOn: $remember)
         }
         .onChange(of: photo) { _ in readPhoto() }
     }

@@ -19,15 +19,19 @@ struct RootView: View {
             if app.busy {
                 ZStack {
                     Color.black.opacity(0.15).ignoresSafeArea()
-                    ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
+                    VStack(spacing: 16) {
+                        ProgressView().controlSize(.large).accessibilityLabel("Working")
+                        if app.isOpening { OpeningCancel() }
+                    }
+                    .padding(28)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
                 .zIndex(2)
-                .accessibilityElement()
-                .accessibilityLabel("Working")
+                .accessibilityElement(children: .contain)
                 .accessibilityAddTraits(.isModal)
             }
         }
-        .animation(.easeOut(duration: 0.22), value: app.reader.map(ObjectIdentifier.init))
+        .glides(app.reader.map(ObjectIdentifier.init))
         .sheet(item: $app.sheet) { sheet in
             switch sheet {
             case .chooseFile(let tool): ChooseFileView(tool: tool)
@@ -91,6 +95,20 @@ struct RootView: View {
             case .search: SearchView()
             }
         }
+    }
+}
+
+/// Comes after a moment, because most files open at once.
+private struct OpeningCancel: View {
+    @EnvironmentObject private var app: AppState
+    @State private var shown = false
+
+    var body: some View {
+        Group { if shown { Button("Cancel") { app.stopOpening() }.frame(minWidth: 88, minHeight: 44) } }
+            .task {
+                try? await Task.sleep(for: .seconds(1.5))
+                if !Task.isCancelled { shown = true }
+            }
     }
 }
 

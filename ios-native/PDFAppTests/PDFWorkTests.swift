@@ -433,6 +433,120 @@ final class PDFWorkTests: XCTestCase {
         XCTAssertThrowsError(try PDFWork.smaller(limited, level: .strong))
     }
 
+    /// "limited" forbids copying and printing. "no_comments" forbids only comments and answers, and allows the rest.
+    func testLimitsOfAddedFilesAreNotLost() throws {
+        for name in ["limited", "no_comments"] {
+            let file = try sample(name)
+            XCTAssertTrue(file.allowsDocumentAssembly, "Otherwise this tests nothing: \(name)")
+            XCTAssertFalse(PDFWork.mayChangeProtection(file), name)
+            XCTAssertThrowsError(try PDFWork.locked(try sample(name), password: "new"), name)
+            XCTAssertThrowsError(try PDFWork.unlocked(try sample(name)), name)
+            for pages in [[PageSource(file: 0, page: 0), PageSource(file: 1, page: 0)], [PageSource(file: 1, page: 0)]] {
+                XCTAssertThrowsError(try PDFWork.arrange([try sample("beta"), try sample(name)], pages: pages), name) {
+                    XCTAssertEqual($0 as? PDFProblem, .restricted)
+                }
+            }
+        }
+        XCTAssertNoThrow(try PDFWork.arrange([try sample("beta"), try sample("owned")], pages: [PageSource(file: 1, page: 0)]))
+    }
+
+    private func checkLimits(_ data: Data, _ step: String) throws {
+        let after = try XCTUnwrap(PDFDocument(data: data), step)
+        print("LIMITS \(step) encrypted \(after.isEncrypted) status \(after.permissionsStatus.rawValue) copy \(after.allowsCopying) print \(after.allowsPrinting)")
+        XCTAssertTrue(after.isEncrypted, step)
+        XCTAssertFalse(after.allowsCopying, step)
+        XCTAssertFalse(after.allowsPrinting, step)
+    }
+
+    func testLimitsStayInAChangedFile() throws {
+        let noted = try sample("limited")
+        noted.page(at: 0)!.addAnnotation(Comments.note("Hi", at: CGPoint(x: 100, y: 100), color: .yellow))
+        let saved = try PDFWork.write(noted)
+        keep(saved, "limited-noted")
+        try checkLimits(saved, "saved")
+        try checkLimits(try PDFWork.write(PDFWork.open(saved)), "saved again")
+        let arranged = try PDFWork.arrange([try sample("limited")], pages: [PageSource(file: 0, page: 0, turn: 90), PageSource(file: 0, page: 0)])
+        keep(arranged, "limited-arranged")
+        try checkLimits(arranged, "arranged")
+        try checkLimits(try PDFWork.arrange([try sample("limited"), try sample("beta")], pages: [PageSource(file: 1, page: 0)]), "only pages of another file")
+        let cropped = try sample("limited"), box = cropped.page(at: 0)!.box(showing: CGRect(x: 0.1, y: 0.1, width: 0.8, height: 0.8))
+        try checkLimits(try PDFWork.crop(cropped, boxes: [0: box]), "cropped")
+        for name in ["limited", "no_comments", "restricted"] {
+            let before = try sample(name), after = try PDFWork.open(PDFWork.write(try sample(name)))
+            print("LIMITS \(name) \(before.accessPermissions.rawValue) then \(after.accessPermissions.rawValue)")
+            // PDFKit counts reading aloud as allowed wherever copying is.
+            let added = after.accessPermissions.rawValue & ~before.accessPermissions.rawValue & ~(1 << 5)
+            XCTAssertEqual(added, 0, "Nothing becomes allowed: \(name)")
+            XCTAssertEqual(after.allowsCommenting, before.allowsCommenting, name)
+            XCTAssertEqual(after.allowsDocumentAssembly, before.allowsDocumentAssembly, name)
+            XCTAssertEqual(after.allowsCopying, before.allowsCopying, name)
+            XCTAssertEqual(after.allowsPrinting, before.allowsPrinting, name)
+            // The empty password opens these files, but only with the limits.
+            _ = after.unlock(withPassword: "")
+            XCTAssertNotEqual(after.permissionsStatus, .owner, "Nobody gets the owner's rights: \(name)")
+            XCTAssertFalse(PDFWork.mayChangeProtection(after), name)
+        }
+        XCTAssertFalse(try PDFWork.open(PDFWork.unlocked(try sample("owned"))).isEncrypted, "A file without limits stays free")
+    }
+
+    /// These open with "open", and their owner's password is "boss". The first one forbids copying and printing.
+    func testAnOpeningPasswordAndLimitsStayTogether() throws {
+        for name in ["two_passwords_limited", "two_passwords"] {
+            let data = try PDFWork.write(try sample(name, password: "open"))
+            keep(data, name)
+            let after = try XCTUnwrap(PDFDocument(data: data))
+            XCTAssertTrue(after.isLocked, name)
+            XCTAssertTrue(after.unlock(withPassword: "open"), name)
+            XCTAssertEqual(after.allowsCopying, name == "two_passwords", name)
+            let owner = try XCTUnwrap(PDFDocument(data: PDFWork.write(try sample(name, password: "boss"))))
+            XCTAssertTrue(owner.isLocked, name)
+            XCTAssertTrue(owner.unlock(withPassword: "boss"), "Whoever saved it can open it again: \(name)")
+            XCTAssertTrue(PDFWork.mayChangeProtection(owner), name)
+        }
+    }
+
+    /// The memory that iOS counts for the app.
+    private func memoryInUse() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) { place in
+            place.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint) : 0
+    }
+
+    func testCopiesOfALongFileDoNotFillTheMemory() throws {
+        let side = 2400
+        let pictures: [UIImage] = try (0..<6).map { _ in
+            // Noise can't be packed, so the file gets large.
+            var maker = SystemRandomNumberGenerator()
+            let bytes = (0..<(side * side / 2)).map { _ in maker.next() as UInt64 }.withUnsafeBufferPointer { Data(buffer: $0) }
+            let picture = try XCTUnwrap(CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: XCTUnwrap(CGDataProvider(data: bytes as CFData)),
+                                                decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+            return try XCTUnwrap(UIImage(data: XCTUnwrap(UIImage(cgImage: picture).jpegData(compressionQuality: 1))))
+        }
+        var data = try PDFWork.fromPictures(pictures, packed: true)
+        XCTAssertGreaterThan(data.count, 20_000_000)
+        let before = memoryInUse()
+        XCTAssertGreaterThan(before, 0, "The memory can be measured")
+        var copies: [PDFDocument] = []
+        for turn in 1...4 {
+            data = try autoreleasepool { try PDFWork.arrange([PDFWork.open(data)], pages: (0..<6).map { PageSource(file: 0, page: $0, turn: turn == 1 ? 90 : 0) }) }
+            copies.append(try PDFWork.open(data))
+        }
+        let used = memoryInUse() - before
+        print("SIZES file \(data.count) memory for four copies \(used)")
+        XCTAssertEqual(copies.map(\.pageCount), [6, 6, 6, 6])
+        XCTAssertEqual(copies[0].page(at: 5)?.rotation, 90)
+        XCTAssertLessThan(used, data.count * 2, "Four copies in memory would take four times the size")
+    }
+
+    func testOnlyOrdinaryLinksOpen() throws {
+        for link in ["https://example.com", "HTTP://example.com", "mailto:someone@example.com"] { XCTAssertTrue(PDFScreen.mayOpen(try XCTUnwrap(URL(string: link))), link) }
+        for link in ["tel:123", "file:///etc/hosts", "shortcuts://run", "javascript:alert(1)", "example"] { XCTAssertFalse(PDFScreen.mayOpen(try XCTUnwrap(URL(string: link))), link) }
+    }
+
     func testBrokenFilesAreRefused() {
         XCTAssertThrowsError(try PDFWork.open(Data("not a pdf".utf8))) { XCTAssertEqual($0 as? PDFProblem, .unreadable) }
     }

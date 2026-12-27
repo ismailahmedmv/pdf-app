@@ -26,7 +26,8 @@ upgrading Flutter.
 | Saved files opened in other PDF apps, such as Apple Preview | Not tried. PDFium, Poppler, MuPDF, qpdf and pypdf read them correctly |
 | Safari and Firefox | Not tried. Chrome works |
 | Scans for leaked keys and known holes in libraries | Run on every change. See [RELEASING.md](RELEASING.md) |
-| Store packages, signing keys, store pages | Not started |
+| Release from one command | `tool/release.py`. Packing for TestFlight and Google Play is rehearsed. Sending waits for accounts and keys. See [RELEASING.md](RELEASING.md) |
+| Packages for the Microsoft Store and the Snap Store, store pages | Not started |
 
 ## What the app must stay
 
@@ -57,7 +58,7 @@ upgrading Flutter.
 | `lib/read_aloud` | Reading aloud. `read_aloud_session.dart` holds the place, `reading_text.dart` finds the sentences |
 | `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over. `reading_memory.dart` keeps the reading choices, last page and bookmarks as small JSON files, or in the browser's local storage |
 | `lib/core` | Name, theme, opening a document with its password |
-| `tool` | Scripts for the name, the icons, the web worker, the Android check and the release check |
+| `tool` | Scripts for the name, the icons, the web worker, the Android check and releases. `release.py` is where a release starts |
 
 There are three layouts, chosen by `ScreenKind` in `lib/core/theme.dart`. A phone has bars at the top and the bottom. A
 tablet adds panels at the sides. A computer has a row of open files, the open tool in a panel at the left, and lists at
@@ -128,14 +129,20 @@ flutter test integration_test -d linux   # or macos, windows, or a device from `
 On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
 see the top of `test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
 
-On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
-apps are kept for five days at the bottom of each Build run.
+On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
+(`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
+`build.yml` checks and builds the shared app, and `try-out.yml` uses the real app. A newer push ends the older checks of the
+same branch. Merge only when "Everything passed" is green, and the scans too. The finished apps are kept for five days at the
+bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
 simulator of an iPhone sometimes never starts the app, so the try-out ends that wait after 20 minutes and tries once more.
-Twice, the try-out also hung on Android 7 before its first test, and the reason is unknown. It passed the next time. A step
-that takes 20 minutes now fails and prints the phone's log, so read that log if it happens again.
+Android 7 sometimes hung while adb handed the app over, so the try-out makes adb copy the file first. If the app is still not
+installed after 12 minutes, the phone starts again for one more try, and the log says so in a warning.
+
+When GitHub has no free Mac, `tool/mac_checks.sh tests 11` tries the Swift app of pull request 11 on a Mac that the owner lends.
+Ask the owner first. It is an earlier answer and replaces no check on GitHub, before a merge or a release.
 
 `safety.yml` looks for leaked keys in every commit, and for known holes in the libraries of both apps. When it fails,
 [RELEASING.md](RELEASING.md) says what to do.
@@ -155,8 +162,12 @@ mockup where it helps.
 
 ## Releasing
 
-[RELEASING.md](RELEASING.md) has the steps: the scans, the full test, a security review by somebody who did not write the
-code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goes to a store without them.
+`python3 tool/release.py 1.0.0` starts a release, and says what is still to do. [RELEASING.md](RELEASING.md) has the steps:
+the scans, the full test, a security review by somebody who did not write the code, and the checks after 30 minutes and 24
+hours. The script refuses to go on without them. Testers get a version without a yes of the owner. The public never does:
+the owner gives that yes on GitHub, and an agent never presses it.
+
+After a change to one of the release scripts, run `python3 tool/release_test.py`.
 
 ## Known limits
 
@@ -187,8 +198,8 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
    Scan once with a release build on Android 14 or later, where the scanner has never run without the internet permission.
 2. Open saved, filled-in, signed and commented files in other PDF apps, Apple Preview and Safari.
 3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
-4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
-   privacy policy, pictures and texts.
+4. Prepare the stores: "Setting up once" in [RELEASING.md](RELEASING.md), an installer package for Windows, a Snap for Linux,
+   a privacy policy, pictures and texts.
 
 Reviews of the app also suggested these changes, the most useful first. The owner has not chosen any yet.
 

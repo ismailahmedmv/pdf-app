@@ -54,7 +54,7 @@ private struct CommentsList: View {
                     Button {
                         picked()
                         model.show(entry)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { model.sheet = .comment(entry) }
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { if model.isInFront { model.sheet = .comment(entry) } }
                     } label: {
                         HStack(alignment: .top, spacing: 12) {
                             Image(systemName: Comments.symbol(for: entry.annotation)).foregroundStyle(Color.accentColor).frame(width: 24)
@@ -161,11 +161,13 @@ struct PagePicture: View {
             guard let page else { return }
             let side = side, turn = turn
             // Drawn in the background, one at a time for each page in sight.
-            let made = await Task.detached(priority: .utility) { () -> UIImage in
-                let image = page.thumbnail(of: CGSize(width: side, height: side), for: .cropBox)
-                return image.turned(turn)
-            }.value
-            if !Task.isCancelled { picture = made }
+            let drawing = Task.detached(priority: .utility) { () -> UIImage? in
+                guard !Task.isCancelled else { return nil }
+                return page.thumbnail(of: CGSize(width: side, height: side), for: .cropBox).turned(turn)
+            }
+            // A page that has left the screen again doesn't have to be drawn.
+            let made = await withTaskCancellationHandler { await drawing.value } onCancel: { drawing.cancel() }
+            if !Task.isCancelled, let made { picture = made }
         }
     }
 }
