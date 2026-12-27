@@ -37,26 +37,29 @@ class PagesHandle {
   /// For pages that nobody has zoomed yet.
   double get startZoom => min(widthZoom, _readingWidth / EvenWidthLayout.pageWidth);
 
+  /// The viewer calls itself ready before it has laid out its pages, and has a page in view only after that. Moving it
+  /// earlier fails.
+  bool get _canMove => viewer.isReady && viewer.pageNumber != null;
+
   /// How large the page in view is, where 100 is its size on paper. Null while there is nothing to see.
   int? get percent {
-    // It is ready before it has laid out its pages, and has a page in view only after that.
-    if (!viewer.isReady || viewer.pageNumber == null) return null;
+    if (!_canMove) return null;
     if (page.value > viewer.layout.pageLayouts.length) return null;
     final onScreen = viewer.layout.pageLayouts[page.value - 1].width * viewer.currentZoom;
     return (onScreen / (document.pages[page.value - 1].width * 96 / 72) * 100).round();
   }
 
   void zoomIn() {
-    if (viewer.isReady) viewer.zoomUp();
+    if (_canMove) viewer.zoomUp();
   }
 
   void zoomOut() {
-    if (viewer.isReady) viewer.zoomDown();
+    if (_canMove) viewer.zoomDown();
   }
 
   /// Shows the full width.
   void fit() {
-    if (!viewer.isReady) return;
+    if (!_canMove) return;
     if (_onFit != null) return _onFit();
     viewer.goTo(
       viewer.calcMatrixFor(
@@ -67,13 +70,13 @@ class PagesHandle {
   }
 
   void goToPage(int page) {
-    if (!viewer.isReady || page < 1 || page > pageCount) return;
+    if (!_canMove || page < 1 || page > pageCount) return;
     viewer.goToPage(pageNumber: page, anchor: PdfPageAnchor.top);
   }
 
   /// Follows a contents entry or link, keeping the zoom the person chose.
   void goToDest(PdfDest dest) {
-    if (!viewer.isReady || dest.pageNumber < 1 || dest.pageNumber > pageCount) return;
+    if (!_canMove || dest.pageNumber < 1 || dest.pageNumber > pageCount) return;
     final params = dest.params;
     final hasPosition = params != null && params.length >= 2 && params[1] != null;
     if (dest.command == PdfDestCommand.xyz && hasPosition) {

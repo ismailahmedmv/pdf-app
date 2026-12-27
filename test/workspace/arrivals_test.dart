@@ -58,6 +58,7 @@ void main() {
   ]) {
     testWidgets('names a few of many files that are not PDFs on a $what', (tester) async {
       final (app, incoming) = await _start(tester, size: size, text: text, isDark: isDark);
+      const shown = 5;
       incoming.addTogether(
         [],
         refused: [
@@ -68,7 +69,7 @@ void main() {
       );
       await app.settle();
       expect(find.text('Some files cannot be opened'), findsOneWidget);
-      expect(find.text('3 more files cannot be opened.'), findsOneWidget);
+      expect(find.text('${Refusal.values.length + 1 - shown} more files cannot be opened.'), findsOneWidget);
       await app.picture('refused $what');
       expect(tester.takeException(), isNull);
       await app.tapText('OK');
