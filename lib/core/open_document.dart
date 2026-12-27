@@ -12,6 +12,10 @@ import 'theme.dart';
 /// A PDF ready to draw, with the [file] it came from (including its password).
 typedef OpenDocument = ({PdfDocument document, PdfFile file});
 
+/// How large a file may be, in bytes, for PDFium to get a copy of its own. It would otherwise ask the screen for each
+/// piece, and with 1,000 pages that takes many seconds. Larger files need the memory more.
+const largestCopy = 64 * 1024 * 1024;
+
 /// Opens [file] for viewing, asking for a password when it needs one.
 ///
 /// Returns null when it cannot be opened, after showing a message or giving it
@@ -31,6 +35,7 @@ Future<OpenDocument?> openDocument(
       sourceName: '${file.name}#${identityHashCode(file.bytes)}',
       // The password of the owner lifts limits, also in a file that opens without one.
       firstAttemptByEmptyPassword: password == null,
+      maxSizeToCacheOnMemory: largestCopy,
       passwordProvider: () async {
         attempts++;
         if (attempts == 1 && password != null) return password;
