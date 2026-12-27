@@ -5,6 +5,7 @@
 #include <shellapi.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -35,6 +36,18 @@ const std::string* TextIn(const EncodableValue* arguments, const char* name) {
   const auto found = map->find(EncodableValue(name));
   return found == map->end() ? nullptr
                              : std::get_if<std::string>(&found->second);
+}
+
+// Nothing when one of them is missing in |arguments|.
+std::optional<OpenWithTexts> OpenWithTextsIn(const EncodableValue* arguments) {
+  const std::string* app_name = TextIn(arguments, "name");
+  const std::string* file_type = TextIn(arguments, "fileType");
+  const std::string* description = TextIn(arguments, "description");
+  if (!app_name || !file_type || !description) {
+    return std::nullopt;
+  }
+  return OpenWithTexts{Utf16FromUtf8(*app_name), Utf16FromUtf8(*file_type),
+                       Utf16FromUtf8(*description)};
 }
 
 // What Dart shows about the lists of Windows. Null when the app has nothing to
@@ -181,15 +194,15 @@ WindowChannels::WindowChannels(HWND window, HWND view,
   });
   open_with_.SetMethodCallHandler([](const auto& call, auto result) {
     const std::string& method = call.method_name();
-    const std::string* name = TextIn(call.arguments(), "name");
+    const auto texts = OpenWithTextsIn(call.arguments());
     bool is_done = true;
-    if (method == "turnOn" && name) {
-      is_done = TurnOpenWithOn(Utf16FromUtf8(*name));
+    if (method == "turnOn" && texts) {
+      is_done = TurnOpenWithOn(*texts);
     } else if (method == "turnOff") {
       is_done = TurnOpenWithOff();
-    } else if (method == "repair" && name) {
+    } else if (method == "repair" && texts) {
       if (!IsStorePackage()) {
-        RepairOpenWith(Utf16FromUtf8(*name));
+        RepairOpenWith(*texts);
       }
     } else if (method == "showDefaultApps") {
       is_done = ShowDefaultApps();

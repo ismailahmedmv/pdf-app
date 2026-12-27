@@ -966,9 +966,9 @@
     "source_text": "Leave answers out",
     "description": "Button"
   },
-  "pagesMustStay": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އާ ފައިލަކަށް ނުލެވޭނެއެވެ.",
+  "pagesMustStay": "{name} ބޭނުންކުރެވޭނެ ގޮތްތަކަށް އޭގެ ވެރިފަރާތުން ވަކި ހައްދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ.",
   "@pagesMustStay": {
-    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file."
+    "source_text": "The owner of {name} limits what others may do with it, so its pages cannot go into another file."
   },
   "newFileTitle": "{count, plural, =1{1 ޞަފްޙާގެ އާ ފައިލެއް} other{{count} ޞަފްޙާގެ އާ ފައިލެއް}}",
   "@newFileTitle": {
@@ -1222,14 +1222,6 @@
   "fileIsOldForm": "{name} އަކީ މި އެޕުން ބަދަލު ނުގެނެވޭނެ ބާވަތެއްގެ ބާ ފޯމެކެވެ (XFA). އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileIsOldForm": {
     "source_text": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out."
-  },
-  "fileNotArrangeable": "{name} ގެ ޞަފްޙާތައް ބަދަލުކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
-  "@fileNotArrangeable": {
-    "source_text": "The owner of {name} does not allow its pages to be changed, so it was left out."
-  },
-  "fileNotCopyable": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ. އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
-  "@fileNotCopyable": {
-    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it."
   },
   "fileIsSigned": "{name} ގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. އާ ފައިލެއް ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ.",
   "@fileIsSigned": {
@@ -3836,6 +3828,20 @@
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
+  "limitsNotKnown": "މި ފައިލުގެ ހައްދުތަކެއް މި އެޕަކަށް ނުބެލުނެވެ. ފައިލް އަލުން ހުޅުއްވައިގެން މަސައްކަތްކުރައްވާށެވެ.",
+  "@limitsNotKnown": {
+    "source_text": "This app could not check the limits of this file. Open it again to try once more."
+  },
+  "usePrintLow": "ޕްރިންޓްކުރޭ، އެކަމަކު ވެރިފަރާތުން ހުއްދަދެނީ ހަމައެކަނި ސާފުކަން ކުޑަކޮށް",
+  "@usePrintLow": {
+    "source_text": "Print, but the owner allows only low quality",
+    "description": "In the list of uses, in place of print"
+  },
+  "canAddPages": "އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
+  "@canAddPages": {
+    "source_text": "But you can open it and add other pages to it.",
+    "description": "After pagesMustStay"
+  },
   "limitedFile": "ވެރިފަރާތުން ހައްދުތަކެއް ކަނޑައަޅާފައި",
   "@limitedFile": {
     "source_text": "limited by its owner",
@@ -3861,9 +3867,9 @@
     "source_text": "Copy text, and save pages as pictures or text",
     "description": "In the list of uses"
   },
-  "useChange": "ޞަފްޙާތައް ތަރުތީބުކޮށް، ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "useChange": "ޞަފްޙާގެ ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
   "@useChange": {
-    "source_text": "Arrange and crop pages, and make the file smaller",
+    "source_text": "Crop pages, and make the file smaller",
     "description": "In the list of uses"
   },
   "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",
@@ -3881,9 +3887,9 @@
     "source_text": "The limits are lifted",
     "description": "Title, and a button with an open lock beside the name of the file"
   },
-  "limitsLiftedText": "މި ފައިލް ހުޅުވާފައިވަނީ ވެރިފަރާތުގެ ޕާސްވޯޑުންނެވެ. އެހެންކަމުން މިހާރު އޭގެ އެއްވެސް ހައްދެއް ނެތެވެ. ފައިލް އަލުން ހުޅުއްވުމުން އެ ހައްދުތައް އަނެއްކާވެސް ހުންނާނެއެވެ. ސޭވްކުރައްވާ ކޮޕީތަކުގައި ވެސް އެ ހައްދުތައް ހުންނާނެއެވެ.",
+  "limitsLiftedText": "މި ފައިލް ހުޅުވާފައިވަނީ ވެރިފަރާތުގެ ޕާސްވޯޑުންނެވެ. އެހެންކަމުން މިހާރު އޭގެ އެއްވެސް ހައްދެއް ނެތެވެ. މި ޕާސްވޯޑާ ނުލައި މި ފައިލް ނުވަތަ ސޭވްކުރައްވާ ކޮޕީއެއް ހުޅުވާ ކޮންމެ މީހަކަށް އެ ހައްދުތައް ހުންނާނެއެވެ.",
   "@limitsLiftedText": {
-    "source_text": "This file is open with the password of its owner, so its limits do not count now. They are back when you open the file again, and the copies you save have them too."
+    "source_text": "This file is open with the password of its owner, so its limits do not count now. They still count for anyone who opens the file, or a copy you save, without this password."
   },
   "limitsLiftedNews": "މި ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހައްދުތައް ވަނީ ނަގާފައެވެ.",
   "@limitsLiftedNews": {
@@ -3892,6 +3898,16 @@
   },
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
+  },
+  "openWithFileType": "ޕީޑީއެފް ފައިލް",
+  "@openWithFileType": {
+    "source_text": "PDF document",
+    "description": "The type of a PDF in File Explorer, once this app opens them"
+  },
+  "openWithDescription": "ޕީޑީއެފް ކިޔުމާއި، ފުރިހަމަކުރުމާއި، ސޮއިކުރުމަށް.",
+  "@openWithDescription": {
+    "source_text": "Reads, fills in and signs PDFs.",
+    "description": "What this app does. Windows may show it beside the name of the app"
   },
   "openWith": "File Explorer އިން ޕީޑީއެފް ހުޅުވާ",
   "@openWith": {

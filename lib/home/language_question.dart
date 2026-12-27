@@ -1,18 +1,24 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/open_document.dart';
+import '../files/open_with.dart';
 import '../files/reading_memory.dart';
 import '../words/words.dart';
 
 /// Puts the app into [language], and says so when that cannot be kept for the next time.
 Future<void> changeLanguage(BuildContext context, AppLanguage language) async {
+  var isKept = true;
   try {
     await readingMemory.changeSettings((old) => old.copyWith(language: language));
   } on Object {
-    // By then the words are in the new language.
-    await WidgetsBinding.instance.endOfFrame;
-    if (context.mounted) showMessage(context, context.words.settingNotKept);
+    isKept = false;
   }
+  // By then the words are in the new language.
+  await WidgetsBinding.instance.endOfFrame;
+  unawaited(OpenWith.repair());
+  if (!isKept && context.mounted) showMessage(context, context.words.settingNotKept);
 }
 
 /// Takes the place of the home screen until the person has chosen a language. It says everything in both, because few

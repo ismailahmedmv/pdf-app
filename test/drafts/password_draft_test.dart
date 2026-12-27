@@ -182,6 +182,54 @@ void main() {
     expect((app.controller.tool, app.controller.work!.hasChanges), (cropTool, true));
   });
 
+  testWidgets('pages of a limited file that were added need its owner again', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start(size: tablet);
+    await app.open('form.pdf', tool: arrangeTool);
+    app.files.chosen = [AppTester.read('test/fixtures/limits/no_comments.pdf')];
+    await app.press('Add PDF files');
+    await app.typeAsOwner();
+    await app.press('OK');
+    await device.wait();
+    app = await device.stopAndStart(size: tablet);
+    await device.goOn();
+    Future<void> typeAsOwner() async {
+      expect(find.textContaining('The owner of no_comments.pdf'), findsOneWidget);
+      expect(find.textContaining('Your unfinished work needs the owner password again'), findsOneWidget);
+      await app.tapText('I have the password');
+      await tester.enterText(find.byType(TextField), 'owner');
+      await app.tapText('Continue');
+    }
+
+    await app.picture('owner again for added pages');
+    // Turning back loses nothing yet.
+    await app.tapText('Go back');
+    expect(find.textContaining('Go on without'), findsOneWidget);
+    await app.tapText('Type the password');
+    await typeAsOwner();
+    await device.rest();
+    expect(tile(5, 'no_comments'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('work on a locked file waits while the app cannot check its limits', (tester) async {
+    final editor = WatchedEditor.install();
+    final device = DraftTester(tester);
+    var app = await device.start(size: tablet);
+    await app.open('limits/no_printing.pdf', tool: arrangeTool);
+    await app.tap(tile(1));
+    await app.press('Turn right');
+    await device.wait();
+    app = await device.stopAndStart(size: tablet);
+    editor.canInspect = false;
+    await device.goOn();
+    expect(find.textContaining('could not check the limits of this file'), findsOneWidget);
+    expect([app.names, device.drafts], [isEmpty, 1]);
+    editor.canInspect = true;
+    await device.goOn();
+    expect((app.controller.tool, app.controller.work!.hasChanges), (arrangeTool, true));
+  });
+
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {
     final device = DraftTester(tester);
     var app = await device.start(size: tablet);

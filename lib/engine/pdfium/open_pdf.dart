@@ -273,16 +273,19 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
       final isEncrypted = revision >= 0;
       final permissions = pdfium.permissions(pdf.document);
       bool allows(int bits) => !isEncrypted || permissions & bits != 0;
-      const print = 0x4, modify = 0x8, copy = 0x10, annotate = 0x20, fillForms = 0x100, assemble = 0x400;
+      const print = 0x4, modify = 0x8, copy = 0x10, annotate = 0x20;
+      const fillForms = 0x100, assemble = 0x400, printFinely = 0x800;
       return {
         'pageCount': pdf.pageCount,
         'isEncrypted': isEncrypted,
         'isDynamicForm': pdf.isDynamicForm,
         'certificateSignatures': pdfium.signatureCount(pdf.document).clamp(0, 1 << 20),
-        // The two finer permissions only have a meaning from revision 3.
+        // The finer permissions only have a meaning from revision 3.
         'allowsArranging': allows(revision >= 3 ? modify | assemble : modify),
+        'allowsChanging': allows(modify),
         'allowsFilling': allows(revision >= 3 ? annotate | fillForms : annotate),
         'allowsPrinting': allows(print),
+        'allowsFinePrinting': allows(print) && (revision < 3 || allows(printFinely)),
         'allowsCopying': allows(copy),
         'allowsNewPassword': !hasLimits(pdf),
         'allowsCommenting': allows(annotate),

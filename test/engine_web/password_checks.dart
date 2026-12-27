@@ -83,6 +83,10 @@ Future<void> checkPasswords(
     final facts = await pdfEditor.inspect((await fixture('limits/unlocked_$kind.pdf')).withPassword('owner'));
     check('$kind opens without a password', (facts.limitsReaders, facts.needsPassword), (true, false));
   }
+  for (final (name, changing, printing) in [('only_assembly', false, true), ('low_printing', true, false)]) {
+    final facts = await pdfEditor.inspect(await fixture('limits/$name.pdf'));
+    check(name, (facts.allowsChanging, facts.allowsFinePrinting), (changing, printing));
+  }
   final odd = (await fixture('limits/no_id.pdf')).withPassword('open');
   check(
     'a lock that would break',

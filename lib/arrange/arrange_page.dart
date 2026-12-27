@@ -75,11 +75,8 @@ class _ArrangePageState extends State<ArrangePage> {
   /// Whether the person has given the password of the owner of the open file here.
   bool _isOwner = false;
 
-  /// Whether the pages of the open file have to stay in it, because its author does not allow copying or printing.
-  bool get _isLimited =>
-      !_isOwner &&
-      widget.file.facts != null &&
-      !(widget.file.facts!.allowsCopying && widget.file.facts!.allowsPrinting);
+  /// Whether the pages of the open file have to stay in it, because a file made of them would not have its limits.
+  bool get _isLimited => !_isOwner && !(widget.file.facts?.allowsNewPassword ?? true);
 
   bool get _limitsReaders => widget.file.facts?.limitsReaders ?? false;
 
@@ -351,12 +348,13 @@ class _ArrangePageState extends State<ArrangePage> {
 
   /// Opens a [file] that was added before. Its password is not in the draft, and without it, its pages would be gone.
   Future<OpenDocument?> _openAgain(PdfFile file, List<String> notes) async {
-    final problems = <String>[];
     while (true) {
+      final problems = <String>[];
       final opened = await openDocument(context, file, onFailure: problems.add);
-      if (!mounted || opened != null || problems.isNotEmpty) {
+      final owned = opened == null || !mounted ? null : await _withOwner(opened, problems);
+      if (!mounted || owned != null || problems.isNotEmpty) {
         notes.addAll(problems);
-        return opened;
+        return owned;
       }
       final leavesOut = await askYesOrNo(
         context,
@@ -367,6 +365,24 @@ class _ArrangePageState extends State<ArrangePage> {
       );
       if (leavesOut || !mounted) return null;
     }
+  }
+
+  /// Asks for the password of the owner when that limits what others may do with the file. Closes it without that.
+  Future<OpenDocument?> _withOwner(OpenDocument opened, List<String> problems) async {
+    final (:document, :file) = opened;
+    try {
+      if ((await pdfEditor.inspect(file)).allowsNewPassword) return opened;
+      if (mounted) {
+        final words = context.words;
+        final problem = '${words.pagesMustStay(words.apart(file.name))} ${words.workNeedsOwner}';
+        final password = await askOwnerPassword(context, file, problem: problem, hasLifted: true);
+        if (password != null) return (document: document, file: file.withPassword(password));
+      }
+    } on PdfEditException {
+      problems.add(currentWords.fileNotPrepared(currentWords.apart(file.name)));
+    }
+    document.dispose().ignore();
+    return null;
   }
 
   // Screen

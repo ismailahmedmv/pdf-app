@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/app_info.dart';
 import 'package:pdf_app/files/open_with.dart';
 import 'package:pdf_app/home/settings_view.dart';
+import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 
@@ -25,7 +26,9 @@ class _Windows {
   final bool isStorePackage;
   bool refuses = false;
   final calls = <String>[];
-  Object? name;
+
+  /// What Windows was told to show.
+  Map<Object?, Object?> texts = const {};
 
   Future<Object?> _answer(MethodCall call) async {
     calls.add(call.method);
@@ -37,7 +40,7 @@ class _Windows {
       case 'turnOff':
         state = 'off';
     }
-    name = (call.arguments as Map)['name'];
+    texts = call.arguments as Map;
     return {'state': state, 'path': path};
   }
 }
@@ -136,14 +139,35 @@ void main() {
     tester,
   ) async {
     final windows = _Windows(state: 'on');
+    currentWords = englishWords;
     await OpenWith.repair();
     expect(windows.calls, ['repair']);
-    expect(windows.name, appName);
+    expect(windows.texts, {
+      'name': appName,
+      'fileType': 'PDF document',
+      'description': 'Reads, fills in and signs PDFs.',
+    });
     // Windows may refuse, or an older runner may not know the question. The app starts all the same.
     windows.refuses = true;
     await OpenWith.repair();
     tester.binding.defaultBinaryMessenger.setMockMessageHandler(_channel.name, (_) async => null);
     await OpenWith.repair();
+  });
+
+  testWidgets('Windows gets the texts in the language that the person chooses', variant: _onWindows, (
+    tester,
+  ) async {
+    final windows = _Windows(state: 'on');
+    final app = await openSettings(tester);
+    final dhivehi = lookupWords(AppLanguage.dhivehi.locale!);
+    for (final (language, words) in [(AppLanguage.dhivehi, dhivehi), (AppLanguage.english, englishWords)]) {
+      windows.calls.clear();
+      await app.tapText(app.words.language);
+      await app.tap(find.text(language.label(app.words)).last);
+      expect(windows.calls, contains('repair'));
+      expect(windows.texts['fileType'], words.openWithFileType);
+      expect(windows.texts['description'], words.openWithDescription);
+    }
   });
 
   for (final (name, size, text, isDark, inDhivehi) in [

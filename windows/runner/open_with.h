@@ -17,24 +17,33 @@ enum class OpenWithState {
   kOtherCopy,
 };
 
+// What Windows shows about the app, in the language of the person.
+struct OpenWithTexts {
+  std::wstring app_name;
+  // The type of a PDF in Explorer.
+  std::wstring file_type;
+  // Beside the app where a person chooses the standard one.
+  std::wstring description;
+};
+
 // What is in the registry now.
 OpenWithState GetOpenWithState();
 
 // The path of the program that the entries are for. Empty when there are none.
 std::wstring OpenWithPath();
 
-// Writes the entries, in the place of those of another copy. People see the app
-// under |app_name|. False when Windows does not allow it.
-bool TurnOpenWithOn(const std::wstring& app_name);
+// Writes the entries, in the place of those of another copy. False when Windows
+// does not allow it.
+bool TurnOpenWithOn(const OpenWithTexts& texts);
 
 // Removes the entries. The standard app is the choice of the person, so Windows
 // asks for another one when it was this app.
 bool TurnOpenWithOff();
 
 // Writes the entries again when they are for a program that is gone, because
-// its folder was moved, or have another name than |app_name|. Does nothing when
-// they are turned off.
-void RepairOpenWith(const std::wstring& app_name);
+// its folder was moved, or have other |texts|. Does nothing when they are turned
+// off.
+void RepairOpenWith(const OpenWithTexts& texts);
 
 // Opens the page of Windows where a person chooses the standard app.
 bool ShowDefaultApps();

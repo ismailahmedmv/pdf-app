@@ -103,7 +103,9 @@ class PdfFacts {
     required this.certificateSignatures,
     required this.allowsArranging,
     required this.allowsFilling,
+    this.allowsChanging = true,
     this.allowsPrinting = true,
+    this.allowsFinePrinting = true,
     this.allowsCopying = true,
     this.allowsNewPassword = true,
     this.allowsCommenting = true,
@@ -112,7 +114,29 @@ class PdfFacts {
     this.needsPassword = false,
     this.damagedPages = const [],
     this.isIncomplete = false,
-  });
+  }) : isKnown = true;
+
+  /// Of a locked file that could not be looked at. Nobody can tell what its author allows, so nothing is.
+  const PdfFacts.unknown({required this.pageCount})
+    : isKnown = false,
+      isEncrypted = true,
+      certificateSignatures = 0,
+      allowsArranging = false,
+      allowsFilling = false,
+      allowsChanging = false,
+      allowsPrinting = false,
+      allowsFinePrinting = false,
+      allowsCopying = false,
+      allowsNewPassword = false,
+      allowsCommenting = false,
+      isDynamicForm = false,
+      limitsReaders = false,
+      needsPassword = false,
+      damagedPages = const [],
+      isIncomplete = false;
+
+  /// False for [PdfFacts.unknown].
+  final bool isKnown;
 
   final int pageCount;
   final bool isEncrypted;
@@ -123,7 +147,13 @@ class PdfFacts {
   /// What the file's author allows, from the PDF permission flags.
   final bool allowsArranging;
   final bool allowsFilling;
+
+  /// Any change to the pages, such as cropping. Arranging them may be allowed without it.
+  final bool allowsChanging;
   final bool allowsPrinting;
+
+  /// False when the author allows only prints of low quality.
+  final bool allowsFinePrinting;
   final bool allowsCopying;
   final bool allowsCommenting;
 

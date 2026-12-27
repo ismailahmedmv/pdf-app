@@ -3,6 +3,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../core/damage.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
@@ -13,7 +14,8 @@ import 'picture_page.dart';
 typedef SourceFile = ({PdfDocument document, PdfFile file, bool isPicture});
 
 /// Opens [picked], and asks for the passwords it needs. Files whose pages cannot go into another file are left
-/// out. [notes] gets the reasons, and what else the person should know. The caller must dispose the documents.
+/// out. [notes] gets the reasons, unless the person knows them, and what else the person should know. The caller must
+/// dispose the documents.
 Future<List<SourceFile>> openSourceFiles(
   BuildContext context,
   List<PdfFile> picked, {
@@ -26,7 +28,9 @@ Future<List<SourceFile>> openSourceFiles(
     if (!context.mounted) break;
     var opened = await openDocument(context, file, onFailure: notes.add);
     if (opened == null) continue;
-    final usable = arePictures ? opened.file : await _asSource(words, opened.file, notes);
+    final usable = arePictures || !context.mounted
+        ? opened.file
+        : await _asSource(context, opened.file, notes);
     if (!identical(usable, opened.file)) {
       await opened.document.dispose();
       if (usable == null || !context.mounted) continue;
@@ -52,8 +56,10 @@ Future<List<PdfFile>> _asPdfs(Words words, List<PdfFile> pictures, List<String> 
   return converted;
 }
 
-/// [file] without its damaged pages, which cannot go into another file. Null when none of it can.
-Future<PdfFile?> _asSource(Words words, PdfFile file, List<String> notes) async {
+/// [file] without its damaged pages, which cannot go into another file, and with the password of its owner when that
+/// limits it. Null when none of it can go there.
+Future<PdfFile?> _asSource(BuildContext context, PdfFile file, List<String> notes) async {
+  final words = context.words;
   final name = words.apart(file.name);
   final PdfFacts facts;
   try {
@@ -66,13 +72,15 @@ Future<PdfFile?> _asSource(Words words, PdfFile file, List<String> notes) async 
     notes.add(words.fileIsOldForm(name));
     return null;
   }
-  if (!facts.allowsArranging) {
-    notes.add(words.fileNotArrangeable(name));
-    return null;
-  }
-  if (!facts.allowsPrinting || !facts.allowsCopying) {
-    notes.add(words.fileNotCopyable(name));
-    return null;
+  if (!facts.allowsNewPassword) {
+    if (!context.mounted) return null;
+    final password = await askOwnerPassword(
+      context,
+      file,
+      problem: [words.pagesMustStay(name), if (facts.allowsArranging) words.canAddPages].join(' '),
+    );
+    if (password == null) return null;
+    file = file.withPassword(password);
   }
   if (facts.certificateSignatures > 0) {
     notes.add(words.fileIsSigned(name));

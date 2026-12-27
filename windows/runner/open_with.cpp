@@ -26,15 +26,15 @@ constexpr wchar_t kClasses[] = L"Software\\Classes\\";
 // Belongs to any program with this file name, and Windows writes there too when
 // a person looks for the program by hand.
 constexpr wchar_t kPrograms[] = L"Software\\Classes\\Applications\\";
+constexpr wchar_t kCommand[] = L"\\shell\\open\\command";
 
-// What the app remembers: the path of the program and the name of the app, each
-// value that it has written with its text, and each key that was not there.
+// What the app remembers: the path of the program, each value that it has
+// written with its text, and each key that was not there.
 constexpr wchar_t kRecord[] = L"Software\\" APP_ID L"\\OpenWith";
 constexpr wchar_t kRecordOfValues[] =
     L"Software\\" APP_ID L"\\OpenWith\\Values";
 constexpr wchar_t kRecordOfKeys[] = L"Software\\" APP_ID L"\\OpenWith\\Keys";
 constexpr wchar_t kPath[] = L"Path";
-constexpr wchar_t kName[] = L"Name";
 
 // Between a key and the name of a value. No file name has it.
 constexpr wchar_t kGap = L'|';
@@ -159,27 +159,41 @@ bool IsSamePath(const std::wstring& one, const std::wstring& other) {
          CSTR_EQUAL;
 }
 
+// The place for any program with the file name of |path|.
+std::wstring KeyOfProgram(const std::wstring& path) {
+  return kPrograms + path.substr(path.find_last_of(L'\\') + 1);
+}
+
+std::wstring CommandFor(const std::wstring& path) {
+  return L"\"" + path + L"\" \"%1\"";
+}
+
+// Whether Windows starts something else than |path| for its file name. Then
+// that place is about another program.
+bool IsForAnother(const std::wstring& path) {
+  const std::wstring key = KeyOfProgram(path) + kCommand;
+  return HasValue(key, L"") &&
+         !IsSamePath(Read(key, L"").value_or(L""), CommandFor(path));
+}
+
 std::vector<Entry> EntriesFor(const std::wstring& path,
-                              const std::wstring& app_name) {
+                              const OpenWithTexts& texts) {
   const std::wstring type = std::wstring(kClasses) + kFileType;
-  const std::wstring program =
-      kPrograms + path.substr(path.find_last_of(L'\\') + 1);
-  const std::wstring command = L"\"" + path + L"\" \"%1\"";
+  const std::wstring program = KeyOfProgram(path);
+  const std::wstring command = CommandFor(path);
   const std::wstring icon = path + L",0";
   return {
-      // Explorer shows this as the type of a file.
-      {type, L"", L"PDF document"},
+      {type, L"", texts.file_type},
       {type + L"\\DefaultIcon", L"", icon},
-      {type + L"\\shell\\open\\command", L"", command},
+      {type + kCommand, L"", command},
       {std::wstring(kClasses) + L".pdf\\OpenWithProgids", kFileType, L""},
-      {program, L"FriendlyAppName", app_name},
+      {program, L"FriendlyAppName", texts.app_name},
       {program + L"\\DefaultIcon", L"", icon},
-      {program + L"\\shell\\open\\command", L"", command},
+      {program + kCommand, L"", command},
       {program + L"\\SupportedTypes", L".pdf", L""},
-      {kCapabilities, L"ApplicationName", app_name},
+      {kCapabilities, L"ApplicationName", texts.app_name},
       // Without it, Windows would leave the app out of the list.
-      {kCapabilities, L"ApplicationDescription",
-       L"Reads, fills in and signs PDFs."},
+      {kCapabilities, L"ApplicationDescription", texts.description},
       {kCapabilities, L"ApplicationIcon", icon},
       {std::wstring(kCapabilities) + L"\\FileAssociations", L".pdf", kFileType},
       {L"Software\\RegisteredApplications", kAppId, kCapabilities},
@@ -248,8 +262,28 @@ bool HasEntries() {
          });
 }
 
+// Whether the app has written these |entries|, as far as they are its own.
+bool HasWritten(const std::vector<Entry>& entries) {
+  return std::all_of(entries.begin(), entries.end(), [](const auto& entry) {
+    return IsForAnyProgram(entry.key) ||
+           Read(kRecordOfValues, entry.key + kGap + entry.name) == entry.text;
+  });
+}
+
+// The form of |path| in which Windows takes more than 260 letters.
+std::wstring LongForm(const std::wstring& path) {
+  if (path.rfind(L"\\\\?\\", 0) == 0) {
+    return path;
+  }
+  // In a network.
+  if (path.rfind(L"\\\\", 0) == 0) {
+    return L"\\\\?\\UNC\\" + path.substr(2);
+  }
+  return L"\\\\?\\" + path;
+}
+
 bool HasProgram(const std::wstring& path) {
-  const DWORD attributes = ::GetFileAttributesW(path.c_str());
+  const DWORD attributes = ::GetFileAttributesW(LongForm(path).c_str());
   return attributes != INVALID_FILE_ATTRIBUTES &&
          (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
 }
@@ -284,16 +318,17 @@ OpenWithState GetOpenWithState() {
   return HasProgram(path) ? OpenWithState::kOtherCopy : OpenWithState::kOff;
 }
 
-bool TurnOpenWithOn(const std::wstring& app_name) {
+bool TurnOpenWithOn(const OpenWithTexts& texts) {
   if (!Remove()) {
     return false;
   }
   const std::wstring path = ThisProgram();
-  bool is_done =
-      Write(kRecord, kPath, path) && Write(kRecord, kName, app_name);
-  for (const Entry& entry : EntriesFor(path, app_name)) {
-    // Not from this app, which has just removed its own.
-    if (IsForAnyProgram(entry.key) && HasValue(entry.key, entry.name)) {
+  bool is_done = Write(kRecord, kPath, path);
+  // What is there now is not from this app, which has just removed its own.
+  const bool is_for_another = IsForAnother(path);
+  for (const Entry& entry : EntriesFor(path, texts)) {
+    if (IsForAnyProgram(entry.key) &&
+        (is_for_another || HasValue(entry.key, entry.name))) {
       continue;
     }
     is_done = is_done && Add(entry);
@@ -311,17 +346,17 @@ bool TurnOpenWithOff() {
   return is_done;
 }
 
-void RepairOpenWith(const std::wstring& app_name) {
+void RepairOpenWith(const OpenWithTexts& texts) {
   if (!HasEntries()) {
     return;
   }
   const std::wstring path = OpenWithPath();
   const bool is_right = IsSamePath(path, ThisProgram())
-                            ? Read(kRecord, kName) == app_name
+                            ? HasWritten(EntriesFor(path, texts))
                             // Another copy of the app may be in use too.
                             : HasProgram(path);
   if (!is_right) {
-    TurnOpenWithOn(app_name);
+    TurnOpenWithOn(texts);
   }
 }
 

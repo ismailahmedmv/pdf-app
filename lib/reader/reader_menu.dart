@@ -32,7 +32,8 @@ class MoreButton extends StatelessWidget {
     final words = context.words;
     // There is none while a tool shows its own pages.
     final reader = controller.reader;
-    final allowsPrinting = file.facts?.allowsPrinting ?? true;
+    final facts = file.facts;
+    final limitsPrinting = facts != null && facts.isKnown && !facts.allowsPrinting;
     final look = [
       if (reader != null)
         _Choice(
@@ -108,8 +109,8 @@ class MoreButton extends StatelessWidget {
           Icons.print_outlined,
           words.print,
           controller.print,
-          note: allowsPrinting ? null : words.printingNotAllowed,
-          needsOwner: !allowsPrinting,
+          note: limitsPrinting ? words.printingNotAllowed : null,
+          needsOwner: limitsPrinting,
         ),
       ],
       for (final tool in [shrinkTool, protectTool])
@@ -117,7 +118,7 @@ class MoreButton extends StatelessWidget {
           tool.icon,
           tool.label(words),
           () => controller.open(tool),
-          needsOwner: needsOwner(file.facts, tool),
+          needsOwner: needsOwner(facts, tool),
         ),
     ];
   }

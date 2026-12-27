@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../drafts/draft_stay.dart';
+import '../files/open_with.dart';
 import '../read_aloud/speaker.dart';
 import '../words/words.dart';
 
@@ -12,7 +13,6 @@ class HelpView extends StatelessWidget {
   /// Only what is true on this system.
   List<({String question, String answer})> _entries(Words words) {
     final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
-    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     return [
       (question: words.helpFiles, answer: kIsWeb ? words.helpFilesBrowser : words.helpFilesText),
       if (!kIsWeb) (question: words.helpStopped, answer: words.helpStoppedText(DraftStay.days)),
@@ -25,11 +25,6 @@ class HelpView extends StatelessWidget {
       (question: words.helpSize, answer: words.helpSizeText),
       if (canReadAloud) (question: words.helpVoice, answer: words.helpVoiceText),
       if (isAndroid) (question: words.helpScanning, answer: words.helpScanningText),
-      if (isWindows)
-        (
-          question: words.helpDoubleClick,
-          answer: words.helpDoubleClickText(words.openWith, words.defaultApp),
-        ),
     ];
   }
 
@@ -44,8 +39,37 @@ class HelpView extends StatelessWidget {
           _Entry(question, answer),
           const Divider(height: 1, indent: 16, endIndent: 16),
         ],
+        const _DoubleClickEntry(),
       ],
     ),
+  );
+}
+
+/// Only where the settings have the switch that it tells about.
+class _DoubleClickEntry extends StatefulWidget {
+  const _DoubleClickEntry();
+
+  @override
+  State<_DoubleClickEntry> createState() => _DoubleClickEntryState();
+}
+
+class _DoubleClickEntryState extends State<_DoubleClickEntry> {
+  final _lists = OpenWith.read();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _lists,
+    builder: (context, lists) {
+      if (lists.data == null) return const SizedBox.shrink();
+      final words = context.words;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _Entry(words.helpDoubleClick, words.helpDoubleClickText(words.openWith, words.defaultApp)),
+          const Divider(height: 1, indent: 16, endIndent: 16),
+        ],
+      );
+    },
   );
 }
 

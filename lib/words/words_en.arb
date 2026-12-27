@@ -822,7 +822,7 @@
   "@leaveAnswersOut": {
     "description": "Button"
   },
-  "pagesMustStay": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file.",
+  "pagesMustStay": "The owner of {name} limits what others may do with it, so its pages cannot go into another file.",
   "@pagesMustStay": {
     "placeholders": {
       "name": {
@@ -1076,22 +1076,6 @@
   },
   "fileIsOldForm": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out.",
   "@fileIsOldForm": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "fileNotArrangeable": "The owner of {name} does not allow its pages to be changed, so it was left out.",
-  "@fileNotArrangeable": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "fileNotCopyable": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it.",
-  "@fileNotCopyable": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -3437,6 +3421,15 @@
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
+  "limitsNotKnown": "This app could not check the limits of this file. Open it again to try once more.",
+  "usePrintLow": "Print, but the owner allows only low quality",
+  "@usePrintLow": {
+    "description": "In the list of uses, in place of print"
+  },
+  "canAddPages": "But you can open it and add other pages to it.",
+  "@canAddPages": {
+    "description": "After pagesMustStay"
+  },
   "limitedFile": "limited by its owner",
   "@limitedFile": {
     "description": "On a small lock beside the name of a file in a list, for screen readers too"
@@ -3457,7 +3450,7 @@
   "@useCopy": {
     "description": "In the list of uses"
   },
-  "useChange": "Arrange and crop pages, and make the file smaller",
+  "useChange": "Crop pages, and make the file smaller",
   "@useChange": {
     "description": "In the list of uses"
   },
@@ -3473,13 +3466,21 @@
   "@limitsLifted": {
     "description": "Title, and a button with an open lock beside the name of the file"
   },
-  "limitsLiftedText": "This file is open with the password of its owner, so its limits do not count now. They are back when you open the file again, and the copies you save have them too.",
+  "limitsLiftedText": "This file is open with the password of its owner, so its limits do not count now. They still count for anyone who opens the file, or a copy you save, without this password.",
   "limitsLiftedNews": "The limits are lifted while this file is open.",
   "@limitsLiftedNews": {
     "description": "After the person has typed the owner password"
   },
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
+  },
+  "openWithFileType": "PDF document",
+  "@openWithFileType": {
+    "description": "The type of a PDF in File Explorer, once this app opens them"
+  },
+  "openWithDescription": "Reads, fills in and signs PDFs.",
+  "@openWithDescription": {
+    "description": "What this app does. Windows may show it beside the name of the app"
   },
   "openWith": "Open PDFs from File Explorer",
   "@openWith": {

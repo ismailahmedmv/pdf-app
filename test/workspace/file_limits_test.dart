@@ -13,8 +13,10 @@ import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/tools/tool_list.dart';
 import 'package:pdf_app/words/words.dart';
 import 'package:pdf_app/workspace/file_limits.dart';
+import 'package:pdf_app/workspace/working_file.dart';
 
 import '../app_tester.dart';
+import '../arrange/arrange_tools.dart';
 
 const _sign = 'The owner has limited this file';
 const _openSign = 'The limits are lifted';
@@ -149,20 +151,30 @@ void main() {
       }
 
       const reading = 'Read and search';
+      const lowPrint = 'Print, but the owner allows only low quality';
       const copy = 'Copy text, and save pages as pictures or text';
-      const pages = 'Arrange and crop pages, and make the file smaller';
+      const arrange = 'Arrange pages';
+      const crop = 'Crop pages, and make the file smaller';
       const password = 'Change the password';
       expect(await usesOf('engine/restricted.pdf'), [
-        [reading, 'Print', copy],
-        ['Comment', 'Fill in and sign', pages, password],
+        [reading, lowPrint, copy],
+        ['Comment', 'Fill in and sign', arrange, crop, password],
       ]);
       expect(await usesOf('engine/limited.pdf'), [
-        [reading, 'Comment', 'Fill in and sign', pages],
+        [reading, 'Comment', 'Fill in and sign', arrange, crop],
         ['Print', copy, password],
       ]);
       expect(await usesOf('limits/aes_128.pdf', password: 'open'), [
         [reading],
-        ['Print', copy, 'Comment', 'Fill in and sign', pages, password],
+        ['Print', copy, 'Comment', 'Fill in and sign', arrange, crop, password],
+      ]);
+      expect(await usesOf('limits/only_assembly.pdf'), [
+        [reading, 'Print', copy, arrange],
+        ['Comment', 'Fill in and sign', crop, password],
+      ]);
+      expect(await usesOf('limits/low_printing.pdf'), [
+        [reading, lowPrint, copy, 'Comment', 'Fill in and sign', arrange, crop],
+        [password],
       ]);
     });
 
@@ -276,6 +288,20 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('is not on arranging when the owner allows only that', (tester) async {
+      final app = await AppTester.start(tester);
+      await app.open('limits/only_assembly.pdf');
+      app.controller.toggleAllTools();
+      await app.settle();
+      expect(lockedTools(tester), locked.difference({'Arrange pages'}));
+      await app.tapText('Crop pages');
+      expect(find.text('I have the password'), findsOneWidget);
+      await app.tapText('Go back');
+      app.controller.open(arrangeTool).ignore();
+      await app.settle();
+      expect(app.controller.tool, arrangeTool);
+    });
+
     testWidgets('is there for what copies or prints', (tester) async {
       final app = await AppTester.start(tester);
       await app.open('engine/limited.pdf');
@@ -298,6 +324,115 @@ void main() {
         isDynamicForm: true,
       );
       expect((needsOwner(facts, cropTool), needsOwner(facts, exportTool)), (false, true));
+    });
+  });
+
+  group('a file that could not be looked at', () {
+    const unknown = 'could not check the limits of this file';
+
+    Future<void> copy(WidgetTester tester) async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
+
+    testWidgets('can only be read when it is locked', variant: onComputer, (tester) async {
+      final editor = WatchedEditor.install()..canInspect = false;
+      final app = await AppTester.start(tester, size: computer);
+      await app.open('limits/no_printing.pdf');
+      final controller = app.controller;
+      Future<void> refuses(Future<Object?> Function() action) async {
+        action().ignore();
+        await app.settle();
+        expect(find.textContaining(unknown), findsOneWidget);
+        expect(controller.tool, isNull);
+        expect(app.files.done, isEmpty);
+        ScaffoldMessenger.of(tester.element(find.textContaining(unknown))).removeCurrentSnackBar();
+        await app.settle(2);
+        expect(find.textContaining(unknown), findsNothing);
+      }
+
+      for (final tool in allTools.whereType<DocumentTool>()) {
+        await refuses(() => controller.open(tool));
+      }
+      await refuses(controller.print);
+      controller.reader!.takeFocus();
+      await app.settle(2);
+      await refuses(() => copy(tester));
+      controller.reader!.selectAll();
+      await app.settle(2);
+      await refuses(() async => controller.reader!.copySelection());
+      // Nobody knows of any limits, or whether a password would help.
+      expect(find.byTooltip(_sign), findsNothing);
+      expect(find.byTooltip(_openSign), findsNothing);
+      controller.toggleAllTools();
+      await app.settle();
+      expect(find.byType(OwnerLock), findsNothing);
+      await controller.closeFile();
+      await app.settle();
+
+      editor.canInspect = true;
+      await app.open('limits/no_printing.pdf');
+      expect(find.byTooltip(_sign), findsOneWidget);
+    });
+
+    for (final (size, text, inDhivehi) in [(phone, 1.0, false), (smallPhone, 2.0, true)]) {
+      testWidgets('says so in the menu of a phone ${size.width.round()} wide', (tester) async {
+        WatchedEditor.install().canInspect = false;
+        final app = await AppTester.start(tester, size: size, text: text, inDhivehi: inDhivehi);
+        final words = app.words;
+        await app.open('limits/no_printing.pdf');
+        await app.tapButton(words.more);
+        expect(find.byType(OwnerLock), findsNothing);
+        expect(find.text(words.printingNotAllowed), findsNothing);
+        await app.tapText(words.print);
+        expect(find.text(words.limitsNotKnown), findsOneWidget);
+        await app.picture('limits unknown phone ${size.width.round()}');
+        expect(app.files.done, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('can be used like any other when it is not locked', variant: onComputer, (tester) async {
+      WatchedEditor.install().canInspect = false;
+      final app = await AppTester.start(tester, size: computer);
+      await app.open('beta.pdf');
+      expect(app.controller.file.facts, isNull);
+      app.controller.print().ignore();
+      await app.settle();
+      expect(app.files.done, ['print beta.pdf']);
+      app.controller.open(cropTool).ignore();
+      await app.settle();
+      expect(app.controller.tool, cropTool);
+    });
+
+    testWidgets('leaves the sign in the list of recent files', (tester) async {
+      final editor = WatchedEditor.install();
+      final app = await AppTester.start(tester);
+      final recent = app.workspace.recentFiles;
+      for (final canInspect in [true, false]) {
+        editor.canInspect = canInspect;
+        await app.open('limits/no_printing.pdf');
+        await app.until(() => recent.files.isNotEmpty);
+        expect(recent.files.single.isLimited, isTrue);
+        await app.controller.closeFile();
+        await app.settle();
+      }
+    });
+
+    test('is known to be locked from its own words', () {
+      for (final MapEntry(key: name, value: isLocked) in {
+        'locked.pdf': true,
+        'engine/limited.pdf': true,
+        'limits/rc4_40.pdf': true,
+        // Most of what they say is packed.
+        'engine/packed.pdf': true,
+        'engine/linear.pdf': false,
+        'beta.pdf': false,
+      }.entries) {
+        expect(saysLocked(read(name).bytes), isLocked, reason: name);
+      }
+      expect(saysLocked(utf8.encode('/Encryp')), isFalse);
     });
   });
 

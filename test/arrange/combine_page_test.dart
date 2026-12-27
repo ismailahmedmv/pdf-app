@@ -254,13 +254,44 @@ void main() {
       'locked.pdf',
       'beta.pdf',
     ]);
+    for (final name in ['restricted.pdf', 'limited.pdf']) {
+      expect(find.textContaining('The owner of $name limits what others may do with it'), findsOneWidget);
+      await app.press('Go back');
+    }
     // The question for the password of the locked file.
     await app.press('Cancel');
     expect(find.textContaining('broken.pdf could not be opened'), findsOneWidget);
-    expect(find.textContaining('restricted.pdf does not allow its pages to be changed'), findsOneWidget);
-    expect(find.textContaining('limited.pdf does not allow it to be copied or printed'), findsOneWidget);
     await app.press('OK');
+    expect(find.byType(AlertDialog), findsNothing);
     expect(listed(tester), ['form.pdf', 'beta.pdf']);
+  });
+
+  for (final name in limitedFiles) {
+    testWidgets('joins $name only for its owner', (tester) async {
+      final app = await combine(tester, ['beta.pdf', name]);
+      await app.picture('combine limited');
+      await app.press('Go back');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(listed(tester), ['beta.pdf']);
+      app.files.chosen = [fixture(name)];
+      await app.press('Add PDF');
+      await app.typeAsOwner();
+      expect(listed(tester), ['beta.pdf', name.split('/').last]);
+      expect(find.textContaining('has a password, but the new file will not be protected'), findsOneWidget);
+      await app.press('Combine');
+      final file = app.controller.file;
+      expect((file.facts!.pageCount, file.facts!.isEncrypted), (4, false));
+    });
+  }
+
+  testWidgets('a file that starts with a limited one keeps its limits', (tester) async {
+    final app = await combine(tester, ['limits/no_comments.pdf', 'beta.pdf']);
+    await app.typeAsOwner();
+    expect(find.text('The new file will be locked in the same way as no_comments.pdf.'), findsOneWidget);
+    await app.press('Combine');
+    final file = app.controller.file.file;
+    final facts = await tester.runAsync(() => editor.inspect(file.withPassword(null)));
+    expect((facts!.pageCount, facts.allowsCommenting, facts.allowsPrinting), (4, false, true));
   });
 
   testWidgets('asks for passwords, and tells what becomes of them', variant: onComputer, (tester) async {

@@ -61,7 +61,7 @@ class WorkingFile extends ChangeNotifier {
     final opened = await openDocument(context, file);
     if (opened == null) return null;
     final (facts, reading) = await (
-      _inspect(opened.file),
+      _inspect(opened.file, opened.document),
       ReadingSession.start(readingMemory, opened.file),
     ).wait;
     final PdfFile(:name, :bytes, :password) = opened.file;
@@ -111,7 +111,7 @@ class WorkingFile extends ChangeNotifier {
     final OpenDocument(:document, :file) = opened;
     contents.hold(file.bytes);
     final (facts, reading) = await (
-      _inspect(file),
+      _inspect(file, document),
       ReadingSession.start(readingMemory, savedBytes == null ? file : file.copyWith(bytes: savedBytes)),
     ).wait;
     final before = reading.notes;
@@ -159,12 +159,14 @@ class WorkingFile extends ChangeNotifier {
 
   static List<int> _count(int pages) => List.generate(pages, (index) => index);
 
-  /// Null when it cannot be found out, which should not stop anyone from reading the file.
-  static Future<PdfFacts?> _inspect(PdfFile file) async {
+  /// Null when it cannot be found out, which should not stop anyone from using the file. Of a locked one, the limits
+  /// have to be known.
+  static Future<PdfFacts?> _inspect(PdfFile file, PdfDocument document) async {
     try {
       return await pdfEditor.inspect(file);
     } on Object {
-      return null;
+      final isLocked = document.isEncrypted || saysLocked(file.bytes);
+      return isLocked ? PdfFacts.unknown(pageCount: document.pages.length) : null;
     }
   }
 
@@ -237,8 +239,11 @@ class WorkingFile extends ChangeNotifier {
   Future<PdfFile> readMarked() async =>
       PdfFile(name: _listed.name, bytes: await _listed.contents.read(), password: _listed.password);
 
-  /// What the author allows, and more.
+  /// What the author allows, and more. Null when nobody knows, and the file is not locked.
   PdfFacts? get facts => _facts;
+
+  /// Whether the author allows only some uses to people without the owner password. Null when nobody knows.
+  bool? get isLimited => _facts?.isKnown ?? false ? _facts!.limitsReaders : null;
 
   /// Whether this app has made the file and the person has not saved it yet.
   bool get isNew => _saved == null;
@@ -389,7 +394,7 @@ class WorkingFile extends ChangeNotifier {
       maxSizeToCacheOnMemory: largestCopy,
       passwordProvider: () => asked++ == 0 ? password : null,
     );
-    final facts = await _inspect(PdfFile(name: name, bytes: bytes, password: password));
+    final facts = await _inspect(PdfFile(name: name, bytes: bytes, password: password), opened);
     if (_isClosed) {
       await opened.dispose();
       return false;
@@ -472,6 +477,17 @@ class WorkingFile extends ChangeNotifier {
     _document.dispose();
     super.dispose();
   }
+}
+
+/// Whether [pdf] says that it is locked. In a browser, the viewer does not know about it.
+@visibleForTesting
+bool saysLocked(Uint8List pdf) {
+  const word = '/Encrypt';
+  final slash = word.codeUnitAt(0);
+  for (var at = pdf.indexOf(slash); at >= 0; at = pdf.indexOf(slash, at + 1)) {
+    if (String.fromCharCodes(pdf, at, min(at + word.length, pdf.length)) == word) return true;
+  }
+  return false;
 }
 
 /// `lease.pdf` that was signed becomes `lease signed.pdf`, and `lease signed.pdf` becomes `lease signed 2.pdf`.
