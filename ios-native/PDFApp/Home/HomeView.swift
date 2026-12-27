@@ -26,11 +26,11 @@ struct HomeView: View {
                 .padding(.vertical, 12)
 
                 HStack(spacing: 20) {
-                    switcher("Recent", on: !onlyStarred) { onlyStarred = false }
-                    switcher("Starred", on: onlyStarred) { onlyStarred = true }
+                    switcher(String(localized: "Recent"), on: !onlyStarred) { onlyStarred = false }
+                    switcher(String(localized: "Starred"), on: onlyStarred) { onlyStarred = true }
                     Spacer()
                     if !files.isEmpty {
-                        IconButton(name: grid ? "Show as a list" : "Show as a grid", symbol: grid ? "list.bullet" : "square.grid.2x2") { grid.toggle() }
+                        IconButton(name: grid ? String(localized: "Show as a list") : String(localized: "Show as a grid"), symbol: grid ? "list.bullet" : "square.grid.2x2") { grid.toggle() }
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -40,7 +40,7 @@ struct HomeView: View {
                 if files.isEmpty { empty } else if grid { gridOfFiles } else { listOfFiles }
             }
         }
-        .placeTitle(isWide ? "Home" : AppInfo.name)
+        .placeTitle(isWide ? String(localized: "Home") : AppInfo.name)
         .toolbar {
             if !isWide {
                 Button { app.sheet = .settings } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings")
@@ -79,9 +79,9 @@ struct HomeView: View {
 
     @ViewBuilder private var empty: some View {
         if onlyStarred {
-            EmptyNote(symbol: "star", title: "No starred files", detail: "Star a file in its menu, and it stays here.")
+            EmptyNote(symbol: "star", title: String(localized: "No starred files"), detail: String(localized: "Star a file in its menu, and it stays here."))
         } else {
-            EmptyNote(symbol: "doc.text", title: "Open your first PDF", detail: "Your files stay on this device. There is no account and nothing is uploaded.")
+            EmptyNote(symbol: "doc.text", title: String(localized: "Open your first PDF"), detail: String(localized: "Your files stay on this device. There is no account and nothing is uploaded."))
             Button { app.sheet = .chooseFile(nil) } label: { Label("Open a PDF", systemImage: "folder").padding(.horizontal, 8) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
@@ -215,9 +215,9 @@ struct RecentMenu: View {
     }
 
     private func share() {
-        guard let url = library.url(for: file) else { app.message = "“\(file.name)” can't be found."; return }
+        guard let url = library.url(for: file) else { app.message = String(localized: "“\(file.name)” can't be found."); return }
         Task {
-            do { app.sheet = .share(try await FileReading.workingCopy(of: url)) } catch { app.message = "“\(file.name)” can't be found. It may have been moved or deleted." }
+            do { app.sheet = .share(try await FileReading.workingCopy(of: url)) } catch { app.message = String(localized: "“\(file.name)” can't be found. It may have been moved or deleted.") }
         }
     }
 }

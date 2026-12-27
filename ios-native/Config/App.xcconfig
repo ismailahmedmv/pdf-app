@@ -6,3 +6,6 @@ CURRENT_PROJECT_VERSION = 1
 
 // Permanent once the app is in the App Store.
 APP_ID = io.github.ismailahmedmv.pdfapp
+
+// Lets Xcode find every text that needs a translation.
+SWIFT_EMIT_LOC_STRINGS = YES

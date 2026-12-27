@@ -13,10 +13,10 @@ enum PlacedContent: Equatable {
     var spokenName: String {
         switch self {
         case .text(let text): return text
-        case .tick: return "Tick"
-        case .cross: return "Cross"
-        case .dot: return "Dot"
-        case .picture: return "Signature"
+        case .tick: return String(localized: "Tick")
+        case .cross: return String(localized: "Cross")
+        case .dot: return String(localized: "Dot")
+        case .picture: return String(localized: "Signature")
         }
     }
 }
@@ -26,7 +26,10 @@ enum PlacedContent: Equatable {
 /// Dhivehi and Arabic correctly, which ordinary PDF text boxes often don't.
 final class PlacedItem: PDFAnnotation {
     /// PDFKit draws pages on its own threads, so what it reads sits behind a lock.
-    private struct Look { var content = PlacedContent.tick, ink = UIColor.black, fontSize: CGFloat = 14 }
+    private struct Look {
+        var content = PlacedContent.tick, ink = UIColor.black, fontSize: CGFloat = 14
+        var turn: Int?
+    }
     private let lock = NSLock()
     private var look = Look()
 
@@ -43,6 +46,20 @@ final class PlacedItem: PDFAnnotation {
         set { lock.withLock { look.fontSize = newValue } }
     }
 
+    /// How far the page was turned when the item was put there. The item turns along when the page is
+    /// turned later. Without a value it stands upright, whichever way the page is turned.
+    var turn: Int {
+        get { lock.withLock { look.turn } ?? page?.rotation ?? 0 }
+        set { lock.withLock { look.turn = newValue } }
+    }
+
+    /// The same item for a page in another copy of the file.
+    func twin(movedBy shift: CGPoint) -> PlacedItem {
+        let twin = PlacedItem(content, ink: ink, fontSize: fontSize, bounds: bounds.offsetBy(dx: shift.x, dy: shift.y))
+        twin.turn = turn
+        return twin
+    }
+
     convenience init(_ content: PlacedContent, ink: UIColor, fontSize: CGFloat = 14, bounds: CGRect) {
         self.init(bounds: bounds, forType: .stamp, withProperties: nil)
         self.content = content
@@ -56,9 +73,10 @@ final class PlacedItem: PDFAnnotation {
         [.font: Fonts.body(size), .foregroundColor: ink]
     }
 
-    static func size(of text: String, fontSize: CGFloat) -> CGSize {
+    /// Lines longer than `width` go on below.
+    static func size(of text: String, fontSize: CGFloat, within width: CGFloat = 2000) -> CGSize {
         let box = NSAttributedString(string: text, attributes: textAttributes(size: fontSize, ink: .black))
-            .boundingRect(with: CGSize(width: 2000, height: 4000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            .boundingRect(with: CGSize(width: max(width - 4, fontSize), height: 20000), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
         return CGSize(width: ceil(box.width) + 4, height: ceil(box.height) + 2)
     }
 
@@ -71,7 +89,7 @@ final class PlacedItem: PDFAnnotation {
     }
 
     override func draw(with box: PDFDisplayBox, in context: CGContext) {
-        let turn = page?.rotation ?? 0
+        let turn = self.turn
         let sideways = turn % 180 != 0
         let size = sideways ? CGSize(width: bounds.height, height: bounds.width) : bounds.size
         context.saveGState()

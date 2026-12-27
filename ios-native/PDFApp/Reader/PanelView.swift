@@ -9,15 +9,15 @@ struct PanelView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(model.panel.rawValue).font(.headline)
+                Text(model.panel.name).font(.headline)
                 Spacer()
-                IconButton(name: "Close", symbol: "xmark", action: close)
+                IconButton(name: String(localized: "Close"), symbol: "xmark", action: close)
             }
             .padding(.leading, 16)
             .padding(.trailing, 8)
             .frame(height: 52)
             Picker("Show", selection: $model.panel) {
-                ForEach(PanelTab.allCases) { Image(systemName: $0.symbol).accessibilityLabel($0.rawValue).tag($0) }
+                ForEach(PanelTab.allCases) { Image(systemName: $0.symbol).accessibilityLabel($0.name).tag($0) }
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
@@ -48,7 +48,7 @@ private struct CommentsList: View {
     var body: some View {
         Group {
             if let entries, entries.isEmpty {
-                EmptyNote(symbol: "text.bubble", title: "No comments yet", detail: "Notes, highlights and drawings are listed here.")
+                EmptyNote(symbol: "text.bubble", title: String(localized: "No comments yet"), detail: String(localized: "Notes, highlights and drawings are listed here."))
             } else if let entries {
                 List(entries) { entry in
                     Button {
@@ -99,7 +99,7 @@ private struct ContentsList: View {
     var body: some View {
         Group {
             if items.isEmpty {
-                EmptyNote(symbol: "list.bullet", title: "No contents list", detail: "This PDF doesn't have one. Look under Pages instead.")
+                EmptyNote(symbol: "list.bullet", title: String(localized: "No contents list"), detail: String(localized: "This PDF doesn't have one. Look under Pages instead."))
             } else {
                 List(items) { item in
                     Button {
@@ -236,7 +236,7 @@ private struct BookmarksList: View {
             .buttonStyle(.bordered)
             .padding(12)
             if model.bookmarks.isEmpty {
-                EmptyNote(symbol: "bookmark", title: "No bookmarks yet", detail: "Bookmarks are kept in the app, not in the PDF.")
+                EmptyNote(symbol: "bookmark", title: String(localized: "No bookmarks yet"), detail: String(localized: "Bookmarks are kept in the app, not in the PDF."))
                 Spacer(minLength: 0)
             } else {
                 List {

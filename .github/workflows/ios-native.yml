@@ -19,7 +19,7 @@ jobs:
   test:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +34,25 @@ jobs:
             exit 1
           fi
           (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
+      - name: Look for texts without a translation
+        run: |
+          xcodebuild -exportLocalizations -project PDFApp.xcodeproj -localizationPath /tmp/texts -exportLanguage dv CODE_SIGNING_ALLOWED=NO \
+            > /tmp/texts.log 2>&1 || { tail -n 30 /tmp/texts.log; exit 1; }
+          python3 - <<'END'
+          import glob, sys, xml.etree.ElementTree as tree
+          space = {"x": "urn:oasis:names:tc:xliff:document:1.2"}
+          missing = []
+          for path in glob.glob("/tmp/texts/**/*.xliff", recursive=True):
+              for file in tree.parse(path).getroot().findall("x:file", space):
+                  if not file.get("original", "").endswith("Localizable.strings"): continue
+                  for unit in file.iterfind(".//x:trans-unit", space):
+                      source = unit.findtext("x:source", "", space)
+                      # Texts without letters of their own need no translation.
+                      letters = source.replace("%lld", "").replace("%@", "")
+                      if any(letter.isalpha() for letter in letters) and unit.find("x:target", space) is None: missing.append(source)
+          print("\n".join(missing) or "Every text has a translation.")
+          sys.exit(1 if missing else 0)
+          END
       - name: Try it on an iPhone and an iPad
         # Leaves time to show the pictures.
         timeout-minutes: 48

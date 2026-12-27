@@ -177,7 +177,7 @@ final class PDFWorkTests: XCTestCase {
             page.rotation = turn
             let spot = page.box(showing: CGRect(x: 0.2, y: 0.55, width: 0.6, height: 0.1))
             func put(_ content: PlacedContent, down: CGFloat, _ size: CGSize) {
-                let size = PlacedItem.upright(size, on: page)
+                let size = PlacedItem.upright(size, turn: page.rotation)
                 let middle = page.move(CGPoint(x: spot.midX, y: spot.midY), right: 0, up: -down)
                 page.addAnnotation(PlacedItem(content, ink: .blue, fontSize: 24, bounds: CGRect(
                     x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)))
@@ -303,6 +303,28 @@ final class PDFWorkTests: XCTestCase {
         }
     }
 
+    /// Files with parts that several pages share, and with old fonts. Other PDF programs have lost words when they saved these.
+    func testUnusualFilesKeepTheirPagesWhenSigned() throws {
+        for name in ["borrowed", "old_font"] {
+            let document = try sample(name)
+            let count = document.pageCount
+            let before = (0..<count).map { PDFWork.picture(of: document.page(at: $0)!, longestSide: 600) }
+            let words = (0..<count).map { document.page(at: $0)!.string ?? "" }
+            // Small and outside what people read, so that the pictures can be compared.
+            document.page(at: 0)!.addAnnotation(PlacedItem(.dot, ink: .black, bounds: CGRect(x: 4, y: 4, width: 4, height: 4)))
+            let data = try PDFWork.write(document)
+            keep(data, "signed-\(name)")
+            let turned = try PDFWork.arrange([PDFWork.open(data)], pages: (0..<count).reversed().map { PageSource(file: 0, page: $0) })
+            keep(turned, "signed-arranged-\(name)")
+            let after = try PDFWork.open(data), other = try PDFWork.open(turned)
+            for index in 0..<count {
+                XCTAssertEqual(after.page(at: index)!.string ?? "", words[index], "\(name) \(index)")
+                XCTAssertLessThan(difference(before[index], PDFWork.picture(of: after.page(at: index)!, longestSide: 600)), 0.002, "\(name) \(index)")
+                XCTAssertLessThan(difference(before[index], PDFWork.picture(of: other.page(at: count - 1 - index)!, longestSide: 600)), 0.002, "\(name) \(index) arranged")
+            }
+        }
+    }
+
     func testSavingAgainAndAgainChangesNothing() throws {
         for turn in [0, 90] {
             var document = try sample("beta")
@@ -420,6 +442,40 @@ final class PDFWorkTests: XCTestCase {
     }
 
     // MARK: Signatures
+
+    func testWordsAreFoundInAScan() throws {
+        let size = CGSize(width: 1240, height: 1754)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let scan = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            for (row, words) in ["Harbour notice", "The ferry leaves at seven", "Bring your ticket"].enumerated() {
+                (words as NSString).draw(at: CGPoint(x: 120, y: 200 + row * 160), withAttributes: [.font: UIFont.systemFont(ofSize: 64)])
+            }
+        }
+        let document = try PDFWork.open(PDFWork.fromPictures([scan], packed: true))
+        XCTAssertEqual(PDFWork.pagesWithoutWords(document), 1)
+        let data = try XCTUnwrap(PDFWork.recognised(document), "No words were found")
+        keep(data, "recognised")
+        let after = try PDFWork.open(data)
+        XCTAssertEqual(PDFWork.pagesWithoutWords(after), 0)
+        XCTAssertEqual(after.findString("ferry", withOptions: .caseInsensitive).count, 1, after.page(at: 0)?.string ?? "")
+        let before = PDFWork.picture(of: document.page(at: 0)!, longestSide: 600), now = PDFWork.picture(of: after.page(at: 0)!, longestSide: 600)
+        XCTAssertLessThan(difference(before, now), 0.02, "The page looks the same")
+    }
+
+    func testWordsInPagesThatHaveThemStayAsTheyAre() throws {
+        XCTAssertNil(try PDFWork.recognised(sample("beta")), "Words must not be added twice")
+    }
+
+    func testDhivehiHasEveryText() throws {
+        let app = Bundle.main
+        let dhivehi = try XCTUnwrap(app.path(forResource: "dv", ofType: "lproj").flatMap(Bundle.init(path:)))
+        for text in ["Home", "Save a copy", "Page %lld of %lld", "Recognise words"] {
+            XCTAssertNotEqual(dhivehi.localizedString(forKey: text, value: "missing", table: nil), "missing", text)
+        }
+    }
 
     func testSignatureFromAPhoto() throws {
         let photo = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 400)).image { context in
