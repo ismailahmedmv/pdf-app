@@ -17,11 +17,14 @@ import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+import '../test/reader/memory_storage.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -39,6 +42,8 @@ void main() {
           print('SPEED ${Platform.operatingSystem}, $name, $what: $value');
       tell('size in MB', (file.bytes.length / 1e6).round());
       fileService = _Files(file);
+      // The file is the same each time, so the app would go on where the last run stopped.
+      readingMemory = ReadingMemory(storage: MemoryStorage());
       final folder = Directory.systemTemp.createTempSync('speed');
       addTearDown(() => folder.deleteSync(recursive: true));
 
