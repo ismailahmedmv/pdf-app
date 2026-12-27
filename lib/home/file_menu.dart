@@ -107,6 +107,7 @@ class _FileSheetState extends State<_FileSheet> {
     final facts = [
       if (_pageCount case final count?) words.pageCount(count),
       words.apart(formatSize(widget.file.size)),
+      if (widget.file.isLimited) words.limitedFile,
       if (_lastPage > 1) words.lastReadAt(_lastPage),
     ];
     return SafeArea(

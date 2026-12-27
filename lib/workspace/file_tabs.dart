@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../words/name_text.dart';
 import '../words/words.dart';
+import 'file_limits.dart';
 import 'workspace.dart';
 
 /// The open files at the top of a computer's window, with the home screen first.
@@ -30,6 +33,12 @@ class _FileTabsState extends State<FileTabs> {
       Scrollable.ensureVisible(tab, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd);
       Scrollable.ensureVisible(tab, alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart);
     });
+  }
+
+  void _showLimits(WorkspaceTab tab) {
+    // So that the person sees which file it is about.
+    widget.workspace.show(tab);
+    if (tab.controller case final controller?) unawaited(showLimits(context, controller));
   }
 
   @override
@@ -66,6 +75,7 @@ class _FileTabsState extends State<FileTabs> {
                     isActive: workspace.active == tab,
                     onPressed: () => workspace.show(tab),
                     onClose: () => workspace.close(tab),
+                    button: LimitsButton(file: tab.file, size: 18, onPressed: () => _showLimits(tab)),
                     closeLabel: context.words.closeNamed(context.words.apart(tab.file.file.name)),
                     children: [
                       ConstrainedBox(
@@ -102,6 +112,7 @@ class _FileTabsState extends State<FileTabs> {
     required bool isActive,
     required VoidCallback onPressed,
     required List<Widget> children,
+    Widget? button,
     VoidCallback? onClose,
     String? closeLabel,
   }) => Padding(
@@ -124,6 +135,7 @@ class _FileTabsState extends State<FileTabs> {
               ),
             ),
           ),
+          ?button,
           if (onClose != null)
             IconButton(tooltip: closeLabel, iconSize: 18, icon: const Icon(Icons.close), onPressed: onClose),
         ],

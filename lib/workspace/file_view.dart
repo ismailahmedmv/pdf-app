@@ -27,6 +27,7 @@ import '../tools/tool_list.dart';
 import '../words/words.dart';
 import 'computer_bar.dart';
 import 'file_controller.dart';
+import 'file_limits.dart';
 import 'page_order.dart';
 import 'pages_handle.dart';
 import 'save_note.dart';
@@ -237,7 +238,7 @@ class _FileViewState extends State<FileView> implements FileController {
   /// Opens the tool that was open when the app was stopped, and gives it back what was in it.
   Future<void> _goOn(Draft draft) => _alone(() async {
     final tool = draftTools[draft.tool];
-    if (tool != null && !_allows(tool)) {
+    if (tool != null && !allowsTool(file.facts, tool)) {
       // The owner's password was not kept.
       _keeper.isPaused = true;
       await WidgetsBinding.instance.endOfFrame;
@@ -328,26 +329,15 @@ class _FileViewState extends State<FileView> implements FileController {
     _keeper.changed();
   });
 
-  /// Whether the author of the file allows what [tool] does.
-  bool _allows(DocumentTool tool) {
-    final facts = file.facts;
-    return switch (tool) {
-      _ when facts == null || tool == exportTool => true,
-      _ when tool == commentTool => facts.allowsCommenting,
-      _ when tool == signTool => facts.allowsFilling,
-      _ when tool == protectTool => facts.allowsNewPassword,
-      _ => facts.allowsArranging,
-    };
-  }
-
   /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
   Future<bool> _mayUse(DocumentTool tool) async {
     final facts = file.facts;
+    // Saving pages as pictures changes nothing, and asks for itself.
     if (facts == null || tool == exportTool) return true;
     return mayChange(
       _context,
       facts,
-      isAllowed: _allows(tool),
+      isAllowed: allowsTool(facts, tool),
       liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
       isFirstChange: !file.isChanged,
     );
@@ -511,6 +501,8 @@ class _FileViewState extends State<FileView> implements FileController {
     _returnFocus();
   }
 
+  bool _needsOwner(Tool tool) => needsOwner(file.facts, tool);
+
   void _choose(Tool tool) => switch (tool) {
     DocumentTool() => open(tool),
     FileTool() => openFileTool(tool),
@@ -545,7 +537,7 @@ class _FileViewState extends State<FileView> implements FileController {
                 ],
               ),
             ),
-            ToolList(onChoose: (tool) => Navigator.pop(context, tool)),
+            ToolList(onChoose: (tool) => Navigator.pop(context, tool), needsOwner: _needsOwner),
           ],
         ),
       ),
@@ -585,7 +577,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final isNew = file.isNew;
     try {
       await file.markSaved(saved);
-      unawaited(widget.workspace.remember(saved));
+      unawaited(widget.workspace.remember(saved, isLimited: file.facts?.limitsReaders));
       _tell(
         (words) => kIsWeb
             ? words.downloaded(words.apart(saved.name))
@@ -694,7 +686,11 @@ class _FileViewState extends State<FileView> implements FileController {
         _tell((words) => words.starNeedsList);
         return false;
       }
-      isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);
+      isDone = await widget.workspace.setStarred(
+        await file.readMarked(),
+        !isStarred,
+        isLimited: file.facts?.limitsReaders,
+      );
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;
         _tell((words) => words.mostStars(most));
@@ -888,7 +884,9 @@ class _FileViewState extends State<FileView> implements FileController {
               ? SidePanel(
                   title: context.words.allTools,
                   onClose: () => _showAllTools(false),
-                  child: PanelScroll(child: ToolList(onChoose: _choose, showsDescriptions: false)),
+                  child: PanelScroll(
+                    child: ToolList(onChoose: _choose, needsOwner: _needsOwner, showsDescriptions: false),
+                  ),
                 )
               : null,
         ),

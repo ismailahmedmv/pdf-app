@@ -6,8 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import '../read_aloud/read_aloud_bar.dart';
 import '../tools/document_tools.dart';
+import '../tools/tool_list.dart';
 import '../words/words.dart';
 import '../workspace/file_controller.dart';
+import '../workspace/file_limits.dart';
 import '../workspace/side_lists.dart';
 import '../workspace/working_file.dart';
 import 'find_place.dart';
@@ -15,7 +17,11 @@ import 'one_page_view.dart';
 
 /// Everything about the open file that has no button of its own.
 class MoreButton extends StatelessWidget {
-  const MoreButton({super.key});
+  const MoreButton({super.key, this.hasComments = false, this.hasLimits = false});
+
+  /// Whether the comments, or the lock of a limited file, had no room in the bar.
+  final bool hasComments;
+  final bool hasLimits;
 
   /// Null is a line between two groups.
   List<_Choice?> _choices(BuildContext context) {
@@ -65,6 +71,8 @@ class MoreButton extends StatelessWidget {
         ),
     ];
     return [
+      if (hasLimits && reader != null)
+        _Choice(limitsIcon(file), limitsTitle(words, file), () => showLimits(reader.context, controller)),
       if (kind != ScreenKind.computer) ...[
         if (file.canUndo) _Choice(Icons.undo, words.undoLast, controller.undo),
         if (file.canRedo) _Choice(Icons.redo, words.redo, controller.redo),
@@ -77,7 +85,7 @@ class MoreButton extends StatelessWidget {
             words.contentsPagesBookmarks,
             () => showFindPlace(reader.context, reader),
           ),
-          if (file.isChanged)
+          if (hasComments)
             _Choice(Icons.forum_outlined, words.comments, () => showComments(reader.context, reader)),
         ],
         ...place,
@@ -95,10 +103,16 @@ class MoreButton extends StatelessWidget {
           words.print,
           controller.print,
           note: allowsPrinting ? null : words.printingNotAllowed,
+          needsOwner: !allowsPrinting,
         ),
       ],
       for (final tool in [shrinkTool, protectTool])
-        _Choice(tool.icon, tool.label(words), () => controller.open(tool)),
+        _Choice(
+          tool.icon,
+          tool.label(words),
+          () => controller.open(tool),
+          needsOwner: needsOwner(file.facts, tool),
+        ),
     ];
   }
 
@@ -118,6 +132,7 @@ class MoreButton extends StatelessWidget {
     leading: Icon(choice.icon),
     title: Text(choice.label),
     subtitle: choice.note == null ? null : Text(choice.note!),
+    trailing: choice.needsOwner ? const OwnerLock() : null,
     onTap: onTap,
   );
 
@@ -197,7 +212,14 @@ class MoreButton extends StatelessWidget {
 }
 
 class _Choice {
-  const _Choice(this.icon, this.label, this.action, {this.note, this.isPossible = true});
+  const _Choice(
+    this.icon,
+    this.label,
+    this.action, {
+    this.note,
+    this.isPossible = true,
+    this.needsOwner = false,
+  });
   final IconData icon;
   final String label;
   final VoidCallback action;
@@ -205,6 +227,9 @@ class _Choice {
   /// What is behind it, or why it is not possible.
   final String? note;
   final bool isPossible;
+
+  /// Whether it asks for the owner password.
+  final bool needsOwner;
 }
 
 /// Gives the open file a star or takes it away, without closing the menu.

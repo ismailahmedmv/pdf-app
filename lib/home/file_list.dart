@@ -69,7 +69,7 @@ class SliverFiles extends StatelessWidget {
     contentPadding: EdgeInsetsDirectional.only(start: 16, end: onMore == null ? 16 : 4),
     horizontalTitleGap: 14,
     leading: FilePicture(file: file, previews: previews),
-    title: NameText(file.name, maxLines: 2),
+    title: _buildName(context, file, maxLines: 2),
     subtitle: Text(
       [
         openedText(context, file.openedAt),
@@ -81,6 +81,24 @@ class SliverFiles extends StatelessWidget {
         : Row(mainAxisSize: MainAxisSize.min, children: _buildButtons(context, file)),
     onTap: () => onOpen(file),
   );
+
+  /// A limited file has a lock, which only says so. It tells more when the file is open.
+  Widget _buildName(BuildContext context, RecentFile file, {int maxLines = 1}) {
+    final name = NameText(file.name, maxLines: maxLines);
+    if (!file.isLimited) return name;
+    return Row(
+      spacing: 6,
+      children: [
+        Flexible(child: name),
+        Icon(
+          Icons.lock_outline,
+          size: 16,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          semanticLabel: context.words.limitedFile,
+        ),
+      ],
+    );
+  }
 
   List<Widget> _buildButtons(BuildContext context, RecentFile file) => [
     IconButton(
@@ -127,7 +145,7 @@ class SliverFiles extends StatelessWidget {
           spacing: 12,
           children: [
             FilePicture(file: file, previews: previews, width: 26),
-            Expanded(child: NameText(file.name)),
+            Expanded(child: _buildName(context, file)),
           ],
         ),
         opened: Text(openedText(context, file.openedAt)),

@@ -3493,6 +3493,60 @@
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
+  "limitedFile": "ވެރިފަރާތުން ހައްދުތަކެއް ކަނޑައަޅާފައި",
+  "@limitedFile": {
+    "source_text": "limited by its owner",
+    "description": "On a small lock beside the name of a file in a list, for screen readers too"
+  },
+  "limitsYouCan": "ކުރެވޭނެ ކަންކަން",
+  "@limitsYouCan": {
+    "source_text": "You can",
+    "description": "Below notAllowedTitle, above a list of uses such as print"
+  },
+  "needsOwnerPassword": "ވެރިފަރާތުގެ ޕާސްވޯޑް ބޭނުންވޭ",
+  "@needsOwnerPassword": {
+    "source_text": "Needs the owner password",
+    "description": "Above a list of uses such as print. Also on a small lock beside a tool, for screen readers"
+  },
+  "useRead": "ކިޔައި، ހޯދާ",
+  "@useRead": {
+    "source_text": "Read and search",
+    "description": "In the list of uses"
+  },
+  "useCopy": "ލިޔުން ކޮޕީކޮށް، ޞަފްޙާތައް ފޮޓޯ ނުވަތަ ލިޔުމެއްގެ ގޮތުގައި ސޭވްކުރޭ",
+  "@useCopy": {
+    "source_text": "Copy text, and save pages as pictures or text",
+    "description": "In the list of uses"
+  },
+  "useChange": "ޞަފްޙާތައް ތަރުތީބުކޮށް، ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "@useChange": {
+    "source_text": "Arrange and crop pages, and make the file smaller",
+    "description": "In the list of uses"
+  },
+  "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",
+  "@whoHasPassword": {
+    "source_text": "Whoever sent you the file may have it too.",
+    "description": "After ownerCanLift"
+  },
+  "notOpeningPassword": "އެއީ މި ފައިލް ހުޅުވާ ޕާސްވޯޑެއް ނޫނެވެ.",
+  "@notOpeningPassword": {
+    "source_text": "It is not the password that opens the file.",
+    "description": "After whoHasPassword, for a file that also has a password to open it"
+  },
+  "limitsLifted": "ހައްދުތައް ވަނީ ނަގާފައި",
+  "@limitsLifted": {
+    "source_text": "The limits are lifted",
+    "description": "Title, and a button with an open lock beside the name of the file"
+  },
+  "limitsLiftedText": "މި ފައިލް ހުޅުވާފައިވަނީ ވެރިފަރާތުގެ ޕާސްވޯޑުންނެވެ. އެހެންކަމުން މިހާރު އޭގެ އެއްވެސް ހައްދެއް ނެތެވެ. ފައިލް އަލުން ހުޅުއްވުމުން އެ ހައްދުތައް އަނެއްކާވެސް ހުންނާނެއެވެ. ސޭވްކުރައްވާ ކޮޕީތަކުގައި ވެސް އެ ހައްދުތައް ހުންނާނެއެވެ.",
+  "@limitsLiftedText": {
+    "source_text": "This file is open with the password of its owner, so its limits do not count now. They are back when you open the file again, and the copies you save have them too."
+  },
+  "limitsLiftedNews": "މި ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހައްދުތައް ވަނީ ނަގާފައެވެ.",
+  "@limitsLiftedNews": {
+    "source_text": "The limits are lifted while this file is open.",
+    "description": "After the person has typed the owner password"
+  },
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
   },

@@ -3102,6 +3102,47 @@
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
+  "limitedFile": "limited by its owner",
+  "@limitedFile": {
+    "description": "On a small lock beside the name of a file in a list, for screen readers too"
+  },
+  "limitsYouCan": "You can",
+  "@limitsYouCan": {
+    "description": "Below notAllowedTitle, above a list of uses such as print"
+  },
+  "needsOwnerPassword": "Needs the owner password",
+  "@needsOwnerPassword": {
+    "description": "Above a list of uses such as print. Also on a small lock beside a tool, for screen readers"
+  },
+  "useRead": "Read and search",
+  "@useRead": {
+    "description": "In the list of uses"
+  },
+  "useCopy": "Copy text, and save pages as pictures or text",
+  "@useCopy": {
+    "description": "In the list of uses"
+  },
+  "useChange": "Arrange and crop pages, and make the file smaller",
+  "@useChange": {
+    "description": "In the list of uses"
+  },
+  "whoHasPassword": "Whoever sent you the file may have it too.",
+  "@whoHasPassword": {
+    "description": "After ownerCanLift"
+  },
+  "notOpeningPassword": "It is not the password that opens the file.",
+  "@notOpeningPassword": {
+    "description": "After whoHasPassword, for a file that also has a password to open it"
+  },
+  "limitsLifted": "The limits are lifted",
+  "@limitsLifted": {
+    "description": "Title, and a button with an open lock beside the name of the file"
+  },
+  "limitsLiftedText": "This file is open with the password of its owner, so its limits do not count now. They are back when you open the file again, and the copies you save have them too.",
+  "limitsLiftedNews": "The limits are lifted while this file is open.",
+  "@limitsLiftedNews": {
+    "description": "After the person has typed the owner password"
+  },
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
   },
