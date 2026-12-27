@@ -16,6 +16,7 @@ import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/tools/tool_list.dart';
+import 'package:pdf_app/words/name_text.dart';
 
 import 'app_tester.dart';
 
@@ -115,7 +116,7 @@ void main() {
 
   List<String> shown(WidgetTester tester) => [
     for (final tile in tester.widgetList<ListTile>(find.byType(ListTile)))
-      if (tile.title case Text(:final data?) when data.endsWith('.pdf')) data,
+      if (tile.title case NameText(:final name) when name.endsWith('.pdf')) name,
   ];
 
   Future<void> choose(AppTester app, String file, String action) async {

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,15 +69,31 @@ class DraftTester {
     return _start(size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
   }
 
+  /// Copies all files as they are at one moment. The app may just be busy with one of them, and does no more until this
+  /// ends.
   static void copy(Directory from, Directory to) {
-    for (final entry in from.listSync(recursive: true)) {
-      final place = p.join(to.path, p.relative(entry.path, from: from.path));
-      if (entry is Directory) {
-        Directory(place).createSync(recursive: true);
-      } else if (entry is File) {
-        File(place)
-          ..createSync(recursive: true)
-          ..writeAsBytesSync(entry.readAsBytesSync());
+    List<(String, DateTime)> look() => [
+      for (final entry in from.listSync(recursive: true)) (entry.path, entry.statSync().modified),
+    ];
+    for (var isWhole = false; !isWhole;) {
+      for (final entry in to.listSync()) {
+        entry.deleteSync(recursive: true);
+      }
+      final before = look();
+      try {
+        for (final (path, _) in before) {
+          final place = p.join(to.path, p.relative(path, from: from.path));
+          if (FileSystemEntity.isDirectorySync(path)) {
+            Directory(place).createSync(recursive: true);
+          } else {
+            File(place)
+              ..createSync(recursive: true)
+              ..writeAsBytesSync(File(path).readAsBytesSync());
+          }
+        }
+        isWhole = listEquals(look(), before);
+      } on PathNotFoundException {
+        // It was deleted meanwhile.
       }
     }
   }
