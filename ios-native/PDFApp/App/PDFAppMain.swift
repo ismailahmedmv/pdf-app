@@ -14,7 +14,6 @@ struct PDFAppMain: App {
                 .onAppear { app.recoverUnsavedWork() }
                 .onChange(of: phase) { phase in
                     if phase == .background { app.leftTheScreen() }
-                    if phase == .active { app.cameBack() }
                 }
                 #if DEBUG
                 .task { app.openForTests() }
@@ -27,4 +26,19 @@ struct PDFAppMain: App {
 enum AppInfo {
     static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "PDF App"
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+}
+
+/// iOS has no Dhivehi in its own list of languages, so the app offers the choice itself.
+enum AppLanguage {
+    private static let key = "AppleLanguages"
+
+    /// Empty when the app follows the device.
+    static var chosen: String {
+        guard let app = Bundle.main.bundleIdentifier, let list = UserDefaults.standard.persistentDomain(forName: app)?[key] as? [String] else { return "" }
+        return list.first.map { $0.hasPrefix("dv") ? "dv" : $0.hasPrefix("en") ? "en" : "" } ?? ""
+    }
+
+    static func choose(_ language: String) {
+        if language.isEmpty { UserDefaults.standard.removeObject(forKey: key) } else { UserDefaults.standard.set([language], forKey: key) }
+    }
 }

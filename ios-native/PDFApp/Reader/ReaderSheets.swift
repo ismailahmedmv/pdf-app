@@ -8,14 +8,14 @@ struct ReaderSheetView: View {
     var body: some View {
         switch sheet {
         case .newNote(let spot):
-            WordsView(title: "New note", words: "", action: "Add") { model.addNote($0, at: spot) }
+            WordsView(title: String(localized: "New note"), words: "", action: "Add") { model.addNote($0, at: spot) }
         case .comment(let entry): CommentView(model: model, entry: entry)
         case .newText(let spot):
-            WordsView(title: "Add text", words: "", action: "Place") { words in
+            WordsView(title: String(localized: "Add text"), words: "", action: "Place") { words in
                 if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model.place(.text(words), at: spot) }
             }
         case .editText(let item):
-            WordsView(title: "Change the words", words: item.contents ?? "", action: "Done") { model.setText($0, on: item) }
+            WordsView(title: String(localized: "Change the words"), words: item.contents ?? "", action: "Done") { model.setText($0, on: item) }
         case .signature(let spot): SignatureView(model: model, spot: spot)
         case .panel: PanelView(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .allTools: AllToolsList(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
@@ -25,13 +25,14 @@ struct ReaderSheetView: View {
             SaveElsewhere(files: files) { places in
                 model.sheet = nil
                 guard !places.isEmpty else { model.leaveAfterSaving = false; return }
-                model.toast = places.count == 1 ? "Saved as \(places[0].lastPathComponent)" : "Saved \(places.count) files"
+                model.toast = places.count == 1 ? String(localized: "Saved as \(places[0].lastPathComponent)") : String(localized: "Saved \(places.count) files")
                 if savesDocument { model.markSaved() }
             }
             .ignoresSafeArea()
         case .password: PasswordView(model: model)
         case .smaller: SmallerView(model: model)
         case .export: ExportView(model: model)
+        case .words: RecogniseView(model: model)
         }
     }
 }

@@ -31,6 +31,8 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.frame = view.bounds
         pdfView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         pdfView.pageShadowsEnabled = true
+        // Pages follow each other from left to right, whatever the language of the app.
+        pdfView.semanticContentAttribute = .forceLeftToRight
         pdfView.accessibilityIdentifier = "pages"
         pdfView.markSelection = { [weak self] style in self?.markSelection(style) }
         view.addSubview(pdfView)
@@ -41,6 +43,9 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         overlay.edit = { [weak self] in
             if let item = self?.model.selected, item.content.isText { self?.model.sheet = .editText(item) }
         }
+        overlay.actions = { [weak self] in self?.itemActions() ?? [] }
+        overlay.larger = { [weak self] in self?.model.resizeSelected(by: 1.15) }
+        overlay.smaller = { [weak self] in self?.model.resizeSelected(by: 0.87) }
         view.addSubview(overlay)
 
         liveStroke.fillColor = nil
@@ -101,7 +106,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         let page = model.document.page(at: model.pageIndex)
         let layout = model.mode == .reading ? model.layout : .continuous
         // A tool that opens or closes must not move or zoom the page.
-        guard layout != shownLayout else { return setScrollTouches() }
+        guard layout != shownLayout else { return setTouches() }
         shownLayout = layout
         let turner = layout == .single
         if pdfView.isUsingPageViewController != turner { pdfView.usePageViewController(turner, withViewOptions: nil) }
@@ -113,7 +118,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.displayDirection = layout == .single ? .horizontal : .vertical
         fit()
         if let page { show(page) }
-        setScrollTouches()
+        setTouches()
     }
 
     private func fit() {
@@ -124,6 +129,13 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.maxScaleFactor = max(size * 8, 5)
         pdfView.scaleFactor = size
         pdfView.autoScales = true
+    }
+
+    /// Without a number, the page fills the width again.
+    func zoom(by factor: CGFloat?) {
+        guard let factor else { return fit() }
+        pdfView.autoScales = false
+        pdfView.scaleFactor = min(pdfView.maxScaleFactor, max(pdfView.minScaleFactor, pdfView.scaleFactor * factor))
     }
 
     private var scroller: UIScrollView? {
@@ -159,7 +171,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             if fits { pdfView.autoScales = true } else { pdfView.scaleFactor = scale }
             pdfView.layoutDocumentView()
             if pdfView.isUsingPageViewController { pdfView.go(to: page) } else if let place { scroller?.setContentOffset(place, animated: false) }
-            setScrollTouches()
+            setTouches()
         }
     }
 
@@ -176,11 +188,19 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         pdfView.clearSelection()
     }
 
-    /// While drawing or highlighting, one finger marks and two fingers scroll.
-    private func setScrollTouches() {
+    /// While drawing or highlighting, one finger marks and two fingers scroll. With a Pencil, the Pencil
+    /// marks and one finger scrolls.
+    func setTouches() {
         let marking = model.mode == .highlight || model.mode == .draw
+        let finger = NSNumber(value: UITouch.TouchType.direct.rawValue)
+        let pencil = NSNumber(value: UITouch.TouchType.pencil.rawValue), pointer = NSNumber(value: UITouch.TouchType.indirectPointer.rawValue)
+        drag.allowedTouchTypes = model.pencilOnly ? [pencil, pointer] : [finger, pencil, pointer]
         func visit(_ view: UIView) {
-            if let scroll = view as? UIScrollView { scroll.panGestureRecognizer.minimumNumberOfTouches = marking ? 2 : 1 }
+            if let scroll = view as? UIScrollView {
+                scroll.panGestureRecognizer.minimumNumberOfTouches = marking && !model.pencilOnly ? 2 : 1
+                // Otherwise the page would move along with the Pencil.
+                scroll.panGestureRecognizer.allowedTouchTypes = marking && model.pencilOnly ? [finger] : [finger, pencil, pointer]
+            }
             view.subviews.forEach(visit)
         }
         visit(pdfView)
@@ -253,7 +273,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
             let hasWords = !(selection?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             if drag.state == .ended {
                 pdfView.highlightedSelections = nil
-                if let selection, hasWords { model.mark(selection) } else { model.toast = "Drag over words to mark them" }
+                if let selection, hasWords { model.mark(selection) } else { model.toast = String(localized: "Drag over words to mark them") }
                 strokePage = nil
             } else {
                 selection?.color = model.markupColor.color.withAlphaComponent(0.4)
@@ -327,11 +347,41 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         link?.invalidate()
         link = nil
         guard let item = model.selected, item.page != nil else { overlay.clear(); return }
-        overlay.show(item, frame: frame(of: item))
+        overlay.show(item, frame: frame(of: item), place: place(of: item))
         // Follows the page while it scrolls and zooms.
         let link = CADisplayLink(target: Follower { [weak self] in self?.follow() }, selector: #selector(Follower.tick))
         link.add(to: .main, forMode: .common)
         self.link = link
+    }
+
+    /// Where an item is, in words for VoiceOver.
+    private func place(of item: PlacedItem) -> String {
+        guard let place = item.page?.shownPlace(item) else { return "" }
+        let across = Int((place.x * 100).rounded()), down = Int((place.y * 100).rounded())
+        return "\(across) percent across, \(down) percent down the page"
+    }
+
+    /// What people can do with the chosen item without dragging.
+    private func itemActions() -> [UIAccessibilityCustomAction] {
+        guard let item = model.selected else { return [] }
+        func action(_ name: String, _ work: @escaping (ReaderModel) -> Void) -> UIAccessibilityCustomAction {
+            UIAccessibilityCustomAction(name: name) { [weak self] _ in
+                guard let self else { return false }
+                work(self.model)
+                if let item = self.model.selected { UIAccessibility.post(notification: .announcement, argument: self.place(of: item)) }
+                return true
+            }
+        }
+        let step: CGFloat = 12
+        var actions = [
+            action(String(localized: "Move up")) { $0.nudgeSelected(right: 0, up: step) },
+            action(String(localized: "Move down")) { $0.nudgeSelected(right: 0, up: -step) },
+            action(String(localized: "Move left")) { $0.nudgeSelected(right: -step, up: 0) },
+            action(String(localized: "Move right")) { $0.nudgeSelected(right: step, up: 0) },
+        ]
+        if item.content.isText { actions.append(action(String(localized: "Change the words")) { $0.sheet = .editText(item) }) }
+        actions.append(action(String(localized: "Delete")) { $0.remove(item) })
+        return actions
     }
 
     private func follow() {
@@ -349,12 +399,12 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         let box = pdfView.convert(view.convert(frame, to: pdfView), to: page)
         var size: CGFloat?
         if case .text(let text) = item.content {
-            let old = PlacedItem.upright(item.bounds.size, on: page).width, new = PlacedItem.upright(box.size, on: page).width
+            let old = PlacedItem.upright(item.bounds.size, turn: item.turn).width, new = PlacedItem.upright(box.size, turn: item.turn).width
             if abs(new - old) > 0.5 {
                 // Text keeps its shape: a wider box means larger letters.
                 let points = min(144, max(5, item.fontSize * new / max(old, 1)))
                 size = points
-                let fitted = PlacedItem.upright(PlacedItem.size(of: text, fontSize: points), on: page)
+                let fitted = item.box(for: text, fontSize: points, on: page)
                 let place = CGRect(x: box.midX - fitted.width / 2, y: box.midY - fitted.height / 2, width: fitted.width, height: fitted.height)
                 model.move(item, to: page.keepInside(place), fontSize: size)
                 return
@@ -365,6 +415,14 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     }
 
     // MARK: Gestures side by side
+
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if gesture === drag, touch.type == .pencil {
+            // After this stroke, so that the change doesn't break it off.
+            DispatchQueue.main.async { [weak self] in self?.model.pencilSeen() }
+        }
+        return true
+    }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gesture === tap
@@ -402,6 +460,9 @@ final class MarkablePDFView: PDFView {
 private final class Overlay: UIView {
     var changed: ((CGRect) -> Void)?
     var edit: (() -> Void)?
+    var actions: () -> [UIAccessibilityCustomAction] = { [] }
+    var larger: (() -> Void)? { didSet { box.larger = larger } }
+    var smaller: (() -> Void)? { didSet { box.smaller = smaller } }
     private let box = ItemBox()
     private let corner = UIView()
     private var moving = false
@@ -414,7 +475,8 @@ private final class Overlay: UIView {
         box.backgroundColor = .clear
         box.isAccessibilityElement = true
         box.accessibilityIdentifier = "chosen-item"
-        box.accessibilityHint = "Drag to move"
+        box.accessibilityTraits = .adjustable
+        box.accessibilityHint = String(localized: "Swipe up or down to change the size. The actions menu moves it.")
         corner.frame.size = CGSize(width: 20, height: 20)
         corner.layer.cornerRadius = 10
         corner.layer.borderWidth = 2
@@ -447,10 +509,14 @@ private final class Overlay: UIView {
 
     private var cornerArea: CGRect { corner.frame.insetBy(dx: -14, dy: -14) }
 
-    func show(_ item: PlacedItem, frame: CGRect) {
+    func show(_ item: PlacedItem, frame: CGRect, place words: String) {
         tintColorDidChange()
         moving = false
+        let isNew = box.item !== item
         box.item = item
+        box.accessibilityValue = words
+        box.accessibilityCustomActions = actions()
+        if isNew { DispatchQueue.main.async { [box] in if !box.isHidden { UIAccessibility.post(notification: .layoutChanged, argument: box) } } }
         box.accessibilityLabel = item.content.spokenName
         box.isHidden = false
         corner.isHidden = false
@@ -511,21 +577,23 @@ private final class Overlay: UIView {
     private final class ItemBox: UIView {
         var item: PlacedItem? { didSet { setNeedsDisplay() } }
         var isLifted = false { didSet { setNeedsDisplay() } }
+        var larger: (() -> Void)?
+        var smaller: (() -> Void)?
+
+        override func accessibilityIncrement() { larger?() }
+        override func accessibilityDecrement() { smaller?() }
 
         override func draw(_ rect: CGRect) {
             guard isLifted, let item, let context = UIGraphicsGetCurrentContext() else { return }
-            let width = PlacedItem.shownWidth(item)
-            let scale = bounds.width / max(width, 1)
+            let turn = (item.page?.rotation ?? 0) - item.turn
+            let size = PlacedItem.upright(item.bounds.size, turn: item.turn)
+            let scale = bounds.width / max(turn % 180 == 0 ? size.width : size.height, 1)
+            context.translateBy(x: bounds.midX, y: bounds.midY)
+            context.rotate(by: CGFloat(turn) * .pi / 180)
             context.scaleBy(x: scale, y: scale)
-            PlacedItem.paint(item.content, ink: item.ink, fontSize: item.fontSize,
-                             size: CGSize(width: width, height: bounds.height / max(scale, 0.01)), in: context)
+            context.translateBy(x: -size.width / 2, y: -size.height / 2)
+            PlacedItem.paint(item.content, ink: item.ink, fontSize: item.fontSize, size: size, in: context)
         }
-    }
-}
-
-extension PlacedItem {
-    static func shownWidth(_ item: PlacedItem) -> CGFloat {
-        (item.page?.rotation ?? 0) % 180 == 0 ? item.bounds.width : item.bounds.height
     }
 }
 

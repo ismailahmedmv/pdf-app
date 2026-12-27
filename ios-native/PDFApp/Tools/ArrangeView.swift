@@ -134,6 +134,14 @@ struct ArrangeView: View {
                 arrange = ArrangeModel(pageCount: files[0].pageCount)
             } catch { message = error.localizedDescription }
         }
+        .onChange(of: arrange.pages) { _ in
+            model.coverDraft = arrange.isChanged ? { try PDFWork.arrange(freshFiles(), pages: arrange.sources) } : nil
+            model.draftSoon()
+        }
+        .onDisappear {
+            model.coverDraft = nil
+            model.draftSoon()
+        }
         .fileImporter(isPresented: $addingFile, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { add(urls) }
         }
@@ -158,12 +166,12 @@ struct ArrangeView: View {
 
     private var top: some View {
             HStack(spacing: 0) {
-                IconButton(name: "Close", symbol: "xmark") { if arrange.isChanged { leaving = true } else { dismiss() } }
+                IconButton(name: String(localized: "Close"), symbol: "xmark") { if arrange.isChanged { leaving = true } else { dismiss() } }.keyboardShortcut(.cancelAction)
                 Text(arrange.chosen.isEmpty ? "Arrange pages" : "\(arrange.chosen.count) chosen").font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                IconButton(name: "Undo", symbol: "arrow.uturn.backward") { arrange.undo() }.disabled(!arrange.canUndo)
-                IconButton(name: "Redo", symbol: "arrow.uturn.forward") { arrange.redo() }.disabled(!arrange.canRedo)
-                Button("Done", action: finish).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
+                IconButton(name: String(localized: "Undo"), symbol: "arrow.uturn.backward") { arrange.undo() }.disabled(!arrange.canUndo).keyboardShortcut("z")
+                IconButton(name: String(localized: "Redo"), symbol: "arrow.uturn.forward") { arrange.redo() }.disabled(!arrange.canRedo).keyboardShortcut("z", modifiers: [.command, .shift])
+                Button("Done", action: finish).keyboardShortcut(.return).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
             }
         .padding(.horizontal, 6)
         .frame(height: 52)
@@ -226,12 +234,12 @@ struct ArrangeView: View {
                 Menu {
                     Button { addingFile = true } label: { Label("Pages from a PDF", systemImage: "doc") }
                     Button { addingPictures = true } label: { Label("Pictures", systemImage: "photo") }
-                } label: { barLabel("Add", "plus.rectangle.on.rectangle") }
-                BarButton(name: arrange.chosen.count == arrange.pages.count && !nothing ? "None" : "All", symbol: "checklist") { arrange.chooseAll() }
-                BarButton(name: "Turn left", symbol: "rotate.left") { arrange.turn(-90) }.disabled(nothing)
-                BarButton(name: "Turn right", symbol: "rotate.right") { arrange.turn(90) }.disabled(nothing)
-                BarButton(name: "Extract", symbol: "arrow.up.doc", action: extract).disabled(nothing)
-                BarButton(name: "Delete", symbol: "trash", action: delete).disabled(nothing)
+                } label: { barLabel(String(localized: "Add"), "plus.rectangle.on.rectangle") }
+                BarButton(name: arrange.chosen.count == arrange.pages.count && !nothing ? String(localized: "None") : String(localized: "All"), symbol: "checklist") { arrange.chooseAll() }.keyboardShortcut("a")
+                BarButton(name: String(localized: "Turn left"), symbol: "rotate.left") { arrange.turn(-90) }.disabled(nothing)
+                BarButton(name: String(localized: "Turn right"), symbol: "rotate.right") { arrange.turn(90) }.disabled(nothing)
+                BarButton(name: String(localized: "Extract"), symbol: "arrow.up.doc", action: extract).disabled(nothing)
+                BarButton(name: String(localized: "Delete"), symbol: "trash", action: delete).disabled(nothing).keyboardShortcut(.delete, modifiers: [])
             }
             .padding(.horizontal, 4)
             .padding(.vertical, 5)
@@ -280,30 +288,30 @@ struct ArrangeView: View {
     }
 
     /// Always starts from fresh copies, because building a file moves pages out of their old one.
-    private func freshFiles() throws -> [PDFDocument] {
-        try [model.workingCopy()] + files.dropFirst().map { try PDFWork.open(PDFWork.write($0)) }
+    private func freshFiles(placedItems: Bool = true) throws -> [PDFDocument] {
+        try [model.workingCopy(placedItems: placedItems)] + files.dropFirst().map { try PDFWork.open(PDFWork.write($0)) }
     }
 
     private func extract() {
         let places = arrange.chosenPlaces.map { arrange.sources[$0] }
         run { files in try PDFWork.arrange(files, pages: places) } done: { data in
             let url = try library.save(data, name: FileNames.base(model.name) + " pages")
-            toast = "Saved as \(url.lastPathComponent)"
+            toast = String(localized: "Saved as \(url.lastPathComponent)")
         }
     }
 
     private func finish() {
         guard arrange.isChanged else { dismiss(); return }
         let sources = arrange.sources
-        run { files in try PDFWork.arrange(files, pages: sources) } done: { data in
+        run(placedItems: false) { files in try PDFWork.arrange(files, pages: sources) } done: { data in
             model.replace(with: data, origins: sources.map { $0.file == 0 ? $0.page : nil })
             dismiss()
         }
     }
 
-    private func run(_ work: @escaping ([PDFDocument]) throws -> Data, done: @escaping (Data) throws -> Void) {
+    private func run(placedItems: Bool = true, _ work: @escaping ([PDFDocument]) throws -> Data, done: @escaping (Data) throws -> Void) {
         do {
-            let files = try freshFiles()
+            let files = try freshFiles(placedItems: placedItems)
             busy = true
             Task {
                 let result = await Task.detached { Result { try work(files) } }.value

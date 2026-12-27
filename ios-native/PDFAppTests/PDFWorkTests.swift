@@ -177,7 +177,7 @@ final class PDFWorkTests: XCTestCase {
             page.rotation = turn
             let spot = page.box(showing: CGRect(x: 0.2, y: 0.55, width: 0.6, height: 0.1))
             func put(_ content: PlacedContent, down: CGFloat, _ size: CGSize) {
-                let size = PlacedItem.upright(size, on: page)
+                let size = PlacedItem.upright(size, turn: page.rotation)
                 let middle = page.move(CGPoint(x: spot.midX, y: spot.midY), right: 0, up: -down)
                 page.addAnnotation(PlacedItem(content, ink: .blue, fontSize: 24, bounds: CGRect(
                     x: middle.x - size.width / 2, y: middle.y - size.height / 2, width: size.width, height: size.height)))

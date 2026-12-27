@@ -14,13 +14,13 @@ enum PDFProblem: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .unreadable: return "This file can't be opened. It may be damaged, or not a PDF."
-        case .locked(let name): return "“\(name)” has a password. Open it, remove the password, and try again."
-        case .wrongPassword: return "That password doesn't open this file."
-        case .restricted: return "The owner of this PDF doesn't allow this change."
-        case .noPagesLeft: return "A PDF needs at least one page."
-        case .cannotWrite: return "The new file couldn't be made. Check that there is enough free space."
-        case .nothingToRead: return "There is no text in this PDF. It may be a scan or a picture."
+        case .unreadable: return String(localized: "This file can't be opened. It may be damaged, or not a PDF.")
+        case .locked(let name): return String(localized: "“\(name)” has a password. Open it, remove the password, and try again.")
+        case .wrongPassword: return String(localized: "That password doesn't open this file.")
+        case .restricted: return String(localized: "The owner of this PDF doesn't allow this change.")
+        case .noPagesLeft: return String(localized: "A PDF needs at least one page.")
+        case .cannotWrite: return String(localized: "The new file couldn't be made. Check that there is enough free space.")
+        case .nothingToRead: return String(localized: "There is no text in this PDF. It may be a scan or a picture.")
         }
     }
 }
@@ -256,6 +256,28 @@ enum PDFWork {
     }
 
     // MARK: Text
+
+    /// Finds the words in scanned pages, on this device, and puts them behind the picture where search and
+    /// copying find them. Nil when no new words were found. May take a second or more for each page.
+    static func recognised(_ document: PDFDocument, password: String? = nil) throws -> Data? {
+        guard document.allowsDocumentChanges, mayChangeProtection(document) else { throw PDFProblem.restricted }
+        let before = letters(in: document)
+        let data = try write(document, options: protecting(document, password, [.saveTextFromOCROption: true]))
+        return letters(in: try open(data, password: password)) > before ? data : nil
+    }
+
+    private static func letters(in document: PDFDocument) -> Int {
+        (0..<document.pageCount).reduce(0) { sum, index in
+            sum + (document.page(at: index)?.string ?? "").unicodeScalars.filter { !$0.properties.isWhitespace }.count
+        }
+    }
+
+    /// Pages that are only a picture, as far as the app can tell.
+    static func pagesWithoutWords(_ document: PDFDocument) -> Int {
+        (0..<document.pageCount).filter { index in
+            (document.page(at: index)?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count
+    }
 
     static func text(of document: PDFDocument) throws -> String {
         guard document.allowsCopying else { throw PDFProblem.restricted }

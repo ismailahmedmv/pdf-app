@@ -19,9 +19,9 @@ struct CropView: View {
             ZStack {
                 Text("Crop pages").font(.headline)
                 HStack {
-                    IconButton(name: "Close", symbol: "xmark") { dismiss() }
+                    IconButton(name: String(localized: "Close"), symbol: "xmark") { dismiss() }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Done", action: finish).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44).disabled(keep == whole)
+                    Button("Done", action: finish).keyboardShortcut(.return).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44).disabled(keep == whole)
                 }
             }
             .padding(.horizontal, 6)
@@ -40,12 +40,14 @@ struct CropView: View {
                 }
             }
             .background(Color(.secondarySystemBackground))
+            // Places on the page are counted from the left in every language.
+            .environment(\.layoutDirection, .leftToRight)
             Divider()
             VStack(spacing: 8) {
                 HStack {
-                    IconButton(name: "Page before", symbol: "chevron.left") { show(index - 1) }.disabled(index == 0)
+                    IconButton(name: String(localized: "Page before"), symbol: "chevron.left") { show(index - 1) }.disabled(index == 0)
                     Text("Page \(index + 1) of \(model.pageCount)").font(.subheadline.monospacedDigit())
-                    IconButton(name: "Next page", symbol: "chevron.right") { show(index + 1) }.disabled(index >= model.pageCount - 1)
+                    IconButton(name: String(localized: "Next page"), symbol: "chevron.right") { show(index + 1) }.disabled(index >= model.pageCount - 1)
                     Spacer()
                     Button("Whole page") { keep = whole }.disabled(keep == whole).frame(minHeight: 44)
                 }
@@ -59,6 +61,12 @@ struct CropView: View {
         }
         .background(Color(.systemBackground).ignoresSafeArea())
         .onAppear { show(model.pageIndex) }
+        .onChange(of: keep) { _ in noteDraft() }
+        .onChange(of: everyPage) { _ in noteDraft() }
+        .onDisappear {
+            model.coverDraft = nil
+            model.draftSoon()
+        }
         .problem($message)
     }
 
@@ -122,7 +130,7 @@ struct CropView: View {
                         let maxY = top ? keep.maxY : max(min(keep.maxY + step, 1), keep.minY + 0.08)
                         keep = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
                     }
-                    .accessibilityLabel("\(top ? "Top" : "Bottom") \(left ? "left" : "right") corner")
+                    .accessibilityLabel(cornerName(top: top, left: left))
                     .accessibilityIdentifier("corner-\(corner)")
             }
         }
@@ -138,14 +146,28 @@ struct CropView: View {
             .onEnded { _ in start = nil }
     }
 
+    private func cornerName(top: Bool, left: Bool) -> String {
+        if top { return left ? String(localized: "Top left corner") : String(localized: "Top right corner") }
+        return left ? String(localized: "Bottom left corner") : String(localized: "Bottom right corner")
+    }
+
+    private func cropped(placedItems: Bool) throws -> Data {
+        let copy = try model.workingCopy(placedItems: placedItems)
+        var boxes: [Int: CGRect] = [:]
+        for place in everyPage ? Array(0..<copy.pageCount) : [index] {
+            if let page = copy.page(at: place) { boxes[place] = page.box(showing: keep) }
+        }
+        return try PDFWork.crop(copy, boxes: boxes)
+    }
+
+    private func noteDraft() {
+        model.coverDraft = keep == whole ? nil : { try cropped(placedItems: true) }
+        model.draftSoon()
+    }
+
     private func finish() {
         do {
-            let copy = try model.workingCopy()
-            var boxes: [Int: CGRect] = [:]
-            for place in everyPage ? Array(0..<copy.pageCount) : [index] {
-                if let page = copy.page(at: place) { boxes[place] = page.box(showing: keep) }
-            }
-            model.replace(with: try PDFWork.crop(copy, boxes: boxes), page: index)
+            model.replace(with: try cropped(placedItems: false), page: index)
             dismiss()
         } catch { message = error.localizedDescription }
     }

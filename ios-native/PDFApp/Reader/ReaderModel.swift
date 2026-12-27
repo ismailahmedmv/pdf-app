@@ -7,11 +7,11 @@ enum ReaderMode: Equatable {
     var title: String {
         switch self {
         case .reading: return ""
-        case .comment: return "Comment"
-        case .highlight: return "Highlight"
-        case .draw: return "Draw"
-        case .text: return "Text"
-        case .fill: return "Fill in and sign"
+        case .comment: return String(localized: "Comment")
+        case .highlight: return String(localized: "Highlight")
+        case .draw: return String(localized: "Draw")
+        case .text: return String(localized: "Text")
+        case .fill: return String(localized: "Fill in and sign")
         }
     }
 
@@ -24,12 +24,12 @@ enum FillTool: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .text: return "Text"
-        case .tick: return "Tick"
-        case .cross: return "Cross"
-        case .dot: return "Dot"
-        case .date: return "Date"
-        case .signature: return "Sign"
+        case .text: return String(localized: "Text")
+        case .tick: return String(localized: "Tick")
+        case .cross: return String(localized: "Cross")
+        case .dot: return String(localized: "Dot")
+        case .date: return String(localized: "Date")
+        case .signature: return String(localized: "Sign")
         }
     }
 
@@ -73,6 +73,7 @@ enum ReaderSheet: Identifiable {
     case password
     case smaller
     case export
+    case words
 
     var id: String {
         switch self {
@@ -89,6 +90,7 @@ enum ReaderSheet: Identifiable {
         case .password: return "password"
         case .smaller: return "smaller"
         case .export: return "export"
+        case .words: return "words"
         }
     }
 }
@@ -101,6 +103,15 @@ enum ReaderCover: String, Identifiable {
 enum PanelTab: String, CaseIterable, Identifiable {
     case comments = "Comments", contents = "Contents", pages = "Pages", bookmarks = "Bookmarks"
     var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .comments: return String(localized: "Comments")
+        case .contents: return String(localized: "Contents")
+        case .pages: return String(localized: "Pages")
+        case .bookmarks: return String(localized: "Bookmarks")
+        }
+    }
 
     var symbol: String {
         switch self {
@@ -117,9 +128,9 @@ enum PageLayout: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var name: String {
         switch self {
-        case .continuous: return "Continuous"
-        case .single: return "One page at a time"
-        case .two: return "Two pages"
+        case .continuous: return String(localized: "Continuous")
+        case .single: return String(localized: "One page at a time")
+        case .two: return String(localized: "Two pages")
         }
     }
     var symbol: String {
@@ -184,6 +195,10 @@ final class ReaderModel: ObservableObject {
     @Published var penColor = Palette.red
     @Published var penWidth: CGFloat = 3
     @Published var rubbing = false
+    /// The Pencil marks and a finger scrolls. Turns itself on when the Pencil is first used.
+    @Published var pencilOnly: Bool { didSet { UserDefaults.standard.set(pencilOnly, forKey: "pencilOnly"); screen?.setTouches() } }
+    /// Whether this device has a Pencil, as far as the app has seen.
+    @Published private(set) var hasPencil: Bool
     @Published var ink = UIColor.black { didSet { if ink != oldValue { recolorSelected() } } }
     @Published var fontSize: CGFloat = 14
     @Published var fillTool = FillTool.text
@@ -213,6 +228,13 @@ final class ReaderModel: ObservableObject {
     private var answers: [ObjectIdentifier: String] = [:]
     private var undoCountAtToolStart = 0
 
+    // MARK: Drafts
+
+    /// Set while pages are arranged or cropped: makes the PDF as it would be if the person finished now.
+    var coverDraft: (() throws -> Data)?
+    private var draftTask: Task<Void, Never>?
+    private var draftCost: TimeInterval = 0
+
     // MARK: Search
 
     @Published var searching = false
@@ -231,6 +253,8 @@ final class ReaderModel: ObservableObject {
         self.library = library
         layout = PageLayout(rawValue: UserDefaults.standard.string(forKey: "layout") ?? "") ?? .continuous
         dark = UserDefaults.standard.bool(forKey: "darkPages")
+        pencilOnly = UserDefaults.standard.bool(forKey: "pencilOnly")
+        hasPencil = UserDefaults.standard.bool(forKey: "hasPencil")
         pageIndex = min(recent.lastPage, max(0, document.pageCount - 1))
         signature = SignatureStore.load()
         DarkPage.isOn = dark
@@ -280,7 +304,7 @@ final class ReaderModel: ObservableObject {
         barsShown = true
         if hasCertificate, !warnedAboutCertificate {
             warnedAboutCertificate = true
-            message = "This PDF was signed with a certificate. A changed copy no longer counts as signed. The original stays as it is."
+            message = String(localized: "This PDF was signed with a certificate. A changed copy no longer counts as signed. The original stays as it is.")
         }
     }
 
@@ -367,6 +391,38 @@ final class ReaderModel: ObservableObject {
     private func touched() {
         isChanged = undoList.last?.id != savedMark
         revision += 1
+        draftSoon()
+    }
+
+    // MARK: Drafts
+
+    /// Writes unsaved work down a few seconds after a change. A large file takes longer to write, so it is written less often.
+    func draftSoon() {
+        guard isChanged || coverDraft != nil else { dropDraft(); return }
+        guard draftTask == nil else { return }
+        draftTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(4, min(90, (self?.draftCost ?? 0) * 40))))
+            guard !Task.isCancelled else { return }
+            self?.draftTask = nil
+            self?.keepDraft()
+        }
+    }
+
+    func keepDraft() {
+        noteAnswers()
+        guard isChanged || coverDraft != nil else { return }
+        let began = Date()
+        // Work that can't be made into a PDF yet must not lose what was done before it.
+        let inCover = coverDraft.flatMap { try? $0() }
+        guard let data = inCover ?? (isChanged ? try? DarkPage.withoutDark({ try PDFWork.write(document) }) : nil) else { return }
+        Drafts.write(data, name: FileNames.base(name) + " recovered")
+        draftCost = Date().timeIntervalSince(began)
+    }
+
+    func dropDraft() {
+        draftTask?.cancel()
+        draftTask = nil
+        Drafts.clear()
     }
 
     func undo() {
@@ -455,6 +511,13 @@ final class ReaderModel: ObservableObject {
         add([(page, drawing)])
     }
 
+    func pencilSeen() {
+        guard !hasPencil else { return }
+        hasPencil = true
+        UserDefaults.standard.set(true, forKey: "hasPencil")
+        pencilOnly = true
+    }
+
     func rub(at point: CGPoint, on page: PDFPage) {
         let reach = max(8, penWidth)
         guard let hit = page.annotations.reversed().first(where: { Comments.drawing($0, isNear: point, within: reach) }) else { return }
@@ -466,7 +529,7 @@ final class ReaderModel: ObservableObject {
     func place(_ content: PlacedContent, at spot: Spot) {
         var size: CGSize
         switch content {
-        case .text(let text): size = PlacedItem.size(of: text, fontSize: fontSize)
+        case .text(let text): size = PlacedItem.size(of: text, fontSize: fontSize, within: spot.page.room(from: spot.point, leftwards: text.isRightToLeft))
         case .picture(let picture):
             let width = min(160, spot.page.shownSize.width * 0.4)
             size = CGSize(width: width, height: width * picture.size.height / max(picture.size.width, 1))
@@ -479,7 +542,7 @@ final class ReaderModel: ObservableObject {
         if case .text(let text) = content {
             center = spot.page.move(spot.point, right: text.isRightToLeft ? -size.width / 2 : size.width / 2, up: 0)
         }
-        size = PlacedItem.upright(size, on: spot.page)
+        size = PlacedItem.upright(size, turn: spot.page.rotation)
         let bounds = spot.page.keepInside(CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height))
         let item = PlacedItem(content, ink: ink, fontSize: fontSize, bounds: bounds)
         add([(spot.page, item)])
@@ -526,7 +589,7 @@ final class ReaderModel: ObservableObject {
         }
         if case .text(let text) = item.content {
             let size = min(144, max(5, (item.fontSize * factor).rounded(factor > 1 ? .up : .down)))
-            let box = PlacedItem.upright(PlacedItem.size(of: text, fontSize: size), on: page)
+            let box = item.box(for: text, fontSize: size, on: page)
             move(item, to: page.keepInside(CGRect(x: item.bounds.midX - box.width / 2, y: item.bounds.midY - box.height / 2, width: box.width, height: box.height)), fontSize: size)
         } else {
             let box = CGSize(width: max(6, item.bounds.width * factor), height: max(6, item.bounds.height * factor))
@@ -538,15 +601,41 @@ final class ReaderModel: ObservableObject {
         guard case .text(let old) = item.content, old != text, let page = item.page else { return }
         if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { remove(item); return }
         let oldBounds = item.bounds
-        let box = PlacedItem.upright(PlacedItem.size(of: text, fontSize: item.fontSize), on: page)
+        let turn = item.turn, middle = CGPoint(x: oldBounds.midX, y: oldBounds.midY)
+        let oldSize = PlacedItem.upright(oldBounds.size, turn: turn)
+        let side = oldSize.width / 2 * (text.isRightToLeft ? 1 : -1)
+        let room = page.room(from: middle.moved(right: side, up: 0, turn: turn), leftwards: text.isRightToLeft, turn: turn)
         // The first letter stays where it is. Growing takes half the difference from the middle.
-        let oldSize = PlacedItem.upright(oldBounds.size, on: page), newSize = PlacedItem.upright(box, on: page)
+        let newSize = PlacedItem.size(of: text, fontSize: item.fontSize, within: room)
+        let box = PlacedItem.upright(newSize, turn: turn)
         let shift = (newSize.width - oldSize.width) / 2
-        let center = page.move(CGPoint(x: oldBounds.midX, y: oldBounds.midY), right: text.isRightToLeft ? -shift : shift,
-                               up: (oldSize.height - newSize.height) / 2)
+        let center = middle.moved(right: text.isRightToLeft ? -shift : shift, up: (oldSize.height - newSize.height) / 2, turn: turn)
         let bounds = page.keepInside(CGRect(x: center.x - box.width / 2, y: center.y - box.height / 2, width: box.width, height: box.height))
         change(item, { item.content = .text(text); item.contents = text; item.bounds = bounds },
                undo: { item.content = .text(old); item.contents = old; item.bounds = oldBounds })
+    }
+
+    /// Moves the chosen item as a person sees the page, for people who can't drag it.
+    func nudgeSelected(right: CGFloat, up: CGFloat) {
+        guard let item = selected, let page = item.page else { return }
+        let middle = page.move(CGPoint(x: item.bounds.midX, y: item.bounds.midY), right: right, up: up)
+        move(item, to: page.keepInside(CGRect(x: middle.x - item.bounds.width / 2, y: middle.y - item.bounds.height / 2,
+                                              width: item.bounds.width, height: item.bounds.height)))
+    }
+
+    /// Chooses the next item on the page in sight, from top to bottom.
+    func selectNextItem() {
+        guard let page = document.page(at: pageIndex) else { return }
+        let items = page.annotations.compactMap { $0 as? PlacedItem }.sorted { page.shownPlace($0).y < page.shownPlace($1).y }
+        guard !items.isEmpty else { toast = String(localized: "Nothing has been placed on this page yet"); return }
+        let current = selected.flatMap { chosen in items.firstIndex { $0 === chosen } } ?? -1
+        select(items[(current + 1) % items.count])
+    }
+
+    func placeInTheMiddle() {
+        guard let page = document.page(at: pageIndex) else { return }
+        let room = page.bounds(for: .cropBox)
+        placeWithTool(at: Spot(page: page, point: CGPoint(x: room.midX, y: room.midY)))
     }
 
     private func recolorSelected() {
@@ -559,7 +648,7 @@ final class ReaderModel: ObservableObject {
     func keep(signature picture: UIImage, remember: Bool) {
         signature = picture
         guard remember else { return }
-        do { try SignatureStore.save(picture) } catch { message = "The signature works now, but it couldn't be kept for next time." }
+        do { try SignatureStore.save(picture) } catch { message = String(localized: "The signature works now, but it couldn't be kept for next time.") }
     }
 
     func forgetSignature() {
@@ -686,14 +775,37 @@ final class ReaderModel: ObservableObject {
         }
     }
 
-    /// A separate copy to work on, so that the open document stays as it is.
-    func workingCopy() throws -> PDFDocument { try PDFWork.open(currentData(), password: password) }
+    /// A separate copy to work on, so that the open document stays as it is. Placed items that are left out
+    /// go back in `replace`, so that they can still be changed.
+    func workingCopy(placedItems: Bool = true) throws -> PDFDocument {
+        let items = placedItems ? [] : self.placedItems().flatMap { $0 }
+        guard !items.isEmpty else { return try PDFWork.open(currentData(), password: password) }
+        screen?.view.endEditing(true)
+        noteAnswers()
+        deselect()
+        let pages = items.map(\.page)
+        for (item, page) in zip(items, pages) { page?.removeAnnotation(item) }
+        defer { for (item, page) in zip(items, pages) { page?.addAnnotation(item) } }
+        return try DarkPage.withoutDark { try PDFWork.open(PDFWork.write(document), password: password) }
+    }
+
+    /// For every page, what was put there since the file was opened.
+    private func placedItems() -> [[PlacedItem]] {
+        (0..<pageCount).map { document.page(at: $0)?.annotations.compactMap { $0 as? PlacedItem } ?? [] }
+    }
 
     /// Shows a changed version of the whole file, after arranging or cropping.
-    /// `origins` says for each new page which old page it was, so that bookmarks can follow.
+    /// `origins` says for each new page which old page it was, so that bookmarks and placed items can follow.
+    /// `data` must come from a copy without the placed items.
     func replace(with data: Data, page: Int? = nil, origins: [Int?]? = nil) {
         guard let new = try? PDFWork.open(data, password: password) else { message = PDFProblem.unreadable.errorDescription; return }
         let old = document
+        for (index, origin) in (origins ?? Array(0..<new.pageCount)).enumerated() {
+            guard let origin, let from = old.page(at: origin), let to = new.page(at: index) else { continue }
+            // Writing a page moves its corner to zero.
+            let a = from.bounds(for: .mediaBox).origin, b = to.bounds(for: .mediaBox).origin
+            for case let item as PlacedItem in from.annotations { to.addAnnotation(item.twin(movedBy: CGPoint(x: b.x - a.x, y: b.y - a.y))) }
+        }
         let place = page ?? pageIndex
         let oldMarks = bookmarks
         let newMarks = origins.map { origins in origins.indices.filter { place in origins[place].map(oldMarks.contains) ?? false } } ?? oldMarks
@@ -725,7 +837,7 @@ final class ReaderModel: ObservableObject {
                 url = try self.library.save(data, name: newName)
             }
             try self.nowShowing(url, data: data, reload: final)
-            self.toast = "Saved as \(url.lastPathComponent)"
+            self.toast = String(localized: "Saved as \(url.lastPathComponent)")
         }
     }
 
@@ -756,6 +868,7 @@ final class ReaderModel: ObservableObject {
     func markSaved() {
         savedMark = undoList.last?.id
         isChanged = false
+        dropDraft()
         if leaveAfterSaving {
             leaveAfterSaving = false
             leave()
@@ -772,7 +885,7 @@ final class ReaderModel: ObservableObject {
     func share() { settle { self.working { self.sheet = .share([try self.fileToSend()]) } } }
 
     func printIt() {
-        guard mayPrint else { message = "The owner of this PDF doesn't allow printing."; return }
+        guard mayPrint else { message = String(localized: "The owner of this PDF doesn't allow printing."); return }
         settle { self.working {
             // The printer gets a file without a password, or nothing comes out.
             let data = self.document.isEncrypted ? try PDFWork.unlockedForPrinting(self.workingCopy()) : try self.currentData()
@@ -824,9 +937,17 @@ final class ReaderModel: ObservableObject {
 }
 
 extension PlacedItem {
-    /// Page coordinates are sideways on a page that is turned a quarter.
-    static func upright(_ size: CGSize, on page: PDFPage) -> CGSize {
-        page.rotation % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
+    /// Page coordinates are sideways for an item that is turned a quarter.
+    static func upright(_ size: CGSize, turn: Int) -> CGSize {
+        turn % 180 == 0 ? size : CGSize(width: size.height, height: size.width)
+    }
+
+    /// The room that words need in another size. The lines break in the same places, unless they get too long for the page.
+    func box(for text: String, fontSize size: CGFloat, on page: PDFPage) -> CGSize {
+        let turn = turn
+        let now = PlacedItem.upright(bounds.size, turn: turn).width, whole = PlacedItem.upright(page.bounds(for: .cropBox).size, turn: turn).width
+        let width = min(now * size / max(fontSize, 1) * 1.02 + 3, whole)
+        return PlacedItem.upright(PlacedItem.size(of: text, fontSize: size, within: width), turn: turn)
     }
 }
 
@@ -841,12 +962,39 @@ extension PDFPage {
     }
 
     /// Moves a point as a person sees it, whichever way the page is turned.
-    func move(_ point: CGPoint, right: CGFloat, up: CGFloat) -> CGPoint {
+    func move(_ point: CGPoint, right: CGFloat, up: CGFloat) -> CGPoint { point.moved(right: right, up: up, turn: rotation) }
+
+    /// How wide a line can be that starts at a point. Near the edge it is half the page, and the text moves over.
+    func room(from point: CGPoint, leftwards: Bool, turn: Int? = nil) -> CGFloat {
+        let turn = turn ?? rotation
+        let box = bounds(for: .cropBox), whole = PlacedItem.upright(box.size, turn: turn).width
+        // One step along the line shows which way it runs on the page.
+        let step = CGPoint.zero.moved(right: leftwards ? -1 : 1, up: 0, turn: turn)
+        let left = step.x > 0 ? box.maxX - point.x : step.x < 0 ? point.x - box.minX : step.y > 0 ? box.maxY - point.y : point.y - box.minY
+        return min(whole, max(left, whole / 2))
+    }
+
+    /// The middle of an item as parts of the page from 0 to 1, from the top left as shown.
+    func shownPlace(_ item: PDFAnnotation) -> CGPoint {
+        let box = bounds(for: .cropBox)
+        let x = (item.bounds.midX - box.minX) / max(box.width, 1), y = (item.bounds.midY - box.minY) / max(box.height, 1)
         switch ((rotation % 360) + 360) % 360 {
-        case 90: return CGPoint(x: point.x - up, y: point.y + right)
-        case 180: return CGPoint(x: point.x - right, y: point.y - up)
-        case 270: return CGPoint(x: point.x + up, y: point.y - right)
-        default: return CGPoint(x: point.x + right, y: point.y + up)
+        case 90: return CGPoint(x: y, y: x)
+        case 180: return CGPoint(x: 1 - x, y: y)
+        case 270: return CGPoint(x: 1 - y, y: 1 - x)
+        default: return CGPoint(x: x, y: 1 - y)
+        }
+    }
+}
+
+extension CGPoint {
+    /// Moves a point on a page that is shown turned clockwise.
+    func moved(right: CGFloat, up: CGFloat, turn: Int) -> CGPoint {
+        switch ((turn % 360) + 360) % 360 {
+        case 90: return CGPoint(x: x - up, y: y + right)
+        case 180: return CGPoint(x: x - right, y: y - up)
+        case 270: return CGPoint(x: x + up, y: y - right)
+        default: return CGPoint(x: x + right, y: y + up)
         }
     }
 }

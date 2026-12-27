@@ -82,7 +82,7 @@ enum Printing {
     @MainActor
     static func start(_ data: Data, name: String, failed: @escaping (String) -> Void) {
         guard UIPrintInteractionController.isPrintingAvailable, UIPrintInteractionController.canPrint(data) else {
-            failed("This PDF can't be printed from this device.")
+            failed(String(localized: "This PDF can't be printed from this device."))
             return
         }
         let info = UIPrintInfo(dictionary: nil)

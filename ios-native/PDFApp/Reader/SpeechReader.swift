@@ -107,7 +107,7 @@ final class SpeechReader: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
         }
         let failed = failed
         stop()
-        if noVoice { failed?("This device has no voice for the language on these pages.") } else if first { failed?(PDFProblem.nothingToRead.errorDescription ?? "") }
+        if noVoice { failed?(String(localized: "This device has no voice for the language on these pages.")) } else if first { failed?(PDFProblem.nothingToRead.errorDescription ?? "") }
     }
 
     private static func voice(for text: String) -> AVSpeechSynthesisVoice? {

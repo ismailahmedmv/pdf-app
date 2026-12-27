@@ -6,14 +6,14 @@ struct Palette: Equatable, Identifiable {
     let color: UIColor
     var id: String { name }
 
-    static let yellow = Palette(name: "Yellow", color: UIColor(red: 1.0, green: 0.86, blue: 0.2, alpha: 1))
-    static let green = Palette(name: "Green", color: UIColor(red: 0.45, green: 0.85, blue: 0.45, alpha: 1))
-    static let blue = Palette(name: "Blue", color: UIColor(red: 0.12, green: 0.42, blue: 0.86, alpha: 1))
-    static let sky = Palette(name: "Light blue", color: UIColor(red: 0.45, green: 0.78, blue: 1.0, alpha: 1))
-    static let pink = Palette(name: "Pink", color: UIColor(red: 1.0, green: 0.55, blue: 0.75, alpha: 1))
-    static let orange = Palette(name: "Orange", color: UIColor(red: 1.0, green: 0.6, blue: 0.2, alpha: 1))
-    static let red = Palette(name: "Red", color: UIColor(red: 0.85, green: 0.15, blue: 0.15, alpha: 1))
-    static let black = Palette(name: "Black", color: .black)
+    static let yellow = Palette(name: String(localized: "Yellow"), color: UIColor(red: 1.0, green: 0.86, blue: 0.2, alpha: 1))
+    static let green = Palette(name: String(localized: "Green"), color: UIColor(red: 0.45, green: 0.85, blue: 0.45, alpha: 1))
+    static let blue = Palette(name: String(localized: "Blue"), color: UIColor(red: 0.12, green: 0.42, blue: 0.86, alpha: 1))
+    static let sky = Palette(name: String(localized: "Light blue"), color: UIColor(red: 0.45, green: 0.78, blue: 1.0, alpha: 1))
+    static let pink = Palette(name: String(localized: "Pink"), color: UIColor(red: 1.0, green: 0.55, blue: 0.75, alpha: 1))
+    static let orange = Palette(name: String(localized: "Orange"), color: UIColor(red: 1.0, green: 0.6, blue: 0.2, alpha: 1))
+    static let red = Palette(name: String(localized: "Red"), color: UIColor(red: 0.85, green: 0.15, blue: 0.15, alpha: 1))
+    static let black = Palette(name: String(localized: "Black"), color: .black)
 
     static let marks = [yellow, green, sky, pink, orange]
     static let pens = [red, blue, green, orange, black]
@@ -182,7 +182,7 @@ private struct PlaceTitle: ViewModifier {
                     .padding(.horizontal, 20).padding(.top, 20).padding(.bottom, 4)
                 content
             }
-            .background(Color(title == "Files" || title == "Tools" ? .systemGroupedBackground : .systemBackground).ignoresSafeArea())
+            .background(Color(title == String(localized: "Files") || title == String(localized: "Tools") ? .systemGroupedBackground : .systemBackground).ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         } else {
             content.navigationTitle(title)

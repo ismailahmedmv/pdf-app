@@ -10,7 +10,7 @@ struct AddView: View {
     var body: some View {
         NavigationStack {
             List {
-                row("Open a PDF", "folder", "From this device or a cloud drive") { browsing = true }
+                row(String(localized: "Open a PDF"), "folder", "From this device or a cloud drive") { browsing = true }
                 row(Tool.scan.name, Tool.scan.symbol, Tool.scan.detail) { then { app.start(.scan) } }
                 row(Tool.pictures.name, Tool.pictures.symbol, Tool.pictures.detail) { then { app.start(.pictures) } }
                 row(Tool.combine.name, Tool.combine.symbol, Tool.combine.detail) { then { app.start(.combine) } }
@@ -85,7 +85,7 @@ struct ChooseFileView: View {
                     }
                 }
             }
-            .navigationTitle(tool?.name ?? "Open a PDF")
+            .navigationTitle(tool?.name ?? String(localized: "Open a PDF"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .fileImporter(isPresented: $browsing, allowedContentTypes: [.pdf]) { result in
@@ -146,6 +146,7 @@ struct SettingsView: View {
     @State private var asking = false
     @State private var askingSignature = false
     @State private var licences = false
+    @State private var language = AppLanguage.chosen
 
     var body: some View {
         NavigationStack {
@@ -161,6 +162,14 @@ struct SettingsView: View {
                         }
                     Button("Clear the recent files", role: .destructive) { asking = true }.disabled(library.recents.isEmpty)
                 }
+                Section {
+                    Picker("Language", selection: $language) {
+                        Text("Same as this device").tag("")
+                        Text(verbatim: "English").tag("en")
+                        Text(verbatim: "ދިވެހި").tag("dv")
+                    }
+                    .onChange(of: language) { AppLanguage.choose($0) }
+                } footer: { Text("The language changes when you close the app and open it again.") }
                 Section("Privacy") {
                     Text("Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking.")
                     Text("The app changes a copy. Your original file stays as it is, unless you choose to replace it.")

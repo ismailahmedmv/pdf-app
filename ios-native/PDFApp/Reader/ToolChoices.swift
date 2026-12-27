@@ -3,9 +3,24 @@ import SwiftUI
 /// The bar at the bottom while a tool is open.
 struct ToolChoices: View {
     @ObservedObject var model: ReaderModel
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+
+    /// For people who can't see where to tap.
+    private var withoutTouch: some View {
+        HStack {
+            Button("Place in the middle") { model.deselect(); model.placeInTheMiddle() }
+            Spacer()
+            Button("Next item on this page") { model.selectNextItem() }
+        }
+        .font(.subheadline)
+        .frame(minHeight: 44)
+        .padding(.horizontal, 16)
+        .frame(maxWidth: 640)
+    }
 
     var body: some View {
         VStack(spacing: 0) {
+            if model.mode.placesItems, voiceOver { withoutTouch; Divider() }
             if model.mode.placesItems, model.selected != nil { chosenItem; Divider() }
             Group {
                 switch model.mode {
@@ -39,15 +54,16 @@ struct ToolChoices: View {
 
     private var comment: some View {
         VStack(spacing: 0) {
-            hint("Tap the page to put a note there")
+            hint(String(localized: "Tap the page to put a note there"))
             ColorDots(choices: Palette.marks, chosen: model.noteColor.color) { model.noteColor = $0 }
         }
     }
 
     private var highlight: some View {
         VStack(spacing: 0) {
-            hint("Drag over words. Scroll with two fingers.")
+            hint(model.pencilOnly ? String(localized: "Mark words with the Pencil. Scroll with a finger.") : String(localized: "Drag over words. Scroll with two fingers."))
             narrow {
+                fingerSwitch
                 ForEach(MarkupStyle.allCases) { style in
                     IconButton(name: style.name, symbol: style.symbol) { model.markup = style }
                         .foregroundStyle(model.markup == style ? Color.accentColor : .primary)
@@ -62,10 +78,11 @@ struct ToolChoices: View {
 
     private var draw: some View {
         VStack(spacing: 0) {
-            hint(model.rubbing ? "Touch a drawing to rub it out" : "Draw with one finger. Scroll with two.")
+            hint(drawHint)
             narrow {
-                choice("Pen", "pencil.tip", on: !model.rubbing) { model.rubbing = false }
-                choice("Rubber", "eraser", on: model.rubbing) { model.rubbing = true }
+                fingerSwitch
+                choice(String(localized: "Pen"), "pencil.tip", on: !model.rubbing) { model.rubbing = false }
+                choice(String(localized: "Rubber"), "eraser", on: model.rubbing) { model.rubbing = true }
                 Divider().frame(height: 28).padding(.horizontal, 6)
                 ColorDots(choices: Palette.pens, chosen: model.rubbing ? .clear : model.penColor.color) { model.penColor = $0; model.rubbing = false }
                 Menu {
@@ -80,6 +97,19 @@ struct ToolChoices: View {
         }
     }
 
+    private var drawHint: String {
+        if model.rubbing { return String(localized: "Touch a drawing to rub it out") }
+        return model.pencilOnly ? String(localized: "Draw with the Pencil. Scroll with a finger.") : String(localized: "Draw with one finger. Scroll with two.")
+    }
+
+    /// Only for people who have used a Pencil here.
+    @ViewBuilder private var fingerSwitch: some View {
+        if model.hasPencil {
+            choice(String(localized: "Mark with a finger too"), "hand.draw", on: !model.pencilOnly) { model.pencilOnly.toggle() }
+            Divider().frame(height: 28).padding(.horizontal, 6)
+        }
+    }
+
     private func choice(_ name: String, _ symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
         IconButton(name: name, symbol: symbol, action: action)
             .foregroundStyle(on ? Color.accentColor : .primary)
@@ -89,7 +119,7 @@ struct ToolChoices: View {
 
     private var text: some View {
         VStack(spacing: 0) {
-            hint("Tap the page to type there")
+            hint(String(localized: "Tap the page to type there"))
             HStack(spacing: 8) {
                 ColorDots(choices: Palette.inks, chosen: model.ink) { model.ink = $0.color }
                 Divider().frame(height: 28)
@@ -100,11 +130,11 @@ struct ToolChoices: View {
 
     private var sizeButtons: some View {
         HStack(spacing: 0) {
-            IconButton(name: "Smaller", symbol: "textformat.size.smaller") { model.resizeSelected(by: 0.87) }
+            IconButton(name: String(localized: "Smaller"), symbol: "textformat.size.smaller") { model.resizeSelected(by: 0.87) }
             if model.selected == nil || model.selected?.content.isText == true {
                 Text("\(Int(model.fontSize.rounded()))").font(.subheadline.monospacedDigit()).frame(minWidth: 24)
             }
-            IconButton(name: "Larger", symbol: "textformat.size.larger") { model.resizeSelected(by: 1.15) }
+            IconButton(name: String(localized: "Larger"), symbol: "textformat.size.larger") { model.resizeSelected(by: 1.15) }
         }
     }
 
@@ -116,8 +146,8 @@ struct ToolChoices: View {
                 }
                 if model.mode == .fill { sizeButtons }
                 Spacer(minLength: 0)
-                if item.content.isText { IconButton(name: "Change the words", symbol: "pencil") { model.sheet = .editText(item) } }
-                IconButton(name: "Delete", symbol: "trash") { model.remove(item) }.foregroundStyle(.red)
+                if item.content.isText { IconButton(name: String(localized: "Change the words"), symbol: "pencil") { model.sheet = .editText(item) } }
+                IconButton(name: String(localized: "Delete"), symbol: "trash") { model.remove(item) }.foregroundStyle(.red)
             }
         }
         .padding(.horizontal, 12)
@@ -127,7 +157,7 @@ struct ToolChoices: View {
     private var fill: some View {
         VStack(spacing: 0) {
             if model.selected == nil {
-                hint(model.hasForm ? "Tap a field to type, or tap the page to place \(placing)" : "Tap the page to place \(placing)")
+                hint(model.hasForm ? String(localized: "Tap a field to type, or tap the page to place \(placing)") : String(localized: "Tap the page to place \(placing)"))
             }
             HStack(spacing: 0) {
                 ForEach(FillTool.allCases) { tool in
@@ -144,12 +174,12 @@ struct ToolChoices: View {
 
     private var placing: String {
         switch model.fillTool {
-        case .text: return "text"
-        case .tick: return "a tick"
-        case .cross: return "a cross"
-        case .dot: return "a dot"
-        case .date: return "today's date"
-        case .signature: return "your signature"
+        case .text: return String(localized: "text")
+        case .tick: return String(localized: "a tick")
+        case .cross: return String(localized: "a cross")
+        case .dot: return String(localized: "a dot")
+        case .date: return String(localized: "today's date")
+        case .signature: return String(localized: "your signature")
         }
     }
 }

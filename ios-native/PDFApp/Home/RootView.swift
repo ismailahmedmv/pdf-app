@@ -10,6 +10,7 @@ struct RootView: View {
         ZStack {
             tabs
                 .accessibilityHidden(app.reader != nil)
+            if app.reader == nil, !app.busy { HomeShortcuts() }
             if let reader = app.reader {
                 ReaderView(model: reader)
                     .id(ObjectIdentifier(reader))
@@ -42,7 +43,7 @@ struct RootView: View {
             PaperScanner { pictures in
                 app.scanning = false
                 guard let pictures else {
-                    app.tell("The scanner stopped. Check in the Settings app that this app may use the camera.")
+                    app.tell(String(localized: "The scanner stopped. Check in the Settings app that this app may use the camera."))
                     return
                 }
                 app.makePDF(from: pictures, name: AppState.dated("Scan"))
@@ -58,7 +59,7 @@ struct RootView: View {
                 let pictures = await chosen.loadPictures()
                 app.busy = false
                 if pictures.count < chosen.count {
-                    app.message = pictures.isEmpty ? "These pictures can't be read." : "\(pictures.count) of \(chosen.count) pictures could be read."
+                    app.message = pictures.isEmpty ? String(localized: "These pictures can't be read.") : String(localized: "\(pictures.count) of \(chosen.count) pictures could be read.")
                 }
                 app.makePDF(from: pictures, name: AppState.dated("Pictures"))
             }
@@ -123,7 +124,7 @@ private struct BottomTabs: View {
     }
 
     private func tab(_ tab: HomeTab) -> some View {
-        BarButton(name: tab.rawValue, symbol: app.tab == tab ? tab.chosenSymbol : tab.symbol, isOn: app.tab == tab) { app.tab = tab }
+        BarButton(name: tab.name, symbol: app.tab == tab ? tab.chosenSymbol : tab.symbol, isOn: app.tab == tab) { app.tab = tab }
             .accessibilityIdentifier("tab-\(tab.rawValue)")
     }
 }
@@ -136,7 +137,7 @@ private struct SideTabs: View {
             Text(AppInfo.name).font(.title2.bold()).padding(.horizontal, 12).padding(.vertical, 16)
             ForEach(HomeTab.allCases) { tab in
                 Button { app.tab = tab } label: {
-                    Label(tab.rawValue, systemImage: app.tab == tab ? tab.chosenSymbol : tab.symbol)
+                    Label(tab.name, systemImage: app.tab == tab ? tab.chosenSymbol : tab.symbol)
                         .fontWeight(app.tab == tab ? .semibold : .regular)
                         .foregroundStyle(app.tab == tab ? Color.accentColor : .primary)
                         .padding(.horizontal, 12)
