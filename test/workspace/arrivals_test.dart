@@ -119,7 +119,7 @@ void main() {
     app.files.chosen = [_pdf('beta'), _pdf('form')];
     app.workspace.show(null);
     await app.settle();
-    await app.tapText('Combine files');
+    await app.tapText('Join files');
     incoming.addTogether([_pdf('locked'), _pdf('beta')]);
     await app.settle();
     expect(find.text('Open 2 files?'), findsOneWidget);
