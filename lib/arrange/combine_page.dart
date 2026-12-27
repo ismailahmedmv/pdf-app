@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -137,7 +139,7 @@ class _CombinePageState extends State<_CombinePage> {
         ],
       );
       if (!mounted) return;
-      Navigator.pop(context, (
+      closePage(context, (
         file: PdfFile(name: 'Combined.pdf', bytes: bytes, password: base.file.password),
         arrangesPages: arrangesPages,
       ));
@@ -161,7 +163,7 @@ class _CombinePageState extends State<_CombinePage> {
       no: 'Go back to the list',
       yes: 'Leave',
     );
-    if (leaves && mounted) Navigator.pop(context);
+    if (leaves && mounted) closePage<void>(context);
   }
 
   // Screen

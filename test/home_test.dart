@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,6 +26,15 @@ class _FilesWithPictures extends FakeFileService {
 
   @override
   Future<List<PdfFile>> pickPictures() async => pictures;
+}
+
+/// Takes its time to read what the person chose.
+class _SlowFiles extends FakeFileService {
+  _SlowFiles(this.file);
+  final Future<PdfFile?> file;
+
+  @override
+  Future<PdfFile?> pickPdf() => file;
 }
 
 extension on AppTester {
@@ -245,6 +255,22 @@ void main() {
       await app.rest();
       expect(find.text('Choose a file'), findsNothing);
       expect(app.controller.file.file.name, 'beta.pdf');
+    });
+
+    testWidgets('a file that comes when the page is already closing leaves the app open', (tester) async {
+      await fill(tester, letters);
+      final app = await start(tester);
+      final file = Completer<PdfFile?>();
+      fileService = _SlowFiles(file.future);
+      await app.press('Make smaller');
+      await tester.tap(find.text('Browse this device'));
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pump(const Duration(milliseconds: 50));
+      file.complete(AppTester.read('test/fixtures/beta.pdf'));
+      await app.rest();
+      expect(find.text('Choose a file'), findsNothing);
+      expect(find.text('Make smaller'), findsOneWidget);
     });
 
     testWidgets('a file that is gone is said to be, also when choosing one for a tool', (tester) async {

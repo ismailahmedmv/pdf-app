@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/open_document.dart';
@@ -68,7 +70,7 @@ class _PickFilePageState extends State<_PickFilePage> {
     setState(() => _isBusy = true);
     try {
       final file = await read();
-      if (file != null && mounted) Navigator.pop(context, file);
+      if (file != null && mounted) closePage(context, file);
     } on Object {
       if (mounted) showMessage(context, 'That file could not be read.');
     } finally {

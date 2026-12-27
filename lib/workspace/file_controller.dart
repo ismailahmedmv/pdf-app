@@ -101,6 +101,9 @@ abstract class FileController {
 
 /// What the bars can ask of the pages while reading.
 abstract interface class ReaderActions {
+  /// Where the pages are in the app. Use it to open something from a bar, because the bars can go away meanwhile.
+  BuildContext get context;
+
   PagesHandle get pages;
   void search();
   void fit();

@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
@@ -106,7 +108,7 @@ class _SignaturePageState extends State<SignaturePage> {
       no: 'Go back to it',
       yes: 'Throw away',
     );
-    if (leaves && mounted) Navigator.pop(context);
+    if (leaves && mounted) closePage<void>(context);
   }
 
   Future<void> _use(SignatureArt art) async {
@@ -119,7 +121,7 @@ class _SignaturePageState extends State<SignaturePage> {
         if (mounted) showMessage(context, 'Your signature could not be remembered this time.');
       }
     }
-    if (mounted) Navigator.pop(context, art);
+    if (mounted) closePage(context, art);
   }
 
   Future<void> _forget() async {
