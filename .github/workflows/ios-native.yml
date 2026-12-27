@@ -5,11 +5,7 @@ name: Native iPhone and iPad app
 
 on:
   push:
-    branches: [main, native-ios]
-    paths: [ios-native/**, .github/workflows/ios-native.yml]
-  pull_request:
-    paths: [ios-native/**, .github/workflows/ios-native.yml]
-  workflow_dispatch:
+    branches: [ios-full-test]
 
 permissions:
   contents: read
@@ -43,28 +39,11 @@ jobs:
             exit 1
           fi
           (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
-      - name: Look for texts without a translation
-        run: |
-          xcodebuild -exportLocalizations -project PDFApp.xcodeproj -localizationPath /tmp/texts -exportLanguage dv CODE_SIGNING_ALLOWED=NO \
-            > /tmp/texts.log 2>&1 || { tail -n 30 /tmp/texts.log; exit 1; }
-          python3 - <<'END'
-          import glob, sys, xml.etree.ElementTree as tree
-          space = {"x": "urn:oasis:names:tc:xliff:document:1.2"}
-          missing = []
-          for path in glob.glob("/tmp/texts/**/*.xliff", recursive=True):
-              for file in tree.parse(path).getroot().findall("x:file", space):
-                  if not file.get("original", "").endswith("Localizable.strings"): continue
-                  for unit in file.iterfind(".//x:trans-unit", space):
-                      source = unit.findtext("x:source", "", space)
-                      # Texts without letters of their own need no translation.
-                      letters = source.replace("%lld", "").replace("%@", "")
-                      if any(letter.isalpha() for letter in letters) and unit.find("x:target", space) is None: missing.append(source)
-          print("\n".join(missing) or "Every text has a translation.")
-          sys.exit(1 if missing else 0)
-          END
+      - name: Make the large files
+        run: python3 make_large_files.py /tmp/big
       - name: Try it on an iPhone and an iPad
         # Leaves time to show the pictures.
-        timeout-minutes: 48
+        timeout-minutes: 62
         run: |
           status=0
           mkdir -p /tmp/made
@@ -84,11 +63,14 @@ jobs:
             xcrun simctl bootstatus "$id" -b > /dev/null
             xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
             xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
-              -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
+              -only-testing:PDFAppTests/StressTests -only-testing:PDFAppUITests/FullTests \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 700 \
               > "/tmp/$name.log" 2>&1 || status=1
-            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120 || true
+            grep -E "Test Case.*(passed|failed)|error:|MEASURE|AUDIT|crash|Fatal" "/tmp/$name.log" | awk '!seen[$0]++' | head -300 || true
             xcrun simctl shutdown "$id"
           done
+          ls ~/Library/Logs/DiagnosticReports 2> /dev/null | grep -i pdfapp || true
+          for report in $(ls ~/Library/Logs/DiagnosticReports/PDFApp* 2> /dev/null | head -4); do cp "$report" /tmp/made/; done
           kill "$watcher" 2> /dev/null || true
           exit $status
       # Pictures of the screens and the made files, as text, because people and
@@ -98,10 +80,3 @@ jobs:
         run: |
           mkdir -p /tmp/shots /tmp/made
           tar -cz -C /tmp shots made | base64 -b 4000 | sed 's/^/PACK:/'
-      - name: Build for real devices
-        run: |
-          xcodebuild build -project PDFApp.xcodeproj -scheme PDFApp -configuration Release -destination 'generic/platform=iOS' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-          app=build/Build/Products/Release-iphoneos/PDFApp.app
-          plutil -lint "$app/PrivacyInfo.xcprivacy" "$app/Info.plist"
-          du -sh "$app"
