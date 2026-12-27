@@ -85,7 +85,7 @@ class Workspace extends ChangeNotifier {
       if (opened == null) return;
       if (!context.mounted) return opened.dispose();
       // Only files that can be opened go in the list.
-      unawaited(remember(file, isLimited: opened.facts?.limitsReaders));
+      unawaited(remember(file, isLimited: opened.isLimited));
       _tabs.add(_active = WorkspaceTab(opened, firstTool: tool));
       others.forEach(_remove);
       notifyListeners();

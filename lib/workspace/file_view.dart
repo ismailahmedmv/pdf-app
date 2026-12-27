@@ -245,7 +245,10 @@ class _FileViewState extends State<FileView> implements FileController {
       if (!mounted) return;
       final isAllowed = await _liftLimits(problem: context.words.workNeedsOwner, hasLifted: true);
       if (!mounted) return;
-      if (!isAllowed) return widget.workspace.giveBack(widget.tab);
+      if (!isAllowed) {
+        if (!file.facts!.isKnown) showMessage(context, context.words.limitsNotKnown);
+        return widget.workspace.giveBack(widget.tab);
+      }
       _keeper.isPaused = false;
     }
     this.tool = tool;
@@ -332,8 +335,9 @@ class _FileViewState extends State<FileView> implements FileController {
   /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
   Future<bool> _mayUse(DocumentTool tool) async {
     final facts = file.facts;
+    if (facts == null) return true;
     // Saving pages as pictures changes nothing, and asks for itself.
-    if (facts == null || tool == exportTool) return true;
+    if (tool == exportTool && facts.isKnown) return true;
     return mayChange(
       _context,
       facts,
@@ -348,6 +352,10 @@ class _FileViewState extends State<FileView> implements FileController {
       await _alone(() => _liftLimits(problem: problem, news: news)) ?? false;
 
   Future<bool> _liftLimits({String? problem, String? news, bool hasLifted = false}) async {
+    if (!(file.facts?.isKnown ?? true)) {
+      _tell((words) => words.limitsNotKnown);
+      return false;
+    }
     final password = await askOwnerPassword(_context, file.file, problem: problem, hasLifted: hasLifted);
     if (password == null || !mounted) return false;
     try {
@@ -577,7 +585,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final isNew = file.isNew;
     try {
       await file.markSaved(saved);
-      unawaited(widget.workspace.remember(saved, isLimited: file.facts?.limitsReaders));
+      unawaited(widget.workspace.remember(saved, isLimited: file.isLimited));
       _tell(
         (words) => kIsWeb
             ? words.downloaded(words.apart(saved.name))
@@ -689,7 +697,7 @@ class _FileViewState extends State<FileView> implements FileController {
       isDone = await widget.workspace.setStarred(
         await file.readMarked(),
         !isStarred,
-        isLimited: file.facts?.limitsReaders,
+        isLimited: file.isLimited,
       );
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;

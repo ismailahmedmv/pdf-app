@@ -3416,6 +3416,11 @@
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
+  "limitsNotKnown": "This app could not check the limits of this file. Open it again to try once more.",
+  "usePrintLow": "Print, but the owner allows only low quality",
+  "@usePrintLow": {
+    "description": "In the list of uses, in place of print"
+  },
   "canAddPages": "But you can open it and add other pages to it.",
   "@canAddPages": {
     "description": "After pagesMustStay"
@@ -3440,7 +3445,7 @@
   "@useCopy": {
     "description": "In the list of uses"
   },
-  "useChange": "Arrange and crop pages, and make the file smaller",
+  "useChange": "Crop pages, and make the file smaller",
   "@useChange": {
     "description": "In the list of uses"
   },
@@ -3456,7 +3461,7 @@
   "@limitsLifted": {
     "description": "Title, and a button with an open lock beside the name of the file"
   },
-  "limitsLiftedText": "This file is open with the password of its owner, so its limits do not count now. They are back when you open the file again, and the copies you save have them too.",
+  "limitsLiftedText": "This file is open with the password of its owner, so its limits do not count now. They still count for anyone who opens the file, or a copy you save, without this password.",
   "limitsLiftedNews": "The limits are lifted while this file is open.",
   "@limitsLiftedNews": {
     "description": "After the person has typed the owner password"

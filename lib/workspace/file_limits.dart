@@ -14,23 +14,26 @@ bool allowsTool(PdfFacts? facts, Tool tool) => switch (tool) {
   _ when tool == signTool => facts.allowsFilling,
   _ when tool == protectTool => facts.allowsNewPassword,
   _ when tool == exportTool => facts.allowsCopying,
-  _ => facts.allowsArranging,
+  _ when tool == arrangeTool => facts.allowsArranging,
+  _ => facts.allowsChanging,
 };
 
-/// Whether [tool] asks for the owner password. Most tools say something else about an old kind of form.
+/// Whether [tool] asks for the owner password. Most tools say something else about an old kind of form, and all of them
+/// about a file that could not be looked at.
 bool needsOwner(PdfFacts? facts, Tool tool) =>
-    !allowsTool(facts, tool) && (tool == exportTool || !facts!.isDynamicForm);
+    !allowsTool(facts, tool) && facts!.isKnown && (tool == exportTool || !facts.isDynamicForm);
 
 /// What a file with these [facts] can be used for in this app, and whether that is possible without the owner password.
 List<(String use, bool isAllowed)> _uses(Words words, PdfFacts facts) => [
   (words.useRead, true),
-  (words.print, facts.allowsPrinting),
+  (facts.allowsPrinting && !facts.allowsFinePrinting ? words.usePrintLow : words.print, facts.allowsPrinting),
   (words.useCopy, facts.allowsCopying),
   // Nobody can change an old kind of form here, with any password.
   if (!facts.isDynamicForm) ...[
     (words.toolComment, facts.allowsCommenting),
     (words.toolSign, facts.allowsFilling),
-    (words.useChange, facts.allowsArranging),
+    (words.toolArrange, facts.allowsArranging),
+    (words.useChange, facts.allowsChanging),
     (words.changePassword, facts.allowsNewPassword),
   ],
 ];

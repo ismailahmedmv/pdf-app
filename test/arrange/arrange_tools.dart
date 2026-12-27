@@ -37,6 +37,9 @@ class WatchedEditor implements PdfEditor {
   final calls = <ArrangeCall>[];
   PdfEditException? error;
 
+  /// Whether it can look at files.
+  bool canInspect = true;
+
   /// Said to be in every file, instead of its own.
   List<PdfField>? fields;
 
@@ -44,7 +47,8 @@ class WatchedEditor implements PdfEditor {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 
   @override
-  Future<PdfFacts> inspect(PdfFile file) => _real.inspect(file);
+  Future<PdfFacts> inspect(PdfFile file) async =>
+      canInspect ? await _real.inspect(file) : throw const PdfEditException(PdfEditReason.unexpected);
 
   @override
   Future<Uint8List> arrange({

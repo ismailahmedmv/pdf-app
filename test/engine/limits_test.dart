@@ -141,6 +141,24 @@ void main() {
     }
   });
 
+  test('one limit is not taken for another', () async {
+    /// Also whether the pages can be changed, and printed in high quality.
+    Future<List<bool>> read(String name) async {
+      final file = fixture('limits/$name.pdf');
+      final facts = await pdfEditor.inspect(file);
+      expect(facts.limitsReaders, isTrue);
+      final owned = await pdfEditor.inspect(file.withPassword('owner'));
+      expect((owned.allowsNewPassword, owned.allowsChanging, owned.allowsFinePrinting), (true, true, true));
+      return [...await rights(file), facts.allowsChanging, facts.allowsFinePrinting];
+    }
+
+    expect(await read('no_printing'), [false, true, true, true, true, false, true, false]);
+    expect(await read('low_printing'), [true, true, true, true, true, false, true, false]);
+    expect(await read('no_comments'), [true, true, true, false, false, false, true, true]);
+    // Cropping and making a file smaller are more than arranging its pages.
+    expect(await read('only_assembly'), [true, true, true, false, false, false, false, true]);
+  });
+
   test('a lock that a copy would lose is left alone', () async {
     for (final password in ['open', 'owner']) {
       final file = fixture('limits/no_id.pdf', password: password);

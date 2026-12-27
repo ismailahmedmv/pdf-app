@@ -212,6 +212,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('work on a locked file waits while the app cannot check its limits', (tester) async {
+    final editor = WatchedEditor.install();
+    final device = DraftTester(tester);
+    var app = await device.start(size: tablet);
+    await app.open('limits/no_printing.pdf', tool: arrangeTool);
+    await app.tap(tile(1));
+    await app.press('Turn right');
+    await device.wait();
+    app = await device.stopAndStart(size: tablet);
+    editor.canInspect = false;
+    await device.goOn();
+    expect(find.textContaining('could not check the limits of this file'), findsOneWidget);
+    expect([app.names, device.drafts], [isEmpty, 1]);
+    editor.canInspect = true;
+    await device.goOn();
+    expect((app.controller.tool, app.controller.work!.hasChanges), (arrangeTool, true));
+  });
+
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {
     final device = DraftTester(tester);
     var app = await device.start(size: tablet);
