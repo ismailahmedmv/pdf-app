@@ -133,8 +133,8 @@ class PdfiumEditor implements PdfEditor {
   });
 
   @override
-  Future<Uint8List> setPassword(PdfFile file, String? password) =>
-      _ask('setPassword', {'file': _file(file), 'password': password});
+  Future<Uint8List> setPassword(PdfFile file, String? password, {bool onlyForThisApp = false}) =>
+      _ask('setPassword', {'file': _file(file), 'password': password, 'onlyForThisApp': onlyForThisApp});
 
   Future<T> _ask<T>(String method, Map<String, Object?> request) async {
     final Map<Object?, Object?> answer;

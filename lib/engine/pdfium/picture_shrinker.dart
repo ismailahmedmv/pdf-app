@@ -389,27 +389,8 @@ Picture _scale(PdfiumLibrary pdfium, Picture picture, int width, int height) =>
       });
     });
 
-/// Draws a page on nothing, so that what the page leaves open stays clear.
-Picture _drawClear(PdfiumLibrary pdfium, int page, int width, int height) {
-  const bgra = 4;
-  final size = width * height * 4;
-  return pdfium.withMemory(size, (address) {
-    final bitmap = pdfium.newBitmap(width, height, bgra, address, width * 4);
-    if (bitmap == 0) throw const EngineFailure(PdfEditReason.noMemory);
-    try {
-      pdfium.renderPage(bitmap, page, 0, 0, width, height, 0, 0);
-    } finally {
-      pdfium.destroyBitmap(bitmap);
-    }
-    final pixels = Uint8List.fromList(pdfium.view(address, size));
-    for (var i = 0; i < size; i += 4) {
-      final blue = pixels[i];
-      pixels[i] = pixels[i + 2];
-      pixels[i + 2] = blue;
-    }
-    return Picture(pixels, width, height);
-  });
-}
+Picture _drawClear(PdfiumLibrary pdfium, int page, int width, int height) =>
+    drawClear(pdfium, width, height, (bitmap) => pdfium.renderPage(bitmap, page, 0, 0, width, height, 0, 0));
 
 bool _isSolid(Picture picture) {
   final pixels = picture.pixels;

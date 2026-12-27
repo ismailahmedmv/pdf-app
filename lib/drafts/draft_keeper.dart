@@ -144,7 +144,7 @@ class DraftKeeper {
     if (password == null) {
       _locked = null;
     } else if (!identical(_locked?.open, state.now.contents)) {
-      final bytes = await pdfEditor.setPassword(open, password);
+      final bytes = await pdfEditor.setPassword(open, password, onlyForThisApp: true);
       _locked = (open: state.now.contents, locked: Contents(bytes));
     }
     return Draft(

@@ -10,8 +10,16 @@ import 'protection.dart';
 /// for readers stay, and so does the password of the owner, who has opened [source] with it.
 ///
 /// PDFium takes the old protection away, but cannot add a new one. That is done here in plain Dart.
-Uint8List setPassword(PdfiumLibrary pdfium, PdfSource source, String? password) {
-  if (password != null) _check(password);
+///
+/// When the copy is [onlyForThisApp], any password will do. PDFium then reads it as it was written here, also when it
+/// is longer than the standard allows.
+Uint8List setPassword(
+  PdfiumLibrary pdfium,
+  PdfSource source,
+  String? password, {
+  required bool onlyForThisApp,
+}) {
+  if (password != null && !onlyForThisApp) _check(password);
   String? owner;
   var permissions = Protection.allowsAll;
   final file = using(OpenPdf.open(pdfium, source), (pdf) {

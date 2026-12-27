@@ -17,12 +17,12 @@ class Ref {
 /// Dictionaries are maps with [Ref]s, lists and other maps inside. Names,
 /// numbers and strings are kept as the text that is in the file.
 class SavedFile {
-  SavedFile(this._bytes) {
-    final tail = latin1.decode(Uint8List.sublistView(_bytes, _bytes.length < 64 ? 0 : _bytes.length - 64));
+  SavedFile(this.bytes) {
+    final tail = latin1.decode(Uint8List.sublistView(bytes, bytes.length < 64 ? 0 : bytes.length - 64));
     final table = int.parse(
       tail.substring(tail.lastIndexOf('startxref') + 9).trim().split(RegExp(r'\s')).first,
     );
-    final reader = _Reader(_bytes, table)..word();
+    final reader = _Reader(bytes, table)..word();
     for (var word = reader.word(); word != 'trailer'; word = reader.word()) {
       final first = int.parse(word), count = int.parse(reader.word());
       for (var i = 0; i < count; i++) {
@@ -38,7 +38,7 @@ class SavedFile {
     }
   }
 
-  final Uint8List _bytes;
+  final Uint8List bytes;
   final _starts = <int, int>{};
   final _ends = <int, int>{};
   late final Map<String, Object?> trailer;
@@ -55,14 +55,14 @@ class SavedFile {
     final reader = _readerOf(number)..value();
     reader.word();
     return Uint8List.sublistView(
-      _bytes,
+      bytes,
       reader.at + '\r\n'.length,
       _ends[number]! - '\r\nendstream\r\nendobj\r\n'.length,
     );
   }
 
   /// The object exactly as it is in the file.
-  Uint8List rawOf(int number) => Uint8List.sublistView(_bytes, _starts[number]!, _ends[number]!);
+  Uint8List rawOf(int number) => Uint8List.sublistView(bytes, _starts[number]!, _ends[number]!);
 
   /// Adds the numbers of all objects that [value] needs, however far away, to [found].
   ///
@@ -86,7 +86,7 @@ class SavedFile {
     }
   }
 
-  _Reader _readerOf(int number) => _Reader(_bytes, _starts[number]!)
+  _Reader _readerOf(int number) => _Reader(bytes, _starts[number]!)
     ..word()
     ..word()
     ..word();
@@ -104,6 +104,13 @@ class FileWriter {
     if (stream != null) ...[latin1.encode('stream\r\n'), stream, latin1.encode('\r\nendstream')],
     latin1.encode('\r\nendobj\r\n'),
   ];
+
+  /// Everything in [file], with some objects [changed], by number.
+  void addAll(SavedFile file, Map<int, Object?> changed) {
+    for (final number in file.numbers) {
+      changed.containsKey(number) ? add(number, changed[number]) : addRaw(number, file.rawOf(number));
+    }
+  }
 
   Uint8List write(Map<String, Object?> trailer) {
     final file = BytesBuilder(copy: false)..add(latin1.encode('%PDF-1.7\r\n%\u00a1\u00b3\u00c5\u00d7\r\n'));

@@ -69,7 +69,9 @@ abstract interface class PdfEditor {
   /// Makes a copy that needs [password] to open, or none when it is null. Refuses
   /// a file with limits set by its author, unless it is open with the owner password.
   /// Then the limits and that password stay, or go too when [password] is null.
-  Future<Uint8List> setPassword(PdfFile file, String? password);
+  ///
+  /// Refuses a password that other apps may not open the copy with, unless the copy is [onlyForThisApp].
+  Future<Uint8List> setPassword(PdfFile file, String? password, {bool onlyForThisApp = false});
 }
 
 /// A change that could not be made. `Words.problem` has the sentence to show for it.

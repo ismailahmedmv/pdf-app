@@ -264,6 +264,26 @@ void main() {
     expect((await draw(one)).sameAs(await draw(borrowed)), isTrue);
   });
 
+  test('layers that are out of sight stay so in every copy of a page', () async {
+    final borrowers = fixture('engine/borrowers.pdf');
+    const last = 9;
+    final before = await draw(borrowers, last);
+    final locked = result(await pdfEditor.setPassword(borrowers, 'open'), password: 'open');
+    // Once more in a file that has layers, in one without, and again from there.
+    final twice = await arrange([locked], picks([last, last, 0]));
+    final joined = await arrange(
+      [beta, twice],
+      [
+        ...picks([0]),
+        ...picks([1, 0], source: 1),
+      ],
+    );
+    final again = await arrange([joined], picks([2]), keep: false);
+    for (final (file, page) in [(twice, 0), (twice, 1), (joined, 1), (joined, 2), (again, 0)]) {
+      expect((await draw(file, page)).sameAs(before), isTrue, reason: 'page $page');
+    }
+  });
+
   test('a page that cannot be read stops nothing but the changes around it', () async {
     // PDFium crashes when it moves or deletes pages beside such a page.
     final file = _withBrokenPage();
