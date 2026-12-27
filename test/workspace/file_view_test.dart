@@ -16,6 +16,7 @@ import 'package:pdf_app/workspace/side_panel.dart';
 import 'package:pdf_app/workspace/tool_frame.dart';
 import 'package:pdf_app/workspace/tool_work.dart';
 import 'package:pdf_app/workspace/working_file.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
 
@@ -553,6 +554,26 @@ void main() {
     expect(app.controller.file.isChanged, isFalse);
     await _press(app, LogicalKeyboardKey.keyY);
     expect(app.controller.file.isChanged, isTrue);
+  });
+
+  testWidgets('a menu still works when the bars go away behind it', (tester) async {
+    for (final (choice, expected) in [
+      ('View settings', 'Dark pages'),
+      ('Contents, pages and bookmarks', 'Bookmarks'),
+      ('Bookmark this page', 'Cancel'),
+    ]) {
+      final app = await AppTester.start(tester);
+      await app.open('beta.pdf');
+      // The bars wait a moment, because it could become a double tap.
+      await tester.tapAt(tester.getCenter(find.byType(PdfViewer)));
+      await tester.pump(const Duration(milliseconds: 100));
+      await app.tapButton('More');
+      expect(find.byTooltip('More'), findsNothing);
+      await app.tapText(choice);
+      expect(tester.takeException(), isNull);
+      expect(find.text(expected), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }
 

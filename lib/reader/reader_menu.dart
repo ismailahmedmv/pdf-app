@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -30,13 +32,13 @@ class MoreButton extends StatelessWidget {
         _Choice(
           Icons.tune,
           words.viewSettings,
-          () => showViewSettings(context, reader),
+          () => showViewSettings(reader.context, reader),
           note: isPhone ? words.viewSettingsHintPhone : words.viewSettingsHint,
         ),
     ];
     final place = [
       if (reader != null) ...[
-        _bookmarkChoice(context, file, reader.pages.page.value),
+        _bookmarkChoice(reader.context, file, reader.pages.page.value),
         _Choice(
           Icons.volume_up_outlined,
           words.readAloud,
@@ -73,10 +75,10 @@ class MoreButton extends StatelessWidget {
           _Choice(
             Icons.format_list_bulleted,
             words.contentsPagesBookmarks,
-            () => showFindPlace(context, reader),
+            () => showFindPlace(reader.context, reader),
           ),
           if (file.isChanged)
-            _Choice(Icons.forum_outlined, words.comments, () => showComments(context, reader)),
+            _Choice(Icons.forum_outlined, words.comments, () => showComments(reader.context, reader)),
         ],
         ...place,
         ...star,
@@ -224,7 +226,7 @@ class _StarButtonState extends State<_StarButton> {
     _isBusy = false;
     if (!mounted) return;
     // The reason is below the menu.
-    isDone ? setState(() {}) : Navigator.pop(context);
+    isDone ? setState(() {}) : closePage<void>(context);
   }
 
   @override

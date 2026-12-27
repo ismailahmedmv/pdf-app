@@ -252,6 +252,9 @@ void main() {
     const pages = '<</Kids[]/Count 0/Type/Pages>>';
 
     test('reads every way to write a string', () async {
+      // It has no pages.
+      isSound = false;
+      addTearDown(() => isSound = true);
       const catalog =
           r'<</Pages 2 0 R /Type/Catalog/S[(\101\60\7x)(a\'
           '\r\n'

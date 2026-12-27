@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -167,7 +169,7 @@ class _CommentSheetState extends State<_CommentSheet> {
         if (mounted) setState(() => _isWorking = false);
         return;
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) closePage<void>(context);
     } on PdfEditException catch (problem) {
       if (!mounted) return;
       setState(() {

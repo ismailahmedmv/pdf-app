@@ -104,6 +104,8 @@ its name in `EngineFailure`.
 - **The Android app has no internet permission and the Mac app no network access.** The builds check this. Google's
   scanner library can bring in the internet and network state permissions, so `AndroidManifest.xml` removes both.
 - **Read aloud only with voices that work offline.** Others send the text to a server. Each `Speaker` leaves them out.
+- **After an `await`, close a page with `closePage`** from `lib/core/close_page.dart`, never with `Navigator.pop`. When the
+  person has closed it meanwhile, `Navigator.pop` closes the home page too, and the window goes empty.
 - **Main buttons stay in sight.** Keep Save, Done and "Add to the page" outside scrolling lists. They were once out of
   reach in a small window or behind the keyboard.
 - **GitHub builds run only while the repository is public**, because the minutes are then free. Keep that condition on
@@ -119,7 +121,7 @@ flutter test integration_test -d linux   # or macos, windows, or a device from `
 ```
 
 On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
-see the top of `test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
+see the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
 
 On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
 apps are kept for five days at the bottom of each Build run.
@@ -167,6 +169,9 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
   colours for printing (CMYK), and those that are also in a note or a pattern.
 - Cropping hides the rest of a page. It is still in the file.
 - Placing text, ticks and signatures needs a tap or a click. It cannot be done with a keyboard or a screen reader yet.
+- A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
+- A file of 1,000 pages shows its first page only after all pages are measured, and changing a file of 300 MB takes about
+  4 GB of memory. `integration_test/speed.dart` measures both.
 - PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
   `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
 - `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.

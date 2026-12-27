@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -149,7 +151,7 @@ class LinkDialog extends StatelessWidget {
       FilledButton(
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: '$url'));
-          if (context.mounted) Navigator.pop(context, true);
+          if (context.mounted) closePage(context, true);
         },
         child: Text(context.words.copyLink),
       ),

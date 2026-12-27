@@ -178,6 +178,14 @@ class AppTester {
     }
   }
 
+  /// Like [settle], for work that takes long on a busy computer, such as locking a file.
+  Future<void> until(bool Function() isDone) async {
+    for (var i = 0; i < 500 && !isDone(); i++) {
+      await settle(1);
+    }
+    await settle();
+  }
+
   /// Opens a file from `test/fixtures`, and [tool] on it.
   Future<void> open(String fixture, {DocumentTool? tool, QuickTool? start}) async {
     await openFile(read('test/fixtures/$fixture'));
