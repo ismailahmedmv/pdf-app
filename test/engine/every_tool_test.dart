@@ -7,7 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/engine/pdfium/open_pdf.dart' show EngineFailure;
+import 'package:pdf_app/engine/pdfium/pdfium_library_native.dart';
 import 'package:pdf_app/engine/pdfium/saved_file.dart';
+import 'package:pdfium_dart/pdfium_dart.dart' show getPdfium;
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -266,6 +269,14 @@ List<Set<String>> _fontsByPage(Uint8List bytes) {
 /// from the saved file.
 void main() {
   setUpAll(pdfrxInitialize);
+
+  test('says so when there is not enough memory', () {
+    final pdfium = NativePdfiumLibrary(getPdfium());
+    final answer = throwsA(
+      isA<EngineFailure>().having((failure) => failure.reason, 'reason', PdfEditReason.noMemory),
+    );
+    expect(() => pdfium.allocate(1 << 60), answer);
+  });
 
   test('a changed file takes no more memory than its size', () async {
     final file = fixture('engine/pictures.pdf');

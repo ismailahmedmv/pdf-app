@@ -159,6 +159,24 @@ void main() {
       expect(await pdfEditor.readComments(fixture('beta.pdf')), isEmpty);
     });
 
+    test('the width of a drawing is found in a look of any length', () async {
+      final look = '0 0 1 RG ${'1' * 200000} 4 w 10 10 m 90 90 l S';
+      final objects = [
+        '<</Type/Catalog/Pages 2 0 R>>',
+        '<</Type/Pages/Count 1/Kids[3 0 R]>>',
+        '<</Type/Page/Parent 2 0 R/MediaBox[0 0 100 100]/Annots[4 0 R]>>',
+        '<</Type/Annot/Subtype/Ink/Rect[0 0 100 100]/InkList[[10 10 90 90]]/AP<</N 5 0 R>>>>',
+        '<</Type/XObject/Subtype/Form/BBox[0 0 100 100]/Length ${look.length}>>stream\n$look\nendstream',
+      ];
+      final text = StringBuffer('%PDF-1.7\n');
+      for (final (index, object) in objects.indexed) {
+        text.write('${index + 1} 0 obj$object\nendobj\n');
+      }
+      text.write('trailer<</Root 1 0 R>>');
+      final file = PdfFile(name: 'long.pdf', bytes: latin1.encode('$text'));
+      expect((await pdfEditor.readComments(file)).single.strokeWidth, 4);
+    });
+
     test('gives places as seen on a turned and cropped page', () async {
       final found = await commentsById(commented);
       expect((found['1:0']!.rect, found['1:0']!.changedAt), (const Rect.fromLTWH(150, 50, 20, 20), null));

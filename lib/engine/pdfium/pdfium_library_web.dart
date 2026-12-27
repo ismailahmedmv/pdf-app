@@ -2,6 +2,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
+import 'open_pdf.dart' show EngineFailure, PdfEditReason;
 import 'pdfium_library.dart';
 
 /// The `Pdfium` object of pdfrx's worker script, once it has started.
@@ -30,7 +31,7 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int allocate(int size) {
     final address = _call<int>('calloc', [size == 0 ? 1 : size, 1]);
-    if (address == 0) throw StateError('Out of memory');
+    if (address == 0) throw const EngineFailure(PdfEditReason.noMemory);
     return address;
   }
 
