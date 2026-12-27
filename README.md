@@ -17,7 +17,7 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 
 ## Privacy
 
-- Your PDFs stay on your device. There is no account, no upload, no advertising and no tracking.
+- Your PDFs stay on your device. There is no account, no upload and no advertising, and this app does no tracking.
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
 - Your original files are never changed. The app saves copies.
@@ -51,7 +51,7 @@ A file leaves the device only when you send it yourself, for example by sharing 
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
   extracted file has no password.
 - The app tells you when pages of a file are damaged or part of it is missing. It cannot find every kind of damage.
-- When the author limits what may be done with a file, the owner password lifts the limits while the file is open.
+- When the owner limits what may be done with a file, the owner password lifts the limits while the file is open.
 - The Dhivehi texts were written by a computer. If you read Dhivehi, please help to correct them: they are all in
   `lib/words/words_dv.arb`.
 - Putting a signature on hundreds of pages at once takes a while when you save.

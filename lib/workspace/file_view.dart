@@ -112,14 +112,17 @@ class _FileViewState extends State<FileView> implements FileController {
   Wording? _busy;
   int _news = 0;
 
-  /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it.
-  Object? _known;
+  /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it. It
+  /// does not keep that state in memory.
+  WeakReference<Object>? _known;
+
+  void _know() => _known = WeakReference(file.contentsNow);
 
   /// Whether the person knows that the file is damaged.
   bool _knowsDamage = false;
 
   void _setKnown() {
-    if (mounted) setState(() => _known = file.file.bytes);
+    if (mounted) setState(_know);
   }
 
   /// For a phone, which may stop an app that is not in sight.
@@ -142,7 +145,7 @@ class _FileViewState extends State<FileView> implements FileController {
   void initState() {
     super.initState();
     _lifecycle;
-    if (!file.isNew) _known = file.file.bytes;
+    if (!file.isNew) _know();
     file.addListener(_update);
     file.reading.addListener(_update);
     widget.tab
@@ -239,7 +242,7 @@ class _FileViewState extends State<FileView> implements FileController {
       _keeper.isPaused = true;
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      final isAllowed = await _mayUse(tool);
+      final isAllowed = await _liftLimits(problem: context.words.workNeedsOwner, hasLifted: true);
       if (!mounted) return;
       if (!isAllowed) return widget.workspace.giveBack(widget.tab);
       _keeper.isPaused = false;
@@ -315,7 +318,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final wasReading = this.tool == null;
     if (!await _finishTool(goesOn: false) || !mounted || !await _mayUse(tool) || !mounted) return;
     setState(() {
-      if (wasReading && !file.isNew) _known = file.file.bytes;
+      if (wasReading && !file.isNew) _know();
       _knowsDamage = true;
       this.tool = tool;
       _start = start;
@@ -354,8 +357,8 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> liftLimits({String? problem, String? news}) async =>
       await _alone(() => _liftLimits(problem: problem, news: news)) ?? false;
 
-  Future<bool> _liftLimits({String? problem, String? news}) async {
-    final password = await askOwnerPassword(_context, file.file, problem: problem);
+  Future<bool> _liftLimits({String? problem, String? news, bool hasLifted = false}) async {
+    final password = await askOwnerPassword(_context, file.file, problem: problem, hasLifted: hasLifted);
     if (password == null || !mounted) return false;
     try {
       await file.openAsOwner(password);
@@ -598,6 +601,9 @@ class _FileViewState extends State<FileView> implements FileController {
   }
 
   @override
+  String saveLabel(Words words) => file.isNew ? words.save : words.saveCopy;
+
+  @override
   Future<bool> saveNewFile(PdfFile made) async =>
       await _alone(() async {
         if (!await _save(made)) return false;
@@ -683,6 +689,11 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> toggleStar() async {
     var isDone = false;
     try {
+      // Another window of the app may have turned the list off.
+      if (!await widget.workspace.recentFiles.keepsFiles()) {
+        _tell((words) => words.starNeedsList);
+        return false;
+      }
       isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;
@@ -725,10 +736,7 @@ class _FileViewState extends State<FileView> implements FileController {
           actions: [
             TextButton(onPressed: () => Navigator.pop(context, _Leave.drop), child: Text(words.throwAway)),
             TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, _Leave.save),
-              child: Text(file.isNew ? words.save : words.saveCopy),
-            ),
+            FilledButton(onPressed: () => Navigator.pop(context, _Leave.save), child: Text(saveLabel(words))),
           ],
         );
       },
@@ -834,7 +842,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Widget? _buildNote(BuildContext context) {
     // In a low window with large letters, the pages need the room.
     final hasRoom = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
-    if (file.isChanged && !identical(_known, file.file.bytes)) {
+    if (file.isChanged && !identical(_known?.target, file.contentsNow)) {
       return SaveNote(controller: this, onClose: _setKnown, isShort: !hasRoom);
     }
     if (describeDamage(context.words, file.facts) case final damage? when !_knowsDamage) {

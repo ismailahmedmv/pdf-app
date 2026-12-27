@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show File, Platform;
 
 import 'package:file_picker/file_picker.dart';
@@ -33,7 +34,9 @@ class FileService {
     final picked = allowMultiple
         ? await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: extensions)
         : [?await FilePicker.pickFile(type: FileType.custom, allowedExtensions: extensions)];
-    final files = [for (final file in picked) PdfFile(name: file.name, bytes: await file.readAsBytes())];
+    final files = [
+      for (final file in picked) PdfFile(name: shortName(file.name), bytes: await file.readAsBytes()),
+    ];
     // Phones hand over a temporary copy. It is in memory now, so remove it.
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) await FilePicker.clearTemporaryFiles();
     return files;
@@ -112,8 +115,23 @@ class FileService {
   }
 }
 
+/// Systems take names of up to 255 bytes, and a letter of Dhivehi has two. The rest is for what is added later, such as the
+/// number of a page.
+const _longestName = 200;
+
+/// Cuts [name] when it is too long for a file. A letter keeps its vowel sign, and the name its extension. [ending] comes
+/// before the extension and is never cut.
+String shortName(String name, {String ending = ''}) {
+  final extension = RegExp(r'\.\w{1,8}$').stringMatch(name) ?? '';
+  final base = name.substring(0, name.length - extension.length);
+  var room = _longestName - utf8.encode('$ending$extension').length;
+  final kept = base.characters.takeWhile((letter) => (room -= utf8.encode(letter).length) >= 0).string;
+  return '${kept == base ? base : kept.trimRight()}$ending$extension';
+}
+
 /// `lease.pdf` with suffix `signed` becomes `lease signed.pdf`.
-String copyName(String name, String suffix) => '${p.basenameWithoutExtension(name)} $suffix.pdf';
+String copyName(String name, String suffix) =>
+    shortName('${p.basenameWithoutExtension(name)}.pdf', ending: ' $suffix');
 
 /// The name of a new file. Includes the time, because recent files keep only one file of each name.
 String timedName(String what, DateTime time) {

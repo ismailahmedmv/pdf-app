@@ -91,7 +91,7 @@ void main() {
       ['name=Aishath', 'island=Addu', 'no=false', 'ok=true', 'yes=true'],
     );
     expect(editor.stamps, isEmpty);
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
@@ -420,7 +420,7 @@ void main() {
       await app.settle();
       await app.tapText('Place it');
       await app.tap(find.byTooltip('Larger text'));
-      await app.tapText('Save');
+      await app.saveCopy();
       expect(app.files.done, ['save form filled in.pdf']);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -534,9 +534,9 @@ void main() {
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
-  testWidgets('says so when the author does not allow filling in', (tester) async {
+  testWidgets('says so when the owner does not allow filling in', (tester) async {
     await open(tester, FakeEditor(allowsFilling: false));
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
     await app.tapText('Go back');
     expect(find.byType(SignPage), findsNothing);
   });
@@ -628,6 +628,9 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await tapPage(tester, const Offset(150, 148));
+      // Without room for the name of the field, there is no comma after it either.
+      expect(tester.widget<Text>(find.textContaining('1 of 6')).data, text == 1 ? ', 1 of 6' : '1 of 6');
+      expect(find.bySemanticsLabel(RegExp(r'^name\n?, 1 of 6$')), findsOneWidget);
       await tester.enterText(fieldBox('name'), 'ދިވެހި');
       await app.settle();
       expect(tester.takeException(), isNull);

@@ -115,7 +115,9 @@ class _SettingsViewState extends State<SettingsView> {
             children: [
               Text(appName, style: theme.textTheme.headlineSmall),
               Text(words.aboutPrivacy),
+              if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) Text(words.aboutScanner),
               if (!kIsWeb && widget.keepsFiles) Text(words.aboutRecent),
+              if (!kIsWeb) Text(words.aboutUnfinished),
               Text(words.version(words.apart(appVersion)), style: theme.textTheme.bodySmall),
             ],
           ),

@@ -173,10 +173,10 @@ void main() {
     app.controller.undo();
     await app.settle();
     expect(file.isChanged, isFalse);
-    expect(find.text('Save'), findsNothing);
+    expect(find.text('Save a copy'), findsNothing);
     app.controller.redo();
     await app.settle();
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save beta turned.pdf']);
     expect(file.isChanged, isFalse);
     expect(find.text('beta turned'), findsOneWidget);
@@ -248,7 +248,7 @@ void main() {
   testWidgets('a file that is not allowed to change says so', (tester) async {
     final app = await AppTester.start(tester);
     await app.open('engine/restricted.pdf', tool: arrangeTool);
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
     await app.tapText('Go back');
     expect(app.controller.tool, isNull);
   });

@@ -277,19 +277,19 @@
   "@formNotUsable": {
     "source_text": "It is an old kind of form, called XFA, that most apps cannot show or change. Ask whoever sent it for an ordinary PDF."
   },
-  "notAllowedTitle": "މިކަމުގެ ހުއްދައެއް ނެތް",
+  "notAllowedTitle": "މި ފައިލުގެ ވެރިފަރާތުން ވަނީ ހައްދުތަކެއް ކަނޑައަޅާފައި",
   "@notAllowedTitle": {
-    "source_text": "This is not allowed",
+    "source_text": "The owner has limited this file",
     "description": "Title"
   },
   "changeNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން މި ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
   "@changeNotAllowed": {
-    "source_text": "The author of this file does not allow this change."
+    "source_text": "The owner of this file does not allow this change."
   },
-  "ownerCanLift": "އެ ހަދުތައް ނެގޭނެ ޕާސްވޯޑެއް މި ފައިލުގެ ވެރިފަރާތުގެ އަތުގައި އެބައޮތެވެ.",
+  "ownerCanLift": "އެ ހައްދުތައް ނެގޭނެ ޕާސްވޯޑެއް މި ފައިލުގެ ވެރިފަރާތުގެ އަތުގައި އެބައޮތެވެ.",
   "@ownerCanLift": {
     "source_text": "Its owner has a password that lifts the limits.",
-    "description": "Below a sentence such as changeNotAllowed. The limits are what the author does not allow"
+    "description": "Below a sentence such as changeNotAllowed. The limits are what the owner does not allow"
   },
   "haveOwnerPassword": "އެ ޕާސްވޯޑް އެބައޮތް",
   "@haveOwnerPassword": {
@@ -301,7 +301,7 @@
     "source_text": "Owner password",
     "description": "Title. A field for the password is below"
   },
-  "ownerPasswordText": "މި ޕާސްވޯޑުން، ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހަދުތައް ނެގޭނެއެވެ. އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ.",
+  "ownerPasswordText": "މި ޕާސްވޯޑުން، ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހައްދުތައް ނެގޭނެއެވެ. އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ.",
   "@ownerPasswordText": {
     "source_text": "It lifts the limits while the file is open. This app does not keep it.",
     "description": "Below ownerPassword"
@@ -565,7 +565,7 @@
   "@welcomeText": {
     "source_text": "Read it, write on it, sign it or change its pages. Your files stay on this device."
   },
-  "recent": "އެންމެ ފަހުގެ",
+  "recent": "ފަހުން ހުޅުވި",
   "@recent": {
     "source_text": "Recent",
     "description": "Title and button: the files that were opened last"
@@ -862,9 +862,9 @@
     "source_text": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
     "description": "Below the switch while it is on"
   },
-  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ",
+  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތް",
   "@keepRecentOff": {
-    "source_text": "The app keeps no copies, pages or bookmarks of your files",
+    "source_text": "The app keeps no copies, pages or bookmarks of your files, only unfinished work",
     "description": "Below the switch while it is off"
   },
   "settingNotKept": "މި އިޚްތިޔާރެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
@@ -927,13 +927,21 @@
   "@version": {
     "source_text": "Version {version}"
   },
-  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އިޝްތިހާރެއް އަދި ޓްރެކްކުރުމެއް ނެތެވެ.",
+  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް ނުވަތަ އިޝްތިހާރެއް ނެތެވެ. އަދި މި އެޕަކުން ޓްރެކެއް ނުކުރެއެވެ.",
   "@aboutPrivacy": {
-    "source_text": "Your files stay on this device. There are no accounts, no adverts and no tracking."
+    "source_text": "Your files stay on this device. There are no accounts and no adverts, and this app does no tracking."
+  },
+  "aboutScanner": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ.",
+  "@aboutScanner": {
+    "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google may count how often it is used."
   },
   "aboutRecent": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓަށްޓަކައި، އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާ މި އެޕުގައި ރައްކާކުރެއެވެ. ލިސްޓު ސާފުކުރެއްވުމުން މި ދެބާވަތް ވެސް ފޮހެވޭނެއެވެ.",
   "@aboutRecent": {
     "source_text": "For the list of recent files, the app keeps private copies of them, and the page where you stopped. Clearing the list deletes both."
+  },
+  "aboutUnfinished": "ނުނިމި ހުރި މަސައްކަތް، ސޭވްކުރައްވަންދެން ނުވަތަ ދޫކޮށްލައްވަންދެން މި އެޕުގައި ރައްކާކުރެއެވެ.",
+  "@aboutUnfinished": {
+    "source_text": "The app keeps your unfinished work on this device until you save it or throw it away."
   },
   "@_arrange": {
     "description": "Arranging pages"
@@ -956,22 +964,22 @@
     "source_text": "Deleted pages had answers",
     "description": "Title. The answers were typed into a form"
   },
-  "answersText": "ފޮހެލެއްވި ޞަފްޙާތަކުގައި ފުރުއްވި މަޢުލޫމާތު ފޯމުގެ ތެރޭގައި ފޮރުވިފައި އެބަހުރެއެވެ. އެއީ އެހެން މީހުންނަށް ހޯދިދާނެ މަޢުލޫމާތެކެވެ.",
+  "answersText": "ފޮހެލެއްވި ޞަފްޙާތަކުގައި ފުރިހަމަކުރެއްވި މަޢުލޫމާތު ފޯމުގެ ތެރޭގައި ފޮރުވިފައި އެބަހުރެއެވެ. އެއީ އެހެން މީހުންނަށް ހޯދިދާނެ މަޢުލޫމާތެކެވެ.",
   "@answersText": {
     "source_text": "What was filled in on the deleted pages stays hidden inside the form, where others could find it."
   },
-  "answersLeaveOut": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ނުފުރޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް ނުވެސް އޮންނާނެއެވެ.",
+  "answersLeaveOut": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް ނުވެސް އޮންނާނެއެވެ.",
   "@answersLeaveOut": {
     "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list."
   },
-  "answersLeaveOutPassword": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ނުފުރޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް ނުވަތަ ޕާސްވޯޑެއް ނުވެސް އޮންނާނެއެވެ.",
+  "answersLeaveOutPassword": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް ނުވަތަ ޕާސްވޯޑެއް ނުވެސް އޮންނާނެއެވެ.",
   "@answersLeaveOutPassword": {
     "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list or password."
   },
-  "answersLeaveOutLimits": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ނުފުރޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް، ޕާސްވޯޑެއް ނުވަތަ ހަދެއް ނުވެސް އޮންނާނެއެވެ.",
+  "answersLeaveOutLimits": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް، ޕާސްވޯޑެއް ނުވަތަ ހައްދެއް ނުވެސް އޮންނާނެއެވެ.",
   "@answersLeaveOutLimits": {
     "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list, password or limits.",
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "keepForm": "ފޯމު ބަހައްޓާ",
   "@keepForm": {
@@ -985,7 +993,7 @@
   },
   "pagesMustStay": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އާ ފައިލަކަށް ނުލެވޭނެއެވެ.",
   "@pagesMustStay": {
-    "source_text": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into a new file."
+    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file."
   },
   "newFileTitle": "{count, plural, =1{1 ޞަފްޙާގެ އާ ފައިލެއް} other{{count} ޞަފްޙާގެ އާ ފައިލެއް}}",
   "@newFileTitle": {
@@ -1000,10 +1008,10 @@
   "@newFileNoPassword": {
     "source_text": "The new file will not be protected with a password."
   },
-  "newFileNoLimits": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުވަތަ އެއްވެސް ހަދެއް ނޯންނާނެއެވެ.",
+  "newFileNoLimits": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުވަތަ އެއްވެސް ހައްދެއް ނޯންނާނެއެވެ.",
   "@newFileNoLimits": {
     "source_text": "The new file will have no password and no limits.",
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "goOnWithoutTitle": "{name} އާ ނުލައި ކުރިއަށް ދަންވީތަ؟",
   "@goOnWithoutTitle": {
@@ -1242,11 +1250,11 @@
   },
   "fileNotArrangeable": "{name} ގެ ޞަފްޙާތައް ބަދަލުކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileNotArrangeable": {
-    "source_text": "The author of {name} does not allow its pages to be changed, so it was left out."
+    "source_text": "The owner of {name} does not allow its pages to be changed, so it was left out."
   },
   "fileNotCopyable": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ. އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
   "@fileNotCopyable": {
-    "source_text": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it."
+    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it."
   },
   "fileIsSigned": "{name} ގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. އާ ފައިލެއް ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ.",
   "@fileIsSigned": {
@@ -1274,22 +1282,22 @@
   "@_crop": {
     "description": "Cropping pages"
   },
-  "topLeftCorner": "މަތީ ވާތު ކަން",
+  "topLeftCorner": "މަތީ ވާތް ކަން",
   "@topLeftCorner": {
     "source_text": "Top left corner",
     "description": "For screen readers"
   },
-  "topRightCorner": "މަތީ ކަނާތު ކަން",
+  "topRightCorner": "މަތީ ކަނާތް ކަން",
   "@topRightCorner": {
     "source_text": "Top right corner",
     "description": "For screen readers"
   },
-  "bottomLeftCorner": "ތިރީ ވާތު ކަން",
+  "bottomLeftCorner": "ތިރީ ވާތް ކަން",
   "@bottomLeftCorner": {
     "source_text": "Bottom left corner",
     "description": "For screen readers"
   },
-  "bottomRightCorner": "ތިރީ ކަނާތު ކަން",
+  "bottomRightCorner": "ތިރީ ކަނާތް ކަން",
   "@bottomRightCorner": {
     "source_text": "Bottom right corner",
     "description": "For screen readers"
@@ -1356,7 +1364,7 @@
   },
   "noGain": "މި ގޮތަކުން މި ފައިލެއްގެ ސައިޒެއް ކުޑައެއް ނުކުރެވޭނެއެވެ. އެއީ މި ފައިލުގައި ބޮޑެތި ފޮޓޯ ނެތީމަ، ނުވަތަ ފޮޓޯތައް މިހާރުވެސް ކުޑަކޮށް ހުރީމައެވެ. ސޭވްކުރަން ބޭނުންވާ އެއްޗެއް ނެތެވެ.",
   "@noGain": {
-    "source_text": "The file does not get smaller this way. It has no large photos, or they are small already. There is nothing to save."
+    "source_text": "The file does not get smaller this way. It has no large pictures, or they are small already. There is nothing to save."
   },
   "keepSmallerTitle": "ސައިޒު ކުޑަކޮށްފައިވާ ފޮޓޯތައް ބަހައްޓަންވީތަ؟",
   "@keepSmallerTitle": {
@@ -1377,7 +1385,7 @@
     "source_text": "Keep them",
     "description": "Button. Keeps the smaller pictures"
   },
-  "shrinking": "ފޮޓޯތަކުގެ ސައިޒު ކުޑަކުރަނީއެވެ. ބޮޑު ފައިލަކަށް ކުޑަކޮށް ވަގުތު ނަގާފާނެއެވެ.",
+  "shrinking": "ފޮޓޯތަކުގެ ސައިޒު ކުޑަކުރަނީއެވެ. ބޮޑު ފައިލަކަށް މަދު މިނެޓެއް ނަގާފާނެއެވެ.",
   "@shrinking": {
     "source_text": "Making the pictures smaller. This can take some minutes for a large file."
   },
@@ -1397,7 +1405,7 @@
   },
   "smallestHint": "ފޮނުވުމަށް. ފޮޓޯތަކުގެ ސާފުކަން ކުޑަވާނެ. އަދި ސްކޭންތަކުގައިވާ ވަރަށް ކުދި އަކުރު ނުކިޔޭ ވަރުވެދާނެ",
   "@smallestHint": {
-    "source_text": "For sending. Photos look softer, and very small print in scans can become unreadable"
+    "source_text": "For sending. Pictures look softer, and very small print in scans can become unreadable"
   },
   "sharpest": "އެންމެ ސާފު",
   "@sharpest": {
@@ -1406,7 +1414,7 @@
   },
   "sharpestHint": "ފޮޓޯ ޕްރިންޓްކުރުމަށް",
   "@sharpestHint": {
-    "source_text": "For printing photos"
+    "source_text": "For printing pictures"
   },
   "shrinkNote": "ކުޑަކުރެވޭނީ ހަމައެކަނި ފޮޓޯތަކެވެ. ސްކޭންކޮށްފައިވާ ޞަފްޙާތައް ފިޔަވައި، ލިޔުންތައް ހުންނާނީ ސާފުކޮށެވެ. ސްކޭންކޮށްފައިވާ ޞަފްޙާއަކީ ވެސް ފޮޓޯއެކެވެ. ސޭވްކުރެއްވުމުގެ ކުރިން އާ ސައިޒު ފެންނާނެއެވެ.",
   "@shrinkNote": {
@@ -1471,7 +1479,7 @@
   },
   "exportNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. އެހެންކަމުން މީގެ ޞަފްޙާތަކެއް ފޮޓޯ ނުވަތަ ލިޔުމެއްގެ ގޮތުގައެއް ސޭވެއް ނުކުރެވޭނެއެވެ.",
   "@exportNotAllowed": {
-    "source_text": "The author of this file does not allow copying. Its pages cannot be saved as pictures or text."
+    "source_text": "The owner of this file does not allow copying. Its pages cannot be saved as pictures or text."
   },
   "unreadablePagesLeftOut": "{count, plural, =1{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާއެއް ނުހިމެނެއެވެ.} other{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާތަކެއް ނުހިމެނެއެވެ.}}",
   "@unreadablePagesLeftOut": {
@@ -1532,7 +1540,7 @@
   },
   "shareToKeep": "އެއް ފޮޓޯއަށްވުރެ ގިނަ ފޮޓޯ މި ޑިވައިސްގައި ރައްކާކުރެއްވުމަށް، ފޮޓޯގެ ނުވަތަ ފައިލުގެ އެޕަކަށް ޝެއަރކުރައްވާށެވެ.",
   "@shareToKeep": {
-    "source_text": "To keep several pictures on this device, share them to your photos or files app."
+    "source_text": "To keep several pictures on this device, share them to your pictures or files app."
   },
   "sharePictures": "{count} ފޮޓޯ ޝެއަރކުރޭ",
   "@sharePictures": {
@@ -1552,7 +1560,7 @@
   "@_protect": {
     "description": "Passwords"
   },
-  "passwordsDiffer": "މިއީ އެއް ޕާސްވޯޑެއް ނޫނެވެ. އަލުން ޖައްސަވާށެވެ.",
+  "passwordsDiffer": "މި ދެ ޕާސްވޯޑް އެއްގޮތެއް ނުވެއެވެ. އަލުން ޖައްސަވާށެވެ.",
   "@passwordsDiffer": {
     "source_text": "This is not the same password. Type it again."
   },
@@ -1564,12 +1572,12 @@
   "@hasNoPassword": {
     "source_text": "No password yet"
   },
-  "isLockedAndLimited": "ޕާސްވޯޑަކުން ތަޅުލާ، ހަދުތަކެއް ކަނޑައަޅާފައި",
+  "isLockedAndLimited": "ޕާސްވޯޑަކުން ތަޅުލާ، ހައްދުތަކެއް ކަނޑައަޅާފައި",
   "@isLockedAndLimited": {
     "source_text": "Locked with a password, and limited",
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
-  "isLimited": "ހަދުތަކެއް ކަނޑައަޅާފައި، އެކަމަކު ޕާސްވޯޑާ ނުލައި ހުޅުވޭ",
+  "isLimited": "ހައްދުތަކެއް ކަނޑައަޅާފައި، އެކަމަކު ޕާސްވޯޑާ ނުލައި ހުޅުވޭ",
   "@isLimited": {
     "source_text": "Limited, but opens without a password"
   },
@@ -1587,12 +1595,12 @@
   "@removePasswordHint": {
     "source_text": "Anyone who has the copy can open it"
   },
-  "removePasswordAndLimits": "ޕާސްވޯޑާއި ހަދުތައް ނައްޓާ",
+  "removePasswordAndLimits": "ޕާސްވޯޑާއި ހައްދުތައް ނައްޓާ",
   "@removePasswordAndLimits": {
     "source_text": "Remove the password and the limits",
     "description": "A choice"
   },
-  "removeLimits": "ހަދުތައް ނައްޓާ",
+  "removeLimits": "ހައްދުތައް ނައްޓާ",
   "@removeLimits": {
     "source_text": "Remove the limits",
     "description": "A choice"
@@ -1601,7 +1609,7 @@
   "@removeLimitsHint": {
     "source_text": "Anyone who has the copy can open, print, copy and change it"
   },
-  "addPassword": "ޕާސްވޯޑެއް ޖަހާ",
+  "addPassword": "ޕާސްވޯޑެއް އިތުރުކުރޭ",
   "@addPassword": {
     "source_text": "Add a password",
     "description": "A choice"
@@ -1615,7 +1623,7 @@
   "@changePasswordHint": {
     "source_text": "Choose a new one for the copy"
   },
-  "limitsStayHint": "ކޮޕީ ހުޅުވާނެ އާ ޕާސްވޯޑެއް. ހަދުތަކާއި ވެރިފަރާތުގެ ޕާސްވޯޑް ހުންނާނީ ހުރި ގޮތަކަށް",
+  "limitsStayHint": "ކޮޕީ ހުޅުވާނެ އާ ޕާސްވޯޑެއް. ހައްދުތަކާއި ވެރިފަރާތުގެ ޕާސްވޯޑް ހުންނާނީ ހުރި ގޮތަކަށް",
   "@limitsStayHint": {
     "source_text": "A new one to open the copy. The limits and the owner password stay as they are",
     "description": "Below addPassword or changePassword"
@@ -1755,12 +1763,12 @@
   },
   "noScanner": "މި އެޕަށް ބޭނުންކުރެވޭނެ ސްކޭނަރެއް މި ޑިވައިހަކު ނެތް",
   "@noScanner": {
-    "source_text": "This device has no scanner we can use",
+    "source_text": "This device has no scanner that this app can use",
     "description": "Title"
   },
   "photosInstead": "ކެމެރާ އެޕުން ފޮޓޯ ނަންގަވައި، އެ ފޮޓޯތައް މިތަނަށް އިތުރުކުރެއްވިދާނެއެވެ. އެއީ ޕީޑީއެފްގެ ޞަފްޙާތަކަކަށް ވާނެއެވެ.",
   "@photosInstead": {
-    "source_text": "You can also take photos with your camera app, then add them here. They become pages of a PDF."
+    "source_text": "You can also take pictures with your camera app, then add them here. They become pages of a PDF."
   },
   "checkScan": "ސްކޭން ބަލާ",
   "@checkScan": {
@@ -1975,11 +1983,11 @@
   },
   "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
   "@printingNotAllowed": {
-    "source_text": "The author of this file does not allow printing."
+    "source_text": "The owner of this file does not allow printing."
   },
   "copyingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
   "@copyingNotAllowed": {
-    "source_text": "The author of this file does not allow copying."
+    "source_text": "The owner of this file does not allow copying."
   },
   "copyingNotAllowedShort": "ކޮޕީކުރުމުގެ ހުއްދައެއް ނެތް",
   "@copyingNotAllowedShort": {
@@ -2166,7 +2174,7 @@
   "@problemFormUnchangeable": {
     "source_text": "The form in this PDF is of a kind that cannot be changed."
   },
-  "problemFieldNotFillable": "\"{field}\" މި ފީލްޑެއް ނުފުރޭނެއެވެ.",
+  "problemFieldNotFillable": "\"{field}\" މި ފީލްޑެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ.",
   "@problemFieldNotFillable": {
     "source_text": "The field \"{field}\" cannot be filled in.",
     "description": "A field of a form. {field} is its name in the file"
@@ -2195,11 +2203,11 @@
   "@problemTextTooLong": {
     "source_text": "The text does not fit in the field \"{field}\"."
   },
-  "problemFormNotFillable": "މި ބާވަތުގެ ފޯމެއް މި އެޕަކުން ނުފުރޭނެއެވެ.",
+  "problemFormNotFillable": "މި ބާވަތުގެ ފޯމެއް މި އެޕަކަށް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ.",
   "@problemFormNotFillable": {
     "source_text": "This kind of form cannot be filled in here."
   },
-  "problemNoFields": "މި ޕީޑީއެފްގައި ފުރަންޖެހޭ ފީލްޑެއް ނެތެވެ.",
+  "problemNoFields": "މި ޕީޑީއެފްގައި ފުރިހަމަކުރަންޖެހޭ ފީލްޑެއް ނެތެވެ.",
   "@problemNoFields": {
     "source_text": "This PDF has no fields to fill in."
   },
@@ -2259,19 +2267,19 @@
   "@problemOrder": {
     "source_text": "The pages could not be put in this order."
   },
-  "problemLimits": "މި ޕީޑީއެފް ބޭނުންކުރެވޭނެ ގޮތްތަކަށް ވެރިފަރާތުން ވަކި ހަދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހަދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
+  "problemLimits": "މި ޕީޑީއެފް ބޭނުންކުރެވޭނެ ގޮތްތަކަށް ވެރިފަރާތުން ވަކި ހައްދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހައްދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
   "@problemLimits": {
-    "source_text": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits."
+    "source_text": "The owner of this PDF limits what can be done with it, so its password cannot be changed. Ask the owner for a copy without limits."
   },
   "problemUnusualLock": "މި ޕީޑީއެފް ތަޅުލާފައިވަނީ އާންމު ގޮތަކަށް ނޫނެވެ. އެހެންކަމުން ބަދަލުގެނެވޭ ކޮޕީއެއް އަލުން ނުހުޅުވިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، ފުރަތަމަ މީގެ ޕާސްވޯޑް ނައްޓަވާށެވެ.",
   "@problemUnusualLock": {
     "source_text": "This PDF is locked in an unusual way, and a changed copy could not be opened again. Take its password away first, if you can."
   },
-  "problemIsOwnerPassword": "މިއީ ވެރިފަރާތުގެ ޕާސްވޯޑެވެ. އެހެން ޕާސްވޯޑެއް ޖައްސަވާށެވެ. ނޫންނަމަ، ކޮޕީ ހުޅުވޭ ކޮންމެ މީހަކަށް އޭގެ ހަދުތައް ނެގިދާނެއެވެ.",
+  "problemIsOwnerPassword": "މިއީ ވެރިފަރާތުގެ ޕާސްވޯޑެވެ. އެހެން ޕާސްވޯޑެއް ޖައްސަވާށެވެ. ނޫންނަމަ، ކޮޕީ ހުޅުވޭ ކޮންމެ މީހަކަށް އޭގެ ހައްދުތައް ނެގިދާނެއެވެ.",
   "@problemIsOwnerPassword": {
     "source_text": "This is the owner password. Choose another one, or everyone who can open the copy could lift its limits."
   },
-  "problemLimitsWouldGetLost": "މި ފައިލުގެ ވެރިފަރާތުގެ ޕާސްވޯޑެއް ބައެއް އެޕްތަކުން ޤަބޫލެއް ނުކުރާނެއެވެ. އެހެންކަމުން، ކަނޑައަޅާފައިވާ ހަދުތައް ގެއްލުމަކާ ނުލައި މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "problemLimitsWouldGetLost": "މި ފައިލުގެ ވެރިފަރާތުގެ ޕާސްވޯޑެއް ބައެއް އެޕްތަކުން ޤަބޫލެއް ނުކުރާނެއެވެ. އެހެންކަމުން، ކަނޑައަޅާފައިވާ ހައްދުތައް ގެއްލުމަކާ ނުލައި މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
   "@problemLimitsWouldGetLost": {
     "source_text": "Some PDF apps would no longer accept the owner password of this file, so its password cannot be changed without losing the limits."
   },
@@ -2436,7 +2444,7 @@
   "@_arrivals": {
     "description": "Files that other apps send, or that are dropped on the window"
   },
-  "notNow": "މިހަކު ނޫން",
+  "notNow": "މިހާރަކު ނޫން",
   "@notNow": {
     "source_text": "Not now",
     "description": "Button in a question"
@@ -2653,7 +2661,7 @@
     "source_text": "Add text",
     "description": "The full name of the button quickText"
   },
-  "addTicks": "ރަނގަޅު ފާހަގަ ޖަހާ",
+  "addTicks": "ފާހަގަ ޖަހާ",
   "@addTicks": {
     "source_text": "Add ticks",
     "description": "The full name of the button signTick"
@@ -2677,7 +2685,7 @@
   "@textHint": {
     "source_text": "Tap the page where the text goes"
   },
-  "ticksHint": "ރަނގަޅު ފާހަގަ ޖެހުމަށް ޞަފްޙާގައި ޖައްސަވާ",
+  "ticksHint": "ފާހަގަ ޖެހުމަށް ޞަފްޙާގައި ޖައްސަވާ",
   "@ticksHint": {
     "source_text": "Tap the page to add ticks"
   },
@@ -2757,7 +2765,7 @@
     "source_text": "Date: {text}",
     "description": "For screen readers"
   },
-  "itemTick": "ރަނގަޅު ފާހަގަ",
+  "itemTick": "ފާހަގަ",
   "@itemTick": {
     "source_text": "Tick",
     "description": "For screen readers, on a tick mark on the page"
@@ -2767,7 +2775,7 @@
     "source_text": "Signature",
     "description": "For screen readers, on a signature on the page"
   },
-  "formHasFields": "މި ޕީޑީއެފްގައި ފުރަންވީ ފީލްޑްތަކެއް އެބަހުއްޓެވެ.",
+  "formHasFields": "މި ޕީޑީއެފްގައި ފުރިހަމަކުރަންވީ ފީލްޑްތަކެއް އެބަހުއްޓެވެ.",
   "@formHasFields": {
     "source_text": "This PDF has fields to fill in.",
     "description": "Below the pages, beside a button that says Fill in"
@@ -2796,7 +2804,7 @@
     "source_text": "Next field",
     "description": "Button"
   },
-  "fieldsToFill": "ފުރަންވީ {count} ފީލްޑް",
+  "fieldsToFill": "ފުރިހަމަކުރަންވީ {count} ފީލްޑް",
   "@fieldsToFill": {
     "source_text": "{count} to fill in",
     "description": "How many fields there are"
@@ -3052,7 +3060,7 @@
   },
   "changesNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
   "@changesNotAllowed": {
-    "source_text": "The author of this file does not allow changes."
+    "source_text": "The owner of this file does not allow changes."
   },
   "commentCount": "{count, plural, =1{1 ކޮމެންޓް} other{{count} ކޮމެންޓް}}",
   "@commentCount": {
@@ -3261,19 +3269,14 @@
     "source_text": "This new file is not saved yet.",
     "description": "Below the pages"
   },
-  "noteChangesNotSaved": "ގެންނެވި ބަދަލުތައް މި ފައިލަށް ގެނެވިއްޖެއެވެ. އެކަމަކު އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "noteChangesNotSaved": "ގެންނެވި ބަދަލުތައް އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
   "@noteChangesNotSaved": {
-    "source_text": "Your changes are in the file, but not saved yet.",
+    "source_text": "Your changes are not saved yet.",
     "description": "Below the pages"
-  },
-  "saveFile": "ފައިލް ސޭވްކުރޭ",
-  "@saveFile": {
-    "source_text": "Save the file",
-    "description": "Button"
   },
   "closeNote": "މި މެސެޖު ބަންދުކުރޭ",
   "@closeNote": {
-    "source_text": "Close this note",
+    "source_text": "Close this message",
     "description": "Button with a cross, on something to know below the pages"
   },
   "fileSaved": "ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މިހާރު މި އޮތީ އެ ފައިލެވެ.",
@@ -3370,7 +3373,7 @@
     "source_text": "A file that cannot be read",
     "description": "In place of the name of the file"
   },
-  "unreadableWorkText": "އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ވެދާނެއެވެ. އެއާއި މެދު ކުރެވޭނީ ހަމައެކަނި ދޫކޮށްލުމެވެ.",
+  "unreadableWorkText": "އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ވެދާނެއެވެ. އެއާ މެދު ކުރެވޭނީ ހަމައެކަނި ދޫކޮށްލުމެވެ.",
   "@unreadableWorkText": {
     "source_text": "It may be damaged. You can only throw it away."
   },
@@ -3421,6 +3424,11 @@
     "source_text": "This work could not be read. It stays on the home screen until you throw it away.",
     "description": "Home is homeTab"
   },
+  "workNeedsOwner": "ނުނިމި ހުރި މަސައްކަތް ކުރިއަށް ގެންދިއުމަށް ވެރިފަރާތުގެ ޕާސްވޯޑް އަލުން ބޭނުންވެއެވެ. އެއީ އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާތީއެވެ.",
+  "@workNeedsOwner": {
+    "source_text": "Your unfinished work needs the owner password again, because this app does not keep that password.",
+    "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
   "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. ދޫކޮށްލައްވަންދެން އެ މިތަނުގައި އޮންނާނެއެވެ.",
   "@workNotOpened": {
     "source_text": "This work could not be opened. It stays here until you throw it away.",
@@ -3441,5 +3449,14 @@
   "noRoomToKeep": "ނުނިމި ހުރި މަސައްކަތް ރައްކާކުރެވޭނެ ޖާގައެއް މި އެޕަކަށް ނެތެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@noRoomToKeep": {
     "source_text": "The app has no room to keep your unfinished work. Save a copy soon."
+  },
+  "workNotLocked": "މި ފައިލް އަލުން އޭގެ ޕާސްވޯޑުން ތަޅެއް ނުލެވުނެވެ. އެހެންކަމުން ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކު ރައްކައެއް ނުކުރެއެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@workNotLocked": {
+    "source_text": "This file could not be locked with its password again, so the app does not keep your unfinished work. Save a copy soon.",
+    "description": "The person has taken the password off. Nobody else should find the pages without it"
+  },
+  "workNotKept": "ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވުނެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@workNotKept": {
+    "source_text": "The app could not keep your unfinished work. Save a copy soon."
   }
 }

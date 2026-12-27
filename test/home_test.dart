@@ -169,6 +169,23 @@ void main() {
       expect(app.controller.file.file.name, 'Electricity bill.pdf');
     });
 
+    for (final (name, size, text) in [
+      ('small phone', smallPhone, 2.0),
+      ('turned phone', smallPhone.flipped, 1.0),
+    ]) {
+      testWidgets('on a $name, the button to open a file covers nothing', (tester) async {
+        await fill(tester, letters);
+        final app = await start(tester, size: size, text: text);
+        expect(find.byType(FloatingActionButton), findsNothing);
+        expect(find.text('Open a PDF').hitTestable(), findsOneWidget);
+        for (final tool in ['Scan', 'Fill in and sign']) {
+          expect(find.text(tool).hitTestable(), findsOneWidget);
+        }
+        await app.picture('$name home');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
     testWidgets('the menu of a file shares it, opens tools and says what is known', (tester) async {
       await fill(tester, letters);
       final app = await start(tester);
@@ -413,7 +430,7 @@ void main() {
       await app.rest();
       expect(app.controller.tool, isNull);
       expect(app.controller.file.file.name, 'beach.pdf');
-      await app.press('Save');
+      await app.pressAt(find.text('Save').first);
       expect(files.done, ['save beach.pdf']);
       expect(find.text('Your file is saved and open.'), findsOneWidget);
       await app.pressButton('Back');
@@ -427,6 +444,9 @@ void main() {
       final app = await start(tester);
       await app.pressButton('Settings and about');
       expect(find.text('Version $appVersion'), findsOneWidget);
+      expect(find.textContaining('this app does no tracking'), findsOneWidget);
+      expect(find.textContaining('Google may count how often it is used'), findsOneWidget);
+      expect(find.textContaining('keeps your unfinished work on this device until'), findsOneWidget);
       await app.picture('phone settings');
       await app.press('Saved signature');
       expect(find.bySemanticsLabel('Your signature'), findsWidgets);
@@ -477,8 +497,13 @@ void main() {
       await app.press(keep);
       await app.press('Empty the list');
       expect(recent.files, isEmpty);
-      expect(find.text('The app keeps no copies, pages or bookmarks of your files'), findsOneWidget);
+      expect(
+        find.textContaining('no copies, pages or bookmarks of your files, only unfinished work'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('keeps your unfinished work on this device until'), findsOneWidget);
       expect(find.text('Clear the list of recent files'), findsNothing);
+      await app.picture('phone settings without a list');
       await app.pressButton('Back');
       expect(find.text('The app keeps no list of recent files'), findsOneWidget);
       await app.picture('phone home without a list');
@@ -580,6 +605,8 @@ void main() {
       await app.press('Settings and about');
       expect(find.text('Version $appVersion'), findsOneWidget);
       await app.picture('computer settings');
+      // Only Android has the scanner of Google.
+      expect(find.textContaining('Google'), findsNothing);
       await app.press('Recent');
       expect(find.text('Tools you may want'), findsOneWidget);
     });

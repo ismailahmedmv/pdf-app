@@ -45,6 +45,11 @@ void main() {
     // A dot is not always the start of an ending, and a long number is not always one of ours.
     expect(name('minutes 3.12', {'signed'}), 'minutes 3.12 signed.pdf');
     expect(name('scan signed 20261226093000123456.pdf', {'signed'}), endsWith(' signed.pdf'));
+    // So does a name that has to be cut.
+    final long = '${'ކުއްޔަށް ދިނުމުގެ އެއްބަސްވުން ' * 9}.pdf';
+    final signed = name(long, {'signed'});
+    expect(signed, endsWith(' signed.pdf'));
+    expect(name(signed, {'signed'}), endsWith(' signed 2.pdf'));
   });
 
   testWidgets('goes back and forward, and a new change ends the way forward', (tester) async {

@@ -168,8 +168,8 @@ class IncomingFiles {
       if (size > maxFileSize) return refuse(Refusal.tooBig);
       final bytes = await file.read();
       isPdf
-          ? arrival.pdfs.add(PdfFile(name: _pdfName(name), bytes: bytes))
-          : arrival.pictures.add(PdfFile(name: name, bytes: bytes));
+          ? arrival.pdfs.add(PdfFile(name: shortName(_pdfName(name)), bytes: bytes))
+          : arrival.pictures.add(PdfFile(name: shortName(name), bytes: bytes));
     } on Object {
       refuse(Refusal.unreadable);
     } finally {

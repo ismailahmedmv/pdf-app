@@ -7,15 +7,21 @@ import 'open_document.dart';
 import 'pdf_file.dart';
 
 /// Says that the author of [file] does not allow something, with [problem], and lets the person who has the password
-/// of its owner go on. Null for one who has not. A person who has been told already gets no [problem].
-Future<String?> askOwnerPassword(BuildContext context, PdfFile file, {String? problem}) async {
+/// of its owner go on. Null for one who has not. A person who has been told already gets no [problem]. One who [hasLifted]
+/// the limits before knows about the password.
+Future<String?> askOwnerPassword(
+  BuildContext context,
+  PdfFile file, {
+  String? problem,
+  bool hasLifted = false,
+}) async {
   if (problem != null) {
     final hasPassword = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
         title: Text(context.words.notAllowedTitle),
-        content: Text([problem, context.words.ownerCanLift].join('\n\n')),
+        content: Text([problem, if (!hasLifted) context.words.ownerCanLift].join('\n\n')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, true),

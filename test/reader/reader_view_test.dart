@@ -287,14 +287,14 @@ void main() {
     final app = await AppTester.start(tester);
     await app.openGuide();
     await app.tapButton('More');
-    expect(find.text('The author of this file does not allow printing.'), findsOneWidget);
+    expect(find.text('The owner of this file does not allow printing.'), findsOneWidget);
     await app.tapText('Print');
-    expect(find.textContaining('The author of this file does not allow printing.'), findsOneWidget);
+    expect(find.textContaining('The owner of this file does not allow printing.'), findsOneWidget);
     await app.tapText('Go back');
     expect(app.files.done, isEmpty);
     app.viewer.requestFocus();
     await app.press(LogicalKeyboardKey.keyC);
-    expect(find.textContaining('The author of this file does not allow copying.'), findsOneWidget);
+    expect(find.textContaining('The owner of this file does not allow copying.'), findsOneWidget);
   });
 
   testWidgets('web links offer to copy, links in the file go to their page', (tester) async {

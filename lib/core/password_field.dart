@@ -36,9 +36,11 @@ class PasswordField extends StatelessWidget {
     focusNode: focusNode,
     autofocus: autofocus,
     obscureText: isHidden,
+    keyboardType: isHidden ? null : TextInputType.visiblePassword,
     // The keyboard should not learn it.
     autocorrect: false,
     enableSuggestions: false,
+    enableIMEPersonalizedLearning: false,
     onChanged: (_) => onChanged?.call(),
     onSubmitted: (_) => onSubmitted?.call(),
     decoration: InputDecoration(

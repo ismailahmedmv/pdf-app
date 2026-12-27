@@ -14,6 +14,9 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
   const ReaderBar({super.key, required this.reader});
   final ReaderActions reader;
 
+  /// Narrower than this, with letters of the usual size, the button to save shows only its icon.
+  static const _roomForSave = 360.0;
+
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
 
@@ -24,6 +27,9 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
     final file = controller.file;
     final list = controller.sideList;
     final words = context.words;
+    final save = controller.saveLabel(words);
+    final hasRoom =
+        MediaQuery.sizeOf(context).width >= _roomForSave * MediaQuery.textScalerOf(context).scale(1);
     Widget panelButton(String label, SideList opens, {required bool isOpen}) => IconButton(
       tooltip: label,
       icon: Icon(opens.icon),
@@ -74,11 +80,19 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         if (file.isChanged)
-          FilledButton(
-            onPressed: controller.saveCopy,
-            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
-            child: Text(words.save),
-          ),
+          hasRoom
+              ? FilledButton(
+                  onPressed: controller.saveCopy,
+                  style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
+                  child: Text(save),
+                )
+              : IconButton.filled(
+                  tooltip: save,
+                  // The bar has a colour of its own for icons, which cannot be seen on a filled button.
+                  style: IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onPrimary),
+                  icon: const Icon(Icons.save_alt),
+                  onPressed: controller.saveCopy,
+                ),
         const MoreButton(),
       ],
     );

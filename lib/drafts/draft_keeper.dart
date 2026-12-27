@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/pdf_file.dart';
-import '../core/theme.dart';
 import '../engine/editor_provider.dart';
+import '../engine/pdf_editor.dart';
 import '../scan/scan_review.dart';
 import '../tools/document_tools.dart';
 import '../words/words.dart';
@@ -44,7 +45,8 @@ class DraftKeeper {
   /// A tool need not tell about every letter.
   static const _whileTyping = Duration(seconds: 5);
 
-  /// The files of one draft may take this much room together.
+  /// The changed file and the files of its tool may take this much room together. What was opened comes on top, because
+  /// it is no work of the person.
   @visibleForTesting
   static int maxSize = 300 * 1024 * 1024;
 
@@ -103,9 +105,7 @@ class DraftKeeper {
         _locked = null;
         await folder.deleteIndex();
       } else {
-        if (_wanted.fold(0, (sum, contents) => sum + contents.size) > maxSize) {
-          return _tellOnce((words) => words.tooBigToKeep);
-        }
+        if (draft.size > maxSize) return _tellOnce((words) => words.tooBigToKeep);
         for (final contents in draft.contents) {
           await folder.put(contents);
           if (!isLast()) return;
@@ -119,11 +119,24 @@ class DraftKeeper {
       if (isLast() && !_isDisposed && draft != null && _isTyping) _soon = Timer(_whileTyping, keepNow);
     } on MissingPluginException {
       // The app has no folder of its own here.
-    } on Object {
+    } on Object catch (error) {
       if (!isLast() || folder.isClosed) return;
-      _tellOnce((words) => words.noRoomToKeep);
+      _tellOnce(reason(error));
     }
   }
+
+  /// Why the work could not be kept, in words for the person.
+  @visibleForTesting
+  static Wording reason(Object error) => switch (error) {
+    PdfEditException() => (words) => words.workNotLocked,
+    FileSystemException(:final osError?) when _noRoom.contains(osError.errorCode) => (
+      words,
+    ) => words.noRoomToKeep,
+    _ => (words) => words.workNotKept,
+  };
+
+  /// What a system says when the disk is full, or the part of it that this person may use.
+  static final _noRoom = Platform.isWindows ? const {39, 112, 1295} : const {28, 69, 122};
 
   /// Null when there is nothing to keep.
   Future<Draft?> _makeDraft() async {
@@ -162,9 +175,9 @@ class DraftKeeper {
 
   static bool get _isTyping => primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
 
-  /// Only where the system stops apps, and only once, because the person can do little about it.
+  /// Only once for each file, because the person can do little about it.
   void _tellOnce(Wording message) {
-    if (_hasTold || ScreenKind.hasWindows) return;
+    if (_hasTold) return;
     _hasTold = true;
     _tell(message);
   }

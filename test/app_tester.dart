@@ -132,17 +132,19 @@ class AppTester {
   }
 
   /// Starts the app on its home screen. [text] is how large the person has set the letters. A device [inDhivehi] has
-  /// its own letters, because the boxes that tests draw instead are much wider.
+  /// its own letters, because the boxes that tests draw instead are much wider. Another window of the app would have the
+  /// same [storage].
   static Future<AppTester> start(
     WidgetTester tester, {
     Size size = phone,
     double text = 1,
     bool isDark = false,
     bool inDhivehi = false,
+    MemoryStorage? storage,
   }) async {
     final files = fileService = FakeFileService();
     addTearDown(() => fileService = const FileService());
-    readingMemory = ReadingMemory(storage: MemoryStorage());
+    readingMemory = ReadingMemory(storage: storage ?? MemoryStorage());
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher
@@ -195,8 +197,9 @@ class AppTester {
     await settle();
   }
 
-  Future<void> openFile(PdfFile file) async {
-    workspace.open(tester.element(find.byType(IndexedStack).first), file).ignore();
+  /// See `Workspace.open` for [isNew].
+  Future<void> openFile(PdfFile file, {bool isNew = false}) async {
+    workspace.open(tester.element(find.byType(IndexedStack).first), file, isNew: isNew).ignore();
     await settle();
   }
 
@@ -217,6 +220,13 @@ class AppTester {
 
   /// Taps the button with this tooltip.
   Future<void> tapButton(String tooltip) => tap(find.byTooltip(tooltip));
+
+  /// Saves a copy of the changed file in sight, with the button in the bar or in the strip below the pages. Where there
+  /// is little room, the bar shows only an icon.
+  Future<void> saveCopy() {
+    final text = find.text('Save a copy');
+    return tap(text.evaluate().isEmpty ? find.byTooltip('Save a copy') : text.first);
+  }
 
   /// Saves what is on the screen as `build/screens/<name>.png`, to look at. Does nothing unless the test runs with
   /// `--dart-define=screens=true`, because the letters of another system look different.

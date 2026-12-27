@@ -155,7 +155,7 @@ class _MacMenuState extends State<MacMenu> {
         [
           _buildClose(words, controller),
           _item(
-            words.saveCopy,
+            controller?.saveLabel(words) ?? words.saveCopy,
             when(controller != null && !controller.savesInPanel, () => _controller?.saveCopy()),
             shortcut: _command(_Key.keyS),
           ),

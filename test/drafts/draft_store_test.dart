@@ -25,6 +25,7 @@ void main() {
       now: (name: 'lease.pdf', contents: now),
       changes: {'signed'},
       saved: saved == null ? null : (name: 'lease.pdf', contents: saved),
+      made: null,
       savedPages: 3,
       order: null,
       page: page,

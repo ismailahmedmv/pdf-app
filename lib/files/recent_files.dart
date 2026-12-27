@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import '../core/pdf_file.dart';
+import 'app_folder.dart';
 import 'app_storage.dart';
 import 'app_storage_native.dart';
 import 'content_key.dart';
@@ -98,8 +98,7 @@ class RecentFiles extends ChangeNotifier {
   static const _index = 'index.json';
 
   Future<Directory> _dir() async =>
-      _directory ??= await Directory(p.join((await getApplicationSupportDirectory()).path, 'recent'))
-          .create(recursive: true);
+      _directory ??= await Directory(p.join((await appFolder()).path, 'recent')).create(recursive: true);
 
   Future<File> _copyOf(String id) async => File(p.join((await _dir()).path, '$id.pdf'));
 
@@ -134,7 +133,7 @@ class RecentFiles extends ChangeNotifier {
   }
 
   /// Whether the person wants the list. Asks what is stored, because another window of the app may have changed it.
-  Future<bool> _keepsFiles() async => memory == null || (await memory!.settings()).keepsFiles;
+  Future<bool> keepsFiles() async => memory == null || (await memory!.settings()).keepsFiles;
 
   /// Starts the list, or empties it and keeps nothing from now on: no copies, pages or bookmarks.
   Future<void> keepFiles(bool keeps) async {
@@ -150,7 +149,7 @@ class RecentFiles extends ChangeNotifier {
 
   Future<void> load() => _change(() async {
     // The app was stopped before it had emptied the list.
-    if (_files.isNotEmpty && !await _keepsFiles()) {
+    if (_files.isNotEmpty && !await keepsFiles()) {
       await _keep(const []);
       await memory?.forgetAll();
     }
@@ -159,7 +158,7 @@ class RecentFiles extends ChangeNotifier {
   });
 
   Future<void> add(PdfFile file) => _change(() async {
-    if (file.bytes.length > maxFileSize || !await _keepsFiles()) return;
+    if (file.bytes.length > maxFileSize || !await keepsFiles()) return;
     final content = await contentKey(file.bytes);
     final known = _files.where((f) => f.name == file.name && f.content == content).firstOrNull;
     final now = DateTime.now();

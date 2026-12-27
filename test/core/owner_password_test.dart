@@ -12,7 +12,7 @@ import 'package:pdf_app/tools/document_tools.dart';
 import '../app_tester.dart';
 import '../arrange/arrange_tools.dart';
 
-const _question = 'This is not allowed';
+const _question = 'The owner has limited this file';
 const _hasIt = 'I have the password';
 
 void main() {
@@ -69,7 +69,7 @@ void main() {
     (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
     await app.settle(2);
     await app.tapText('Done');
-    await app.tapText('Save');
+    await app.saveCopy();
     final saved = app.files.saved!;
     final forReaders = await factsOf(tester, saved.withPassword('open'));
     expect((forReaders.allowsPrinting, forReaders.allowsNewPassword), (false, false));

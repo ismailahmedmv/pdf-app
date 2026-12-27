@@ -207,7 +207,7 @@ void main() {
         for (final password in [null, 'x']) {
           await expectLater(
             pdfEditor.setPassword(file, password),
-            refusedWith('The author of this PDF limits'),
+            refusedWith('The owner of this PDF limits'),
           );
         }
         final owned = fixture(name, password: 'owner');

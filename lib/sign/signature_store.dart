@@ -3,13 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../files/app_folder.dart';
 import 'signature_art.dart';
 
 /// Keeps one signature in the app's own private folder, only when asked to.
 class SignatureStore {
-  const SignatureStore({this.folder = getApplicationSupportDirectory});
+  const SignatureStore({this.folder = appFolder});
 
   final Future<Directory> Function() folder;
 

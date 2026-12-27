@@ -63,6 +63,9 @@ abstract class FileController {
   /// work of the open tool.
   Future<bool> saveCopy([PdfFile? copy]);
 
+  /// The words on a button that saves the open file. A new file has no original, so saving it makes no copy.
+  String saveLabel(Words words);
+
   /// Asks where to save [made], a file of its own that a tool has made. The open file and tool stay open.
   Future<bool> saveNewFile(PdfFile made);
 

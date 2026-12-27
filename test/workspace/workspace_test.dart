@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -21,6 +22,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
 import '../files/fake_incoming.dart';
+import '../reader/memory_storage.dart';
 
 extension on AppTester {
   /// Turns the first page of the open file, and keeps nothing else.
@@ -315,6 +317,36 @@ void main() {
       expect(message, findsOneWidget);
       expect(app.controller.isStarred, isFalse);
     });
+
+    for (final isListed in [true, false]) {
+      testWidgets('says why when another window has turned the list off, isListed: $isListed', (
+        tester,
+      ) async {
+        final storage = MemoryStorage();
+        final app = await AppTester.start(tester, storage: storage);
+        await app.open('beta.pdf');
+        await settle(app);
+        final recent = app.workspace.recentFiles;
+        if (!isListed) recent.remove(recent.files.single).ignore();
+        await settle(app);
+        final other = RecentFiles(memory: ReadingMemory(storage: storage));
+        other.keepFiles(false).ignore();
+        await settle(app);
+        await app.tapButton('More');
+        await app.tapButton('Add star');
+        final reason = find.textContaining('A star needs the list of recent files.');
+        for (var i = 0; i < 20 && reason.evaluate().isEmpty; i++) {
+          await app.settle(1);
+        }
+        expect(reason, findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await app.settle();
+        // Now this window knows.
+        await app.tapButton('More');
+        expect(find.byTooltip('Add star'), findsNothing);
+        expect(reason, findsOneWidget);
+      });
+    }
   });
 
   testWidgets('works from right to left', variant: onComputer, (tester) async {

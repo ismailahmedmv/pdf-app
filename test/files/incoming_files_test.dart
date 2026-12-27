@@ -187,12 +187,15 @@ void main() {
     });
 
     test('names from other apps are made safe', () async {
-      for (final name in ['../../etc/x.pdf', '', 'scan', 'A.PDF']) {
+      for (final name in ['../../etc/x.pdf', '', 'scan', 'A.PDF', 'ކު' * 150]) {
         waiting.add({'name': name, 'path': write('f${waiting.length}'), 'temporary': true});
       }
       final got = listen(IncomingFiles());
       await settle();
-      expect(got.files.map((f) => f.name), ['.. .. etc x.pdf', 'Document.pdf', 'scan.pdf', 'A.PDF']);
+      expect(got.files.map((f) => f.name), [
+        ...['.. .. etc x.pdf', 'Document.pdf', 'scan.pdf', 'A.PDF'],
+        '${'ކު' * 49}.pdf',
+      ]);
     });
 
     test('arguments are ignored', () async {

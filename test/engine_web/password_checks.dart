@@ -52,7 +52,7 @@ Future<void> checkPasswords(
   final limited = await fixture('engine/limited.pdf');
   check(
     'limits are kept',
-    (await problem(() => pdfEditor.setPassword(limited, null))).startsWith('The author of this PDF limits'),
+    (await problem(() => pdfEditor.setPassword(limited, null))).startsWith('The owner of this PDF limits'),
     true,
   );
 

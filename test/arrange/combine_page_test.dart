@@ -72,7 +72,7 @@ void main() {
     expect(await tester.runAsync(() => editor.readFields(file.file)), isNotEmpty);
     expect(app.controller.tool, isNull);
     expect(app.files.done, isEmpty);
-    await app.tapText('Save');
+    await app.tap(find.text('Save').first);
     expect(app.files.done, ['save Combined.pdf']);
   });
 

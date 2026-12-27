@@ -60,6 +60,12 @@ void main() {
         expect(find.bySemanticsLabel(RegExp('^Go on with ')), findsNWidgets(2));
         expect(find.bySemanticsLabel(RegExp('^Throw away ')), findsNWidgets(3));
         expect(find.text('A file that cannot be read'), findsOneWidget);
+        // Nothing lies over it, and going on is in sight before throwing away.
+        expect(find.byType(FloatingActionButton), findsNothing);
+        final goOn = find.text('Go on').first;
+        expect(goOn.hitTestable(), findsOneWidget);
+        final throwAway = tester.getTopLeft(find.text('Throw away').first);
+        expect(tester.getTopLeft(goOn).dy, lessThanOrEqualTo(throwAway.dy));
         await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
         await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
         await expectLater(tester, meetsGuideline(textContrastGuideline));

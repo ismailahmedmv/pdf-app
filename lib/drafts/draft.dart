@@ -19,6 +19,9 @@ typedef FileState = ({
 
   /// What was opened, or the last copy that was saved. Null for a new file.
   NamedContents? saved,
+
+  /// See `WorkingFile.made`.
+  String? made,
   int savedPages,
 
   /// Where the pages come from in [saved]. Null while they are the same ones.
@@ -57,6 +60,7 @@ class Draft {
         now: now,
         changes: {...(json['changes']! as List<Object?>).cast<String>()},
         saved: json['saved'] == null ? null : file(json['saved']),
+        made: json['made'] as String?,
         savedPages: json['savedPages']! as int,
         order: (json['order'] as List<Object?>?)?.cast<int?>().toList(),
         page: json['page']! as int,
@@ -89,11 +93,16 @@ class Draft {
   final DraftWork? work;
 
   /// Everything that has to be in files.
-  Set<Contents> get contents => {
+  Set<Contents> get contents => {?file.saved?.contents, ..._work};
+
+  /// The open file as it is now, and what its tool has added.
+  Set<Contents> get _work => {
     locked ?? file.now.contents,
-    ?file.saved?.contents,
     for (final item in work?.files ?? const <NamedContents>[]) item.contents,
   };
+
+  /// How large the work is, in bytes. What was opened does not count.
+  int get size => _work.fold(0, (sum, contents) => sum + contents.size);
 
   Map<String, Object?> toJson() {
     Map<String, Object?> describe(String name, Contents contents) => {
@@ -101,12 +110,13 @@ class Draft {
       'file': contents.fileName!,
       'size': contents.size,
     };
-    final (:now, :changes, :saved, :savedPages, :order, :page, :notes) = file;
+    final (:now, :changes, :saved, :made, :savedPages, :order, :page, :notes) = file;
     return {
       'now': describe(now.name, locked ?? now.contents),
       'changes': [...changes],
       if (locked != null) 'isLocked': true,
       if (saved != null) 'saved': describe(saved.name, saved.contents),
+      'made': ?made,
       'savedPages': savedPages,
       'order': ?order,
       'page': page,

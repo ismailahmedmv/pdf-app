@@ -171,7 +171,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
 /// Puts the work into the file, where that is a step of its own, and saves the file.
 Future<PdfFile> _save(WidgetTester tester, _Files files) async {
   if (find.text('Done').hitTestable().evaluate().isNotEmpty) await _tap(tester, find.text('Done'));
-  await _tap(tester, find.text('Save'), orElse: find.text('Save a copy'));
+  await _tap(tester, find.text('Save a copy'));
   await _until(tester, 'the copy is saved', () async => files.saved != null);
   return files.saved!;
 }

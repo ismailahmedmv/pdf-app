@@ -8,7 +8,7 @@ import 'package:pdf_app/workspace/save_note.dart';
 
 import '../app_tester.dart';
 
-const _text = 'Your changes are in the file, but not saved yet.';
+const _text = 'Your changes are not saved yet.';
 
 class _TurnsBack extends FakeFileService {
   @override
@@ -93,10 +93,10 @@ void main() {
     expect(note, findsNothing);
 
     await changeAndFinish();
-    await app.tapButton('Close this note');
+    await app.tapButton('Close this message');
     expect(note, findsNothing);
     expect(app.controller.file.isChanged, isTrue);
-    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Save a copy'), findsOneWidget);
   });
 
   testWidgets('does not come when the tool did nothing', (tester) async {
@@ -138,6 +138,7 @@ void main() {
     expect(note, findsNothing);
     await app.tapButton('Close Fill in and sign');
     expect(find.text(_text), findsOneWidget);
+    expect(find.text('Save a copy'), findsNWidgets(2));
     await app.picture('save note computer');
     // It does not hinder reading or searching.
     app.controller.search().ignore();
@@ -196,7 +197,9 @@ void main() {
     await app.tapText('Done');
     expect(find.text('This new file is not saved yet.'), findsOneWidget);
     await app.picture('save note new');
-    await app.tap(inNote('Save the file'));
+    expect(find.text('Save'), findsNWidgets(2));
+    expect(find.text('Save a copy'), findsNothing);
+    await app.tap(inNote('Save'));
     expect(app.files.done, ['save Pictures.pdf']);
     expect(note, findsNothing);
   });
@@ -214,6 +217,10 @@ void main() {
       await change(app);
       await app.tapText('Done');
       await app.picture('save note $name');
+      // The bar and the strip name it alike, also where the bar has no room for more than an icon.
+      final save = find.descendant(of: find.byType(AppBar), matching: find.text('Save a copy'));
+      expect(save, size == smallPhone || text == 2 && size != tablet ? findsNothing : findsOneWidget);
+      expect(find.byTooltip('Save a copy'), save.evaluate().isEmpty ? findsOneWidget : findsNothing);
       final words = size == smallPhone.flipped || text == 2 && size == smallPhone ? 'Not saved yet.' : _text;
       expect(tester.getSemantics(find.text(words)), matchesSemantics(label: words, isLiveRegion: true));
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
