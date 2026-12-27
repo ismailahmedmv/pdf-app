@@ -15,9 +15,9 @@ enum MarkupStyle: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .highlight: return "Highlight"
-        case .underline: return "Underline"
-        case .strike: return "Strike through"
+        case .highlight: return String(localized: "Highlight")
+        case .underline: return String(localized: "Underline")
+        case .strike: return String(localized: "Strike through")
         }
     }
 
@@ -140,17 +140,17 @@ enum Comments {
 
     static func name(for annotation: PDFAnnotation) -> String {
         if let placed = annotation as? PlacedItem {
-            return placed.content.isText ? "Text" : placed.content.spokenName
+            return placed.content.isText ? String(localized: "Text") : placed.content.spokenName
         }
         switch annotation.type {
-        case "Highlight": return "Highlight"
-        case "Underline", "Squiggly": return "Underline"
-        case "StrikeOut": return "Strike through"
-        case "Text": return "Note"
-        case "Ink": return "Drawing"
-        case "FreeText": return "Text"
-        case "Stamp": return "Placed on the page"
-        default: return "Shape"
+        case "Highlight": return String(localized: "Highlight")
+        case "Underline", "Squiggly": return String(localized: "Underline")
+        case "StrikeOut": return String(localized: "Strike through")
+        case "Text": return String(localized: "Note")
+        case "Ink": return String(localized: "Drawing")
+        case "FreeText": return String(localized: "Text")
+        case "Stamp": return String(localized: "Placed on the page")
+        default: return String(localized: "Shape")
         }
     }
 

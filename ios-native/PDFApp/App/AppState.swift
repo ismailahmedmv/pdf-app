@@ -1,3 +1,4 @@
+import Combine
 import PDFKit
 import SwiftUI
 
@@ -6,42 +7,44 @@ enum Tool: String, CaseIterable, Identifiable {
     case comment, highlight, draw, text, fill
     case arrange, crop, combine
     case scan, pictures
-    case smaller, password, export
+    case smaller, password, export, words
     var id: String { rawValue }
 
     var name: String {
         switch self {
-        case .comment: return "Comment"
-        case .highlight: return "Highlight"
-        case .draw: return "Draw"
-        case .text: return "Add text"
-        case .fill: return "Fill in and sign"
-        case .arrange: return "Arrange pages"
-        case .crop: return "Crop pages"
-        case .combine: return "Combine files"
-        case .scan: return "Scan paper"
-        case .pictures: return "Pictures to PDF"
-        case .smaller: return "Make smaller"
-        case .password: return "Password"
-        case .export: return "Save as pictures or text"
+        case .comment: return String(localized: "Comment")
+        case .highlight: return String(localized: "Highlight")
+        case .draw: return String(localized: "Draw")
+        case .text: return String(localized: "Add text")
+        case .fill: return String(localized: "Fill in and sign")
+        case .arrange: return String(localized: "Arrange pages")
+        case .crop: return String(localized: "Crop pages")
+        case .combine: return String(localized: "Combine files")
+        case .scan: return String(localized: "Scan paper")
+        case .pictures: return String(localized: "Pictures to PDF")
+        case .smaller: return String(localized: "Make smaller")
+        case .password: return String(localized: "Password")
+        case .export: return String(localized: "Save as pictures or text")
+        case .words: return String(localized: "Recognise words")
         }
     }
 
     var detail: String {
         switch self {
-        case .comment: return "Put notes on a page"
-        case .highlight: return "Mark, underline or strike through words"
-        case .draw: return "Draw with a finger or a pencil"
-        case .text: return "Type anywhere on a page"
-        case .fill: return "Fill in forms, tick and sign"
-        case .arrange: return "Move, turn, add or delete pages"
-        case .crop: return "Hide the edges of pages"
-        case .combine: return "Join PDFs and pictures in one file"
-        case .scan: return "Make a PDF with the camera"
-        case .pictures: return "Make a PDF from your photos"
-        case .smaller: return "Easier to send and store"
-        case .password: return "Lock or unlock a PDF"
-        case .export: return "Use pages in other apps"
+        case .comment: return String(localized: "Put notes on a page")
+        case .highlight: return String(localized: "Mark, underline or strike through words")
+        case .draw: return String(localized: "Draw with a finger or a pencil")
+        case .text: return String(localized: "Type anywhere on a page")
+        case .fill: return String(localized: "Fill in forms, tick and sign")
+        case .arrange: return String(localized: "Move, turn, add or delete pages")
+        case .crop: return String(localized: "Hide the edges of pages")
+        case .combine: return String(localized: "Join PDFs and pictures in one file")
+        case .scan: return String(localized: "Make a PDF with the camera")
+        case .pictures: return String(localized: "Make a PDF from your photos")
+        case .smaller: return String(localized: "Easier to send and store")
+        case .password: return String(localized: "Lock or unlock a PDF")
+        case .export: return String(localized: "Use pages in other apps")
+        case .words: return String(localized: "Search and copy the words in a scan")
         }
     }
 
@@ -60,27 +63,36 @@ enum Tool: String, CaseIterable, Identifiable {
         case .smaller: return "arrow.down.right.and.arrow.up.left"
         case .password: return "lock"
         case .export: return "square.and.arrow.down.on.square"
+        case .words: return "text.viewfinder"
         }
     }
 
     static let groups: [(String, [Tool])] = [
-        ("Write on a PDF", [.fill, .comment, .highlight, .draw, .text]),
-        ("Pages", [.arrange, .combine, .crop]),
-        ("Make a PDF", [.scan, .pictures]),
-        ("Protect and save", [.password, .smaller, .export]),
+        (String(localized: "Write on a PDF"), [.fill, .comment, .highlight, .draw, .text]),
+        (String(localized: "Pages"), [.arrange, .combine, .crop]),
+        (String(localized: "Make a PDF"), [.scan, .pictures, .words]),
+        (String(localized: "Protect and save"), [.password, .smaller, .export]),
     ]
 
     /// Tools that work on the PDF that is open.
     static let forOpenFile: [(String, [Tool])] = [
-        ("Write on a PDF", [.fill, .comment, .highlight, .draw, .text]),
-        ("Pages", [.arrange, .crop]),
-        ("Protect and save", [.password, .smaller, .export]),
+        (String(localized: "Write on a PDF"), [.fill, .comment, .highlight, .draw, .text]),
+        (String(localized: "Pages"), [.arrange, .crop, .words]),
+        (String(localized: "Protect and save"), [.password, .smaller, .export]),
     ]
 }
 
 enum HomeTab: String, CaseIterable, Identifiable {
     case home = "Home", files = "Files", tools = "Tools", search = "Search"
     var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .home: return String(localized: "Home")
+        case .files: return String(localized: "Files")
+        case .tools: return String(localized: "Tools")
+        case .search: return String(localized: "Search")
+        }
+    }
     var symbol: String {
         switch self {
         case .home: return "house"
@@ -121,7 +133,8 @@ struct LockedFile: Identifiable {
 final class AppState: ObservableObject {
     let library = Library()
     @Published var tab = HomeTab.home
-    @Published var reader: ReaderModel?
+    @Published var reader: ReaderModel? { didSet { watchReader() } }
+    @Published private(set) var keys = KeyState()
     @Published var sheet: HomeSheet?
     @Published var locked: LockedFile?
     @Published var scanning = false
@@ -131,6 +144,24 @@ final class AppState: ObservableObject {
     private var waiting: (URL, Tool?)?
     private var opening: Task<Void, Never>?
     private var openings = 0
+    private var lookedForWork = false
+    private var watching: [AnyCancellable] = []
+    private var watchingReader: AnyCancellable?
+
+    init() {
+        // These messages come just before a change, so look at the new state a moment later.
+        objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateKeys() }.store(in: &watching)
+        updateKeys()
+    }
+
+    private func watchReader() {
+        watchingReader = reader?.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateKeys() }
+    }
+
+    private func updateKeys() {
+        let now = KeyState(self)
+        if now != keys { keys = now }
+    }
 
     // MARK: Opening
 
@@ -172,14 +203,14 @@ final class AppState: ObservableObject {
             } catch let problem as PDFProblem {
                 message = problem.errorDescription
             } catch {
-                message = "This file can't be opened. It may have been moved or deleted, or it isn't on this device yet."
+                message = String(localized: "This file can't be opened. It may have been moved or deleted, or it isn't on this device yet.")
             }
         }
     }
 
     func open(_ recent: RecentFile, with tool: Tool? = nil) {
         guard let url = library.url(for: recent) else {
-            tell("“\(recent.name)” can't be found. It may have been moved or deleted.")
+            tell(String(localized: "“\(recent.name)” can't be found. It may have been moved or deleted."))
             return
         }
         open(url, with: tool)
@@ -230,6 +261,7 @@ final class AppState: ObservableObject {
     }
 
     func closeReader() {
+        reader?.dropDraft()
         reader = nil
         DarkPage.isOn = false
         library.refresh()
@@ -245,27 +277,29 @@ final class AppState: ObservableObject {
 
     // MARK: Unsaved work
 
-    private static let draft = AppFolders.support.appendingPathComponent("unsaved", isDirectory: true)
-
     /// iOS may end the app while it is out of sight, so unsaved work is written down first.
     func leftTheScreen() {
         guard let reader else { return }
         reader.rememberPlace()
-        reader.noteAnswers()
-        guard reader.isChanged, let data = try? reader.currentData() else { return }
-        try? FileManager.default.createDirectory(at: Self.draft, withIntermediateDirectories: true)
-        let name = FileNames.clean(FileNames.base(reader.name) + " recovered")
-        try? data.write(to: Self.draft.appendingPathComponent(name), options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        // A few seconds more than iOS gives by itself, for a long file.
+        let time = UIApplication.shared.beginBackgroundTask()
+        reader.keepDraft()
+        UIApplication.shared.endBackgroundTask(time)
     }
-
-    func cameBack() { try? FileManager.default.removeItem(at: Self.draft) }
 
     /// At the start: work that was left behind when the app was ended.
     func recoverUnsavedWork() {
-        guard let files = try? FileManager.default.contentsOfDirectory(at: Self.draft, includingPropertiesForKeys: nil), let file = files.first else { return }
-        defer { cameBack() }
-        guard let data = try? Data(contentsOf: file), let saved = try? library.save(data, name: file.lastPathComponent) else { return }
-        message = "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”."
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-clean") { Drafts.clear() }
+        #endif
+        // Later, a file here belongs to the PDF that is open.
+        guard !lookedForWork else { return }
+        lookedForWork = true
+        // Without room to save it, it stays for the next start.
+        guard let file = Drafts.files.first, let data = try? Data(contentsOf: file),
+              let saved = try? library.save(data, name: file.lastPathComponent) else { return }
+        Drafts.clear()
+        message = String(localized: "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”.")
     }
 
     // MARK: Tools
@@ -274,7 +308,7 @@ final class AppState: ObservableObject {
         switch tool {
         case .scan:
             if PaperScanner.isAvailable { scanning = true } else {
-                message = "This device can't scan paper. Take photos instead, then use Pictures to PDF."
+                message = String(localized: "This device can't scan paper. Take photos instead, then use Pictures to PDF.")
             }
         case .pictures: choosingPictures = true
         case .combine: sheet = .combine
@@ -316,7 +350,7 @@ final class AppState: ObservableObject {
             library.forgetAll()
             library.ownFiles.forEach { try? library.delete($0) }
             SignatureStore.remove()
-            for key in ["layout", "darkPages"] { UserDefaults.standard.removeObject(forKey: key) }
+            for key in ["layout", "darkPages", "hasPencil", "pencilOnly"] { UserDefaults.standard.removeObject(forKey: key) }
         }
         if let place = arguments.firstIndex(of: "-files"), arguments.count > place + 1 {
             for path in arguments[place + 1].split(separator: "|") {
@@ -345,6 +379,7 @@ extension ReaderModel {
         case .smaller: sheet = .smaller
         case .password: sheet = .password
         case .export: sheet = .export
+        case .words: sheet = .words
         case .combine, .scan, .pictures: break
         }
     }

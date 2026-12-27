@@ -14,8 +14,8 @@ struct SmallerView: View {
         NavigationStack {
             Form {
                 Section {
-                    if helps(.light) { row(.light, "Good quality", "Pictures stay sharp for printing") }
-                    row(.strong, "Smallest", "Pictures are fine on a screen")
+                    if helps(.light) { row(.light, String(localized: "Good quality"), String(localized: "Pictures stay sharp for printing")) }
+                    row(.strong, String(localized: "Smallest"), String(localized: "Pictures are fine on a screen"))
                 } footer: { Text("Only pictures are changed. A PDF with mostly words may not get smaller.") }
                 Section("Size") {
                     LabeledContent("Now", value: size(before))
@@ -83,7 +83,7 @@ struct SmallerView: View {
         do {
             let url = try model.library.save(data, name: FileNames.base(model.name) + " smaller")
             dismiss()
-            model.toast = "Saved as \(url.lastPathComponent)"
+            model.toast = String(localized: "Saved as \(url.lastPathComponent)")
         } catch { message = error.localizedDescription }
     }
 }
@@ -131,7 +131,7 @@ struct PasswordView: View {
             let data = try work(model.workingCopy())
             let url = try model.library.save(data, name: FileNames.base(model.name) + " " + word)
             dismiss()
-            model.toast = "Saved as \(url.lastPathComponent)"
+            model.toast = String(localized: "Saved as \(url.lastPathComponent)")
         } catch { message = error.localizedDescription }
     }
 }
@@ -139,6 +139,7 @@ struct PasswordView: View {
 struct ExportView: View {
     private enum Pages: String, CaseIterable, Identifiable {
         case this = "This page", all = "All pages"
+        var name: String { self == .this ? String(localized: "This page") : String(localized: "All pages") }
         var id: String { rawValue }
     }
 
@@ -153,7 +154,7 @@ struct ExportView: View {
         NavigationStack {
             Form {
                 Section("Pictures") {
-                    Picker("Pages", selection: $pages) { ForEach(Pages.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+                    Picker("Pages", selection: $pages) { ForEach(Pages.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
                     Picker("Kind", selection: $png) {
                         Text("JPEG, smaller").tag(false)
                         Text("PNG, sharper").tag(true)
@@ -220,5 +221,70 @@ struct ExportView: View {
     private func next(_ sheet: ReaderSheet) {
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { model.sheet = sheet }
+    }
+}
+
+/// Finds the words in a scan, so that search, copying and reading aloud work.
+struct RecogniseView: View {
+    @ObservedObject var model: ReaderModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var without: Int?
+    @State private var busy = false
+    @State private var message: String?
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    LabeledContent("Pages without words") {
+                        if let without { Text("\(without) of \(model.pageCount)") } else { ProgressView() }
+                    }
+                } footer: {
+                    Text("The words go behind the picture, so the page looks the same. Then you can search, copy and listen to it. This happens on your device. Dhivehi can't be recognised yet.")
+                }
+                Section {
+                    Button(action: start) { Label("Recognise words", systemImage: "text.viewfinder") }.disabled(busy || without == nil || without == 0)
+                        .accessibilityIdentifier("recognise")
+                } footer: {
+                    if busy { Text("Reading the pages. A long scan can take a few minutes.") } else if without == 0 { Text("Every page has words already.") }
+                }
+            }
+            .overlay { if busy { ProgressView().controlSize(.large) } }
+            .navigationTitle("Recognise words")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(busy) } }
+            .task {
+                var count = 0
+                for index in 0..<model.pageCount {
+                    if let page = model.document.page(at: index), !PDFWork.hasWords(page) { count += 1 }
+                    // Lets the screen go on in a long file.
+                    await Task.yield()
+                    if Task.isCancelled { return }
+                }
+                without = count
+            }
+            .problem($message)
+        }
+        .interactiveDismissDisabled(busy)
+        .presentationDetents([.medium, .large])
+    }
+
+    private func start() {
+        do {
+            let copy = try model.workingCopy(placedItems: false), password = model.password
+            busy = true
+            Task {
+                let result = await Task.detached(priority: .userInitiated) { Result { try PDFWork.recognised(copy, password: password) } }.value
+                busy = false
+                switch result {
+                case .success(let data?):
+                    model.replace(with: data)
+                    dismiss()
+                    model.toast = String(localized: "The words can be searched now")
+                case .success(nil): message = String(localized: "No words were found on these pages.")
+                case .failure(let error): message = error.localizedDescription
+                }
+            }
+        } catch { message = error.localizedDescription }
     }
 }
