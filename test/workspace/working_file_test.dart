@@ -54,6 +54,7 @@ void main() {
     await run(file().keep(await turned(), 'turned'));
     await run(file().keep(await turned(), 'turned'));
     expect((turns(), file().copy.name), (2, 'beta turned.pdf'));
+    expect(file().file, same(file().file), reason: 'tools tell by that whether something has changed');
     await run(file().undo());
     expect((turns(), file().canUndo, file().canRedo), (1, true, true));
     await run(file().undo());

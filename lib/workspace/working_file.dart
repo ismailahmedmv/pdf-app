@@ -200,8 +200,10 @@ class WorkingFile extends ChangeNotifier {
   /// Another one after every change. Do not keep it, and do not dispose it.
   PdfDocument get document => _document;
 
-  /// With everything that was done so far, under the name it was opened with.
-  PdfFile get file => PdfFile(name: _now.name, bytes: _now.contents.bytes!, password: _now.password);
+  /// With everything that was done so far, under the name it was opened with. It is the same object until that changes.
+  PdfFile get file => _file;
+  late PdfFile _file = _fileNow;
+  PdfFile get _fileNow => PdfFile(name: _now.name, bytes: _now.contents.bytes!, password: _now.password);
 
   /// Whether [other] is the file that this one shows, apart from changes that are not saved.
   Future<bool> isFrom(PdfFile other) async {
@@ -333,6 +335,7 @@ class WorkingFile extends ChangeNotifier {
       pages: pages,
       move: move,
     );
+    _file = _fileNow;
     _saved = _now;
     _savedPages = pages;
     _password = password;
@@ -375,6 +378,7 @@ class WorkingFile extends ChangeNotifier {
       pages: pages.length == pageCount ? pages : [for (var i = 0; i < pageCount; i++) _nextPage++],
       move: move,
     );
+    _file = _fileNow;
     // There may be fewer pages than before.
     if (reading.page > pageCount) reading.page = pageCount;
     if ((place?.page ?? 1) > pageCount) place = null;

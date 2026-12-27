@@ -44,7 +44,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.initState();
     _lifecycle;
     _stopAsking;
-    unawaited(_findUnfinished());
+    // The home screen shows it as soon as it is found. A file from another app does not wait for that.
+    unawaited(_quietly(_workspace.drafts.load));
+    unawaited(
+      _quietly(
+        () => keepLateScans(
+          (scan) => _workspace.drafts.add(scan, tool: 'scan'),
+          onFailure: (message) {
+            if (mounted) showMessage(context, message);
+          },
+        ),
+      ),
+    );
     _incoming = widget.incomingFiles.files.listen(
       _receive,
       onError: (Object error) {
@@ -62,13 +73,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.dispose();
   }
 
-  /// Shows on the home screen what was left when the app was stopped. A file from another app does not wait for that.
-  Future<void> _findUnfinished() async {
+  /// The app works without what [action] does.
+  static Future<void> _quietly(Future<void> Function() action) async {
     try {
-      await _workspace.drafts.load();
-      await keepLateScans((scan) => _workspace.drafts.add(scan, tool: 'scan'));
+      await action();
     } on Object {
-      // The app works without it.
+      // Nobody has asked for it.
     }
   }
 

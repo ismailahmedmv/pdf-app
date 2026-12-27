@@ -268,6 +268,17 @@ void main() {
     expect((find.text('Unfinished work').evaluate().length, device.files.length), (0, 0));
   });
 
+  testWidgets('says when late pages of the scanner cannot be kept', (tester) async {
+    final device = DraftTester(tester);
+    final scanner = _Scanner()
+      ..late = 2
+      ..picture = 'test/fixtures/form.pdf';
+    await device.start();
+    await device.rest();
+    expect(find.text('The pages that you scanned last could not be kept. Scan them again.'), findsOneWidget);
+    expect([find.text('Go on').evaluate(), scanner.folder.listSync()], [isEmpty, isEmpty]);
+  });
+
   testWidgets('the page, the bookmarks and their pages are as they were', (tester) async {
     final device = DraftTester(tester);
     var app = await device.start();
@@ -435,8 +446,7 @@ class _Scanner {
       final count = call.method == 'late' ? late : pages;
       late = 0;
       return [
-        for (var i = 0; i < count; i++)
-          File('test/arrange/sideways.jpg').copySync('${folder.path}/${call.method} $i.jpg').path,
+        for (var i = 0; i < count; i++) File(picture).copySync('${folder.path}/${call.method} $i.jpg').path,
       ];
     });
     addTearDown(() => _messenger.setMockMethodCallHandler(_channel, null));
@@ -448,6 +458,7 @@ class _Scanner {
 
   /// How many pages the next scan has, and how many are left from a scan that nobody waits for.
   int pages = 0, late = 0;
+  String picture = 'test/arrange/sideways.jpg';
 
   /// Says that there are late pages.
   Future<void> call() => _messenger.handlePlatformMessage(
