@@ -117,9 +117,18 @@ bool hasWidgets(PdfiumLibrary pdfium, int page) {
   return Iterable<int>.generate(count).any((index) => isWidget(pdfium, page, index));
 }
 
-void _removeAnnotations(PdfiumLibrary pdfium, int page, {required bool widgets}) {
+void _removeAnnotations(PdfiumLibrary pdfium, int page, bool Function(int index) test) {
   for (var i = pdfium.annotationCount(page) - 1; i >= 0; i--) {
-    if (isWidget(pdfium, page, i) == widgets) pdfium.removeAnnotation(page, i);
+    if (test(i)) pdfium.removeAnnotation(page, i);
+  }
+}
+
+void _hideAnnotations(PdfiumLibrary pdfium, int page, Set<int> indices) {
+  const hidden = 0x2;
+  for (final index in indices) {
+    final annotation = pdfium.annotationAt(page, index);
+    pdfium.setAnnotationFlags(annotation, pdfium.annotationFlags(annotation) | hidden);
+    pdfium.closeAnnotation(annotation);
   }
 }
 
@@ -128,7 +137,10 @@ void _removeAnnotations(PdfiumLibrary pdfium, int page, {required bool widgets})
 /// A copied page is not part of the target's form, and readers do not show
 /// fields that belong to no form. Without this, filled-in answers would vanish.
 /// Links, notes and highlights are left as they are.
-void flattenFields(OpenPdf pdf, int index) {
+///
+/// With [only], this is done for the fields with these numbers on the page.
+/// They stay in the form with what they hold, but out of sight.
+void flattenFields(OpenPdf pdf, int index, {Set<int>? only}) {
   final pdfium = pdf.pdfium;
   if (!pdf.withPage(index, (page) => hasWidgets(pdfium, page))) return;
   using(OpenPdf.empty(pdfium), (fieldsOnly) {
@@ -136,7 +148,7 @@ void flattenFields(OpenPdf pdf, int index) {
       index,
     ], (indices) => pdfium.importPages(fieldsOnly.document, pdf.document, indices, 1, 0));
     fieldsOnly.withPage(0, (page) {
-      _removeAnnotations(pdfium, page, widgets: false);
+      _removeAnnotations(pdfium, page, (i) => only == null ? !isWidget(pdfium, page, i) : !only.contains(i));
       for (var i = pdfium.objectCount(page) - 1; i >= 0; i--) {
         final object = pdfium.objectAt(page, i);
         if (pdfium.removeObject(page, object) != 0) pdfium.destroyObject(object);
@@ -151,7 +163,11 @@ void flattenFields(OpenPdf pdf, int index) {
     if (drawing == 0) throw const EngineFailure('The form could not be copied.');
     try {
       pdf.withPage(index, (page) {
-        _removeAnnotations(pdfium, page, widgets: true);
+        if (only == null) {
+          _removeAnnotations(pdfium, page, (i) => isWidget(pdfium, page, i));
+        } else {
+          _hideAnnotations(pdfium, page, only);
+        }
         final object = pdfium.newFormObject(drawing);
         // It also has its corner moved to 0,0.
         pdfium.withFloats([

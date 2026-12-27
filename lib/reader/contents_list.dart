@@ -1,12 +1,16 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 /// The file's own contents list, with entries that open and close.
 class ContentsList extends StatefulWidget {
-  const ContentsList({super.key, required this.outline, required this.onOpen});
+  const ContentsList({super.key, required this.outline, required this.currentPage, required this.onOpen});
   final Future<List<PdfOutlineNode>> outline;
+
+  /// The part with this page in it stands out.
+  final ValueListenable<int> currentPage;
   final ValueChanged<PdfDest> onOpen;
 
   @override
@@ -39,22 +43,52 @@ class _ContentsListState extends State<ContentsList> {
       }
       if (nodes.isEmpty) return const _Note('This file has no contents list.');
       final rows = _visible(nodes).toList();
-      return ListView.builder(
-        padding: const EdgeInsets.only(bottom: 16),
-        itemCount: rows.length,
-        itemBuilder: (context, index) => _buildRow(rows[index].node, rows[index].depth),
+      return ValueListenableBuilder(
+        valueListenable: widget.currentPage,
+        builder: (context, page, _) {
+          final here = _rowOf(page, rows);
+          return ListView.builder(
+            padding: const EdgeInsets.only(bottom: 16),
+            itemCount: rows.length,
+            itemBuilder: (context, index) =>
+                _buildRow(rows[index].node, rows[index].depth, isHere: index == here),
+          );
+        },
       );
     },
   );
 
-  Widget _buildRow(PdfOutlineNode node, int depth) {
+  /// The first row of those that start last before the end of [page]. Null before all of them.
+  static int? _rowOf(int page, List<({PdfOutlineNode node, int depth})> rows) {
+    int? best;
+    var start = 0;
+    for (final (index, row) in rows.indexed) {
+      final here = row.node.dest?.pageNumber ?? 0;
+      if (here <= page && here > start) {
+        best = index;
+        start = here;
+      }
+    }
+    return best;
+  }
+
+  Widget _buildRow(PdfOutlineNode node, int depth, {required bool isHere}) {
+    final colors = Theme.of(context).colorScheme;
     final dest = node.dest;
     final isExpanded = _expanded.contains(node);
     final title = node.title.trim();
     return ListTile(
       minTileHeight: 48,
-      contentPadding: EdgeInsets.only(left: 16 + 16.0 * min(depth, 5), right: 4),
-      title: Text(title.isEmpty ? 'Untitled' : title, maxLines: 3, overflow: TextOverflow.ellipsis),
+      contentPadding: EdgeInsetsDirectional.only(start: 16 + 16.0 * min(depth, 5), end: 4),
+      selected: isHere,
+      selectedColor: colors.onSecondaryContainer,
+      selectedTileColor: colors.secondaryContainer,
+      title: Text(
+        title.isEmpty ? 'Untitled' : title,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: isHere ? const TextStyle(fontWeight: FontWeight.w600) : null,
+      ),
       onTap: dest != null
           ? () => widget.onOpen(dest)
           : node.children.isNotEmpty

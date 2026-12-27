@@ -14,7 +14,7 @@ Uint8List pictureToPdf(Picture picture, {required double width, required double 
   if (!(width > 0 && height > 0 && width.isFinite && height.isFinite)) {
     throw const EngineFailure('The page size is not valid.');
   }
-  final jpeg = _encodeOnWhite(picture);
+  final jpeg = encodeJpeg(picture, quality: 88, chroma: img.JpegChroma.yuv444);
   final page = '${width.toStringAsFixed(2)} 0 0 ${height.toStringAsFixed(2)} 0 0';
   final drawing = latin1.encode('q $page cm /P Do Q');
   final file = BytesBuilder();
@@ -55,7 +55,8 @@ Uint8List pictureToPdf(Picture picture, {required double width, required double 
   return file.takeBytes();
 }
 
-Uint8List _encodeOnWhite(Picture picture) {
+/// Clear parts become white.
+Uint8List encodeJpeg(Picture picture, {required int quality, required img.JpegChroma chroma}) {
   final Picture(:pixels, :width, :height) = picture;
   if (width <= 0 || height <= 0 || pixels.length != width * height * 4) {
     throw const EngineFailure('The picture is not valid.');
@@ -70,6 +71,7 @@ Uint8List _encodeOnWhite(Picture picture) {
   }
   return img.encodeJpg(
     img.Image.fromBytes(width: width, height: height, bytes: rgb.buffer, numChannels: 3),
-    quality: 88,
+    quality: quality,
+    chroma: chroma,
   );
 }

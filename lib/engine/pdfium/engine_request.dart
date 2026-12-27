@@ -1,14 +1,18 @@
+import 'comments.dart';
 import 'document_arranger.dart';
 import 'form_filler.dart';
 import 'open_pdf.dart';
+import 'page_cropper.dart';
+import 'password_writer.dart';
 import 'pdfium_library.dart';
 import 'picture_pdf.dart';
+import 'picture_shrinker.dart';
 
 /// Runs one editor call and returns its answer.
 ///
 /// Requests and answers hold only numbers, strings, lists, maps and bytes, so
 /// they can travel to another isolate or to a web worker. An answer has either
-/// `value` or, for problems the person can be told about, `error` and `fieldId`.
+/// `value` or, for problems the person can be told about, `error`, `reason` and `fieldIds`.
 Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<Object?, Object?> request) {
   try {
     final value = switch (method) {
@@ -31,10 +35,30 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
         [for (final value in request['values']! as List) FieldChange.fromRequest(value)],
         [for (final stamp in request['stamps']! as List) Stamp.fromRequest(stamp)],
       ),
+      'readComments' => readComments(pdfium, PdfSource.fromRequest(request['file'])),
+      'changeComments' => changeComments(
+        pdfium,
+        PdfSource.fromRequest(request['file']),
+        added: [for (final comment in request['added']! as List) comment! as Map],
+        texts: (request['texts']! as Map).cast(),
+        removed: {...(request['removed']! as List).cast()},
+      ),
+      'shrink' => shrink(pdfium, PdfSource.fromRequest(request['file']), request['quality']! as String),
+      'crop' => crop(pdfium, PdfSource.fromRequest(request['file']), {
+        for (final area in request['areas']! as List)
+          ((area! as List)[0]! as num).toInt(): [
+            for (final value in area[1]! as List) (value! as num).toDouble(),
+          ],
+      }),
+      'setPassword' => setPassword(
+        pdfium,
+        PdfSource.fromRequest(request['file']),
+        request['password'] as String?,
+      ),
       _ => throw ArgumentError.value(method, 'method'),
     };
     return {'value': value};
   } on EngineFailure catch (failure) {
-    return {'error': failure.message, 'fieldId': failure.fieldId};
+    return {'error': failure.message, 'reason': failure.reason, 'fieldIds': failure.fieldIds};
   }
 }

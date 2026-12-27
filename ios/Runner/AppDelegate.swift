@@ -13,7 +13,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-    IncomingFiles.shared.connect(to: engineBridge.applicationRegistrar.messenger())
+    let messenger = engineBridge.applicationRegistrar.messenger()
+    IncomingFiles.shared.connect(to: messenger)
+    PaperScanner.shared.connect(to: messenger)
   }
 
   /// The app keeps its list of recent PDFs here. Backups would copy them to the person's iCloud account.

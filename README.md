@@ -1,7 +1,12 @@
 # PDF App
 
-A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web. Read PDFs, fill in and sign them, and
-arrange their pages.
+A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
+
+- **Read:** search, bookmarks, dark pages, one page at a time, and reading aloud.
+- **Write:** fill in and sign forms, highlight, underline, draw and add notes.
+- **Pages:** move, turn, delete, extract and crop them, and combine files.
+- **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures.
 
 The iPhone and iPad app is written in Swift and lives in [`ios-native`](ios-native/README.md). The other systems share one
 Flutter app, which the rest of this page is about.
@@ -15,20 +20,41 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
 - Your original files are never changed. The app saves copies.
-- Recent files are kept as private copies inside the app, and are left out of iCloud and Google backups. You can remove
-  them in the app.
+- Scanning on Android opens the scanner of Google Play services. It works on the device, but Google downloads it the
+  first time and may count how often it is used. This app sends nothing.
+- Only voices that work without the internet read aloud, so no text leaves the device.
+- The last 10 files you opened are kept as private copies inside the app, and are left out of iCloud and Google backups.
+  Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept.
+- The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
+  pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
+  without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
+  removes them for all files but the starred ones you keep.
+- The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
+  site.
 
 A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder.
 
 ## Good to know
 
+- Dark pages leave pictures in their own colours. A page that is one light picture, such as a scan, is shown dark as a
+  whole. Printing, sharing and saving do not change with it.
+- Bookmarks are for you alone. They follow their pages into the copies you save on this device, and do not go with a file
+  that you share.
+- Highlights, drawings and notes are ordinary PDF comments, so other apps show them too.
+- Cropping hides the edges of a page. The hidden part stays in the file, so do not use it to remove private details.
+- Making a file smaller makes its pictures less sharp. A file without large pictures hardly gets smaller.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
   extracted file has no password.
 - A form that is there twice, as ordinary fields and in the old XFA format, becomes an ordinary form when it is changed.
   Forms that exist only as XFA cannot be changed.
-- Form fields take the letters of Western Europe. Other scripts, such as Dhivehi and Arabic, go on the page as text.
+- Form fields take the letters of Western Europe. For other scripts, such as Dhivehi and Arabic, the app offers to put
+  the text on the page over the field when you save. The field itself then stays empty.
 - Sums and scripts inside forms do not run.
+- A password can have letters of Latin, Greek and Cyrillic, numbers and common signs. Not all PDF apps would accept others.
 - A signature here is a picture. It is not a certificate signature.
+- Scanning is for phones and tablets. On Android it needs Google Play services and about 1.7 GB of memory. A scan is a
+  picture: it has no text to search or to read aloud.
+- Reading aloud uses the voices of your device. Few devices, if any, have one for Dhivehi. It does not work on Linux.
 
 ## Build
 
@@ -45,8 +71,8 @@ flutter run
 | --- | --- | --- |
 | Android | `flutter build apk` | Android SDK |
 | iPhone and iPad | See [`ios-native`](ios-native/README.md) | a Mac with Xcode, and an Apple developer account |
-| Mac | `flutter build macos` | a Mac with Xcode |
-| Windows | `flutter build windows` | Visual Studio with "Desktop development with C++" |
+| Mac | `flutter build macos` | a Mac with Xcode and CocoaPods |
+| Windows | `flutter build windows` | Visual Studio with "Desktop development with C++", and `nuget` on the `PATH` |
 | Linux | `flutter build linux` | `clang cmake ninja-build pkg-config libgtk-3-dev` |
 | Web | `flutter build web --no-web-resources-cdn` | nothing more |
 
@@ -69,6 +95,8 @@ every system for each change.
 
 `tool/icon/make_icons.py` draws every app icon again from the SVG files beside it.
 
+To work on the code, read [AGENTS.md](AGENTS.md) first.
+
 ## Parts made by others
 
 - [Flutter](https://github.com/flutter/flutter): BSD 3-Clause
@@ -78,5 +106,8 @@ every system for each change.
 - [Noto Sans Thaana and Noto Sans Arabic](https://github.com/notofonts), and
   [Dancing Script](https://github.com/googlefonts/DancingScript), the fonts in `assets/fonts`: SIL Open Font License 1.1
 - [image](https://github.com/brendan-duncan/image), which stores photos as JPEG: MIT
+- [flutter_tts](https://github.com/dlutton/flutter_tts), which reaches the voices of the system: MIT
+- [ML Kit document scanner](https://developers.google.com/ml-kit/vision/doc-scanner), only in the Android app: not open
+  source, used under Google's ML Kit terms
 
 The other packages are in `pubspec.yaml`. The app's About screen shows every licence.

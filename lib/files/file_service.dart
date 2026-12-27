@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show File, Platform;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/pdf_file.dart';
+import 'share_folder.dart';
 
 /// Moves files between the app and the rest of the device.
 class FileService {
@@ -39,27 +40,66 @@ class FileService {
 
   /// Asks where to save. Returns false when the person cancels.
   Future<bool> saveCopy(PdfFile file) async {
+    final name = file.name.toLowerCase().endsWith('.pdf') ? file.name : '${file.name}.pdf';
+    return saveFile(name, file.bytes, mimeType: 'application/pdf');
+  }
+
+  /// Like [saveCopy], for a file that is not a PDF. [name] includes the extension.
+  Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
+    final extension = p.extension(name).substring(1).toLowerCase();
     final saved = await FilePicker.saveFile(
-      fileName: file.name,
-      bytes: file.bytes,
-      mimeType: 'application/pdf',
-      darwinOptions: const DarwinOptions(saveExtensions: ['pdf']),
-      windowsOptions: const WindowsOptions(saveExtensions: ['pdf']),
-      linuxOptions: const LinuxOptions(saveExtensions: ['pdf']),
+      dialogTitle: 'Save a copy',
+      fileName: name,
+      bytes: bytes,
+      mimeType: mimeType,
+      darwinOptions: DarwinOptions(saveExtensions: [extension]),
+      windowsOptions: WindowsOptions(saveExtensions: [extension]),
+      linuxOptions: LinuxOptions(saveExtensions: [extension]),
     );
     // A browser starts a download and cannot say where it went.
     return kIsWeb || saved != null;
+  }
+
+  /// Whether [saveFiles] works. A phone lets an app write only into files that the person names one by one.
+  bool get canSaveFiles => kIsWeb || Platform.isWindows || Platform.isMacOS || Platform.isLinux;
+
+  /// Asks for a folder and puts [files] into it, each as soon as it is made. What is there already stays. A browser
+  /// downloads them instead. Returns false when the person cancels.
+  Future<bool> saveFiles(Stream<PdfFile> files, {required String mimeType}) async {
+    if (kIsWeb) {
+      await for (final file in files) {
+        await saveFile(file.name, file.bytes, mimeType: mimeType);
+      }
+      return true;
+    }
+    final folder = await FilePicker.pickDirectory(dialogTitle: 'Choose a folder');
+    if (folder == null) return false;
+    await for (final file in files) {
+      await (await _freeFile(folder.toFilePath(), file.name)).writeAsBytes(file.bytes);
+    }
+    return true;
   }
 
   /// Linux has no share sheet.
   bool get canShare => kIsWeb || !Platform.isLinux;
 
   /// Opens the system's share sheet. [origin] is where it points on iPad.
-  Future<void> share(PdfFile file, {Rect? origin}) async {
+  Future<void> share(PdfFile file, {Rect? origin}) =>
+      shareFiles([file], mimeType: 'application/pdf', origin: origin);
+
+  /// Like [share], for files that need not be PDFs.
+  Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
+    final folder = ShareFolder();
+    await folder.tidy();
     await SharePlus.instance.share(
       ShareParams(
-        files: [XFile.fromData(file.bytes, name: file.name, mimeType: 'application/pdf')],
-        fileNameOverrides: [file.name],
+        files: [
+          for (final file in files)
+            kIsWeb
+                ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
+                : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
+        ],
+        fileNameOverrides: [for (final file in files) file.name],
         sharePositionOrigin: origin,
         mailToFallbackEnabled: false,
       ),
@@ -73,6 +113,22 @@ class FileService {
 
 /// `lease.pdf` with suffix `signed` becomes `lease signed.pdf`.
 String copyName(String name, String suffix) => '${p.basenameWithoutExtension(name)} $suffix.pdf';
+
+/// The name of a new file. Includes the time, because recent files keep only one file of each name.
+String timedName(String what, DateTime time) {
+  String two(int number) => '$number'.padLeft(2, '0');
+  final day = '${time.year}-${two(time.month)}-${two(time.day)}';
+  return '$what $day ${two(time.hour)}.${two(time.minute)}.${two(time.second)}.pdf';
+}
+
+/// Where a new file called [name] can go in [folder]: `page 1.jpg`, or `page 1 (2).jpg` when there is one.
+Future<File> _freeFile(String folder, String name) async {
+  var file = File(p.join(folder, name));
+  for (var number = 2; await file.exists(); number++) {
+    file = File(p.join(folder, '${p.basenameWithoutExtension(name)} ($number)${p.extension(name)}'));
+  }
+  return file;
+}
 
 /// Used by the whole app. Tests may replace it.
 FileService fileService = const FileService();

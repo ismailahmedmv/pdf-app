@@ -1,15 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
-    <!-- The app works without the internet. This drops the permission even if a library asks for it.
-         The debug and profile manifests put it back, because Flutter's tools need it. -->
+    <!-- The app works without the internet. This drops the permissions even if a library asks for them:
+         the part of the scanner that would report its use to Google needs both.
+         The debug and profile manifests put the first one back, because Flutter's tools need it. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove"/>
 
     <!-- Backups are off because the recent files would be copied to the person's cloud account. -->
     <application
         android:label="PDF App"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules">
         <!-- singleTask: a PDF opened from another app arrives in the running app, not in a second one. -->
         <activity
             android:name=".MainActivity"
@@ -65,5 +68,11 @@
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <!-- The voices for reading aloud. -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+        <!-- Play services, which has the scanner. -->
+        <package android:name="com.google.android.gms"/>
     </queries>
 </manifest>

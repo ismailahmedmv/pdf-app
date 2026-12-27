@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
@@ -27,6 +27,8 @@ class PdfiumEditor implements PdfEditor {
       allowsFilling: facts['allowsFilling']! as bool,
       allowsPrinting: facts['allowsPrinting']! as bool,
       allowsCopying: facts['allowsCopying']! as bool,
+      allowsNewPassword: facts['allowsNewPassword']! as bool,
+      allowsCommenting: facts['allowsCommenting']! as bool,
     );
   }
 
@@ -64,14 +66,63 @@ class PdfiumEditor implements PdfEditor {
       for (final value in values) [value.fieldId, value.text, value.isChecked],
     ],
     'stamps': [
-      for (final PictureStamp(:page, :rect, :picture) in stamps)
-        [
-          page,
-          [rect.left, rect.top, rect.width, rect.height],
-          _picture(picture),
-        ],
+      for (final PictureStamp(:page, :rect, :picture) in stamps) [page, _numbers(rect), _picture(picture)],
     ],
   });
+
+  @override
+  Future<List<PdfComment>> readComments(PdfFile file) async {
+    final comments = await _ask<List<Object?>>('readComments', {'file': _file(file)});
+    return [for (final comment in comments) _comment(comment! as Map)];
+  }
+
+  @override
+  Future<Uint8List> changeComments(
+    PdfFile file, {
+    List<PdfComment> added = const [],
+    Map<String, String> texts = const {},
+    Set<String> removed = const {},
+  }) => _ask('changeComments', {
+    'file': _file(file),
+    'added': [
+      for (final comment in added)
+        {
+          'page': comment.page,
+          'kind': comment.kind.name,
+          'rect': _numbers(comment.rect),
+          'lines': [for (final line in comment.lines) _numbers(line)],
+          'strokes': [
+            for (final stroke in comment.strokes)
+              [
+                for (final point in stroke) ...[point.dx, point.dy],
+              ],
+          ],
+          'color': comment.color,
+          'strokeWidth': comment.strokeWidth,
+          'text': comment.text,
+          'author': comment.author,
+          'changedAt': comment.changedAt?.millisecondsSinceEpoch,
+        },
+    ],
+    'texts': texts,
+    'removed': [...removed],
+  });
+
+  @override
+  Future<Uint8List> shrink(PdfFile file, PictureQuality quality) =>
+      _ask('shrink', {'file': _file(file), 'quality': quality.name});
+
+  @override
+  Future<Uint8List> crop(PdfFile file, Map<int, Rect> areas) => _ask('crop', {
+    'file': _file(file),
+    'areas': [
+      for (final MapEntry(key: page, value: area) in areas.entries) [page, _numbers(area)],
+    ],
+  });
+
+  @override
+  Future<Uint8List> setPassword(PdfFile file, String? password) =>
+      _ask('setPassword', {'file': _file(file), 'password': password});
 
   Future<T> _ask<T>(String method, Map<String, Object?> request) async {
     final Map<Object?, Object?> answer;
@@ -82,7 +133,14 @@ class PdfiumEditor implements PdfEditor {
       throw const PdfEditException('Something went wrong while working on this PDF.');
     }
     final error = answer['error'];
-    if (error != null) throw PdfEditException(error as String, fieldId: answer['fieldId'] as String?);
+    if (error != null) {
+      final reason = answer['reason'] as String?;
+      throw PdfEditException(
+        error as String,
+        reason: reason == null ? null : PdfEditReason.values.byName(reason),
+        fieldIds: [for (final id in answer['fieldIds']! as List) id! as String],
+      );
+    }
     return answer['value'] as T;
   }
 
@@ -94,17 +152,49 @@ class PdfiumEditor implements PdfEditor {
     'height': picture.height,
   };
 
+  static List<double> _numbers(Rect rect) => [rect.left, rect.top, rect.width, rect.height];
+
+  static List<double> _doubles(Object? values) => [
+    for (final value in values! as List) (value! as num).toDouble(),
+  ];
+
+  static Rect _rect(Object? values) {
+    final [left, top, width, height] = _doubles(values);
+    return Rect.fromLTWH(left, top, width, height);
+  }
+
+  static List<Offset> _points(List<double> values) => [
+    for (var i = 0; i + 1 < values.length; i += 2) Offset(values[i], values[i + 1]),
+  ];
+
+  static PdfComment _comment(Map<Object?, Object?> comment) {
+    final changedAt = comment['changedAt'];
+    return PdfComment(
+      id: comment['id']! as String,
+      page: _int(comment['page']),
+      kind: CommentKind.values.byName(comment['kind']! as String),
+      rect: _rect(comment['rect']),
+      lines: [for (final line in comment['lines']! as List) _rect(line)],
+      strokes: [for (final stroke in comment['strokes']! as List) _points(_doubles(stroke))],
+      color: _int(comment['color']),
+      strokeWidth: (comment['strokeWidth']! as num).toDouble(),
+      text: comment['text']! as String,
+      author: comment['author']! as String,
+      changedAt: changedAt == null ? null : DateTime.fromMillisecondsSinceEpoch(_int(changedAt)),
+      answerTo: comment['answerTo']! as String,
+      canChangeText: comment['canChangeText']! as bool,
+      canRemove: comment['canRemove']! as bool,
+    );
+  }
+
   static PdfField _field(Map<Object?, Object?> field) {
-    final [left, top, width, height] = [
-      for (final value in field['rect']! as List) (value! as num).toDouble(),
-    ];
     final maxLength = field['maxLength'];
     return PdfField(
       id: field['id']! as String,
       name: field['name']! as String,
       kind: PdfFieldKind.values.byName(field['kind']! as String),
       page: _int(field['page']),
-      rect: Rect.fromLTWH(left, top, width, height),
+      rect: _rect(field['rect']),
       value: field['value']! as String,
       isChecked: field['isChecked']! as bool,
       tickValue: field['tickValue']! as String,
@@ -112,6 +202,7 @@ class PdfiumEditor implements PdfEditor {
       isReadOnly: field['isReadOnly']! as bool,
       isMultiline: field['isMultiline']! as bool,
       maxLength: maxLength == null ? null : _int(maxLength),
+      fontSize: (field['fontSize'] as num?)?.toDouble(),
     );
   }
 

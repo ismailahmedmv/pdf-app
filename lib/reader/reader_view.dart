@@ -5,146 +5,245 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
-import '../arrange/arrange_page.dart';
+import '../comment/file_comments.dart';
+import '../comment/open_comment.dart';
 import '../core/open_document.dart';
-import '../core/pdf_file.dart';
 import '../core/theme.dart';
-import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
-import '../files/file_service.dart';
-import '../sign/sign_page.dart';
-import 'contents_list.dart';
+import '../read_aloud/read_aloud_bar.dart';
+import '../read_aloud/spoken_mark.dart';
+import '../workspace/file_controller.dart';
+import '../workspace/pages_frame.dart';
+import '../workspace/pages_handle.dart';
+import '../workspace/quick_bar.dart';
+import '../workspace/side_lists.dart';
+import '../workspace/view_place.dart';
+import '../workspace/working_file.dart';
+import 'dark_pages.dart';
 import 'even_width_layout.dart';
+import 'one_page_view.dart';
 import 'page_controls.dart';
-import 'page_thumbnails.dart';
+import 'reader_bar.dart';
 import 'reader_dialogs.dart';
 import 'reader_search_bar.dart';
-import 'tool_button.dart';
+import 'reading_session.dart';
 
-enum _Panel { contents, pages }
-
-/// The reading screen for a document that is already open. The caller owns
-/// [document] and disposes it after this widget is gone.
+/// The pages of the open file, to read.
+///
+/// It is made anew when the file has changed, and starts at the place where the last view was.
 class ReaderView extends StatefulWidget {
-  const ReaderView({super.key, required this.document, required this.file, this.facts});
-  final PdfDocument document;
-  final PdfFile file;
-  final PdfFacts? facts;
+  const ReaderView({super.key, required this.file, this.left, this.note, this.onTapPage});
+  final WorkingFile file;
+
+  /// A panel at the left of the pages on a wide screen.
+  final Widget? left;
+
+  /// Something to know about the file, between the pages and the quick bar. It goes away together with the bars, and
+  /// while the person searches or listens.
+  final Widget? note;
+
+  /// Gets a tap on a page that no link has used: the page, counted from 0, and the point on it, measured like
+  /// `PdfComment.rect`. Returns whether it has used the tap. Otherwise the bars come or go.
+  final bool Function(int page, Offset point)? onTapPage;
 
   @override
   State<ReaderView> createState() => _ReaderViewState();
 }
 
-class _ReaderViewState extends State<ReaderView> {
-  final _controller = PdfViewerController();
-  final _page = ValueNotifier(1);
+class _ReaderViewState extends State<ReaderView> implements ReaderActions {
+  final _viewer = PdfViewerController();
+  @override
+  late final pages = PagesHandle(
+    _viewer,
+    _document,
+    page: widget.file.place?.page ?? _reading.page,
+    onFit: fit,
+  );
+  final _lightPages = LightPages();
   final _searchFocus = FocusNode(debugLabel: 'Search');
-  final _menuKey = GlobalKey();
+  final _spokenMark = SpokenMark();
 
+  late final PdfDocument _document = widget.file.document;
   late final _documentRef = PdfDocumentRefDirect(
-    widget.document,
+    _document,
     autoDispose: false,
     // The default key is the file name, which two open readers could share.
-    key: PdfDocumentRefKey(widget.document.sourceName, [identityHashCode(widget.document)]),
+    key: PdfDocumentRefKey(_document.sourceName, [identityHashCode(_document)]),
   );
-  late final _searcher = PdfTextSearchSession(_controller, contextLength: 0, onNavigateToMatch: _showMatch);
-  late final Future<List<PdfOutlineNode>> _outline = widget.document.loadOutline();
+  late final _searcher = PdfTextSearchSession(_viewer, contextLength: 0, onNavigateToMatch: _showMatch);
+  FileController? _controller;
 
   bool _ready = false;
   bool _searching = false;
-  bool _isPrinting = false;
-  _Panel? _panel;
-  bool _fitsWidth = true;
+
+  /// Off while a phone or a tablet shows nothing but the pages.
+  bool _showsBars = true;
+
+  /// Whether the person has been told how the bars come back.
+  bool _knowsBars = false;
+
+  /// On until the person asks for the full width. See [PagesHandle.startZoom].
+  bool _isAtStart = true;
+  bool _fits = true;
   Size? _viewSize;
 
-  int get _pageCount => widget.document.pages.length;
-  bool get _allowsPrinting => widget.facts?.allowsPrinting ?? true;
-  bool get _allowsCopying => widget.facts?.allowsCopying ?? true;
+  ReadingSession get _reading => widget.file.reading;
+  ValueNotifier<int> get _page => pages.page;
+  int get _pageCount => pages.pageCount;
+  PdfFacts? get _facts => widget.file.facts;
+  bool get _allowsCopying => _facts?.allowsCopying ?? true;
 
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_noteZoom);
+    _viewer.addListener(_noteView);
+    _lightPages.addListener(_paintAgain);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    pages.fitOn(ScreenKind.of(context));
+    if (_controller != null) return;
+    _controller = FileController.of(context)
+      ..reader = this
+      ..backHandlers.add(_goBack);
+    if (!_controller!.startsWithSearch) return;
+    _controller!.startsWithSearch = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) search();
+    });
   }
 
   @override
   void dispose() {
+    _controller?.backHandlers.remove(_goBack);
+    // Another one may have taken its place.
+    if (_controller?.reader == this) _controller!.reader = null;
     _searcher.dispose();
-    _controller.removeListener(_noteZoom);
-    _page.dispose();
+    _viewer.removeListener(_noteView);
+    _lightPages.dispose();
+    pages.dispose();
     _searchFocus.dispose();
     super.dispose();
   }
 
+  void _paintAgain() {
+    if (_ready) _viewer.invalidate();
+  }
+
+  /// The system's way back first ends a search or the reading aloud, then brings back the bars. On a tablet, the panel
+  /// of a tool is over them all.
+  bool _goBack() {
+    if (_controller!.tool != null && ScreenKind.of(context) == ScreenKind.tablet) return false;
+    if (_searching) {
+      _closeSearch();
+    } else if (isReadingAloud) {
+      toggleReadAloud();
+    } else if (!_showsBars) {
+      _toggleBars();
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  void _toggleBars() {
+    setState(() => _showsBars = !_showsBars);
+    if (_showsBars) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    } else if (!_knowsBars) {
+      _knowsBars = true;
+      _tell('Tap the page to bring the bars back.');
+    }
+  }
+
   // Zoom and position
 
-  double get _widthZoom => _controller.viewSize.width / _controller.documentSize.width;
+  /// Shows the full width while scrolling, or the whole page with one page at a time.
+  double get _fitZoom => _reading.onePage
+      ? _viewer.coverScale
+      : _isAtStart
+      ? pages.startZoom
+      : pages.widthZoom;
 
-  void _noteZoom() {
+  void _noteView() {
     // While the view is changing size the zoom has not caught up yet.
-    if (!_ready || _controller.viewSize != _viewSize) return;
-    _fitsWidth = (_controller.currentZoom - _widthZoom).abs() < 0.001;
+    if (!_ready || _viewer.viewSize != _viewSize) return;
+    _fits = (_viewer.currentZoom - _fitZoom).abs() < 0.001;
+    widget.file.place = ViewPlace.of(_viewer);
   }
 
   void _onViewSizeChanged(Size size, Size? oldSize, PdfViewerController controller) {
-    final keepFit = _ready && _fitsWidth;
+    final keepFit = _ready && _fits && !_reading.onePage;
     _viewSize = size;
     // Only when needed, because this would stop a scroll to a search match.
-    if (keepFit && (_controller.currentZoom - _widthZoom).abs() >= 0.001) _fitWidth(keepTop: true);
+    if (keepFit && (_viewer.currentZoom - _fitZoom).abs() >= 0.001) _fitWidth(keepTop: true);
+  }
+
+  @override
+  void fit() {
+    _isAtStart = false;
+    _reading.onePage ? _fitPage() : _fitWidth();
+  }
+
+  void _fitPage() {
+    if (!_ready) return;
+    final page = _viewer.layout.pageLayouts[_page.value - 1];
+    _viewer.goTo(_viewer.calcMatrixFor(page.center, zoom: _fitZoom));
   }
 
   void _fitWidth({bool keepTop = false}) {
     if (!_ready) return;
-    final zoom = _widthZoom;
-    final view = _controller.visibleRect;
+    final zoom = _fitZoom;
+    final view = _viewer.visibleRect;
     final centre = Offset(
-      _controller.documentSize.width / 2,
-      keepTop ? view.top + _controller.viewSize.height / 2 / zoom : view.center.dy,
+      _viewer.documentSize.width / 2,
+      keepTop ? view.top + _viewer.viewSize.height / 2 / zoom : view.center.dy,
     );
-    _fitsWidth = true;
-    _controller.goTo(
-      _controller.calcMatrixFor(centre, zoom: zoom),
+    _fits = true;
+    _viewer.goTo(
+      _viewer.calcMatrixFor(centre, zoom: zoom),
       duration: keepTop ? Duration.zero : const Duration(milliseconds: 200),
     );
   }
 
-  void _zoomIn() {
-    if (_ready) _controller.zoomUp();
-  }
-
-  void _zoomOut() {
-    if (_ready) _controller.zoomDown();
-  }
-
-  void _goToPage(int page) {
-    if (_ready) _controller.goToPage(pageNumber: page, anchor: PdfPageAnchor.top);
-  }
-
-  /// Follows a contents entry or link, keeping the zoom the person chose.
-  void _goToDest(PdfDest dest) {
-    if (!_ready || dest.pageNumber < 1 || dest.pageNumber > _pageCount) return;
-    final params = dest.params;
-    final hasPosition = params != null && params.length >= 2 && params[1] != null;
-    if (dest.command == PdfDestCommand.xyz && hasPosition) {
-      _controller.goToDest(PdfDest(dest.pageNumber, PdfDestCommand.xyz, [params[0], params[1], 0]));
-    } else if (dest.command == PdfDestCommand.fitH || dest.command == PdfDestCommand.fitBH) {
-      _controller.goToDest(dest);
-    } else {
-      _goToPage(dest.pageNumber);
-    }
-  }
-
-  Future<void> _askForPage() async {
-    final page = await showDialog<int>(
-      context: context,
-      builder: (context) => GoToPageDialog(pageCount: _pageCount),
+  @override
+  void showOnePage(bool onePage) {
+    if (onePage == _reading.onePage) return;
+    final page = _page.value;
+    unawaited(_reading.setOnePage(onePage));
+    // The viewer first places the pages anew, and then moves to where it was.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => scheduleMicrotask(() {
+        if (!mounted || !_ready) return;
+        final place = _viewer.layout.pageLayouts[page - 1];
+        final view = _viewer.viewSize / _fitZoom;
+        final centre = _reading.onePage ? place.center : place.topCenter + Offset(0, view.height / 2);
+        _fits = true;
+        _viewer.goTo(_viewer.calcMatrixFor(centre, zoom: _fitZoom), duration: Duration.zero);
+      }),
     );
-    if (page != null) _goToPage(page);
+  }
+
+  /// With one page at a time, moves over a page that is larger than the window, and turns it otherwise.
+  bool _onArrow(Offset direction, {required bool isRealKeyPress}) {
+    final view = _viewer.visibleRect;
+    final page = _viewer.layout.pageLayouts[_page.value - 1].inflate(_viewer.layout.margin);
+    final moved = moveOnPage(view, page, direction * 64 / _viewer.currentZoom);
+    if (moved != null) {
+      _viewer.goTo(_viewer.calcMatrixFor(moved.center), duration: const Duration(milliseconds: 100));
+    } else if (isRealKeyPress || _fits) {
+      final next = _page.value + (direction.dx + direction.dy).round();
+      if (next >= 1 && next <= _pageCount) pages.goToPage(next);
+    }
+    return true;
   }
 
   // Search
 
-  void _openSearch() {
+  @override
+  void search() {
     if (!_searching) setState(() => _searching = true);
     // After the frame that builds the field. Its own autofocus does not take focus from the page.
     WidgetsBinding.instance.addPostFrameCallback((_) => _searchFocus.requestFocus());
@@ -154,13 +253,27 @@ class _ReaderViewState extends State<ReaderView> {
     if (!_searching) return;
     _searcher.resetTextSearch();
     setState(() => _searching = false);
-    if (_ready) _controller.requestFocus();
+    takeFocus();
   }
+
+  @override
+  void takeFocus() {
+    if (_ready) _viewer.requestFocus();
+  }
+
+  @override
+  LightPages? get lightPages => _reading.darkPages ? _lightPages : null;
 
   /// Scrolls a match clear of the edges and the page controls without changing the zoom.
   Future<void> _showMatch(PdfViewerController controller, PdfTextSearchResult match) async {
     final rect = controller.calcRectForRectInsidePage(pageNumber: match.pageNumber, rect: match.bounds);
     final view = controller.visibleRect;
+    if (_reading.onePage) {
+      final page = controller.layout.pageLayouts[match.pageNumber - 1].inflate(controller.layout.margin);
+      final centred = Rect.fromCenter(center: rect.center, width: view.width, height: view.height);
+      await controller.goTo(controller.calcMatrixFor(keepOnPage(centred, page).center));
+      return;
+    }
     final edge = 72 / controller.currentZoom;
     final fitsAcross = rect.left >= view.left && rect.right <= view.right;
     final fitsDown = rect.top >= view.top + edge / 4 && rect.bottom <= view.bottom - edge;
@@ -172,56 +285,16 @@ class _ReaderViewState extends State<ReaderView> {
     );
   }
 
-  // Tools and menu
+  @override
+  bool isReadingAloud = false;
 
-  void _fillAndSign() => _push(SignPage(file: widget.file));
-  void _arrange() => _push(ArrangePage(files: [widget.file]));
+  @override
+  void toggleReadAloud() => setState(() => isReadingAloud = !isReadingAloud);
 
-  void _push(Widget page) => Navigator.push(context, MaterialPageRoute<void>(builder: (context) => page));
-
-  Future<void> _share() async {
-    final box = _menuKey.currentContext?.findRenderObject() as RenderBox?;
-    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-    try {
-      await fileService.share(widget.file, origin: origin);
-    } on Object {
-      _tell('This file could not be shared.');
-    }
-  }
-
-  Future<void> _saveCopy() async {
-    try {
-      if (await fileService.saveCopy(widget.file)) _tell(kIsWeb ? 'Download started' : 'Copy saved');
-    } on Object {
-      _tell('The copy could not be saved.');
-    }
-  }
-
-  Future<void> _print() async {
-    if (!_allowsPrinting) {
-      _tell(printingNotAllowed);
-      return;
-    }
-    if (_isPrinting) return;
-    _isPrinting = true;
-    try {
-      await fileService.printPdf(await _withoutPassword(widget.file));
-    } on Object {
-      _tell('This file could not be printed.');
-    } finally {
-      _isPrinting = false;
-    }
-  }
-
-  /// Printers cannot ask for a password, so they get an open copy of the pages.
-  Future<PdfFile> _withoutPassword(PdfFile file) async {
-    if (!(widget.facts?.isEncrypted ?? false)) return file;
-    final bytes = await pdfEditor.arrange(
-      sources: [file],
-      pages: [for (var page = 0; page < _pageCount; page++) PagePick(source: 0, page: page)],
-      keepDocument: false,
-    );
-    return PdfFile(name: file.name, bytes: bytes);
+  @override
+  void showComment(PdfComment comment) {
+    showOnPage(_viewer, comment.page, comment.bounds);
+    unawaited(openComment(context, widget.file, comment));
   }
 
   void _tell(String message) {
@@ -230,7 +303,7 @@ class _ReaderViewState extends State<ReaderView> {
 
   void _onLinkTap(PdfLink link) {
     if (link.dest case final dest?) {
-      _goToDest(dest);
+      pages.goToDest(dest);
     } else if (link.url case final url?) {
       showDialog<bool>(
         context: context,
@@ -238,11 +311,25 @@ class _ReaderViewState extends State<ReaderView> {
       ).then((copied) {
         if (copied ?? false) _tell('Link copied');
       });
+    } else if (_viewer.globalToDocument(_lastTouch) case final position?) {
+      // The viewer also takes comments with words, and form fields, for links.
+      _tapPage(position);
     }
   }
 
+  /// Where a finger or the mouse was last put down, because a tap on a link comes without its place.
+  Offset _lastTouch = Offset.zero;
+
   bool? _onViewerKey(PdfViewerKeyHandlerParams params, LogicalKeyboardKey key, bool isRealKeyPress) {
     final keyboard = HardwareKeyboard.instance;
+    final arrow = switch (key) {
+      LogicalKeyboardKey.arrowLeft => const Offset(-1, 0),
+      LogicalKeyboardKey.arrowRight => const Offset(1, 0),
+      LogicalKeyboardKey.arrowUp => const Offset(0, -1),
+      LogicalKeyboardKey.arrowDown => const Offset(0, 1),
+      _ => null,
+    };
+    if (_reading.onePage && _ready && arrow != null) return _onArrow(arrow, isRealKeyPress: isRealKeyPress);
     final isCopy =
         key == LogicalKeyboardKey.keyC &&
         (keyboard.isControlPressed || keyboard.isMetaPressed) &&
@@ -258,327 +345,227 @@ class _ReaderViewState extends State<ReaderView> {
     SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
         SingleActivator(key, control: !apple, meta: apple, shift: shift);
     return {
-      command(LogicalKeyboardKey.keyF): _openSearch,
-      command(LogicalKeyboardKey.keyP): _print,
-      const SingleActivator(LogicalKeyboardKey.escape): _closeSearch,
       for (final key in [LogicalKeyboardKey.equal, LogicalKeyboardKey.add]) ...{
-        command(key): _zoomIn,
-        command(key, shift: true): _zoomIn,
+        command(key): pages.zoomIn,
+        command(key, shift: true): pages.zoomIn,
       },
-      command(LogicalKeyboardKey.numpadAdd): _zoomIn,
-      command(LogicalKeyboardKey.minus): _zoomOut,
-      command(LogicalKeyboardKey.numpadSubtract): _zoomOut,
-      command(LogicalKeyboardKey.digit0): _fitWidth,
-      command(LogicalKeyboardKey.numpad0): _fitWidth,
+      command(LogicalKeyboardKey.numpadAdd): pages.zoomIn,
+      command(LogicalKeyboardKey.minus): pages.zoomOut,
+      command(LogicalKeyboardKey.numpadSubtract): pages.zoomOut,
+      command(LogicalKeyboardKey.digit0): fit,
+      command(LogicalKeyboardKey.numpad0): fit,
     };
   }
 
   // Layout
 
-  Widget _contents({required void Function(PdfDest) onOpen}) =>
-      ContentsList(outline: _outline, onOpen: onOpen);
-
-  Widget _thumbnails({required void Function(int) onOpen}) =>
-      PageThumbnails(document: widget.document, currentPage: _page, onOpen: onOpen);
-
-  void _showSheet() => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    builder: (sheetContext) {
-      void closeThen(VoidCallback action) {
-        Navigator.pop(sheetContext);
-        action();
-      }
-
-      return FractionallySizedBox(
-        heightFactor: 0.75,
-        child: DefaultTabController(
-          length: 2,
-          child: Column(
-            children: [
-              const TabBar(
-                tabs: [
-                  Tab(text: 'Contents'),
-                  Tab(text: 'Pages'),
-                ],
-              ),
-              Expanded(
-                child: TabBarView(
-                  children: [
-                    _contents(onOpen: (dest) => closeThen(() => _goToDest(dest))),
-                    _thumbnails(onOpen: (page) => closeThen(() => _goToPage(page))),
-                  ],
+  Widget _buildViewer() {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = colors.brightness == Brightness.dark;
+    final background = isDark ? colors.surfaceContainerLowest : colors.surfaceContainerHighest;
+    final kind = ScreenKind.of(context);
+    final isComputer = kind == ScreenKind.computer;
+    final onePage = _reading.onePage;
+    final hidesPlace = !_showsBars || kind == ScreenKind.phone && isReadingAloud;
+    return ColoredBox(
+      color: background,
+      child: Column(
+        children: [
+          Expanded(
+            child: Stack(
+              children: [
+                Padding(
+                  // A page that is in view as a whole must not be below the quick bar.
+                  padding: EdgeInsets.symmetric(
+                    horizontal: onePage && kind != ScreenKind.phone ? PagesHandle.roomForQuickBar : 0,
+                  ),
+                  child: Listener(
+                    onPointerDown: (event) => _lastTouch = event.position,
+                    child: PdfViewer(
+                      _documentRef,
+                      controller: _viewer,
+                      initialPageNumber: _page.value,
+                      params: _viewerParams(background),
+                    ),
+                  ),
                 ),
-              ),
-            ],
+                if (!isComputer && !onePage && !hidesPlace && _pageCount > 1)
+                  PositionedDirectional(
+                    end: 0,
+                    top: 0,
+                    bottom: 0,
+                    child: Center(
+                      child: PageHandle(
+                        page: _page,
+                        pageCount: _pageCount,
+                        onPressed: () => askForPage(context, pages),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-        ),
-      );
-    },
-  );
-
-  AppBar _buildAppBar(bool wide) => AppBar(
-    title: Text(widget.file.name),
-    actions: [
-      IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: _openSearch),
-      if (!wide)
-        IconButton(
-          tooltip: 'Contents and pages',
-          icon: const Icon(Icons.format_list_bulleted),
-          onPressed: _showSheet,
-        ),
-      PopupMenuButton<VoidCallback>(
-        key: _menuKey,
-        tooltip: 'More',
-        onSelected: (action) => action(),
-        itemBuilder: (context) => [
-          if (fileService.canShare) _menuItem(Icons.share_outlined, 'Share', _share),
-          _menuItem(Icons.save_alt, 'Save a copy', _saveCopy),
-          _menuItem(
-            Icons.print_outlined,
-            'Print',
-            _print,
-            whyNot: _allowsPrinting ? null : printingNotAllowed,
-          ),
-          const PopupMenuDivider(),
-          _menuItem(Icons.fit_screen_outlined, 'Fit to width', _fitWidth),
+          // Below the page, which has to be in sight as a whole.
+          if (onePage && !isComputer && _pageCount > 1)
+            SafeArea(
+              // Another bar below it has made room for the buttons of the system already.
+              top: false,
+              bottom: !isReadingAloud,
+              minimum: const EdgeInsets.fromLTRB(8, 0, 8, _controlsGap),
+              child: PageTurner(pages: pages, onAskForPage: () => askForPage(context, pages)),
+            ),
         ],
-      ),
-    ],
-  );
-
-  PopupMenuItem<VoidCallback> _menuItem(IconData icon, String label, VoidCallback action, {String? whyNot}) =>
-      PopupMenuItem(
-        value: action,
-        enabled: whyNot == null,
-        child: ListTile(
-          enabled: whyNot == null,
-          leading: Icon(icon),
-          title: Text(label),
-          subtitle: whyNot == null ? null : Text(whyNot),
-        ),
-      );
-
-  Widget _buildRail() {
-    void toggle(_Panel panel) => setState(() => _panel = _panel == panel ? null : panel);
-    final width = MediaQuery.textScalerOf(context).scale(88).clamp(88.0, 160.0);
-    return Material(
-      color: Theme.of(context).colorScheme.surfaceContainer,
-      child: SafeArea(
-        top: false,
-        right: false,
-        child: SizedBox(
-          width: width,
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-            children: [
-              ToolButton(icon: Icons.draw_outlined, label: 'Fill in and sign', onPressed: _fillAndSign),
-              ToolButton(
-                icon: Icons.auto_awesome_motion_outlined,
-                label: 'Arrange pages',
-                onPressed: _arrange,
-              ),
-              const Divider(),
-              ToolButton(
-                icon: Icons.format_list_bulleted,
-                label: 'Contents',
-                isSelected: _panel == _Panel.contents,
-                onPressed: () => toggle(_Panel.contents),
-              ),
-              ToolButton(
-                icon: Icons.grid_view,
-                label: 'Pages',
-                isSelected: _panel == _Panel.pages,
-                onPressed: () => toggle(_Panel.pages),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
 
-  Widget _buildPanel(_Panel panel) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerLow,
-    child: SizedBox(
-      width: 272,
-      child: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      panel == _Panel.contents ? 'Contents' : 'Pages',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'Close panel',
-                  icon: const Icon(Icons.close),
-                  onPressed: () => setState(() => _panel = null),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: switch (panel) {
-              _Panel.contents => _contents(onOpen: _goToDest),
-              _Panel.pages => _thumbnails(onOpen: _goToPage),
-            },
-          ),
-        ],
-      ),
-    ),
-  );
+  static const _controlsGap = 12.0;
 
-  Widget _buildPhoneTools() => Material(
-    color: Theme.of(context).colorScheme.surfaceContainer,
-    child: SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: ToolButton(
-                icon: Icons.draw_outlined,
-                label: 'Fill in and sign',
-                onPressed: _fillAndSign,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: ToolButton(
-                icon: Icons.auto_awesome_motion_outlined,
-                label: 'Arrange pages',
-                onPressed: _arrange,
-              ),
-            ),
-          ],
-        ),
+  PdfViewerParams _viewerParams(Color background) {
+    final dark = _reading.darkPages;
+    final onePage = _reading.onePage;
+    return PdfViewerParams(
+      // The pictures of a file behind another one would only take memory.
+      isVisible: TickerMode.valuesOf(context).enabled,
+      layoutStrategy: onePage ? onePageLayout : const EvenWidthLayout(),
+      paging: onePage ? const PdfPaging() : null,
+      // The wheel turns pages in both directions of swiping.
+      scrollHorizontallyByMouseWheel: onePage && pageTurnAxis == Axis.horizontal,
+      backgroundColor: background,
+      pageDropShadow: BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 4),
+      boundaryMargin: onePage ? null : const EdgeInsets.only(bottom: 24),
+      underflowAnchor: onePage ? null : PdfPageAnchor.topCenter,
+      sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
+        // A fixed limit. The default depends on the view's height and would change the
+        // zoom whenever the on-screen keyboard opens.
+        useAlternativeFitScaleAsMinScale: false,
+        minScale: 0.25,
+        calculateInitialZoom: _initialZoom,
       ),
-    ),
-  );
-
-  Widget _buildViewer() {
-    final colors = Theme.of(context).colorScheme;
-    final isDark = colors.brightness == Brightness.dark;
-    return Stack(
-      children: [
-        PdfViewer(
-          _documentRef,
-          controller: _controller,
-          params: PdfViewerParams(
-            layoutStrategy: const EvenWidthLayout(),
-            backgroundColor: isDark ? colors.surfaceContainerLowest : colors.surfaceContainerHighest,
-            pageDropShadow: BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 4),
-            boundaryMargin: const EdgeInsets.only(bottom: pageControlsSpace),
-            sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
-              // A fixed limit. The default depends on the view's height and would change the
-              // zoom whenever the on-screen keyboard opens.
-              useAlternativeFitScaleAsMinScale: false,
-              minScale: 0.25,
-              calculateInitialZoom: _initialZoom,
-            ),
-            // Pages stay white in both themes, so one pair of colours suits both.
-            matchTextColor: const Color(0x66FFD400),
-            activeMatchTextColor: const Color(0x99FF7A00),
-            pagePaintCallbacks: [_searcher.pageTextMatchPaintCallback],
-            linkHandlerParams: PdfLinkHandlerParams(
-              onLinkTap: _onLinkTap,
-              linkColor: const Color(0x220B6E69),
-            ),
-            keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
-            onKey: _onViewerKey,
-            customizeContextMenuItems: _customizeContextMenu,
-            onPageChanged: (page) => _page.value = page ?? _page.value,
-            onViewSizeChanged: _onViewSizeChanged,
-            onViewerReady: (document, controller) {
-              _ready = true;
-              _viewSize = controller.viewSize;
-            },
-            viewerOverlayBuilder: (context, size, handleLinkTap) => [
-              if (_pageCount > 1) PageScrollHandle(controller: _controller),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 8,
-          right: 8,
-          bottom: 12,
-          child: Center(
-            child: PageControls(
-              page: _page,
-              pageCount: _pageCount,
-              onAskForPage: _askForPage,
-              onZoomIn: _zoomIn,
-              onZoomOut: _zoomOut,
-            ),
-          ),
-        ),
+      darkMode: dark ? darkPageColors : null,
+      // Clear enough on white and on dark pages.
+      matchTextColor: const Color(0x66FFD400),
+      activeMatchTextColor: const Color(0x99FF7A00),
+      pagePaintCallbacks: [
+        if (dark) _lightPages.paint,
+        _searcher.pageTextMatchPaintCallback,
+        _spokenMark.paint,
+      ],
+      linkHandlerParams: PdfLinkHandlerParams(
+        onLinkTap: _onLinkTap,
+        customPainter: (canvas, pageRect, page, links) {
+          final paint = Paint()..color = dark ? const Color(0x337FE0D8) : const Color(0x220B6E69);
+          // The others are comments and form fields, see [_onLinkTap].
+          for (final link in links.where((link) => link.dest != null || link.url != null)) {
+            for (final rect in link.rects) {
+              canvas.drawRect(rect.toRectInDocument(page: page, pageRect: pageRect), paint);
+            }
+          }
+        },
+      ),
+      keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
+      onKey: _onViewerKey,
+      onGeneralTap: _onTap,
+      customizeContextMenuItems: _customizeContextMenu,
+      onPageChanged: (page) {
+        if (page != null) _reading.page = _page.value = page;
+      },
+      onViewSizeChanged: _onViewSizeChanged,
+      onViewerReady: (document, controller) {
+        _ready = true;
+        _viewSize = controller.viewSize;
+        widget.file.place?.show(controller);
+      },
+      viewerOverlayBuilder: (context, size, handleLinkTap) => [
+        if (_pageCount > 1 && !onePage && _isComputerScreen) PageScrollHandle(controller: _viewer),
       ],
     );
   }
 
-  static double _initialZoom(PdfDocument _, PdfViewerController controller, double _, double _) =>
-      controller.viewSize.width / controller.documentSize.width;
+  double _initialZoom(PdfDocument _, PdfViewerController controller, double _, double coverScale) =>
+      controller.layout.fitMode == PdfFitMode.fit ? coverScale : pages.startZoom;
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
     if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
     items.insert(0, const ContextMenuButtonItem(onPressed: null, label: 'Copying is not allowed'));
   }
 
+  bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;
+
+  /// On a phone and a tablet, a tap that has nothing else to do hides the bars or brings them back.
+  bool _onTap(BuildContext _, PdfViewerController viewer, PdfViewerGeneralTapHandlerDetails details) {
+    final isTap = details.type == PdfViewerGeneralTapType.tap;
+    if (!isTap || viewer.textSelectionDelegate.hasSelectedText) return false;
+    if (_tapPage(details.documentPosition)) return true;
+    if (_searching || _alwaysShowsBars) return false;
+    _toggleBars();
+    return true;
+  }
+
+  /// Whether [ReaderView.onTapPage] has used the tap.
+  bool _tapPage(Offset position) {
+    final index = _viewer.layout.pageLayouts.indexWhere((page) => page.contains(position));
+    if (index < 0) return false;
+    final place = _viewer.layout.pageLayouts[index];
+    final point = (position - place.topLeft) * _document.pages[index].width / place.width;
+    return widget.onTapPage?.call(index, point) ?? false;
+  }
+
+  /// A computer has room for them. With a screen reader they would be hard to bring back.
+  bool get _alwaysShowsBars => _isComputerScreen || MediaQuery.accessibleNavigationOf(context);
+
   @override
   Widget build(BuildContext context) {
-    final wide = isWideLayout(context);
-    final panel = _panel;
-    return Theme(
-      // Desktop systems shrink buttons by default, but many of their screens are touch screens.
-      data: Theme.of(
-        context,
-      ).copyWith(visualDensity: VisualDensity.standard, materialTapTargetSize: MaterialTapTargetSize.padded),
-      child: CallbackShortcuts(
-        bindings: _shortcuts,
-        child: PopScope(
-          canPop: !_searching,
-          onPopInvokedWithResult: (didPop, _) {
-            if (!didPop) _closeSearch();
-          },
-          child: Scaffold(
-            appBar: _searching ? null : _buildAppBar(wide),
-            body: Column(
-              children: [
-                if (_searching)
-                  ReaderSearchBar(
-                    key: const ValueKey('search'),
-                    searcher: _searcher,
-                    focusNode: _searchFocus,
-                    currentPage: _page,
-                    onClose: _closeSearch,
-                  ),
-                Expanded(
-                  key: const ValueKey('body'),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (wide) _buildRail(),
-                      if (wide && panel != null) _buildPanel(panel),
-                      Expanded(key: const ValueKey('viewer'), child: _buildViewer()),
-                    ],
-                  ),
+    final kind = ScreenKind.of(context);
+    final isPhone = kind == ScreenKind.phone;
+    final showsBars = _showsBars || _alwaysShowsBars;
+    // Searching and listening have bars of their own, and a phone has room for no more.
+    final showsTools = showsBars && !_searching && !isReadingAloud;
+    // In a low window with large letters, the pages need the room.
+    final hasRoomForNote = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
+    return CallbackShortcuts(
+      bindings: _shortcuts,
+      child: Scaffold(
+        appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
+            ? null
+            : ReaderBar(reader: this),
+        body: SafeArea(
+          // Nothing is over the pages then.
+          top: !showsBars,
+          bottom: false,
+          child: Column(
+            children: [
+              if (_searching)
+                ReaderSearchBar(
+                  key: const ValueKey('search'),
+                  searcher: _searcher,
+                  focusNode: _searchFocus,
+                  currentPage: _page,
+                  onClose: _closeSearch,
                 ),
-                if (!wide && !_searching) _buildPhoneTools(),
-              ],
-            ),
+              Expanded(
+                key: const ValueKey('body'),
+                child: PagesFrame(
+                  pages: pages,
+                  left: widget.left,
+                  lightPages: lightPages,
+                  hasQuickBar: showsBars,
+                  child: _buildViewer(),
+                ),
+              ),
+              if (showsTools && hasRoomForNote) ?widget.note,
+              if (isReadingAloud)
+                ReadAloudBar(
+                  key: const ValueKey('read aloud'),
+                  document: _document,
+                  controller: _viewer,
+                  mark: _spokenMark,
+                  onClose: toggleReadAloud,
+                ),
+            ],
           ),
         ),
+        bottomNavigationBar: isPhone && showsTools ? const QuickBar() : null,
       ),
     );
   }

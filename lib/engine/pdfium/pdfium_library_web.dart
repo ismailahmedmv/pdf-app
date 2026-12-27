@@ -63,7 +63,7 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   }
 
   @override
-  Uint8List? save(int document) {
+  Uint8List? save(int document, {bool withoutSecurity = false}) {
     final output = BytesBuilder();
     int write(int _, int data, int size) {
       output.add(view(data, size));
@@ -72,7 +72,9 @@ class WebPdfiumLibrary extends PdfiumLibrary {
 
     final callback = _module.addFunction(write.toJS, 'iiii');
     try {
-      return withInts([1, callback], (writer) => _call<int>('FPDF_SaveAsCopy', [document, writer, 0])) != 0
+      final flags = withoutSecurity ? 4 : 0; // FPDF_REMOVE_SECURITY
+      return withInts([1, callback], (writer) => _call<int>('FPDF_SaveAsCopy', [document, writer, flags])) !=
+              0
           ? output.takeBytes()
           : null;
     } finally {
@@ -312,4 +314,105 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _call('FPDFAnnot_IsOptionSelected', [form, annotation, index]);
+
+  @override
+  int newPage(int document, int index, double width, double height) =>
+      _call('FPDFPage_New', [document, index, width, height]);
+
+  @override
+  int objectType(int object) => _call('FPDFPageObj_GetType', [object]);
+
+  @override
+  int objectMatrix(int object, int matrix) => _call('FPDFPageObj_GetMatrix', [object, matrix]);
+
+  @override
+  int formObjectCount(int form) => _call('FPDFFormObj_CountObjects', [form]);
+
+  @override
+  int formObjectAt(int form, int index) => _call('FPDFFormObj_GetObject', [form, index]);
+
+  @override
+  int imageSize(int image, int width, int height) =>
+      _call('FPDFImageObj_GetImagePixelSize', [image, width, height]);
+
+  @override
+  int loadJpeg(int image, int data, int size) {
+    int read(int _, int position, int buffer, int count) {
+      view(buffer, count).setAll(0, view(data + position, count));
+      return 1;
+    }
+
+    final callback = _module.addFunction(read.toJS, 'iiiii');
+    try {
+      return withInts([
+        size,
+        callback,
+        0,
+      ], (file) => _call('FPDFImageObj_LoadJpegFileInline', [0, 0, image, file]));
+    } finally {
+      _module.removeFunction(callback);
+    }
+  }
+
+  @override
+  int annotationIndex(int page, int annotation) => _call('FPDFPage_GetAnnotIndex', [page, annotation]);
+
+  @override
+  int linkedAnnotation(int annotation, int key) => _call('FPDFAnnot_GetLinkedAnnot', [annotation, key]);
+
+  @override
+  int annotationText(int annotation, int key, int buffer, int size) =>
+      _call('FPDFAnnot_GetStringValue', [annotation, key, buffer, size]);
+
+  @override
+  int setAnnotationText(int annotation, int key, int text) =>
+      _call('FPDFAnnot_SetStringValue', [annotation, key, text]);
+
+  @override
+  int annotationLook(int annotation, int buffer, int size) =>
+      _call('FPDFAnnot_GetAP', [annotation, 0, buffer, size]);
+
+  @override
+  int setAnnotationLook(int annotation, int text) => _call('FPDFAnnot_SetAP', [annotation, 0, text]);
+
+  @override
+  int annotationColor(int annotation, int red, int green, int blue, int alpha) =>
+      _call('FPDFAnnot_GetColor', [annotation, 0, red, green, blue, alpha]);
+
+  @override
+  int setAnnotationColor(int annotation, int red, int green, int blue, int alpha) =>
+      _call('FPDFAnnot_SetColor', [annotation, 0, red, green, blue, alpha]);
+
+  @override
+  int annotationBorder(int annotation, int across, int up, int width) =>
+      _call('FPDFAnnot_GetBorder', [annotation, across, up, width]);
+
+  @override
+  int setAnnotationBorder(int annotation, double across, double up, double width) =>
+      _call('FPDFAnnot_SetBorder', [annotation, across, up, width]);
+
+  @override
+  int quadCount(int annotation) => _call('FPDFAnnot_CountAttachmentPoints', [annotation]);
+
+  @override
+  int quadAt(int annotation, int index, int quad) =>
+      _call('FPDFAnnot_GetAttachmentPoints', [annotation, index, quad]);
+
+  @override
+  int addQuad(int annotation, int quad) => _call('FPDFAnnot_AppendAttachmentPoints', [annotation, quad]);
+
+  @override
+  int strokeCount(int annotation) => _call('FPDFAnnot_GetInkListCount', [annotation]);
+
+  @override
+  int strokeAt(int annotation, int index, int points, int count) =>
+      _call('FPDFAnnot_GetInkListPath', [annotation, index, points, count]);
+
+  @override
+  int addStroke(int annotation, int points, int count) =>
+      _call('FPDFAnnot_AddInkStroke', [annotation, points, count]);
+
+  @override
+  int fieldFontSize(int form, int annotation, int value) =>
+      _call('FPDFAnnot_GetFontSize', [form, annotation, value]);
 }

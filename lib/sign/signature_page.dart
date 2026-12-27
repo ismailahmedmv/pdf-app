@@ -1,7 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/open_document.dart';
+import '../core/theme.dart';
 import '../files/file_service.dart';
 import 'ink_color.dart';
 import 'sign_tools.dart';
@@ -10,21 +14,40 @@ import 'signature_store.dart';
 import 'text_direction.dart';
 
 enum _Way {
-  draw('Draw', Icons.draw_outlined),
-  type('Type', Icons.keyboard_outlined),
-  picture('Picture', Icons.image_outlined);
+  draw('Draw'),
+  type('Type'),
+  picture('Picture');
 
-  const _Way(this.label, this.icon);
+  const _Way(this.label);
   final String label;
-  final IconData icon;
 }
 
-/// Makes a signature, or offers the one used before. Pops with a
-/// [SignatureArt], or null when the person goes back.
+/// Null when the person goes back. [lastUsed] was made earlier while working on this file.
+Future<SignatureArt?> askForSignature(BuildContext context, {SignatureArt? lastUsed}) {
+  final screen = MediaQuery.sizeOf(context);
+  // A phone keeps the whole screen when it is turned for more room to sign.
+  final isFull = !isWideLayout(context) || screen.height < 600;
+  final page = SignaturePage(lastUsed: lastUsed);
+  return showDialog<SignatureArt>(
+    context: context,
+    // A touch beside it should not lose a drawn signature.
+    barrierDismissible: false,
+    useSafeArea: !isFull,
+    builder: (context) => isFull
+        ? Dialog.fullscreen(child: page)
+        : Dialog(
+            clipBehavior: Clip.antiAlias,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560, maxHeight: 640),
+              child: page,
+            ),
+          ),
+  );
+}
+
+/// Makes a signature, or offers the one used before. Pops with a [SignatureArt].
 class SignaturePage extends StatefulWidget {
   const SignaturePage({super.key, this.lastUsed});
-
-  /// Made earlier while working on this file.
   final SignatureArt? lastUsed;
 
   @override
@@ -37,14 +60,27 @@ class _SignaturePageState extends State<SignaturePage> {
   _Way _way = _Way.draw;
   InkColor _ink = InkColor.black;
   PictureSignature? _picture;
+
+  /// Nothing is shown before it is known whether there is one.
+  bool _isReady = false;
   SignatureArt? _remembered;
+  bool _makesNew = false;
   bool _remember = false;
+
+  /// The signature is chosen, and the window closes once it is stored.
+  bool _isStoring = false;
+
+  SignatureArt? get _earlier => _remembered ?? widget.lastUsed;
 
   @override
   void initState() {
     super.initState();
     signatureStore.load().then((art) {
-      if (mounted && art != null) setState(() => _remembered = art);
+      if (!mounted) return;
+      setState(() {
+        _remembered = art;
+        _isReady = true;
+      });
     });
   }
 
@@ -60,8 +96,23 @@ class _SignaturePageState extends State<SignaturePage> {
     _Way.picture => _picture,
   };
 
+  bool get _isBegun => _strokes.isNotEmpty || _typed.text.trim().isNotEmpty;
+
+  Future<void> _askToLeave() async {
+    final leaves = await askYesOrNo(
+      context,
+      title: 'Throw this signature away?',
+      text: 'It is not on the page yet.',
+      no: 'Go back to it',
+      yes: 'Throw away',
+    );
+    if (leaves && mounted) Navigator.pop(context);
+  }
+
   Future<void> _use(SignatureArt art) async {
+    if (_isStoring) return;
     if (_remember) {
+      setState(() => _isStoring = true);
       try {
         await signatureStore.save(art);
       } on Object {
@@ -95,105 +146,121 @@ class _SignaturePageState extends State<SignaturePage> {
 
   @override
   Widget build(BuildContext context) {
+    final earlier = _makesNew ? null : _earlier;
     final art = _art;
-    final theme = Theme.of(context);
-    final earlier = _remembered ?? widget.lastUsed;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Add a signature')),
-      body: SafeArea(
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: Column(
-              children: [
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(Icons.info_outline, size: 20, color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'This is a picture of a signature, not a certificate signature.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
+    return PopScope(
+      canPop: !_isStoring && (earlier != null || _earlier == null && !_isBegun),
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop || _isStoring) return;
+        _earlier == null ? _askToLeave() : setState(() => _makesNew = false);
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Add a signature')),
+        body: !_isReady
+            ? null
+            : SafeArea(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 600),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: earlier == null ? _making() : _choosing(earlier),
                       ),
-                      const SizedBox(height: 16),
-                      if (earlier != null) ...[
-                        _EarlierSignature(
-                          art: earlier,
-                          onUse: () => Navigator.pop(context, earlier),
-                          onDelete: _remembered == null ? null : _forget,
-                        ),
-                        const SizedBox(height: 24),
-                        Text('Or make a new one', style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 8),
-                      ],
-                      Wrap(
-                        spacing: 8,
-                        children: [
-                          for (final way in _Way.values)
-                            ChoiceChip(
-                              label: Text(way.label),
-                              avatar: Icon(way.icon),
-                              showCheckmark: false,
-                              materialTapTargetSize: MaterialTapTargetSize.padded,
-                              selected: _way == way,
-                              onSelected: (_) => setState(() => _way = way),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      ...switch (_way) {
-                        _Way.draw => _drawing(),
-                        _Way.type => _typing(),
-                        _Way.picture => _pictureChoice(),
-                      },
-                      if (signatureStore.isAvailable) ...[
-                        const SizedBox(height: 8),
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          title: const Text('Remember on this device'),
-                          subtitle: const Text('Kept only inside this app. You can delete it here.'),
-                          value: _remember,
-                          onChanged: (value) => setState(() => _remember = value ?? false),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                // Outside the list, so that the keyboard cannot cover it.
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: art == null ? null : () => _use(art),
-                      child: const Text('Use this signature'),
                     ),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
+        // Outside the list, so that the keyboard cannot cover it.
+        bottomNavigationBar: !_isReady || earlier != null
+            ? null
+            : Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                    child: FilledButton(
+                      onPressed: art == null || _isStoring ? null : () => _use(art),
+                      child: const Text('Add to the page'),
+                    ),
+                  ),
+                ),
+              ),
       ),
     );
   }
+
+  List<Widget> _choosing(SignatureArt earlier) => [
+    Semantics(header: true, child: Text('Your signature', style: Theme.of(context).textTheme.titleMedium)),
+    const SizedBox(height: 12),
+    _Paper(height: 150, child: _Preview(art: earlier)),
+    const SizedBox(height: 12),
+    FilledButton.icon(
+      onPressed: () => Navigator.pop(context, earlier),
+      icon: const Icon(Icons.check),
+      label: const Text('Use it again'),
+    ),
+    const SizedBox(height: 8),
+    if (_remembered != null)
+      TextButton(
+        onPressed: _forget,
+        child: const Text('Delete from this device', textAlign: TextAlign.center),
+      ),
+    const SizedBox(height: 8),
+    Text(
+      _remembered == null ? 'Used just now. It is not kept.' : 'Kept only inside this app.',
+      textAlign: TextAlign.center,
+      style: Theme.of(context).textTheme.bodyMedium,
+    ),
+    const Divider(height: 40),
+    OutlinedButton.icon(
+      onPressed: () => setState(() => _makesNew = true),
+      icon: const Icon(Icons.draw_outlined),
+      label: const Text('Or make a new one'),
+    ),
+  ];
+
+  List<Widget> _making() => [
+    LayoutBuilder(
+      builder: (context, constraints) => SegmentedButton<_Way>(
+        segments: [for (final way in _Way.values) ButtonSegment(value: way, label: Text(way.label))],
+        selected: {_way},
+        showSelectedIcon: false,
+        // One below the other when large letters leave no room.
+        direction: constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
+            ? Axis.vertical
+            : Axis.horizontal,
+        onSelectionChanged: (chosen) => setState(() => _way = chosen.single),
+      ),
+    ),
+    const SizedBox(height: 16),
+    ...switch (_way) {
+      _Way.draw => _drawing(),
+      _Way.type => _typing(),
+      _Way.picture => _pictureChoice(),
+    },
+    const SizedBox(height: 8),
+    if (signatureStore.isAvailable)
+      SwitchListTile(
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Remember on this device'),
+        subtitle: const Text('Kept only inside this app. You can delete it later.'),
+        value: _remember,
+        onChanged: (value) => setState(() => _remember = value),
+      ),
+    const SizedBox(height: 16),
+    const _AboutSignatures(),
+  ];
 
   Widget _inks() => InkRow(chosen: _ink, onChosen: (ink) => setState(() => _ink = ink));
 
   List<Widget> _drawing() => [
     _Paper(
+      // As a whole in sight, also on a phone that is turned, because a finger on it does not scroll.
+      height: min(200, MediaQuery.sizeOf(context).height * 0.4),
       child: Semantics(
         label: 'Draw your signature here',
         child: SignaturePad(strokes: _strokes, ink: _ink, onChanged: () => setState(() {})),
@@ -322,34 +389,29 @@ class _ArtPainter extends CustomPainter {
   bool shouldRepaint(_ArtPainter old) => old.art != art;
 }
 
-class _EarlierSignature extends StatelessWidget {
-  const _EarlierSignature({required this.art, required this.onUse, required this.onDelete});
-  final SignatureArt art;
-  final VoidCallback onUse;
-
-  /// Null when it is not kept on the device, so there is nothing to delete.
-  final VoidCallback? onDelete;
+class _AboutSignatures extends StatelessWidget {
+  const _AboutSignatures();
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        onDelete == null ? 'Used just now' : 'Remembered on this device',
-        style: Theme.of(context).textTheme.titleMedium,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(color: colors.surfaceContainerHigh, borderRadius: BorderRadius.circular(12)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.info_outline, size: 20, color: colors.primary),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text('This adds a picture of your signature. It is not a certificate signature.'),
+            ),
+          ],
+        ),
       ),
-      const SizedBox(height: 8),
-      _Paper(height: 112, child: _Preview(art: art)),
-      const SizedBox(height: 8),
-      Wrap(
-        spacing: 8,
-        children: [
-          FilledButton.tonal(onPressed: onUse, child: const Text('Use it again')),
-          if (onDelete != null) TextButton(onPressed: onDelete, child: const Text('Delete from this device')),
-        ],
-      ),
-    ],
-  );
+    );
+  }
 }
 
 /// Takes strokes from a finger, pen or mouse into [strokes].

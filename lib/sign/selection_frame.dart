@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,6 +40,9 @@ class _SelectionFrameState extends State<SelectionFrame> {
   static const _line = Color(0xFF1B5FAA);
   static const _target = 48.0;
 
+  /// The least distance between the middle of an item and its corner.
+  static const _reach = 24.0;
+
   Offset _dragStart = Offset.zero;
   Offset _itemStart = Offset.zero;
   Size _sizeStart = Size.zero;
@@ -52,8 +57,17 @@ class _SelectionFrameState extends State<SelectionFrame> {
 
   void _end([_]) => widget.session.endGesture();
 
-  void _tap() {
-    if (widget.item is TextItem) widget.session.startEditing(widget.item.id);
+  /// [position] is in the viewer.
+  void _tap(Offset position) {
+    final item = widget.item;
+    final point = item.position + (position - widget.rect.topLeft) / widget.scale;
+    // The room around a small item may lie over another one.
+    final other = item.rect.contains(point) ? null : widget.session.itemAt(item.page, point);
+    if (other != null) {
+      widget.session.select(other.id);
+    } else if (item is TextItem) {
+      widget.session.startEditing(item.id);
+    }
   }
 
   @override
@@ -65,7 +79,12 @@ class _SelectionFrameState extends State<SelectionFrame> {
       width: rect.width < _target ? _target : rect.width,
       height: rect.height < _target ? _target : rect.height,
     );
-    var handle = Rect.fromLTWH(rect.right - 10, rect.bottom - 10, _target, _target);
+    // At the corner, but clear of the middle of a small item, where a person takes hold to move it.
+    final corner = Offset(
+      max(rect.right, rect.center.dx + _reach),
+      max(rect.bottom, rect.center.dy + _reach),
+    );
+    var handle = Rect.fromLTWH(corner.dx - 10, corner.dy - 10, _target, _target);
     handle = handle.shift(
       Offset(
         handle.right > widget.viewSize.width && rect.right <= widget.viewSize.width
@@ -90,7 +109,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
                 dragStartBehavior: DragStartBehavior.down,
-                onTap: _tap,
+                onTapUp: (details) => _tap(body.topLeft + details.localPosition),
                 onPanStart: _start,
                 onPanUpdate: (details) => session.moveSelectedTo(_itemStart + _moved(details)),
                 onPanEnd: _end,
@@ -122,7 +141,7 @@ class _SelectionFrameState extends State<SelectionFrame> {
                 },
                 onPanEnd: _end,
                 onPanCancel: _end,
-                child: CustomPaint(painter: _HandlePainter(rect.bottomRight - handle.topLeft)),
+                child: CustomPaint(painter: _HandlePainter(corner - handle.topLeft)),
               ),
             ),
           ),

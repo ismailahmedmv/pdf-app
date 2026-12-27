@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import '../core/pdf_file.dart';
 
@@ -41,16 +41,49 @@ abstract interface class PdfEditor {
     List<FieldValue> values = const [],
     List<PictureStamp> stamps = const [],
   });
+
+  /// The comments in [file], in page order. Links and form fields are not comments.
+  Future<List<PdfComment>> readComments(PdfFile file);
+
+  /// Takes out the comments whose id is in [removed], gives those in [texts] a
+  /// new text, and adds [added]. Ids are those of [readComments] for this file.
+  /// Comments of the kind `other` cannot be added.
+  Future<Uint8List> changeComments(
+    PdfFile file, {
+    List<PdfComment> added = const [],
+    Map<String, String> texts = const {},
+    Set<String> removed = const {},
+  });
+
+  /// Saves the pictures inside [file] again with fewer pixels. The result can be
+  /// as large as [file] when there was nothing to gain.
+  Future<Uint8List> shrink(PdfFile file, PictureQuality quality);
+
+  /// Shows only the given part of each page in [areas], by page index. The rest
+  /// is hidden, not removed. Areas use the coordinates of [PictureStamp.rect].
+  Future<Uint8List> crop(PdfFile file, Map<int, Rect> areas);
+
+  /// Makes a copy that needs [password] to open, or none when it is null. Refuses
+  /// a file with limits set by its author, unless it is open with the owner password.
+  Future<Uint8List> setPassword(PdfFile file, String? password);
+}
+
+/// Problems that a screen can do something about.
+enum PdfEditReason {
+  /// Text fields cannot show some of the letters typed in them.
+  letters,
 }
 
 class PdfEditException implements Exception {
-  const PdfEditException(this.message, {this.fieldId});
+  const PdfEditException(this.message, {this.reason, this.fieldIds = const []});
 
   /// Fit to show to the person.
   final String message;
 
-  /// The [PdfField.id] of the field that is in the way, if it is one.
-  final String? fieldId;
+  final PdfEditReason? reason;
+
+  /// The [PdfField.id] of each field that is in the way, if any.
+  final List<String> fieldIds;
   @override
   String toString() => 'PdfEditException: $message';
 }
@@ -64,6 +97,8 @@ class PdfFacts {
     required this.allowsFilling,
     this.allowsPrinting = true,
     this.allowsCopying = true,
+    this.allowsNewPassword = true,
+    this.allowsCommenting = true,
     this.isDynamicForm = false,
   });
 
@@ -78,6 +113,10 @@ class PdfFacts {
   final bool allowsFilling;
   final bool allowsPrinting;
   final bool allowsCopying;
+  final bool allowsCommenting;
+
+  /// Whether [PdfEditor.setPassword] may be used. Not when there is any limit, because it lifts them all.
+  final bool allowsNewPassword;
 
   /// Whether this is an old kind of form (XFA) whose pages are only a stand-in.
   /// It cannot be arranged or filled in.
@@ -123,6 +162,73 @@ class PictureStamp {
   final RgbaPicture picture;
 }
 
+enum CommentKind { highlight, underline, strikeThrough, drawing, note, other }
+
+/// A mark or note on a page, kept in the PDF in the standard way so that other
+/// apps show it too.
+class PdfComment {
+  const PdfComment({
+    this.id = '',
+    required this.page,
+    required this.kind,
+    required this.rect,
+    this.lines = const [],
+    this.strokes = const [],
+    this.color = 0xFFFFD400,
+    this.strokeWidth = 2,
+    this.text = '',
+    this.author = '',
+    this.changedAt,
+    this.answerTo = '',
+    this.canChangeText = true,
+    this.canRemove = true,
+  });
+
+  /// Identifies a comment that is in the file. Empty for a new one.
+  final String id;
+
+  /// Page index, counting from 0.
+  final int page;
+  final CommentKind kind;
+
+  /// All coordinates are like those of [PictureStamp.rect].
+  ///
+  /// A new note is a small picture that fills this. For other new comments the
+  /// place follows from [lines] or [strokes], and this is not used.
+  final Rect rect;
+
+  /// For marks on text: one box for each line of text. Where boxes overlap, a
+  /// highlight is darker.
+  final List<Rect> lines;
+
+  /// For drawings: the points of each stroke. A stroke of one point is a dot.
+  final List<List<Offset>> strokes;
+
+  /// Opaque colour, as 0xFFRRGGBB.
+  final int color;
+
+  /// For drawings.
+  final double strokeWidth;
+
+  /// What the person wrote. Marks and drawings may have a text too.
+  final String text;
+  final String author;
+
+  /// To the second. A new comment without it gets the time of saving.
+  final DateTime? changedAt;
+
+  /// The id of the comment that this one is an answer to, or empty. Removing
+  /// that comment removes this one too.
+  final String answerTo;
+
+  /// False when another app has locked the comment, or draws the text on the page itself.
+  final bool canChangeText;
+  final bool canRemove;
+}
+
+/// How much detail pictures keep in a smaller file.
+enum PictureQuality { high, medium, low }
+
 enum PdfFieldKind { text, checkBox, radioButton, comboBox, listBox }
 
 class PdfField {
@@ -139,6 +245,7 @@ class PdfField {
     this.isReadOnly = false,
     this.isMultiline = false,
     this.maxLength,
+    this.fontSize,
   });
 
   /// Identifies this box on this page. Radio buttons of one group share a
@@ -162,6 +269,9 @@ class PdfField {
   final bool isReadOnly;
   final bool isMultiline;
   final int? maxLength;
+
+  /// Size of the letters in points, or null when the reader has to choose one.
+  final double? fontSize;
 }
 
 /// The new state of one field.

@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/files/app_storage_native.dart';
+import 'package:pdf_app/files/content_key.dart';
 import 'package:pdf_app/files/file_service.dart';
+import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 
 void main() {
@@ -13,6 +17,12 @@ void main() {
 
   PdfFile file(String name, [int size = 3]) =>
       PdfFile(name: name, bytes: Uint8List(size), password: 'secret');
+
+  /// Files whose contents differ with [content].
+  PdfFile other(String name, int content) =>
+      PdfFile(name: name, bytes: Uint8List.fromList([content, content, content]));
+  List<String> names(RecentFiles recent) => [for (final file in recent.files) file.name];
+  RecentFile named(RecentFiles recent, String name) => recent.files.firstWhere((file) => file.name == name);
   int copies() => dir.listSync().where((f) => f.path.endsWith('.pdf')).length;
 
   test('keeps the newest files, one entry per name, and deletes old copies', () async {
@@ -63,6 +73,183 @@ void main() {
     File('${dir.path}/left.pdf').writeAsStringSync('left behind');
     await reloaded.clear();
     expect(copies(), 0);
+  });
+
+  test('reads a list from before stars, and keeps files that are opened again', () async {
+    File('${dir.path}/1.pdf').writeAsBytesSync([1, 1, 1]);
+    File('${dir.path}/index.json').writeAsStringSync('[{"id":"1","name":"a.pdf","size":3,"openedAt":5}]');
+    final recent = RecentFiles(directory: dir);
+    await recent.load();
+    expect(
+      [names(recent), recent.files.single.isStarred, copies()],
+      [
+        ['a.pdf'],
+        false,
+        1,
+      ],
+    );
+    await recent.setStarred(recent.files.single, true);
+    await recent.add(other('a.pdf', 1));
+    expect((recent.files.single.isStarred, copies()), (true, 1));
+  });
+
+  test('one damaged entry does not cost the others', () async {
+    final recent = RecentFiles(directory: dir);
+    await recent.add(file('a.pdf'));
+    final index = File('${dir.path}/index.json');
+    index.writeAsStringSync(
+      jsonEncode([
+        {'id': 3},
+        ...jsonDecode(index.readAsStringSync()) as List,
+      ]),
+    );
+    final reloaded = RecentFiles(directory: dir);
+    await reloaded.load();
+    expect(
+      [names(reloaded), copies()],
+      [
+        ['a.pdf'],
+        1,
+      ],
+    );
+  });
+
+  test('deletes no copies when the system will not read the list', () async {
+    await RecentFiles(directory: dir).add(file('a.pdf'));
+    File('${dir.path}/index.json').deleteSync();
+    Link('${dir.path}/index.json').createSync('/proc/self/mem');
+    await expectLater(RecentFiles(directory: dir).load(), throwsA(isA<FileSystemException>()));
+    expect(copies(), 1);
+  }, skip: !Platform.isLinux);
+
+  test('starred files stay when newer ones come, and do not take their places', () async {
+    final recent = RecentFiles(maxFiles: 2, directory: dir);
+    await recent.add(other('a.pdf', 1));
+    await recent.add(other('b.pdf', 2));
+    expect(await recent.setStarred(named(recent, 'a.pdf'), true), isTrue);
+    for (final (i, name) in ['c.pdf', 'd.pdf', 'e.pdf'].indexed) {
+      await recent.add(other(name, 10 + i));
+    }
+    expect(names(recent), ['e.pdf', 'd.pdf', 'a.pdf']);
+    expect(copies(), 3);
+    // Losing its star does not make it disappear at once.
+    await recent.setStarred(named(recent, 'a.pdf'), false);
+    expect(names(recent), ['e.pdf', 'd.pdf', 'a.pdf']);
+    await recent.add(other('f.pdf', 20));
+    expect(
+      [names(recent), copies()],
+      [
+        ['f.pdf', 'e.pdf'],
+        2,
+      ],
+    );
+  });
+
+  test('a different file with the same name does not replace a starred one', () async {
+    final recent = RecentFiles(directory: dir);
+    await recent.add(other('bill.pdf', 1));
+    await recent.setStarred(recent.files.single, true);
+    await recent.add(other('bill.pdf', 2));
+    await recent.add(other('bill.pdf', 3));
+    expect(
+      [for (final file in recent.files) (file.isStarred, (await recent.open(file))!.bytes.first)],
+      [(false, 3), (true, 1)],
+    );
+  });
+
+  test('a star belongs to one of two files with the same name and size', () async {
+    final recent = RecentFiles(directory: dir);
+    final (january, february) = (other('bill.pdf', 1), other('bill.pdf', 2));
+    await recent.add(january);
+    await recent.setStarred(recent.find(january)!, true);
+    await recent.add(february);
+    expect(recent.find(january)!.isStarred, isTrue);
+    expect(recent.find(february)!.isStarred, isFalse);
+    expect((await recent.open(recent.find(january)!))!.bytes, january.bytes);
+  });
+
+  test('stars have a limit', () async {
+    final recent = RecentFiles(maxStarred: 1, directory: dir);
+    await recent.add(other('a.pdf', 1));
+    await recent.add(other('b.pdf', 2));
+    expect(await recent.setStarred(named(recent, 'a.pdf'), true), isTrue);
+    expect(await recent.setStarred(named(recent, 'b.pdf'), true), isFalse);
+    expect(named(recent, 'b.pdf').isStarred, isFalse);
+  });
+
+  test('keeps every one of many quick changes, also from two windows', () async {
+    final recent = RecentFiles(directory: dir);
+    await Future.wait([for (var i = 0; i < 6; i++) recent.add(other('$i.pdf', i))]);
+    final second = RecentFiles(directory: dir);
+    await second.load();
+    await Future.wait([for (final file in recent.files) recent.setStarred(file, true)]);
+    await second.add(other('new.pdf', 50));
+    await recent.remove(named(recent, '3.pdf'));
+    expect(names(recent), ['new.pdf', '5.pdf', '4.pdf', '2.pdf', '1.pdf', '0.pdf']);
+    expect(recent.files.where((file) => file.isStarred), hasLength(5));
+  });
+
+  test('forgets the page and bookmarks of removed files, not of pushed out ones', () async {
+    final memory = ReadingMemory(storage: FolderStorage(() async => dir));
+    final recent = RecentFiles(maxFiles: 3, directory: dir, memory: memory);
+    final keys = <String, String>{};
+    for (final (i, name) in ['out.pdf', 'a.pdf', 'b.pdf', 'c.pdf'].indexed) {
+      final file = other(name, i);
+      await recent.add(file);
+      keys[name] = await contentKey(file.bytes);
+      await memory.changeNotes(keys[name]!, (old) => old.withPage(i + 2).withBookmark(const Bookmark(1)));
+    }
+    Future<List<int>> pages() async => [
+      for (final name in ['out.pdf', 'a.pdf', 'b.pdf', 'c.pdf']) (await memory.notesOf(keys[name]!)).page,
+    ];
+    expect(
+      [names(recent), await pages()],
+      [
+        ['c.pdf', 'b.pdf', 'a.pdf'],
+        [2, 3, 4, 5],
+      ],
+    );
+    expect(await recent.bookmarkCount(named(recent, 'a.pdf')), 1);
+    await recent.remove(named(recent, 'a.pdf'));
+    expect(await pages(), [2, 1, 4, 5]);
+
+    // The same contents under two names share their notes until both are gone.
+    await recent.add(other('twin.pdf', 2));
+    expect(await recent.bookmarkCount(named(recent, 'twin.pdf')), 0);
+    await recent.remove(named(recent, 'twin.pdf'));
+    expect(await pages(), [2, 1, 4, 5]);
+
+    await recent.setStarred(named(recent, 'b.pdf'), true);
+    await recent.clear(keepStarred: true);
+    expect(
+      [names(recent), await pages(), copies()],
+      [
+        ['b.pdf'],
+        [1, 1, 4, 1],
+        1,
+      ],
+    );
+    await recent.clear();
+    expect(
+      [names(recent), await pages(), copies()],
+      [
+        <String>[],
+        [1, 1, 1, 1],
+        0,
+      ],
+    );
+  });
+
+  test('finds files by words in their names', () {
+    final files = [
+      for (final name in ['Lease 2026.pdf', 'lease draft.pdf', 'Bill.pdf'])
+        RecentFile(id: name, name: name, size: 1, openedAt: DateTime(2026)),
+    ];
+    List<String> find(String text) => [for (final file in findByName(files, text)) file.name];
+    expect(find(''), hasLength(3));
+    expect(find(' LEASE '), ['Lease 2026.pdf', 'lease draft.pdf']);
+    expect(find('2026 lea'), ['Lease 2026.pdf']);
+    expect(find('rent'), isEmpty);
   });
 
   test('copy names keep one extension', () {

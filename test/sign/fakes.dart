@@ -1,18 +1,31 @@
+import 'dart:io';
 import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
-import 'package:pdf_app/files/file_service.dart';
+import 'package:pdf_app/sign/signature_art.dart';
+import 'package:pdf_app/sign/signature_page.dart';
+import 'package:pdf_app/sign/signature_store.dart';
 
-/// Remembers what it was asked to fill in, and returns the file unchanged.
+import '../app_tester.dart';
+
+/// Remembers what it was asked to fill in, and returns the file as it was.
 class FakeEditor implements PdfEditor {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
+
+  @override
+  Future<List<PdfComment>> readComments(PdfFile file) async => const [];
+
   FakeEditor({this.fields = const [], this.allowsFilling = true, this.certificateSignatures = 0});
 
   final List<PdfField> fields;
   final bool allowsFilling;
   final int certificateSignatures;
+  int timesRead = 0;
   bool fails = false;
   String? failingField;
 
@@ -32,7 +45,10 @@ class FakeEditor implements PdfEditor {
   );
 
   @override
-  Future<List<PdfField>> readFields(PdfFile file) async => fields;
+  Future<List<PdfField>> readFields(PdfFile file) async {
+    timesRead++;
+    return fields;
+  }
 
   @override
   Future<Uint8List> fill(
@@ -41,45 +57,50 @@ class FakeEditor implements PdfEditor {
     List<PictureStamp> stamps = const [],
   }) async {
     await waits?.future;
-    if (fails) throw PdfEditException('That does not fit.', fieldId: failingField);
+    if (fails) throw PdfEditException('That does not fit.', fieldIds: [?failingField]);
+    final unshown = [
+      for (final value in values)
+        if (value.text?.runes.any((rune) => rune > 0xff) ?? false) value.fieldId,
+    ];
+    if (unshown.isNotEmpty) {
+      throw PdfEditException(
+        'The field cannot show these letters.',
+        reason: PdfEditReason.letters,
+        fieldIds: unshown,
+      );
+    }
     filledFile = file;
     this.values = values;
     this.stamps = stamps;
-    return file.bytes;
+    return Uint8List.fromList(file.bytes);
   }
-
-  @override
-  Future<Uint8List> arrange({
-    required List<PdfFile> sources,
-    required List<PagePick> pages,
-    bool keepDocument = true,
-  }) => throw UnimplementedError();
-
-  @override
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>
-      throw UnimplementedError();
 }
 
-class FakeFiles extends FileService {
-  @override
-  bool canShare = true;
-  PdfFile? saved;
-  PdfFile? shared;
-  bool cancels = false;
-  List<PdfFile> pictures = [];
-
-  @override
-  Future<bool> saveCopy(PdfFile file) async {
-    if (cancels) return false;
-    saved = file;
-    return true;
+/// Waits until the work of the tool is in the file and the pages are there to read, also on a busy machine.
+Future<void> waitForReader(AppTester app) async {
+  for (var i = 0; i < 20 && app.controller.tool != null; i++) {
+    await app.settle();
   }
+  // The viewer opens the new document after that.
+  await app.settle();
+}
+
+/// A signature that should be remembered is on the disk before the window closes.
+Future<void> waitForSignature(AppTester app) async {
+  for (var i = 0; i < 20 && find.byType(SignaturePage).evaluate().isNotEmpty; i++) {
+    await app.settle(3);
+  }
+}
+
+/// A disk that takes its time.
+class SlowSignatureStore extends SignatureStore {
+  SlowSignatureStore(Directory folder) : super(folder: () async => folder);
 
   @override
-  Future<void> share(PdfFile file, {Rect? origin}) async => shared = file;
-
-  @override
-  Future<List<PdfFile>> pickPictures() async => pictures;
+  Future<void> save(SignatureArt art) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    await super.save(art);
+  }
 }
 
 /// The two real fields of `form.pdf`, and some that it does not have.

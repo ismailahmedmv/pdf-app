@@ -7,9 +7,9 @@ on:
   push:
     branches: [main]
     # The Swift app has its own build.
-    paths-ignore: [ios-native/**, .github/workflows/ios-native.yml]
+    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
   pull_request:
-    paths-ignore: [ios-native/**, .github/workflows/ios-native.yml]
+    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
   workflow_dispatch:
 
 permissions:
@@ -63,12 +63,22 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
       - name: Try the app
-        timeout-minutes: 30
+        # Usually about six minutes. When it hangs, the next step shows what the phone was doing.
+        timeout-minutes: 20
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > emulator.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb"
           timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          flutter test integration_test -d emulator-5554
+      - name: Try the app on a tablet
+        if: ${{ matrix.api == 36 }}
+        timeout-minutes: 15
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          # The same phone with the screen of a tablet, 800 by 1280.
+          "$adb" shell wm size 1600x2560
+          "$adb" shell wm density 320
           flutter test integration_test -d emulator-5554
       - if: ${{ failure() }}
         run: |
@@ -79,24 +89,32 @@ jobs:
   apple:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-flutter
+      - name: Try the app on the Mac
+        run: flutter test integration_test -d macos
       - name: Try the app on an iPhone and an iPad
+        if: ${{ !cancelled() }}
+        # A simulator sometimes never starts the app. The alarm ends the wait, and the simulator is started once more.
+        # A test that fails is not repeated.
         run: |
           for name in iPhone iPad; do
             id="$(xcrun simctl list devices available --json |
               jq --raw-output --arg name "$name" '[.devices[][] | select(.name | startswith($name))] | last.udid')"
-            xcrun simctl bootstatus "$id" -b
-            flutter test integration_test -d "$id"
-            xcrun simctl shutdown "$id"
+            for attempt in 1 2; do
+              xcrun simctl bootstatus "$id" -b | tail -n 1
+              result=0
+              perl -e 'alarm shift; exec @ARGV' 1200 flutter test integration_test -d "$id" || result=$?
+              xcrun simctl shutdown "$id"
+              [ "$result" -eq 142 ] || break
+              echo "::warning::The $name simulator did not start the app (attempt $attempt)."
+            done
+            [ "$result" -eq 0 ] || exit "$result"
           done
-      - name: Try the app on the Mac
-        if: ${{ !cancelled() }}
-        run: flutter test integration_test -d macos
 
   windows:
     if: ${{ !github.event.repository.private }}

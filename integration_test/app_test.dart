@@ -16,12 +16,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
+import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 void main() {
@@ -39,62 +41,66 @@ void main() {
   });
 
   testWidgets('shows a PDF and remembers it', (tester) async {
-    await _start(tester, recentFiles);
-    await _tap(tester, find.text('Open a PDF'));
+    await _openFile(tester, recentFiles);
     await _until(tester, 'the page is drawn', () async => await _redShare(tester) > 0.01);
-    await _until(tester, 'the page count shows', () async => find.text('1 / 2').evaluate().isNotEmpty);
+    await _until(tester, 'the page number shows', () async {
+      return find.bySemanticsLabel(RegExp('^Page 1 of 2')).evaluate().isNotEmpty;
+    });
 
-    await _tap(tester, find.byTooltip('Back'));
-    await _until(tester, 'the file is in the list', () async => find.text('lease.pdf').evaluate().isNotEmpty);
+    await _tap(tester, find.byTooltip('Back'), orElse: find.byTooltip('Close lease.pdf'));
+    await _until(tester, 'the file is in the list', () async {
+      return find.byTooltip('More for lease.pdf').evaluate().isNotEmpty;
+    });
     final copy = await recentFiles.open(recentFiles.files.single);
     expect(copy!.bytes, files.toOpen.bytes);
   });
 
   testWidgets('fills in and signs a PDF', (tester) async {
-    await _start(tester, recentFiles);
-    await _tap(tester, find.text('Fill in and sign'));
+    await _openFile(tester, recentFiles);
+    await _openTool(tester, 'Fill in and sign');
     final page = find.byType(PageOverlay);
     await _until(tester, 'the page is ready', () async => page.evaluate().isNotEmpty);
     Offset onPage(double x, double y) =>
         tester.getTopLeft(page.first) + Offset(x, y) * tester.widget<PageOverlay>(page.first).scale;
 
-    await tester.tapAt(onPage(200, 130));
-    await _until(tester, 'typing starts', () async => find.byType(EditableText).evaluate().isNotEmpty);
+    await _tapAt(tester, onPage(200, 130));
+    // The field has a text box all along. The tap puts it to use, if the tool has not done so by itself.
+    await _until(tester, 'typing starts', () async {
+      return tester.widget<EditableText>(find.byType(EditableText).first).focusNode.hasFocus;
+    });
     await tester.enterText(find.byType(EditableText).first, 'Aishath');
     await tester.pump();
-    await _tap(tester, find.text('Done'));
+    // The keyboard of a phone and a tablet hides the other tools.
+    if (!ScreenKind.hasWindows) await _tap(tester, find.byTooltip('Hide the keyboard'));
 
-    await _tap(tester, find.byTooltip('Add a signature'), orElse: find.text('Signature'));
-    await _tap(tester, find.widgetWithText(ChoiceChip, 'Type'));
-    await tester.enterText(find.byType(TextField), 'Aishath');
+    await _tap(tester, find.byTooltip('Add a signature'), orElse: find.text('Sign'));
+    await _tap(tester, find.text('Type'));
+    await tester.enterText(find.byType(TextField).last, 'Aishath');
     await tester.pump();
-    await _tap(tester, find.text('Use this signature'));
+    await _tap(tester, find.text('Add to the page'));
     await _until(tester, 'the page is back', () async => page.evaluate().isNotEmpty);
-    await tester.tapAt(onPage(200, 230));
+    await _tapAt(tester, onPage(200, 230));
     await _until(tester, 'the signature is placed', () async {
       return find.byKey(const ValueKey('item 1')).evaluate().isNotEmpty;
     });
 
-    if (find.text('Save').evaluate().isNotEmpty) await _tap(tester, find.text('Save'));
-    await _tap(tester, find.text('Save a copy'));
-    await _until(tester, 'the copy is saved', () async => files.saved != null);
-    final saved = files.saved!;
+    final saved = await _save(tester, files);
     expect((await pdfEditor.readFields(saved)).single.value, 'Aishath');
     expect(await _ink(files.toOpen, const Rect.fromLTRB(100, 180, 300, 280)), 0);
     expect(await _ink(saved, const Rect.fromLTRB(100, 180, 300, 280)), greaterThan(50));
   });
 
   testWidgets('turns and deletes pages', (tester) async {
-    await _start(tester, recentFiles);
-    await _tap(tester, find.text('Arrange pages'));
+    await _openFile(tester, recentFiles);
+    await _openTool(tester, 'Arrange pages');
     await _tap(tester, find.bySemanticsLabel('Page 1'));
+    await _scrollTo(tester, find.text('Turn right'));
     await _tap(tester, find.byTooltip('Turn right'), orElse: find.text('Turn right'));
     await _tap(tester, find.bySemanticsLabel('Page 1'));
     await _tap(tester, find.bySemanticsLabel('Page 2'));
+    await _scrollTo(tester, find.text('Delete'));
     await _tap(tester, find.byTooltip('Delete'), orElse: find.text('Delete'));
-    await _tap(tester, find.byTooltip('Save a copy'), orElse: find.text('Save a copy'));
-    await _until(tester, 'the copy is saved', () async => files.saved != null);
-    final document = await PdfDocument.openData(files.saved!.bytes);
+    final document = await PdfDocument.openData((await _save(tester, files)).bytes);
     expect([for (final page in document.pages) page.size], [const Size(500, 400)]);
     await document.dispose();
   });
@@ -115,18 +121,68 @@ class _Files extends FileService {
   }
 }
 
-Future<void> _start(WidgetTester tester, RecentFiles recentFiles) async {
+Future<void> _openFile(WidgetTester tester, RecentFiles recentFiles) async {
   // Whatever an earlier test left open goes away with its key.
-  await tester.pumpWidget(PdfApp(key: UniqueKey(), recentFiles: recentFiles, incomingFiles: IncomingFiles()));
+  await tester.pumpWidget(
+    PdfApp(
+      key: UniqueKey(),
+      workspace: Workspace(recentFiles: recentFiles),
+      incomingFiles: IncomingFiles(arguments: const []),
+    ),
+  );
   await tester.pumpAndSettle();
+  await _tap(tester, find.text('Open a PDF'));
+}
+
+/// A computer has the tool in the bar at the top. A phone and a tablet have it in the quick bar or among all tools.
+Future<void> _openTool(WidgetTester tester, String name) async {
+  final inBar = find.byTooltip(name), inList = find.text(name);
+  await _until(tester, 'the bars show', () async => find.byTooltip('Search').evaluate().isNotEmpty);
+  if (inBar.hitTestable().evaluate().isEmpty && inList.hitTestable().evaluate().isEmpty) {
+    await _tap(tester, find.byTooltip('All tools'), orElse: find.text('All tools'));
+    await _until(tester, 'the tools show', () async => inList.evaluate().isNotEmpty);
+    await tester.ensureVisible(inList.first);
+  }
+  await _tap(tester, inBar, orElse: inList);
+}
+
+/// In a small window, a tool's panel has more buttons than it can show at once.
+Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
+  await _until(tester, '$finder is there', () async => finder.evaluate().isNotEmpty);
+  await tester.ensureVisible(finder.first);
+  await tester.pump();
+}
+
+/// Puts the work into the file, where that is a step of its own, and saves the file.
+Future<PdfFile> _save(WidgetTester tester, _Files files) async {
+  if (find.text('Done').hitTestable().evaluate().isNotEmpty) await _tap(tester, find.text('Done'));
+  await _tap(tester, find.text('Save'), orElse: find.text('Save a copy'));
+  await _until(tester, 'the copy is saved', () async => files.saved != null);
+  return files.saved!;
 }
 
 Future<void> _until(WidgetTester tester, String what, Future<bool> Function() isTrue) async {
   final watch = Stopwatch()..start();
   while (!await isTrue()) {
-    if (watch.elapsed > const Duration(seconds: 60)) fail('Waited a minute for this: $what');
+    if (watch.elapsed > const Duration(seconds: 60)) {
+      fail('Waited a minute for this: $what\n${_whatShows(tester)}');
+    }
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// To find out from a log what went wrong on a device that nobody can look at.
+String _whatShows(WidgetTester tester) {
+  final view = tester.view;
+  final buttons = [
+    for (final tooltip in tester.widgetList<Tooltip>(find.byType(Tooltip).hitTestable())) tooltip.message,
+  ];
+  final texts = [for (final text in tester.widgetList<Text>(find.byType(Text).hitTestable())) text.data];
+  return 'Screen: ${view.physicalSize / view.devicePixelRatio}, '
+      'covered by the keyboard: ${view.viewInsets.bottom / view.devicePixelRatio}, '
+      'focus: ${FocusManager.instance.primaryFocus}\n'
+      'Buttons: ${buttons.nonNulls.join(', ')}\n'
+      'Texts: ${texts.nonNulls.join(', ')}';
 }
 
 /// Taps the first of [finder], or of [orElse] where a wide screen has another control.
@@ -136,8 +192,14 @@ Future<void> _tap(WidgetTester tester, Finder finder, {Finder? orElse}) async {
     ?orElse?.hitTestable(),
   ].where((finder) => finder.evaluate().isNotEmpty).firstOrNull;
   await _until(tester, '$finder can be tapped', () async => shown() != null);
-  await tester.tap(shown()!.first);
-  // Long enough for a page to slide in and for a tap not to count as a double tap.
+  await _tapAt(tester, tester.getCenter(shown()!.first));
+}
+
+/// Taps, and then waits as a person would: until a page has slid in, and until the tap cannot become a double tap.
+///
+/// A text box waits for a second tap before it takes the focus, and would undo what is pressed before that.
+Future<void> _tapAt(WidgetTester tester, Offset place) async {
+  await tester.tapAt(place);
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }

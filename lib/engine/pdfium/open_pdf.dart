@@ -5,11 +5,14 @@ import 'pdfium_library.dart';
 
 /// A change that cannot be made, with a reason fit to show.
 class EngineFailure implements Exception {
-  const EngineFailure(this.message, {this.fieldId});
+  const EngineFailure(this.message, {this.reason, this.fieldIds = const []});
   final String message;
 
-  /// The form field that is in the way, if it is one.
-  final String? fieldId;
+  /// The name of a `PdfEditReason`, for problems that a screen can do something about.
+  final String? reason;
+
+  /// The form fields that are in the way, if any.
+  final List<String> fieldIds;
   @override
   String toString() => message;
 }
@@ -63,6 +66,7 @@ class OpenPdf {
   int _form = 0;
 
   int get pageCount => pdfium.pageCount(document);
+  bool get isEncrypted => pdfium.securityRevision(document) >= 0;
   bool get hasForm => pdfium.formType(document) != 0;
 
   /// Whether the pages are only a stand-in, with the real form in an old format
@@ -100,8 +104,15 @@ class OpenPdf {
     }
   }
 
-  Uint8List save() {
-    final bytes = pdfium.save(document);
+  bool canRead(int index) {
+    final page = pdfium.loadPage(document, index);
+    if (page == 0) return false;
+    pdfium.closePage(page);
+    return true;
+  }
+
+  Uint8List save({bool withoutSecurity = false}) {
+    final bytes = pdfium.save(document, withoutSecurity: withoutSecurity);
     if (bytes == null) throw const EngineFailure('The changed PDF could not be written.');
     if (_hasSecondForm && !_hideSecondForm(bytes)) {
       throw const EngineFailure('The form in this PDF is of a kind that cannot be changed.');
@@ -178,6 +189,15 @@ PageGeometry readGeometry(PdfiumLibrary pdfium, int page) => pdfium.withMemory(1
   );
 });
 
+/// Whether the author allows only some uses of the document. Taking away or replacing its password would lift
+/// those limits, so it needs the owner password, with which PDFium reports none.
+bool hasLimits(OpenPdf pdf) {
+  final revision = pdf.pdfium.securityRevision(pdf.document);
+  // Printing, changing, copying and commenting, and from revision 3 also filling in, arranging and fine printing.
+  final all = revision >= 3 ? 0xD3C : 0x3C;
+  return revision >= 0 && pdf.pdfium.permissions(pdf.document) & all != all;
+}
+
 Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
     using(OpenPdf.open(pdfium, source), (pdf) {
       final revision = pdfium.securityRevision(pdf.document);
@@ -195,5 +215,7 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsFilling': allows(revision >= 3 ? annotate | fillForms : annotate),
         'allowsPrinting': allows(print),
         'allowsCopying': allows(copy),
+        'allowsNewPassword': !hasLimits(pdf),
+        'allowsCommenting': allows(annotate),
       };
     });

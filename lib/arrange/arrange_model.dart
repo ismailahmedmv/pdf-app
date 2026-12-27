@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 /// One page in the arrangement.
 class ArrangedPage {
   const ArrangedPage({required this.id, required this.source, required this.page, this.quarterTurns = 0});
@@ -34,9 +36,9 @@ class ArrangedPage {
 /// Every change replaces [pages] with a new list, so the history is a pile of
 /// earlier lists. Methods that change pages return false when nothing changed,
 /// and then leave the history alone.
-class ArrangeModel {
+class ArrangeModel extends ChangeNotifier {
   List<ArrangedPage> _pages = const [];
-  List<ArrangedPage> _savedPages = const [];
+  List<ArrangedPage> _firstPages = const [];
   Set<int> _selectedIds = const {};
   final _undo = <List<ArrangedPage>>[];
   final _redo = <List<ArrangedPage>>[];
@@ -46,8 +48,8 @@ class ArrangeModel {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
-  /// Whether the pages differ from the last [markSaved].
-  bool get hasUnsavedChanges => !_sameList(_pages, _savedPages);
+  /// Whether the pages differ from how they were at the [start].
+  bool get hasChanges => !_sameList(_pages, _firstPages);
 
   int get selectedCount => _selectedIds.length;
   bool get hasSelection => _selectedIds.isNotEmpty;
@@ -62,18 +64,20 @@ class ArrangeModel {
   void start(List<({int source, int pageCount})> files) {
     assert(_pages.isEmpty && !canUndo && !canRedo);
     _pages = List.unmodifiable([for (final file in files) ..._newPages(file.source, file.pageCount)]);
-    markSaved();
+    _firstPages = _pages;
   }
 
-  void markSaved() => _savedPages = _pages;
+  void toggle(ArrangedPage page) =>
+      _select(isSelected(page) ? _selectedIds.difference({page.id}) : {..._selectedIds, page.id});
 
-  void toggle(ArrangedPage page) {
-    _selectedIds = isSelected(page) ? _selectedIds.difference({page.id}) : {..._selectedIds, page.id};
+  void selectAll() => _select({for (final page in _pages) page.id});
+
+  void clearSelection() => _select(const {});
+
+  void _select(Set<int> ids) {
+    _selectedIds = ids;
+    notifyListeners();
   }
-
-  void selectAll() => _selectedIds = {for (final page in _pages) page.id};
-
-  void clearSelection() => _selectedIds = const {};
 
   /// Puts new pages after the last selected page, or at the end, and selects
   /// them so they can be moved together. Returns where the first one went.
@@ -83,7 +87,7 @@ class ArrangeModel {
     final lastSelected = _pages.lastIndexWhere(isSelected);
     final index = lastSelected < 0 ? _pages.length : lastSelected + 1;
     _change([..._pages.take(index), ...added, ..._pages.skip(index)]);
-    _selectedIds = {for (final page in added) page.id};
+    _select({for (final page in added) page.id});
     return index;
   }
 
@@ -157,7 +161,7 @@ class ArrangeModel {
 
   void _show(List<ArrangedPage> pages) {
     _pages = List.unmodifiable(pages);
-    _selectedIds = _selectedIds.intersection({for (final page in pages) page.id});
+    _select(_selectedIds.intersection({for (final page in pages) page.id}));
   }
 
   static bool _sameList(List<ArrangedPage> a, List<ArrangedPage> b) {

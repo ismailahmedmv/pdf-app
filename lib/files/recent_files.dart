@@ -7,27 +7,57 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import '../core/pdf_file.dart';
+import 'app_storage.dart';
+import 'app_storage_native.dart';
+import 'content_key.dart';
+import 'reading_memory.dart';
 
 class RecentFile {
-  const RecentFile({required this.id, required this.name, required this.size, required this.openedAt});
+  const RecentFile({
+    required this.id,
+    required this.name,
+    required this.size,
+    required this.openedAt,
+    this.isStarred = false,
+    this.content,
+  });
 
   RecentFile.fromJson(Map<String, Object?> json)
     : id = json['id']! as String,
       name = json['name']! as String,
       size = json['size']! as int,
-      openedAt = DateTime.fromMillisecondsSinceEpoch(json['openedAt']! as int);
+      openedAt = DateTime.fromMillisecondsSinceEpoch(json['openedAt']! as int),
+      isStarred = json['starred'] == true,
+      content = json['content'] as String?;
 
   final String id;
   final String name;
   final int size;
   final DateTime openedAt;
 
+  /// Newer files do not push a starred one out of the list.
+  final bool isStarred;
+
+  /// What `contentKey` gives for this file. Null in older lists, until the file is opened again or starred.
+  final String? content;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
     'size': size,
     'openedAt': openedAt.millisecondsSinceEpoch,
+    if (isStarred) 'starred': true,
+    'content': ?content,
   };
+}
+
+/// The files whose name has every word of [search], in any order.
+List<RecentFile> findByName(List<RecentFile> files, String search) {
+  final words = search.toLowerCase().split(RegExp(r'\s+'));
+  return [
+    for (final file in files)
+      if (words.every(file.name.toLowerCase().contains)) file,
+  ];
 }
 
 /// The last few PDFs, kept as private copies inside the app's own folder.
@@ -36,85 +66,201 @@ class RecentFile {
 /// file by its path later. Passwords are never stored. Browsers have no such
 /// folder, so the list stays empty there.
 class RecentFiles extends ChangeNotifier {
-  RecentFiles({this.maxFiles = 10, this.maxFileSize = 100 * 1024 * 1024, this._directory});
+  RecentFiles({
+    this.maxFiles = 10,
+    this.maxStarred = 40,
+    this.maxFileSize = 100 * 1024 * 1024,
+    this.memory,
+    this._directory,
+  });
 
+  /// Without the starred ones.
   final int maxFiles;
+  final int maxStarred;
 
   /// Larger files are not copied, to save the person's storage.
   final int maxFileSize;
+
+  /// Forgets the page and the bookmarks of a file that the person removes from the list.
+  /// They stay for a file that newer ones push out.
+  final ReadingMemory? memory;
   Directory? _directory;
 
   List<RecentFile> _files = const [];
   List<RecentFile> get files => _files;
 
-  Future<void> _queue = Future.value();
+  final _queue = ChangeQueue();
+  late final _storage = FolderStorage(_dir);
+
+  static const _index = 'index.json';
 
   Future<Directory> _dir() async =>
       _directory ??= await Directory(p.join((await getApplicationSupportDirectory()).path, 'recent'))
           .create(recursive: true);
 
-  Future<File> _index() async => File(p.join((await _dir()).path, 'index.json'));
   Future<File> _copyOf(String id) async => File(p.join((await _dir()).path, '$id.pdf'));
 
-  /// Runs changes one at a time so two quick opens cannot damage the list.
-  Future<void> _change(Future<void> Function() action) {
-    if (kIsWeb) return Future.value();
-    final result = _queue.then((_) => action());
-    _queue = result.catchError((Object _) {});
-    return result;
+  /// Starts from the stored list, because another window of the app may have changed it.
+  Future<void> _change(Future<void> Function() action) async {
+    if (kIsWeb) return;
+    await _queue.add(() async {
+      _files = await _read() ?? _files;
+      await action();
+    });
+  }
+
+  /// Null when there is no list, or a damaged one. That only costs the shortcuts.
+  Future<List<RecentFile>?> _read() async {
+    final text = await _storage.read(_index);
+    if (text == null) return null;
+    final List<Object?> items;
+    try {
+      items = jsonDecode(text) as List<Object?>;
+    } on Object {
+      return null;
+    }
+    final files = <RecentFile>[];
+    for (final item in items) {
+      try {
+        files.add(RecentFile.fromJson(item! as Map<String, Object?>));
+      } on Object {
+        // One damaged entry must not cost the others.
+      }
+    }
+    return files;
   }
 
   Future<void> load() => _change(() async {
-    final index = await _index();
-    try {
-      if (!await index.exists()) return;
-      final json = jsonDecode(await index.readAsString()) as List<Object?>;
-      _files = [for (final item in json) RecentFile.fromJson(item! as Map<String, Object?>)];
-    } on Object {
-      _files = const []; // A damaged list only costs the shortcuts.
-    } finally {
-      await _deleteUnlisted();
-    }
+    await _deleteUnlisted();
     notifyListeners();
   });
 
   Future<void> add(PdfFile file) => _change(() async {
     if (file.bytes.length > maxFileSize) return;
-    final same = _files.where((f) => f.name == file.name).toList();
-    for (final old in same) {
-      await _deleteCopy(old.id);
-    }
+    final content = await contentKey(file.bytes);
+    final known = _files.where((f) => f.name == file.name && f.content == content).firstOrNull;
     final now = DateTime.now();
-    final id = now.microsecondsSinceEpoch.toString();
-    await (await _copyOf(id)).writeAsBytes(file.bytes, flush: true);
-    final entry = RecentFile(id: id, name: file.name, size: file.bytes.length, openedAt: now);
-    final all = [entry, ..._files.where((f) => !same.contains(f))];
-    for (final dropped in all.skip(maxFiles)) {
-      await _deleteCopy(dropped.id);
-    }
-    await _save(all.take(maxFiles).toList());
+    final entry = RecentFile(
+      id: known?.id ?? now.microsecondsSinceEpoch.toString(),
+      name: file.name,
+      size: file.bytes.length,
+      openedAt: now,
+      isStarred: known?.isStarred ?? false,
+      content: content,
+    );
+    final copy = await _copyOf(entry.id);
+    if (known == null || !await copy.exists()) await copy.writeAsBytes(file.bytes, flush: true);
+    // A starred file stays when another one with the same name comes.
+    final others = _files.where((f) => f.id != entry.id && (f.isStarred || f.name != file.name));
+    var room = maxFiles;
+    await _keep([
+      for (final listed in [entry, ...others])
+        if (listed.isStarred || room-- > 0) listed,
+    ]);
   });
+
+  /// The entry of [file]. Null when it is not in the list.
+  RecentFile? find(PdfFile file) {
+    final content = knownContentKey(file.bytes);
+    return _files
+        .where((listed) => listed.name == file.name && listed.size == file.bytes.length)
+        .where((listed) => content == null || listed.content == null || listed.content == content)
+        .firstOrNull;
+  }
 
   /// Null when the copy is no longer there; it is then removed from the list.
   Future<PdfFile?> open(RecentFile recent) async {
     final copy = await _copyOf(recent.id);
     if (!await copy.exists()) {
-      await remove(recent);
+      await _change(() => _keep(_without(recent)));
       return null;
     }
     final Uint8List bytes = await copy.readAsBytes();
     return PdfFile(name: recent.name, bytes: bytes);
   }
 
+  /// Where the copy is. Null when it is no longer there.
+  Future<String?> pathOf(RecentFile recent) async {
+    final copy = await _copyOf(recent.id);
+    return await copy.exists() ? copy.path : null;
+  }
+
+  /// The page where the person stopped reading, counted from 1.
+  Future<int> lastPage(RecentFile recent) async {
+    final content = recent.content;
+    return content == null || memory == null ? 1 : (await memory!.notesOf(content)).page;
+  }
+
+  /// False when [maxStarred] files have a star already.
+  Future<bool> setStarred(RecentFile recent, bool isStarred) async {
+    var hasRoom = true;
+    await _change(() async {
+      hasRoom = !isStarred || _files.where((f) => f.isStarred && f.id != recent.id).length < maxStarred;
+      if (!hasRoom) return;
+      final content = await _contentOf(recent);
+      await _keep([
+        for (final file in _files)
+          file.id != recent.id
+              ? file
+              : RecentFile(
+                  id: file.id,
+                  name: file.name,
+                  size: file.size,
+                  openedAt: file.openedAt,
+                  isStarred: isStarred,
+                  content: content,
+                ),
+      ]);
+    });
+    return hasRoom;
+  }
+
+  /// How many bookmarks go with the file when it is removed.
+  Future<int> bookmarkCount(RecentFile recent) async {
+    final content = recent.content;
+    if (content == null || memory == null) return 0;
+    if (_without(recent).any((f) => f.content == content)) return 0;
+    return (await memory!.notesOf(content)).bookmarks.length;
+  }
+
+  /// Also forgets what [memory] has about the file, unless it is still in the list under another name.
   Future<void> remove(RecentFile recent) => _change(() async {
-    await _deleteCopy(recent.id);
-    await _save([..._files.where((f) => f.id != recent.id)]);
+    final content = await _contentOf(recent);
+    await _keep(_without(recent));
+    if (content != null && !_files.any((f) => f.content == content)) await memory?.forget(content);
   });
 
-  Future<void> clear() => _change(() async {
-    await _save(const []);
+  /// Empties the list and [memory], if wished with the exception of starred files.
+  Future<void> clear({bool keepStarred = false}) => _change(() async {
+    await _keep([
+      if (keepStarred)
+        for (final file in _files)
+          if (file.isStarred) file,
+    ]);
     await _deleteUnlisted();
+    await memory?.forgetAll(except: {for (final file in _files) ?file.content});
   });
+
+  List<RecentFile> _without(RecentFile recent) => [..._files.where((f) => f.id != recent.id)];
+
+  Future<String?> _contentOf(RecentFile recent) async {
+    if (recent.content != null) return recent.content;
+    final copy = await _copyOf(recent.id);
+    return await copy.exists() ? contentKey(await copy.readAsBytes()) : null;
+  }
+
+  /// Makes [files] the list, and then deletes the copies of those that are no longer in it.
+  Future<void> _keep(List<RecentFile> files) async {
+    final kept = {for (final file in files) file.id};
+    final dropped = _files.where((file) => !kept.contains(file.id)).toList();
+    await _storage.write(_index, jsonEncode(files));
+    _files = files;
+    notifyListeners();
+    for (final file in dropped) {
+      final copy = await _copyOf(file.id);
+      if (await copy.exists()) await copy.delete();
+    }
+  }
 
   /// Removes copies that the list does not know, which nobody could otherwise
   /// remove. They are left when the app is stopped at a bad moment.
@@ -124,20 +270,5 @@ class RecentFiles extends ChangeNotifier {
       final name = p.basename(entry.path);
       if (entry is File && name.endsWith('.pdf') && !listed.contains(name)) await entry.delete();
     }
-  }
-
-  Future<void> _deleteCopy(String id) async {
-    final copy = await _copyOf(id);
-    if (await copy.exists()) await copy.delete();
-  }
-
-  Future<void> _save(List<RecentFile> files) async {
-    // Written next to the old list first, so that there is always a whole one.
-    final index = await _index();
-    final next = File('${index.path}.new');
-    await next.writeAsString(jsonEncode(files), flush: true);
-    await next.rename(index.path);
-    _files = files;
-    notifyListeners();
   }
 }

@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/date_text.dart';
+import 'package:pdf_app/sign/field_text.dart';
 import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/placed_item.dart';
 import 'package:pdf_app/sign/sign_session.dart';
@@ -60,7 +61,7 @@ void main() {
       s.undo();
       expect(s.textOf(a), '');
       expect(s.canUndo, isFalse);
-      expect(s.hasUnsavedChanges, isFalse);
+      expect(s.hasChanges, isFalse);
       s.redo();
       expect(s.textOf(a), 'Hi');
     });
@@ -80,7 +81,7 @@ void main() {
         ..setText(a, 'xy')
         ..setText(a, 'x');
       expect(s.canUndo, isFalse);
-      expect(s.hasUnsavedChanges, isFalse);
+      expect(s.hasChanges, isFalse);
       expect(values(s), isEmpty);
     });
 
@@ -124,6 +125,101 @@ void main() {
       expect(s.neighbourField(-1), isNull);
       expect(s.neighbourField(1), c);
       expect(s.activeFieldNumber, 1);
+    });
+  });
+
+  group('text moved from fields to the page', () {
+    PdfField box(String id, Rect rect, {String? name, String value = '', bool lines = false, double? size}) =>
+        PdfField(
+          id: id,
+          name: name ?? id,
+          kind: PdfFieldKind.text,
+          page: 0,
+          rect: rect,
+          value: value,
+          isMultiline: lines,
+          fontSize: size,
+        );
+    const wide = Rect.fromLTWH(20, 50, 200, 20);
+
+    test('is one step to undo, for all fields together', () {
+      final a = box('a', wide);
+      final b = box('b', wide.translate(0, 40), value: 'old');
+      final c = box('c', wide.translate(0, 80));
+      final s = session([a, b, c])
+        ..setText(a, 'ދިވެހި')
+        ..setText(b, 'عربي')
+        ..setText(c, 'plain');
+      expect(s.moveToPage(['a', 'b']), isNull);
+      expect(values(s), ['b=', 'c=plain']);
+      expect([for (final item in s.items) (item as TextItem).text], ['ދިވެހި', 'عربي']);
+      s.undo();
+      expect(s.items, isEmpty);
+      expect([s.textOf(a), s.textOf(b)], ['ދިވެހި', 'عربي']);
+      s.redo();
+      expect([s.textOf(a), s.textOf(b), s.textOf(c)], ['', '', 'plain']);
+      s
+        ..select(s.items.first.id)
+        ..moveSelectedTo(const Offset(5, 200))
+        ..startEditing(s.items.first.id)
+        ..editText('ދި');
+      expect((s.items.first as TextItem).text, 'ދި');
+    });
+
+    test('goes over every box of a field', () {
+      final a = box('a', wide, name: 'n');
+      final b = box('b', wide.translate(0, 40), name: 'n');
+      final s = session([a, b])..setText(a, 'ދި');
+      s.moveToPage(['a', 'b']);
+      expect([for (final item in s.items) item.rect.center.dy], [closeTo(60, 0.01), closeTo(100, 0.01)]);
+      expect(values(s), isEmpty);
+    });
+
+    test('starts where it did in the field, in the same size', () {
+      for (final (text, field, size) in [
+        ('ދިވެ', box('a', wide, size: 10), 10.0),
+        ('Łódź', box('a', wide, size: 10), 10.0),
+        ('ދިވެ', box('a', wide), 12.0),
+        ('Łódź', box('a', const Rect.fromLTWH(20, 50, 200, 13), size: 40), 10.0),
+        ('ދިވެ', box('a', const Rect.fromLTWH(20, 50, 200, 90), lines: true, size: 9), 9.0),
+      ]) {
+        final s = session([field])..setText(field, text);
+        expect(s.moveToPage(['a']), isNull);
+        final item = s.items.single as TextItem;
+        expect(item.fontSize, closeTo(size, 0.01));
+        if (directionOf(text) == TextDirection.rtl) {
+          expect(item.rect.right, closeTo(field.rect.right - 1, 0.01));
+        } else {
+          expect(item.rect.left, closeTo(field.rect.left + 1, 0.01));
+        }
+        final lines = item.rect.deflate(TextItem.padding);
+        expect(field.rect.expandToInclude(lines), field.rect);
+        if (field.isMultiline) expect(item.rect.top, field.rect.top);
+      }
+    });
+
+    test('wraps in a field with several lines, and gets smaller to fit', () {
+      final notes = box('a', const Rect.fromLTWH(20, 50, 120, 60), lines: true, size: 12);
+      final line = box('b', const Rect.fromLTWH(20, 150, 120, 20), size: 12);
+      final s = session([notes, line])
+        ..setText(notes, 'ދިވެހި ބަސް ' * 3)
+        ..setText(line, 'ދިވެހި ބަސް');
+      expect(s.moveToPage(['a', 'b']), isNull);
+      for (final (index, field) in [notes, line].indexed) {
+        final item = s.items[index] as TextItem;
+        expect(item.fontSize, inInclusiveRange(TextItem.minFontSize, 11.5));
+        expect(field.rect.expandToInclude(item.rect), field.rect);
+      }
+      expect(s.items.first.size.height, greaterThan(30));
+    });
+
+    test('stays readable and on the page when it is too long', () {
+      final small = box('a', const Rect.fromLTWH(20, 50, 40, 14));
+      final s = session([small])..setText(small, 'ދިވެހިރާއްޖެ' * 2);
+      final item = s.moveToPage(['a'])!;
+      expect(item.fontSize, TextItem.minFontSize);
+      expect((Offset.zero & page).expandToInclude(item.rect), Offset.zero & page);
+      expect(item.splitsWords, isFalse);
     });
   });
 
@@ -232,21 +328,94 @@ void main() {
       expect(s.itemAt(0, const Offset(52, 50)), s.items[1]);
       expect(s.itemAt(0, const Offset(80, 50)), isNull);
       expect(s.itemAt(0, const Offset(70, 50), slop: 10), s.items[1]);
+      // The first one is nearer there.
+      expect(s.itemAt(0, const Offset(34, 50), slop: 10), s.items[0]);
       expect(s.itemAt(1, const Offset(52, 50)), isNull);
     });
   });
 
-  test('only work since the last save counts as unsaved', () {
-    final s = session()..chooseTool(SignTool.tick);
+  test('an empty text is not a change, and only a signature signs the file', () {
+    final s = session()..chooseTool(SignTool.text);
     s.placeAt(0, const Offset(50, 50));
-    s.markSaved(s.content);
-    expect(s.hasUnsavedChanges, isFalse);
+    expect(s.hasChanges, isFalse);
+    s.editText('Hi');
+    expect(s.hasChanges, isTrue);
+    expect(s.change, 'filled in');
+    s.chooseSignature(drawing);
     s.placeAt(0, const Offset(90, 50));
-    expect(s.hasUnsavedChanges, isTrue);
+    expect(s.change, 'signed');
     s.undo();
-    expect(s.hasUnsavedChanges, isFalse);
+    expect(s.change, 'filled in');
     s.undo();
-    expect(s.hasUnsavedChanges, isTrue);
+    expect(s.hasChanges, isFalse);
+  });
+
+  test('the bars show the tool that made the selected item', () {
+    final s = session();
+    expect(s.shownTool, isNull);
+    s
+      ..chooseTool(SignTool.date)
+      ..placeAt(0, const Offset(50, 50), today: '1');
+    expect((s.tool, s.shownTool), (null, SignTool.date));
+    s
+      ..chooseTool(SignTool.cross)
+      ..placeAt(0, const Offset(50, 150));
+    expect(s.shownTool, SignTool.cross);
+    s
+      ..chooseTool(null)
+      ..select(s.items.last.id);
+    expect(s.shownTool, SignTool.cross);
+  });
+
+  test('another signature takes the place of the selected one', () {
+    final s = session()
+      ..chooseSignature(drawing)
+      ..placeAt(0, const Offset(150, 200));
+    final before = s.selected!;
+    s.changeSignature(
+      const DrawnSignature(
+        size: Size(100, 50),
+        ink: InkColor.red,
+        strokes: [
+          [Offset(5, 5)],
+        ],
+      ),
+    );
+    final after = s.selected!;
+    expect(after.id, before.id);
+    expect(after.size, Size(before.size.height * 2, before.size.height));
+    expect((after.rect.center - before.rect.center).distance, lessThan(0.01));
+    expect(after.ink, InkColor.red);
+    s.undo();
+    expect(s.items.single.size, before.size);
+  });
+
+  test('fields can come later', () {
+    final a = field('a', PdfFieldKind.text);
+    final s = session()
+      ..chooseTool(SignTool.tick)
+      ..placeAt(0, const Offset(50, 50))
+      ..fields = [a, field('b', PdfFieldKind.text, ro: true)];
+    expect(s.editableFields, [a]);
+    s
+      ..activateField(a)
+      ..setText(a, 'x');
+    expect(values(s), ['a=x']);
+    expect(s.items, hasLength(1));
+  });
+
+  test('knows the letters that fields cannot show', () {
+    expect(scriptForPage('Zoë’s “café” – 5'), isNull);
+    expect(scriptForPage('މާލެ، ދިވެހިރާއްޖެ'), 'Dhivehi');
+    expect(scriptForPage('Ali علي'), 'Arabic');
+    expect(scriptForPage('Łódź'), '');
+  });
+
+  test('a field is called by its own name', () {
+    PdfField named(String name) => field('a', PdfFieldKind.text, name: name);
+    expect(fieldLabel(named('Full name')), 'Full name');
+    expect(fieldLabel(named('form1[0].Page2[0].Name[1]')), 'Name');
+    expect(fieldLabel(named('')), '');
   });
 
   test('text direction follows the first letter', () {

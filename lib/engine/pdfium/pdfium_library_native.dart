@@ -46,7 +46,7 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   }
 
   @override
-  Uint8List? save(int document) {
+  Uint8List? save(int document, {bool withoutSecurity = false}) {
     final output = BytesBuilder();
     final write =
         NativeCallable<
@@ -59,7 +59,8 @@ class NativePdfiumLibrary extends PdfiumLibrary {
     try {
       writer.ref.version = 1;
       writer.ref.WriteBlock = write.nativeFunction;
-      return _pdfium.FPDF_SaveAsCopy(_p(document), writer, 0) != 0 ? output.takeBytes() : null;
+      final flags = withoutSecurity ? bindings.FPDF_REMOVE_SECURITY : 0;
+      return _pdfium.FPDF_SaveAsCopy(_p(document), writer, flags) != 0 ? output.takeBytes() : null;
     } finally {
       calloc.free(writer);
       write.close();
@@ -299,4 +300,120 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   @override
   int optionIsSelected(int form, int annotation, int index) =>
       _pdfium.FPDFAnnot_IsOptionSelected(_p(form), _p(annotation), index);
+
+  @override
+  int newPage(int document, int index, double width, double height) =>
+      _pdfium.FPDFPage_New(_p(document), index, width, height).address;
+
+  @override
+  int objectType(int object) => _pdfium.FPDFPageObj_GetType(_p(object));
+
+  @override
+  int objectMatrix(int object, int matrix) => _pdfium.FPDFPageObj_GetMatrix(_p(object), _p(matrix));
+
+  @override
+  int formObjectCount(int form) => _pdfium.FPDFFormObj_CountObjects(_p(form));
+
+  @override
+  int formObjectAt(int form, int index) => _pdfium.FPDFFormObj_GetObject(_p(form), index).address;
+
+  @override
+  int imageSize(int image, int width, int height) =>
+      _pdfium.FPDFImageObj_GetImagePixelSize(_p(image), _p(width), _p(height));
+
+  @override
+  int loadJpeg(int image, int data, int size) {
+    final read =
+        NativeCallable<
+          Int Function(Pointer<Void>, UnsignedLong, Pointer<UnsignedChar>, UnsignedLong)
+        >.isolateLocal((Pointer<Void> _, int position, Pointer<UnsignedChar> buffer, int count) {
+          view(buffer.address, count).setAll(0, view(data + position, count));
+          return 1;
+        }, exceptionalReturn: 0);
+    final file = calloc<bindings.FPDF_FILEACCESS>();
+    try {
+      file.ref.m_FileLen = size;
+      file.ref.m_GetBlock = read.nativeFunction;
+      return _pdfium.FPDFImageObj_LoadJpegFileInline(nullptr, 0, _p(image), file);
+    } finally {
+      calloc.free(file);
+      read.close();
+    }
+  }
+
+  @override
+  int annotationIndex(int page, int annotation) => _pdfium.FPDFPage_GetAnnotIndex(_p(page), _p(annotation));
+
+  @override
+  int linkedAnnotation(int annotation, int key) =>
+      _pdfium.FPDFAnnot_GetLinkedAnnot(_p(annotation), _p(key)).address;
+
+  @override
+  int annotationText(int annotation, int key, int buffer, int size) =>
+      _pdfium.FPDFAnnot_GetStringValue(_p(annotation), _p(key), _p(buffer), size);
+
+  @override
+  int setAnnotationText(int annotation, int key, int text) =>
+      _pdfium.FPDFAnnot_SetStringValue(_p(annotation), _p(key), _p(text));
+
+  @override
+  int annotationLook(int annotation, int buffer, int size) =>
+      _pdfium.FPDFAnnot_GetAP(_p(annotation), 0, _p(buffer), size);
+
+  @override
+  int setAnnotationLook(int annotation, int text) => _pdfium.FPDFAnnot_SetAP(_p(annotation), 0, _p(text));
+
+  @override
+  int annotationColor(int annotation, int red, int green, int blue, int alpha) => _pdfium.FPDFAnnot_GetColor(
+    _p(annotation),
+    bindings.FPDFANNOT_COLORTYPE.FPDFANNOT_COLORTYPE_Color,
+    _p(red),
+    _p(green),
+    _p(blue),
+    _p(alpha),
+  );
+
+  @override
+  int setAnnotationColor(int annotation, int red, int green, int blue, int alpha) =>
+      _pdfium.FPDFAnnot_SetColor(
+        _p(annotation),
+        bindings.FPDFANNOT_COLORTYPE.FPDFANNOT_COLORTYPE_Color,
+        red,
+        green,
+        blue,
+        alpha,
+      );
+
+  @override
+  int annotationBorder(int annotation, int across, int up, int width) =>
+      _pdfium.FPDFAnnot_GetBorder(_p(annotation), _p(across), _p(up), _p(width));
+
+  @override
+  int setAnnotationBorder(int annotation, double across, double up, double width) =>
+      _pdfium.FPDFAnnot_SetBorder(_p(annotation), across, up, width);
+
+  @override
+  int quadCount(int annotation) => _pdfium.FPDFAnnot_CountAttachmentPoints(_p(annotation));
+
+  @override
+  int quadAt(int annotation, int index, int quad) =>
+      _pdfium.FPDFAnnot_GetAttachmentPoints(_p(annotation), index, _p(quad));
+
+  @override
+  int addQuad(int annotation, int quad) => _pdfium.FPDFAnnot_AppendAttachmentPoints(_p(annotation), _p(quad));
+
+  @override
+  int strokeCount(int annotation) => _pdfium.FPDFAnnot_GetInkListCount(_p(annotation));
+
+  @override
+  int strokeAt(int annotation, int index, int points, int count) =>
+      _pdfium.FPDFAnnot_GetInkListPath(_p(annotation), index, _p(points), count);
+
+  @override
+  int addStroke(int annotation, int points, int count) =>
+      _pdfium.FPDFAnnot_AddInkStroke(_p(annotation), _p(points), count);
+
+  @override
+  int fieldFontSize(int form, int annotation, int value) =>
+      _pdfium.FPDFAnnot_GetFontSize(_p(form), _p(annotation), _p(value));
 }

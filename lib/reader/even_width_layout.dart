@@ -6,7 +6,7 @@ import 'package:pdfrx/pdfrx.dart';
 class EvenWidthLayout extends PdfPageLayoutStrategy {
   const EvenWidthLayout();
 
-  static const _pageWidth = 612.0;
+  static const pageWidth = 612.0;
   static const _gap = 8.0;
 
   @override
@@ -14,13 +14,13 @@ class EvenWidthLayout extends PdfPageLayoutStrategy {
     final rects = <Rect>[];
     var top = _gap;
     for (final page in context.pages) {
-      final height = page.height * _pageWidth / page.width;
-      rects.add(Rect.fromLTWH(_gap, top, _pageWidth, height));
+      final height = page.height * pageWidth / page.width;
+      rects.add(Rect.fromLTWH(_gap, top, pageWidth, height));
       top += height + _gap;
     }
     return PdfPageLayout(
       pageLayouts: rects,
-      documentSize: Size(_pageWidth + 2 * _gap, top),
+      documentSize: Size(pageWidth + 2 * _gap, top),
       margin: _gap,
       primaryAxis: Axis.vertical,
     );

@@ -1,33 +1,51 @@
+import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
-import '../files/file_service.dart';
+import '../tools/document_tools.dart';
+import '../workspace/file_controller.dart';
+import '../workspace/pages_handle.dart';
+import '../workspace/tool_frame.dart';
+import '../workspace/tool_pages.dart';
+import '../workspace/tool_work.dart';
+import '../workspace/working_file.dart';
 import 'date_text.dart';
-import 'field_box.dart';
+import 'field_text.dart';
+import 'form_fields.dart';
 import 'page_overlay.dart';
+import 'placed_item.dart';
 import 'selection_frame.dart';
 import 'sign_session.dart';
 import 'sign_tools.dart';
-import 'signature_art.dart';
 import 'signature_page.dart';
 import 'stamp_drawing.dart';
 
 /// Fill in form fields and place text, ticks, dates and signatures.
 class SignPage extends StatefulWidget {
-  const SignPage({super.key, required this.file});
-  final PdfFile file;
+  const SignPage({super.key, required this.file, this.start});
+  final WorkingFile file;
+  final QuickTool? start;
 
   @override
   State<SignPage> createState() => _SignPageState();
+}
+
+/// The session, as the bars around the tool see it.
+class _Work extends SignSession implements ToolWork {
+  _Work({required super.pageSize, required this.onFinish});
+  final Future<PdfFile?> Function() onFinish;
+
+  @override
+  Future<PdfFile?> finish() => onFinish();
 }
 
 class _SignPageState extends State<SignPage> {
@@ -35,9 +53,22 @@ class _SignPageState extends State<SignPage> {
 
   /// Has the focus whenever nothing is being typed.
   final _viewerFocus = FocusNode(debugLabel: 'Pages');
-  OpenDocument? _opened;
-  SignSession? _session;
-  bool _isSaving = false;
+
+  late final PdfDocument _document = widget.file.document;
+  late final _pages = PagesHandle(
+    _viewer,
+    _document,
+    page: widget.file.place?.page ?? widget.file.reading.page,
+  );
+  late final _session = _Work(
+    pageSize: (page) => Size(_document.pages[page].width, _document.pages[page].height),
+    onFinish: _finish,
+  );
+  FileController? _controller;
+
+  /// A phone and a tablet say which way of working the person came for.
+  late final String _title;
+  bool _isFinishing = false;
 
   /// What was last brought into view, to notice when that must be done again.
   int? _shownItemId;
@@ -47,206 +78,149 @@ class _SignPageState extends State<SignPage> {
   late final _actions = SignActions(
     chooseTool: _chooseTool,
     stepField: _stepField,
-    save: _save,
-    share: _share,
+    placeText: _placeText,
+    changeSignature: _changeSignature,
   );
-
-  PdfDocument get _document => _opened!.document;
 
   @override
   void initState() {
     super.initState();
-    PaintingBinding.instance.systemFonts.addListener(_fontsChanged);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _open());
+    PaintingBinding.instance.systemFonts.addListener(_session.fontsChanged);
+    _title = widget.start == QuickTool.text ? QuickTool.text.label : signTool.label;
+    if (widget.start == QuickTool.text) _session.chooseTool(SignTool.text);
+    _session.addListener(_sessionChanged);
+    unawaited(_readFields());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_controller != null) return;
+    _controller = FileController.of(context);
+    _showQuickTool();
+  }
+
+  @override
+  void didUpdateWidget(SignPage old) {
+    super.didUpdateWidget(old);
+    if (widget.start == old.start || widget.start == _quickTool) return;
+    // Not now, because the bars around the tool are being built too.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _session.chooseTool(widget.start == QuickTool.text ? SignTool.text : null);
+      if (widget.start == QuickTool.fill) _startWithField();
+    });
   }
 
   @override
   void dispose() {
-    PaintingBinding.instance.systemFonts.removeListener(_fontsChanged);
-    _session?.dispose();
+    PaintingBinding.instance.systemFonts.removeListener(_session.fontsChanged);
+    _session.dispose();
     _viewerFocus.dispose();
-    _opened?.document.dispose();
+    _pages.dispose();
     super.dispose();
-  }
-
-  void _fontsChanged() => _session?.fontsChanged();
-
-  // Opening
-
-  Future<void> _open() async {
-    final opened = await openDocument(context, widget.file);
-    if (opened == null) return _leave();
-    if (!mounted) {
-      await opened.document.dispose();
-      return;
-    }
-    // From here on dispose closes the document.
-    _opened = opened;
-
-    final PdfFacts facts;
-    try {
-      facts = await pdfEditor.inspect(opened.file);
-    } on Object {
-      return _leave('${opened.file.name} cannot be filled in or signed.');
-    }
-    if (!mounted) return;
-    if (!facts.allowsFilling || facts.isDynamicForm) {
-      await showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(facts.isDynamicForm ? 'This form cannot be used here' : 'Filling in is not allowed'),
-          content: Text(
-            facts.isDynamicForm
-                ? 'It is an old kind of form, called XFA, that most apps cannot show or fill in. '
-                      'Ask whoever sent it for an ordinary PDF.'
-                : 'The author of this file does not allow it to be filled in or signed.',
-          ),
-          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Go back'))],
-        ),
-      );
-      return _leave();
-    }
-    if (facts.certificateSignatures > 0) {
-      final goesOn = await _ask(
-        title: 'This file is already signed',
-        text:
-            'It has a certificate signature. Your copy will no longer count as signed by that certificate. '
-            'The original file stays as it is.',
-        no: 'Go back',
-        yes: 'Continue',
-      );
-      if (!goesOn) return _leave();
-    }
-
-    var fields = const <PdfField>[];
-    var couldReadFields = true;
-    try {
-      fields = await pdfEditor.readFields(opened.file);
-    } on Object {
-      couldReadFields = false;
-    }
-    if (!mounted) return;
-    setState(() {
-      _session = SignSession(
-        fields: fields,
-        pageSize: (page) => Size(_document.pages[page].width, _document.pages[page].height),
-      )..addListener(_sessionChanged);
-    });
-    if (!couldReadFields) {
-      showMessage(context, 'The form fields could not be read. You can still add text and marks.');
-    }
-  }
-
-  void _leave([String? message]) {
-    if (!mounted) return;
-    if (message != null) showMessage(context, message);
-    closeScreen(context);
-  }
-
-  Future<bool> _ask({
-    required String title,
-    required String text,
-    required String no,
-    required String yes,
-  }) async {
-    if (!mounted) return false;
-    final answer = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: Text(text),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
-        ],
-      ),
-    );
-    return answer ?? false;
-  }
-
-  Future<void> _askToLeave() async {
-    if (_isSaving) return;
-    final leaves = await _ask(
-      title: 'Leave without saving?',
-      text: 'What you filled in and added has not been saved.',
-      no: 'Keep editing',
-      yes: 'Leave',
-    );
-    if (leaves && mounted) Navigator.pop(context);
   }
 
   // Tools and fields
 
-  Future<void> _chooseTool(SignTool tool) async {
-    final session = _session!;
-    if (session.tool == tool) return session.chooseTool(null);
-    if (tool != SignTool.signature) return session.chooseTool(tool);
+  /// Only while a text can be placed. So choosing it again in the quick bar places another one.
+  QuickTool get _quickTool => _session.tool == SignTool.text ? QuickTool.text : QuickTool.fill;
 
-    session.chooseTool(null);
-    final art = await Navigator.push<SignatureArt>(
-      context,
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (context) => SignaturePage(lastUsed: session.signature),
-      ),
-    );
-    if (art != null && mounted) session.chooseSignature(art);
+  void _showQuickTool() => _controller?.showQuickTool(_quickTool);
+
+  /// The pages can be used meanwhile.
+  Future<void> _readFields() async {
+    final List<PdfField> fields;
+    try {
+      fields = await formFieldsOf(widget.file);
+    } on Object {
+      if (!mounted) return;
+      return showMessage(context, 'The form fields could not be read. You can still add text and marks.');
+    }
+    if (!mounted) return;
+    _session.fields = fields;
+    final isUntouched = _session.shownTool == null && !_session.canUndo;
+    if (widget.start == QuickTool.fill && isUntouched) _startWithField();
   }
 
-  void _place(int page, Offset point) => _session!.placeAt(
+  /// Goes to the first field from the page in view on.
+  void _startWithField() {
+    final page = _pages.page.value - 1;
+    final first = _session.editableFields.where((field) => field.page >= page).firstOrNull;
+    if (first != null) _session.activateField(first);
+  }
+
+  Future<void> _chooseTool(SignTool tool) async {
+    if (_session.tool == tool) return _session.chooseTool(null);
+    if (tool != SignTool.signature) return _session.chooseTool(tool);
+
+    _session.chooseTool(null);
+    final art = await askForSignature(context, lastUsed: _session.signature);
+    if (art == null || !mounted) return;
+    _session.chooseSignature(art);
+    // Or the form field that was in use gets the focus back, which ends placing the signature.
+    _viewerFocus.requestFocus();
+  }
+
+  Future<void> _changeSignature() async {
+    final art = await askForSignature(context, lastUsed: _session.signature);
+    if (art != null && mounted) _session.changeSignature(art);
+  }
+
+  void _place(int page, Offset point) => _session.placeAt(
     page,
     point,
     today: dateText(DateTime.now(), WidgetsBinding.instance.platformDispatcher.locale),
   );
 
   Future<void> _useField(PdfField field) async {
-    final session = _session!;
-    session.activateField(field);
+    _session.activateField(field);
     switch (field.kind) {
       case PdfFieldKind.text:
         break;
       case PdfFieldKind.checkBox || PdfFieldKind.radioButton:
         _viewerFocus.requestFocus();
-        session.toggle(field);
+        _session.toggle(field);
       case PdfFieldKind.comboBox || PdfFieldKind.listBox:
         _viewerFocus.requestFocus();
-        final current = session.textOf(field);
+        final current = _session.textOf(field);
         final chosen = await showDialog<String>(
           context: context,
           builder: (context) => _OptionsDialog(field: field, current: current),
         );
-        if (chosen != null && mounted) session.setText(field, chosen);
+        if (chosen != null && mounted) _session.setText(field, chosen);
     }
   }
 
   void _stepField(int step) {
-    final session = _session!;
-    final next = session.neighbourField(step);
-    session.activateField(next);
+    final next = _session.neighbourField(step);
+    _session.activateField(next);
     if (next?.kind != PdfFieldKind.text) _viewerFocus.requestFocus();
   }
 
+  /// The text stays selected, so that it can be moved or made larger.
+  void _placeText(PdfField field) {
+    final tooLong = _session.moveFieldToPage(field);
+    _session.select(_session.items.last.id);
+    if (tooLong != null) _showTooLong(tooLong);
+  }
+
+  void _showTooLong(TextItem item) {
+    _session.select(item.id);
+    _show(item.page, item.rect, item.fontSize);
+    showMessage(context, 'Too long for its field. Move it or make it shorter.');
+  }
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    final session = _session;
-    if (_isSaving) return KeyEventResult.handled;
-    if (session == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (_isFinishing) return KeyEventResult.handled;
     final keyboard = HardwareKeyboard.instance;
+    final isCommand = keyboard.isControlPressed || keyboard.isMetaPressed;
+    if (event is KeyUpEvent || isCommand) return KeyEventResult.ignored;
+    final session = _session;
     final key = event.logicalKey;
     final field = session.activeField;
     final isTyping = session.editing != null || field?.kind == PdfFieldKind.text;
 
-    if (keyboard.isControlPressed || keyboard.isMetaPressed) {
-      if (key == LogicalKeyboardKey.keyZ) {
-        keyboard.isShiftPressed ? session.redo() : session.undo();
-      } else if (key == LogicalKeyboardKey.keyY) {
-        session.redo();
-      } else if (key == LogicalKeyboardKey.keyS) {
-        _save();
-      } else {
-        return KeyEventResult.ignored;
-      }
-      return KeyEventResult.handled;
-    }
     if (key == LogicalKeyboardKey.escape) {
       if (session.editing != null) {
         session.finishEditing();
@@ -288,7 +262,8 @@ class _SignPageState extends State<SignPage> {
   // Keeping what is being typed in view
 
   void _sessionChanged() {
-    final session = _session!;
+    _showQuickTool();
+    final session = _session;
     final editing = session.editing;
     final field = session.activeField;
     final height = editing?.size.height ?? 0;
@@ -306,10 +281,9 @@ class _SignPageState extends State<SignPage> {
   void _revealSoon() => WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
 
   void _reveal() {
-    final session = _session;
-    if (!mounted || session == null || !_viewer.isReady) return;
-    final editing = session.editing;
-    final field = session.activeField;
+    if (!mounted || !_viewer.isReady) return;
+    final editing = _session.editing;
+    final field = _session.activeField;
     if (editing != null) {
       _show(editing.page, editing.rect, editing.fontSize);
     } else if (field != null) {
@@ -352,140 +326,87 @@ class _SignPageState extends State<SignPage> {
     );
   }
 
-  // Saving
+  // Putting the work into the file
 
-  /// Returns the copy and what is in it.
-  Future<(PdfFile, SignContent)?> _makeCopy() async {
-    final session = _session!
+  /// Null when something has to be done first. The person then sees what it is.
+  Future<PdfFile?> _finish() async {
+    _session
       ..finishEditing()
       ..activateField(null);
-    final content = session.content;
-    final file = _opened!.file;
-    // Nothing may be typed while the copy is made, as it would be left out.
+    final content = _session.content;
+    // What was in the way last time.
+    ScaffoldMessenger.of(context).removeCurrentSnackBar();
+    // Nothing may change from here on, as it would be left out.
     _viewerFocus.requestFocus();
-    setState(() => _isSaving = true);
+    _isFinishing = true;
+    final PdfEditException problem;
     try {
       final stamps = [for (final item in content.items) await drawStamp(item)];
-      final bytes = await pdfEditor.fill(file, values: SignSession.fieldValues(content), stamps: stamps);
-      return (file.copyWith(name: copyName(file.name, 'signed'), bytes: bytes), content);
-    } on PdfEditException catch (problem) {
-      if (!mounted) return null;
-      final field = session.fields.where((field) => field.id == problem.fieldId).firstOrNull;
-      if (field != null) session.activateField(field);
-      showMessage(context, problem.message);
-      return null;
+      final bytes = await pdfEditor.fill(
+        widget.file.file,
+        values: SignSession.fieldValues(content),
+        stamps: stamps,
+      );
+      return widget.file.file.copyWith(bytes: bytes);
+    } on PdfEditException catch (error) {
+      problem = error;
     } on Object {
-      if (mounted) showMessage(context, 'The copy could not be made. Your changes are still here.');
+      if (mounted) showMessage(context, 'Your changes could not be put into the file. They are still here.');
       return null;
     } finally {
-      if (mounted) setState(() => _isSaving = false);
+      _isFinishing = false;
     }
+    if (!mounted) return null;
+    if (problem.reason == PdfEditReason.letters) {
+      final moves = await _askToMoveText();
+      if (!mounted) return null;
+      if (moves) {
+        final tooLong = _session.moveToPage(problem.fieldIds);
+        if (tooLong == null) return _finish();
+        // So that the person sees it before it is in the file.
+        _showTooLong(tooLong);
+        return null;
+      }
+    } else {
+      showMessage(context, problem.message);
+    }
+    final field = _session.fields.where((field) => problem.fieldIds.contains(field.id)).firstOrNull;
+    if (field != null) _session.activateField(field);
+    return null;
   }
 
-  Future<void> _save() async {
-    if (_isSaving) return;
-    final made = await _makeCopy();
-    if (made == null || !mounted) return;
-    final (copy, content) = made;
-    try {
-      final saved = await fileService.saveCopy(copy);
-      if (!saved || !mounted) return;
-      _session!.markSaved(content);
-      showMessage(context, kIsWeb ? '${copy.name} was downloaded.' : 'Saved ${copy.name}.');
-    } on Object {
-      if (mounted) showMessage(context, 'The copy could not be saved. Try another folder.');
-    }
-  }
-
-  Future<void> _share(BuildContext button) async {
-    if (_isSaving) return;
-    final box = button.findRenderObject() as RenderBox?;
-    final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
-    final made = await _makeCopy();
-    if (made == null || !mounted) return;
-    final (copy, _) = made;
-    try {
-      await fileService.share(copy, origin: origin);
-    } on Object {
-      if (mounted) showMessage(context, 'Sharing did not work. Try saving a copy instead.');
-    }
-  }
+  Future<bool> _askToMoveText() => askYesOrNo(
+    context,
+    title: 'Put the text on the page?',
+    text:
+        'Form fields can only show the letters of Western Europe, so some of what you typed would not be seen. '
+        'The app can put it on the page instead, in the same place, and leave those fields empty. '
+        'Go back if you want to move it or change its size first.',
+    no: 'Go back',
+    yes: 'Put it on the page',
+  );
 
   // Layout
 
   @override
   Widget build(BuildContext context) {
-    final session = _session;
-    if (session == null) {
-      return Scaffold(
-        appBar: AppBar(title: Text(widget.file.name)),
-        body: const Center(child: CircularProgressIndicator(semanticsLabel: 'Opening')),
-      );
-    }
-    final isWide = isWideLayout(context);
-    return ListenableBuilder(
-      listenable: session,
-      child: _buildViewer(session),
-      builder: (context, viewer) => PopScope(
-        canPop: !session.hasUnsavedChanges && !_isSaving,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _askToLeave();
-        },
-        child: Focus(
-          canRequestFocus: false,
-          skipTraversal: true,
-          onKeyEvent: _onKey,
+    final isComputer = ScreenKind.of(context) == ScreenKind.computer;
+    return Focus(
+      canRequestFocus: false,
+      skipTraversal: true,
+      onKeyEvent: _onKey,
+      child: ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) => ToolFrame(
+          title: isComputer ? signTool.label : _title,
+          work: _session,
+          pages: _pages,
+          bar: SignBar(session: _session, actions: _actions),
+          panel: SignPanel(session: _session, actions: _actions),
           child: Stack(
             children: [
-              Scaffold(
-                appBar: AppBar(
-                  title: Text(_opened!.file.name),
-                  actions: [
-                    if (isWide) ...[
-                      IconButton(
-                        tooltip: 'Zoom out',
-                        onPressed: () => _viewer.zoomDown(),
-                        icon: const Icon(Icons.zoom_out),
-                      ),
-                      IconButton(
-                        tooltip: 'Zoom in',
-                        onPressed: () => _viewer.zoomUp(),
-                        icon: const Icon(Icons.zoom_in),
-                      ),
-                      const SizedBox(width: 16),
-                    ],
-                    IconButton(
-                      tooltip: 'Undo',
-                      onPressed: session.canUndo ? session.undo : null,
-                      icon: const Icon(Icons.undo),
-                    ),
-                    IconButton(
-                      tooltip: 'Redo',
-                      onPressed: session.canRedo ? session.redo : null,
-                      icon: const Icon(Icons.redo),
-                    ),
-                    if (!isWide) _SaveMenu(actions: _actions),
-                    const SizedBox(width: 8),
-                  ],
-                ),
-                body: Row(
-                  children: [
-                    Expanded(
-                      child: Stack(
-                        children: [
-                          viewer!,
-                          if (session.tool case final tool?) _Hint(text: tool.hint),
-                        ],
-                      ),
-                    ),
-                    if (isWide) ToolPanel(session: session, actions: _actions),
-                  ],
-                ),
-                bottomNavigationBar: isWide
-                    ? null
-                    : _aboveKeyboard(ToolBar(session: session, actions: _actions)),
-              ),
-              if (_isSaving) const _SavingCover(),
+              _view,
+              if (_session.tool case final tool?) _Hint(text: tool.hint, hasQuickBar: isComputer),
             ],
           ),
         ),
@@ -493,112 +414,64 @@ class _SignPageState extends State<SignPage> {
     );
   }
 
-  /// The bottom bar of a [Scaffold] stays behind the keyboard by itself.
-  Widget _aboveKeyboard(Widget child) => Builder(
-    builder: (context) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: child,
+  /// Always the same one, so that the pages are not built again for everything that is typed or moved. The layers
+  /// follow the session by themselves.
+  late final _view = ToolPages(
+    file: widget.file,
+    pages: _pages,
+    focusNode: _viewerFocus,
+    // Null scrolls the pages. False leaves the key to the field or item in use.
+    onKey: (_, _, _) {
+      final isFree =
+          _viewerFocus.hasPrimaryFocus && _session.selected == null && _session.activeField == null;
+      return isFree ? null : false;
+    },
+    onTapOutside: () => _session
+      ..select(null)
+      ..activateField(null),
+    onViewSizeChanged: _revealSoon,
+    layer: (context, page, scale) => PageOverlay(
+      session: _session,
+      page: page,
+      scale: scale,
+      onPlace: _place,
+      onUseField: _useField,
+      onFieldDone: (_) => _stepField(1),
     ),
-  );
-
-  Widget _buildViewer(SignSession session) => PdfViewer(
-    // The same file may be open in the reader, so this one needs its own key.
-    PdfDocumentRefDirect(_document, autoDispose: false, key: PdfDocumentRefKey(_document.sourceName, [this])),
-    controller: _viewer,
-    params: PdfViewerParams(
-      backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
-      pageDropShadow: const BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1)),
-      textSelectionParams: const PdfTextSelectionParams(enabled: false),
-      buildContextMenu: (context, _) => null,
-      onGeneralTap: (_, _, _) {
-        session
-          ..select(null)
-          ..activateField(null);
-        return true;
-      },
-      keyHandlerParams: PdfViewerKeyHandlerParams(focusNode: _viewerFocus, autofocus: true),
-      // Null scrolls the pages. False leaves the key to the field or item in use.
-      onKey: (_, _, _) {
-        final isFree =
-            _viewerFocus.hasPrimaryFocus && session.selected == null && session.activeField == null;
-        return isFree ? null : false;
-      },
-      onViewSizeChanged: (_, _, _) => _revealSoon(),
-      pageOverlaysBuilder: (context, rect, page) => [
-        Positioned.fill(
-          child: PageOverlay(
-            session: session,
-            page: page.pageNumber - 1,
-            scale: rect.width / page.width,
-            onPlace: _place,
-            onUseField: _useField,
-            onFieldDone: (_) => _stepField(1),
-          ),
-        ),
-      ],
-      viewerOverlayBuilder: (context, size, _) => [
-        ListenableBuilder(
-          listenable: session,
-          builder: (context, _) {
-            final item = session.selected;
-            if (item == null || session.editing != null) return const SizedBox.shrink();
-            final rect = MatrixUtils.transformRect(_viewer.value, _rectInDocument(item.page, item.rect));
-            return SelectionFrame(
-              key: ValueKey(item.id),
-              session: session,
-              item: item,
-              rect: rect,
-              scale: rect.width / item.size.width,
-              viewSize: size,
-              onScroll: _viewer.handlePointerSignalEvent,
-            );
-          },
-        ),
-      ],
-    ),
-  );
-}
-
-class _SaveMenu extends StatelessWidget {
-  const _SaveMenu({required this.actions});
-  final SignActions actions;
-
-  @override
-  Widget build(BuildContext context) => MenuAnchor(
-    menuChildren: [
-      MenuItemButton(
-        leadingIcon: const Icon(Icons.download),
-        onPressed: actions.save,
-        child: const Text('Save a copy'),
+    over: (context, size) => [
+      ListenableBuilder(
+        listenable: _session,
+        builder: (context, _) {
+          final item = _session.selected;
+          if (item == null || _session.editing != null) return const SizedBox.shrink();
+          final rect = MatrixUtils.transformRect(_viewer.value, _rectInDocument(item.page, item.rect));
+          return SelectionFrame(
+            key: ValueKey(item.id),
+            session: _session,
+            item: item,
+            rect: rect,
+            scale: rect.width / item.size.width,
+            viewSize: size,
+            onScroll: _viewer.handlePointerSignalEvent,
+          );
+        },
       ),
-      if (fileService.canShare)
-        MenuItemButton(
-          leadingIcon: const Icon(Icons.share_outlined),
-          onPressed: () => actions.share(context),
-          child: const Text('Share'),
-        ),
     ],
-    builder: (context, menu, _) => Tooltip(
-      message: 'Save or share',
-      child: FilledButton(
-        onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-        style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
-        child: const Text('Save'),
-      ),
-    ),
   );
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({required this.text});
+  const _Hint({required this.text, required this.hasQuickBar});
   final String text;
+  final bool hasQuickBar;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final side = hasQuickBar ? 80.0 : 16.0;
     return Positioned(
-      left: 16,
-      right: 16,
+      left: side,
+      right: side,
       top: 12,
       child: IgnorePointer(
         child: Center(
@@ -623,28 +496,6 @@ class _Hint extends StatelessWidget {
   }
 }
 
-class _SavingCover extends StatelessWidget {
-  const _SavingCover();
-
-  @override
-  Widget build(BuildContext context) => const Stack(
-    children: [
-      ModalBarrier(dismissible: false, color: Colors.black45),
-      Center(
-        child: Card(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Making your copy…')],
-            ),
-          ),
-        ),
-      ),
-    ],
-  );
-}
-
 class _OptionsDialog extends StatelessWidget {
   const _OptionsDialog({required this.field, required this.current});
   final PdfField field;
@@ -652,7 +503,7 @@ class _OptionsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SimpleDialog(
-    title: Text(field.name.isEmpty ? 'Choose one' : field.name),
+    title: Text(fieldLabel(field).isEmpty ? 'Choose one' : fieldLabel(field)),
     children: [
       for (final option in field.options)
         ListTile(

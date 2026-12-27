@@ -1,0 +1,89 @@
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../core/theme.dart';
+import '../reader/even_width_layout.dart';
+
+/// Lets the controls around the pages move and zoom them. For the pages of any tool.
+class PagesHandle {
+  PagesHandle(this.viewer, this.document, {int page = 1, this._onFit})
+    : page = ValueNotifier(page.clamp(1, document.pages.length));
+
+  final PdfViewerController viewer;
+  final PdfDocument document;
+
+  /// The page in view, counted from 1. Whoever shows the viewer keeps it up to date.
+  final ValueNotifier<int> page;
+  final VoidCallback? _onFit;
+
+  int get pageCount => document.pages.length;
+
+  /// The quick bar lies over the pages of a wide screen. This much stays free for it at each side.
+  static const roomForQuickBar = 76.0;
+  double _sides = 0;
+
+  /// Whoever shows the viewer calls this before it is laid out, and again when the screen has changed.
+  void fitOn(ScreenKind kind) => _sides = kind == ScreenKind.phone ? 0 : roomForQuickBar;
+
+  /// Pages are not wider than this at first, which is a little more than an A4 page on paper. Longer lines are hard
+  /// to read.
+  static const _readingWidth = 900.0;
+
+  /// Shows the full width.
+  double get widthZoom => (viewer.viewSize.width - 2 * _sides) / viewer.documentSize.width;
+
+  /// For pages that nobody has zoomed yet.
+  double get startZoom => min(widthZoom, _readingWidth / EvenWidthLayout.pageWidth);
+
+  /// How large the page in view is, where 100 is its size on paper. Null while there is nothing to see.
+  int? get percent {
+    // It is ready before it has laid out its pages, and has a page in view only after that.
+    if (!viewer.isReady || viewer.pageNumber == null) return null;
+    if (page.value > viewer.layout.pageLayouts.length) return null;
+    final onScreen = viewer.layout.pageLayouts[page.value - 1].width * viewer.currentZoom;
+    return (onScreen / (document.pages[page.value - 1].width * 96 / 72) * 100).round();
+  }
+
+  void zoomIn() {
+    if (viewer.isReady) viewer.zoomUp();
+  }
+
+  void zoomOut() {
+    if (viewer.isReady) viewer.zoomDown();
+  }
+
+  /// Shows the full width.
+  void fit() {
+    if (!viewer.isReady) return;
+    if (_onFit != null) return _onFit();
+    viewer.goTo(
+      viewer.calcMatrixFor(
+        Offset(viewer.documentSize.width / 2, viewer.visibleRect.center.dy),
+        zoom: widthZoom,
+      ),
+    );
+  }
+
+  void goToPage(int page) {
+    if (!viewer.isReady || page < 1 || page > pageCount) return;
+    viewer.goToPage(pageNumber: page, anchor: PdfPageAnchor.top);
+  }
+
+  /// Follows a contents entry or link, keeping the zoom the person chose.
+  void goToDest(PdfDest dest) {
+    if (!viewer.isReady || dest.pageNumber < 1 || dest.pageNumber > pageCount) return;
+    final params = dest.params;
+    final hasPosition = params != null && params.length >= 2 && params[1] != null;
+    if (dest.command == PdfDestCommand.xyz && hasPosition) {
+      viewer.goToDest(PdfDest(dest.pageNumber, PdfDestCommand.xyz, [params[0], params[1], 0]));
+    } else if (dest.command == PdfDestCommand.fitH || dest.command == PdfDestCommand.fitBH) {
+      viewer.goToDest(dest);
+    } else {
+      goToPage(dest.pageNumber);
+    }
+  }
+
+  void dispose() => page.dispose();
+}

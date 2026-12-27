@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,25 +8,29 @@ import 'package:pdfrx/pdfrx.dart';
 import 'core/app_info.dart';
 import 'core/theme.dart';
 import 'files/incoming_files.dart';
+import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
-import 'home/home_page.dart';
+import 'files/share_folder.dart';
+import 'workspace/workspace.dart';
+import 'workspace/workspace_page.dart';
 
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
   _registerFontLicences();
+  unawaited(ShareFolder().tidy());
   runApp(
     PdfApp(
-      recentFiles: RecentFiles(),
+      workspace: Workspace(recentFiles: RecentFiles(memory: readingMemory)),
       incomingFiles: IncomingFiles(arguments: arguments),
     ),
   );
 }
 
 class PdfApp extends StatelessWidget {
-  const PdfApp({super.key, required this.recentFiles, required this.incomingFiles});
+  const PdfApp({super.key, required this.workspace, required this.incomingFiles});
 
-  final RecentFiles recentFiles;
+  final Workspace workspace;
   final IncomingFiles incomingFiles;
 
   @override
@@ -32,7 +38,7 @@ class PdfApp extends StatelessWidget {
     title: appName,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
-    home: HomePage(recentFiles: recentFiles, incomingFiles: incomingFiles),
+    home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles),
   );
 }
 

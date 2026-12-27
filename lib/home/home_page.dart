@@ -1,289 +1,682 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../arrange/arrange_page.dart';
 import '../core/app_info.dart';
+import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
+import '../core/theme.dart';
 import '../files/file_service.dart';
-import '../files/incoming_files.dart';
 import '../files/recent_files.dart';
-import '../reader/reader_page.dart';
-import '../sign/sign_page.dart';
+import '../scan/scanner.dart';
+import '../tools/document_tools.dart';
+import '../tools/tool_list.dart';
+import '../workspace/workspace.dart';
+import 'file_list.dart';
+import 'file_menu.dart';
+import 'file_previews.dart';
+import 'file_tools.dart';
+import 'pick_file.dart';
+import 'recent_dialogs.dart';
+import 'settings_view.dart';
+import 'tool_cards.dart';
 
-/// Recent files, one button to open a PDF, and the tools.
+/// The parts of the home screen. A computer has no [files] and no [search]: its [home] shows and searches all files.
+enum HomeView { home, files, tools, search, settings }
+
+/// Everything outside an open file. A phone and a tablet have tabs at the bottom, a computer has a list at the left.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.recentFiles, required this.incomingFiles});
+  const HomePage({super.key, required this.workspace, required this.view});
 
-  final RecentFiles recentFiles;
-  final IncomingFiles incomingFiles;
+  final Workspace workspace;
+
+  /// The part in sight. Kept by whoever handles the system's way back.
+  final ValueNotifier<HomeView> view;
 
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  StreamSubscription<PdfFile>? _incoming;
-  bool _busy = false;
+  late final _previews = FilePreviews(_recentFiles);
+  final _search = TextEditingController();
+  bool _onlyStarred = false;
+  bool _isByName = true;
+  bool _isBusy = false;
+
+  RecentFiles get _recentFiles => widget.workspace.recentFiles;
 
   @override
   void initState() {
     super.initState();
-    _incoming = widget.incomingFiles.files.listen(
-      _read,
-      onError: (Object error) {
-        if (mounted) showMessage(context, '$error');
-      },
-    );
-    unawaited(widget.recentFiles.load());
+    unawaited(_loadRecent());
   }
 
   @override
   void dispose() {
-    _incoming?.cancel();
+    _search.dispose();
     super.dispose();
   }
 
-  Future<void> _show(Widget page) =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
-
-  Future<void> _remember(PdfFile file) async {
+  Future<void> _loadRecent() async {
     try {
-      await widget.recentFiles.add(file);
+      await _recentFiles.load();
     } on Object {
-      // Reading matters more than the shortcut, for example when storage is full.
+      // The app works without the shortcuts.
     }
   }
 
-  Future<void> _read(PdfFile file) async {
-    if (!mounted) return;
-    unawaited(_remember(file));
-    await _show(ReaderPage(file: file));
+  void _show(HomeView view, {bool onlyStarred = false}) {
+    setState(() => _onlyStarred = onlyStarred);
+    widget.view.value = view;
   }
+
+  // Opening files
 
   /// Runs [action] once at a time, with a message if the file cannot be read.
   Future<void> _run(Future<void> Function() action) async {
-    if (_busy) return;
-    setState(() => _busy = true);
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
     try {
       await action();
     } on Object {
       if (mounted) showMessage(context, 'That file could not be read.');
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted) setState(() => _isBusy = false);
     }
+  }
+
+  Future<void> _read(PdfFile file, {DocumentTool? tool}) async {
+    if (mounted) await widget.workspace.open(context, file, tool: tool);
   }
 
   Future<void> _open() => _run(() async {
     final file = await fileService.pickPdf();
-    if (file != null) unawaited(_read(file));
+    if (file != null) await _read(file);
   });
 
-  Future<void> _openRecent(RecentFile recent) => _run(() async {
-    final file = await widget.recentFiles.open(recent);
-    if (!mounted) return;
-    if (file == null) {
-      showMessage(context, '${recent.name} is no longer here.');
-    } else {
-      unawaited(_read(file));
+  Future<void> _use(Tool tool) async {
+    switch (tool) {
+      case FileTool():
+        await _run(() => startFileTool(context, widget.workspace, tool));
+      case DocumentTool():
+        final file = await pickFileFor(context, tool, recentFiles: _recentFiles, previews: _previews);
+        if (file != null) await _run(() => _read(file, tool: tool));
+    }
+  }
+
+  // Recent files
+
+  /// Runs [action] with the contents of [recent], or says that it is gone.
+  Future<void> _with(RecentFile recent, Future<void> Function(PdfFile file) action) => _run(() async {
+    final file = await _recentFiles.open(recent);
+    if (file != null) return action(file);
+    if (mounted) showMessage(context, goneText(recent));
+  });
+
+  void _openRecent(RecentFile recent, {DocumentTool? tool}) =>
+      unawaited(_with(recent, (file) => _read(file, tool: tool)));
+
+  Future<void> _share(RecentFile recent, Rect? origin) => _with(recent, (file) async {
+    try {
+      await fileService.share(file, origin: origin);
+    } on Object {
+      if (mounted) showMessage(context, 'Sharing did not work.');
     }
   });
 
-  Future<void> _sign() => _run(() async {
-    final file = await fileService.pickPdf();
-    if (file == null || !mounted) return;
-    unawaited(_remember(file));
-    unawaited(_show(SignPage(file: file)));
-  });
-
-  Future<void> _arrange() => _run(() async {
-    final file = await fileService.pickPdf();
-    if (file == null || !mounted) return;
-    unawaited(_remember(file));
-    unawaited(_show(ArrangePage(files: [file])));
-  });
-
-  Future<void> _combine() => _run(() async {
-    final files = await fileService.pickPdfs();
-    if (files.isEmpty || !mounted) return;
-    unawaited(_show(ArrangePage(files: files)));
-  });
-
-  Future<void> _clearRecent() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Clear recent files?'),
-        content: const Text('This removes the list and the copies kept in this app. Your own files stay.'),
+  void _showMenu(BuildContext button, RecentFile recent) {
+    final origin = placeOf(button);
+    unawaited(
+      showFileMenu(
+        button,
+        recent,
+        previews: _previews,
+        recentFiles: _recentFiles,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Clear')),
+          recent.isStarred
+              ? FileAction(Icons.star, 'Remove star', () => _star(recent))
+              : FileAction(Icons.star_border, 'Add star', () => _star(recent)),
+          if (fileService.canShare)
+            FileAction(
+              Icons.share_outlined,
+              'Share',
+              () => _share(recent, origin),
+              note: 'Sends the file itself',
+            ),
+          for (final tool in [signTool, arrangeTool, shrinkTool])
+            FileAction(tool.icon, tool.label, () => _openRecent(recent, tool: tool)),
+          FileAction(
+            Icons.close,
+            'Remove from this list',
+            () => _remove(recent),
+            note: 'The file itself stays',
+          ),
         ],
       ),
     );
-    if (confirmed ?? false) await _run(widget.recentFiles.clear);
   }
 
+  /// Unlike [_run], does not skip a second change that comes quickly. The list takes them in turn.
+  Future<void> _change(Future<void> Function() change) async {
+    try {
+      await change();
+    } on Object {
+      if (mounted) showMessage(context, 'The list could not be changed.');
+    }
+  }
+
+  Future<void> _star(RecentFile recent) => _change(() async {
+    final hasRoom = await _recentFiles.setStarred(recent, !recent.isStarred);
+    if (hasRoom || !mounted) return;
+    showMessage(
+      context,
+      '${_recentFiles.maxStarred} files have a star, which is the most. Take one off first.',
+    );
+  });
+
+  Future<void> _remove(RecentFile recent) => _change(() async {
+    final bookmarks = await _recentFiles.bookmarkCount(recent);
+    if (!mounted) return;
+    if (recent.isStarred || bookmarks > 0) {
+      final confirmed = await askYesOrNo(
+        context,
+        title: 'Remove ${recent.name}?',
+        text: removeText(isStarred: recent.isStarred, bookmarks: bookmarks),
+        no: 'Cancel',
+        yes: 'Remove',
+      );
+      if (!confirmed) return;
+    }
+    await _recentFiles.remove(recent);
+  });
+
+  Future<void> _clear() => _change(() async {
+    final starred = _recentFiles.files.where((file) => file.isStarred).length;
+    final keepStarred = await showDialog<bool>(
+      context: context,
+      builder: (context) => ClearRecentDialog(starred: starred),
+    );
+    if (keepStarred == null) return;
+    await _recentFiles.clear(keepStarred: keepStarred);
+    if (mounted) showMessage(context, 'The list was cleared.');
+  });
+
+  // Layout
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text(appName),
-      actions: [
-        IconButton(
-          tooltip: 'About',
-          icon: const Icon(Icons.info_outline),
-          onPressed: () => showAboutDialog(
-            context: context,
-            applicationName: appName,
-            children: const [
-              Text('Your files stay on this device. There are no accounts, no adverts and no tracking.'),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_recentFiles, widget.view, _search]),
+    builder: (context, _) =>
+        ScreenKind.of(context) == ScreenKind.computer ? _buildForComputer(context) : _buildWithTabs(context),
+  );
+
+  List<RecentFile> get _files => [
+    for (final file in _recentFiles.files)
+      if (file.isStarred || !_onlyStarred) file,
+  ];
+
+  SliverFiles _buildFiles(List<RecentFile> files, {bool isTable = false}) => SliverFiles(
+    files: files,
+    previews: _previews,
+    onOpen: _openRecent,
+    onStar: _star,
+    onMore: _showMenu,
+    isTable: isTable,
+  );
+
+  Widget _buildOpenButton() => FilledButton.icon(
+    onPressed: _open,
+    icon: const Icon(Icons.folder_open),
+    label: const Text('Open a PDF'),
+  );
+
+  Widget _buildWelcome(BuildContext context) => Padding(
+    padding: const EdgeInsets.all(24),
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 12,
+      children: [
+        Semantics(
+          header: true,
+          // A browser keeps no list, so nobody knows whether it is the first.
+          child: Text(
+            kIsWeb ? 'Read a PDF' : 'Open your first PDF',
+            style: Theme.of(context).textTheme.headlineSmall,
+          ),
+        ),
+        Text(
+          'Read it, write on it, sign it or change its pages. Your files stay on this device.',
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+        _buildOpenButton(),
+      ],
+    ),
+  );
+
+  Widget _buildNote(String text) => SliverToBoxAdapter(
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Semantics(liveRegion: true, child: Text(text)),
+    ),
+  );
+
+  static const _noneStarred = 'No file has a star. Tap the star beside a file to keep it here.';
+  static const _noneFound = 'No recent file has this in its name.';
+
+  // Phone and tablet
+
+  Widget _buildWithTabs(BuildContext context) {
+    final view = widget.view.value;
+    final colors = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(
+        leading: view == HomeView.settings
+            ? IconButton(
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => _show(HomeView.home),
+              )
+            : null,
+        title: Text(switch (view) {
+          HomeView.home => appName,
+          HomeView.files => 'Files',
+          HomeView.tools => 'Tools',
+          HomeView.search => 'Search',
+          HomeView.settings => 'Settings and about',
+        }),
+        actions: [
+          if (view == HomeView.home)
+            IconButton(
+              tooltip: 'Settings and about',
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => _show(HomeView.settings),
+            ),
+          const SizedBox(width: 4),
+        ],
+        bottom: _isBusy
+            ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
+            : null,
+      ),
+      body: SafeArea(
+        child: switch (view) {
+          HomeView.home => _buildHome(context),
+          HomeView.files => _buildAllFiles(context),
+          HomeView.tools => _buildTools(context),
+          HomeView.search => _buildSearch(context),
+          HomeView.settings => SettingsView(onClear: _clear),
+        },
+      ),
+      floatingActionButton: view == HomeView.home && _recentFiles.files.isNotEmpty
+          ? FloatingActionButton.extended(
+              onPressed: _open,
+              backgroundColor: colors.primary,
+              foregroundColor: colors.onPrimary,
+              icon: const Icon(Icons.folder_open),
+              label: const Text('Open a PDF'),
+            )
+          : null,
+      bottomNavigationBar: view == HomeView.settings
+          ? null
+          : ColoredBox(
+              color: colors.surfaceContainer,
+              child: Center(
+                heightFactor: 1,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 680),
+                  child: NavigationBar(
+                    selectedIndex: view.index,
+                    onDestinationSelected: (index) => _show(HomeView.values[index]),
+                    destinations: const [
+                      NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+                      NavigationDestination(icon: Icon(Icons.folder_outlined), label: 'Files'),
+                      NavigationDestination(icon: Icon(Icons.handyman_outlined), label: 'Tools'),
+                      NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+    );
+  }
+
+  bool _isTablet(BuildContext context) => ScreenKind.of(context) == ScreenKind.tablet;
+
+  Widget _buildHome(BuildContext context) {
+    final files = _files;
+    final isTablet = _isTablet(context);
+    final tools = [
+      if (canScan) scanTool,
+      signTool,
+      combineTool,
+      if (isTablet || !canScan) arrangeTool,
+      shrinkTool,
+      if (isTablet) protectTool,
+    ];
+    return CustomScrollView(
+      key: const PageStorageKey(HomeView.home),
+      slivers: [
+        SliverToBoxAdapter(
+          child: ToolShortcuts(
+            buttons: [
+              for (final tool in tools)
+                (
+                  icon: tool.icon,
+                  label: switch (tool) {
+                    scanTool when !isTablet => 'Scan',
+                    combineTool when !isTablet => 'Combine',
+                    _ => tool.label,
+                  },
+                  onPressed: () => _use(tool),
+                ),
+              (icon: Icons.handyman_outlined, label: 'All tools', onPressed: () => _show(HomeView.tools)),
+            ],
+          ),
+        ),
+        if (_recentFiles.files.isEmpty)
+          SliverFillRemaining(hasScrollBody: false, child: _buildWelcome(context))
+        else ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Wrap(
+                spacing: 8,
+                children: [
+                  for (final starred in [false, true])
+                    ChoiceChip(
+                      label: Text(starred ? 'Starred' : 'Recent'),
+                      selected: _onlyStarred == starred,
+                      onSelected: (_) => setState(() => _onlyStarred = starred),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          if (files.isEmpty) _buildNote(_noneStarred),
+          _buildFiles(files),
+          // Room for the button over the list.
+          const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAllFiles(BuildContext context) {
+    final files = [..._recentFiles.files];
+    if (_isByName) files.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    final starts = [
+      (Icons.folder_open, 'Browse this device', 'In the device\'s own window', _open),
+      for (final tool in [picturesTool, if (canScan) scanTool])
+        (tool.icon, tool.label, tool.description, () => _use(tool)),
+    ];
+    return CustomScrollView(
+      key: const PageStorageKey(HomeView.files),
+      slivers: [
+        SliverToBoxAdapter(
+          child: _isTablet(context)
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: ToolCards(
+                    cards: [
+                      for (final (icon, title, subtitle, start) in starts)
+                        ToolCard(icon, title, subtitle, onTap: start),
+                    ],
+                  ),
+                )
+              : Column(
+                  children: [
+                    for (final (icon, title, subtitle, start) in starts)
+                      ListTile(
+                        leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
+                        title: Text(title),
+                        subtitle: Text(subtitle),
+                        onTap: start,
+                      ),
+                    if (files.isNotEmpty) const Divider(indent: 16, endIndent: 16),
+                  ],
+                ),
+        ),
+        if (files.isNotEmpty) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+              child: Row(
+                children: [
+                  const Expanded(child: SectionTitle('Opened in this app')),
+                  TextButton.icon(
+                    onPressed: () => setState(() => _isByName = !_isByName),
+                    icon: const Icon(Icons.sort),
+                    label: Text(
+                      _isByName ? 'By name' : 'Newest first',
+                      semanticsLabel: _isByName ? 'Sorted by name. Change' : 'Newest first. Change',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          _buildFiles(files),
+        ],
+        const SliverPadding(padding: EdgeInsets.only(bottom: 16)),
+      ],
+    );
+  }
+
+  Widget _buildTools(BuildContext context) => SingleChildScrollView(
+    key: const PageStorageKey(HomeView.tools),
+    child: _isTablet(context)
+        ? Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: ToolCardGroups(onChoose: _use),
+          )
+        : ToolList(onChoose: _use),
+  );
+
+  Widget _buildSearch(BuildContext context) {
+    final search = _search.text.trim();
+    final found = search.isEmpty ? const <RecentFile>[] : findByName(_recentFiles.files, search);
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 600),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: FileSearchField(controller: _search, autofocus: true),
+              ),
+            ),
+            if (search.isNotEmpty)
+              _buildNote(switch (found.length) {
+                0 => _noneFound,
+                1 => '1 file name matches',
+                final count => '$count file names match',
+              }),
+            _buildFiles(found),
+            _buildNote(
+              'This looks through the names of files you opened in this app. To find words inside a PDF, open it '
+              'and use Search there.',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // Computer
+
+  Widget _buildForComputer(BuildContext context) {
+    final view = widget.view.value;
+    final showsFiles = view != HomeView.tools && view != HomeView.settings;
+    return Scaffold(
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildSideList(context, [
+            (Icons.history, 'Recent', showsFiles && !_onlyStarred, () => _show(HomeView.home)),
+            (
+              Icons.star_border,
+              'Starred',
+              showsFiles && _onlyStarred,
+              () => _show(HomeView.home, onlyStarred: true),
+            ),
+            (Icons.handyman_outlined, 'All tools', view == HomeView.tools, () => _show(HomeView.tools)),
+          ]),
+          const VerticalDivider(width: 1),
+          Expanded(
+            child: Column(
+              children: [
+                SizedBox(height: 4, child: _isBusy ? const LinearProgressIndicator() : null),
+                Expanded(
+                  child: switch (view) {
+                    HomeView.tools => _buildComputerTools(),
+                    HomeView.settings => Align(
+                      alignment: AlignmentDirectional.topStart,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 680),
+                        child: SettingsView(onClear: _clear),
+                      ),
+                    ),
+                    _ => _buildComputerFiles(context),
+                  },
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSideList(BuildContext context, List<(IconData, String, bool, VoidCallback)> items) {
+    final theme = Theme.of(context);
+    Widget item(IconData icon, String label, bool isSelected, VoidCallback onTap) => ListTile(
+      leading: Icon(icon),
+      title: Text(label),
+      minTileHeight: 48,
+      horizontalTitleGap: 12,
+      contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 8),
+      shape: const StadiumBorder(),
+      selected: isSelected,
+      selectedColor: theme.colorScheme.onSecondaryContainer,
+      selectedTileColor: theme.colorScheme.secondaryContainer,
+      onTap: onTap,
+    );
+    return Material(
+      color: theme.colorScheme.surfaceContainerLow,
+      child: SizedBox(
+        width: MediaQuery.textScalerOf(context).scale(244).clamp(244, 340),
+        child: Column(
+          children: [
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      child: Text(appName, style: theme.textTheme.titleLarge),
+                    ),
+                    _buildOpenButton(),
+                    const SizedBox(height: 16),
+                    for (final (icon, label, isSelected, onTap) in items)
+                      item(icon, label, isSelected, onTap),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: item(
+                Icons.settings_outlined,
+                'Settings and about',
+                widget.view.value == HomeView.settings,
+                () => _show(HomeView.settings),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const _computerPadding = EdgeInsets.fromLTRB(32, 20, 32, 24);
+
+  Widget _buildComputerTools() => SingleChildScrollView(
+    padding: _computerPadding,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ToolCardGroups(onChoose: _use),
+        const Text('Choosing a tool here asks for a file first.'),
+      ],
+    ),
+  );
+
+  Widget _buildComputerFiles(BuildContext context) {
+    final files = findByName(_files, _search.text.trim());
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: _computerPadding,
+          sliver: SliverMainAxisGroup(
+            slivers: [
+              if (!_onlyStarred)
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 16,
+                    children: [
+                      const SectionTitle('Tools you may want'),
+                      ToolCards.of(
+                        [signTool, arrangeTool, combineTool, shrinkTool],
+                        onChoose: _use,
+                        maxColumns: 4,
+                      ),
+                      const SizedBox(height: 4),
+                    ],
+                  ),
+                ),
+              if (_recentFiles.files.isEmpty)
+                SliverToBoxAdapter(child: _buildWelcome(context))
+              else ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      runSpacing: 8,
+                      children: [
+                        SectionTitle(_onlyStarred ? 'Starred' : 'Recent'),
+                        ConstrainedBox(
+                          constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(320)),
+                          child: FileSearchField(controller: _search),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (files.isEmpty)
+                  _buildNote(_search.text.trim().isEmpty ? _noneStarred : _noneFound)
+                else
+                  _buildFiles(files, isTable: true),
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: 20),
+                    child: Text('Your files stay on this computer.'),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
       ],
-      bottom: _busy
-          ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
-          : null,
-    ),
-    body: SafeArea(
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 840),
-          child: ListenableBuilder(
-            listenable: widget.recentFiles,
-            builder: (context, _) => ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                _OpenCard(onPressed: _open),
-                const SizedBox(height: 16),
-                _Tools(onSign: _sign, onArrange: _arrange, onCombine: _combine),
-                const SizedBox(height: 24),
-                ..._recent(context),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-
-  List<Widget> _recent(BuildContext context) {
-    final files = widget.recentFiles.files;
-    if (files.isEmpty) return const [];
-    return [
-      Row(
-        children: [
-          Expanded(child: Text('Recent', style: Theme.of(context).textTheme.titleMedium)),
-          TextButton(onPressed: _clearRecent, child: const Text('Clear')),
-        ],
-      ),
-      for (final file in files)
-        ListTile(
-          key: ValueKey(file.id),
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.description_outlined, color: Theme.of(context).colorScheme.primary),
-          title: Text(file.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-          subtitle: Text(
-            '${MaterialLocalizations.of(context).formatMediumDate(file.openedAt)}, ${formatSize(file.size)}',
-          ),
-          trailing: IconButton(
-            tooltip: 'Remove from recent',
-            icon: const Icon(Icons.close),
-            onPressed: () => _run(() => widget.recentFiles.remove(file)),
-          ),
-          onTap: () => _openRecent(file),
-        ),
-    ];
-  }
-}
-
-String formatSize(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
-  return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-}
-
-class _OpenCard extends StatelessWidget {
-  const _OpenCard({required this.onPressed});
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card.filled(
-      color: colors.primaryContainer,
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Read a PDF',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(color: colors.onPrimaryContainer),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              'Your files stay on this device.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: colors.onPrimaryContainer),
-            ),
-            const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: onPressed,
-              icon: const Icon(Icons.folder_open),
-              label: const Text('Open a PDF'),
-            ),
-          ],
-        ),
-      ),
     );
   }
-}
-
-class _Tools extends StatelessWidget {
-  const _Tools({required this.onSign, required this.onArrange, required this.onCombine});
-  final VoidCallback onSign;
-  final VoidCallback onArrange;
-  final VoidCallback onCombine;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) {
-      final tools = [
-        _Tool(Icons.draw_outlined, 'Fill in and sign', 'Type, tick and sign', onSign),
-        _Tool(Icons.grid_view, 'Arrange pages', 'Move, turn or delete', onArrange),
-        _Tool(Icons.library_add_outlined, 'Combine files', 'Join several PDFs', onCombine),
-      ];
-      final scale = MediaQuery.textScalerOf(context).scale(1);
-      if (constraints.maxWidth < 600 * scale) {
-        return Column(
-          children: [
-            for (final tool in tools) Padding(padding: const EdgeInsets.only(bottom: 8), child: tool),
-          ],
-        );
-      }
-      return Row(spacing: 12, children: [for (final tool in tools) Expanded(child: tool)]);
-    },
-  );
-}
-
-class _Tool extends StatelessWidget {
-  const _Tool(this.icon, this.title, this.subtitle, this.onTap);
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Card.outlined(
-    margin: EdgeInsets.zero,
-    clipBehavior: Clip.antiAlias,
-    child: ListTile(
-      leading: Icon(icon, color: Theme.of(context).colorScheme.primary),
-      title: Text(title),
-      subtitle: Text(subtitle),
-      onTap: onTap,
-    ),
-  );
 }

@@ -17,6 +17,9 @@ class PdfFile {
   String get nameWithoutExtension =>
       name.toLowerCase().endsWith('.pdf') ? name.substring(0, name.length - 4) : name;
 
+  /// The same file, opened with [password], or without one.
+  PdfFile withPassword(String? password) => PdfFile(name: name, bytes: bytes, password: password);
+
   PdfFile copyWith({String? name, Uint8List? bytes, String? password}) =>
       PdfFile(name: name ?? this.name, bytes: bytes ?? this.bytes, password: password ?? this.password);
 }
