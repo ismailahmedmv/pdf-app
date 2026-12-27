@@ -172,6 +172,10 @@ void main() {
         [reading, 'Print', copy, arrange],
         ['Comment', 'Fill in and sign', crop, password],
       ]);
+      expect(await usesOf('limits/only_fields.pdf'), [
+        [reading, 'Print', copy, 'Fill in'],
+        ['Comment', 'Add text', 'Add a signature', arrange, crop, password],
+      ]);
       expect(await usesOf('limits/low_printing.pdf'), [
         [reading, lowPrint, copy, 'Comment', 'Fill in and sign', arrange, crop],
         [password],

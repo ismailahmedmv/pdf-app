@@ -21,7 +21,9 @@ import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
 import '../reader/reader_note.dart';
 import '../reader/reader_view.dart';
+import '../sign/form_fields.dart';
 import '../sign/form_note.dart';
+import '../sign/sign_draft.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
 import '../words/words.dart';
@@ -238,7 +240,8 @@ class _FileViewState extends State<FileView> implements FileController {
   /// Opens the tool that was open when the app was stopped, and gives it back what was in it.
   Future<void> _goOn(Draft draft) => _alone(() async {
     final tool = draftTools[draft.tool];
-    if (tool != null && !allowsTool(file.facts, tool)) {
+    final placesItems = tool == signTool && hasPlacedItems(draft.work?.content ?? const {});
+    if (tool != null && (!allowsTool(file.facts, tool) || placesItems && _allowsOnlyFields)) {
       // The owner's password was not kept.
       _keeper.isPaused = true;
       await WidgetsBinding.instance.endOfFrame;
@@ -320,7 +323,7 @@ class _FileViewState extends State<FileView> implements FileController {
       return setState(() => _start = start);
     }
     final wasReading = this.tool == null;
-    if (!await _finishTool(goesOn: false) || !mounted || !await _mayUse(tool) || !mounted) return;
+    if (!await _finishTool(goesOn: false) || !mounted || !await _mayUse(tool, start) || !mounted) return;
     setState(() {
       if (wasReading && !file.isNew) _know();
       _knowsDamage = true;
@@ -332,15 +335,31 @@ class _FileViewState extends State<FileView> implements FileController {
     _keeper.changed();
   });
 
+  bool get _allowsOnlyFields => file.facts?.allowsOnlyFields ?? false;
+
+  /// Whether the signing tool has nothing to do in the fields when it is opened with [start], but only on the pages.
+  Future<bool> _isForPages(QuickTool? start) async {
+    if (start == QuickTool.text) return true;
+    try {
+      final fields = await _during((words) => words.oneMoment, () => formFieldsOf(file));
+      return fields.every((field) => field.isReadOnly);
+    } on Object {
+      // The tool says so.
+      return false;
+    }
+  }
+
   /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
-  Future<bool> _mayUse(DocumentTool tool) async {
+  Future<bool> _mayUse(DocumentTool tool, QuickTool? start) async {
     final facts = file.facts;
     // Saving pages as pictures changes nothing, and asks for itself.
     if (tool == exportTool && (facts?.isKnown ?? true)) return true;
+    final isForbidden = tool == signTool && _allowsOnlyFields && await _isForPages(start);
+    if (!mounted) return false;
     return mayChange(
       _context,
       file,
-      isAllowed: allowsTool(facts, tool),
+      isAllowed: allowsTool(facts, tool) && !isForbidden,
       liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
     );
   }

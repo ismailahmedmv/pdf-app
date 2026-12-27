@@ -157,6 +157,9 @@ class PdfFacts {
   final bool allowsCopying;
   final bool allowsCommenting;
 
+  /// Whether the author allows to fill in the form fields, but nothing that puts something on the pages.
+  bool get allowsOnlyFields => allowsFilling && !allowsChanging && !allowsCommenting;
+
   /// Whether [PdfEditor.setPassword] may be used. Not when there is any limit, because it lifts them all.
   final bool allowsNewPassword;
 

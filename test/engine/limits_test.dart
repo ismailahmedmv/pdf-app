@@ -157,6 +157,12 @@ void main() {
     expect(await read('no_comments'), [true, true, true, false, false, false, true, true]);
     // Cropping and making a file smaller are more than arranging its pages.
     expect(await read('only_assembly'), [true, true, true, false, false, false, false, true]);
+    // Filling in the fields is less than putting something on the pages.
+    expect(await read('only_fields'), [true, true, false, true, false, false, false, true]);
+    for (final name in ['only_fields', 'no_comments', 'only_assembly', 'no_printing']) {
+      final facts = await pdfEditor.inspect(fixture('limits/$name.pdf'));
+      expect(facts.allowsOnlyFields, name == 'only_fields', reason: name);
+    }
   });
 
   test('a lock that a copy would lose is left alone', () async {

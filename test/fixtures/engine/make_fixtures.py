@@ -776,16 +776,19 @@ def limits():
 
 def one_limit():
     """Files that open without a password, whose owner limits only one thing or allows only one."""
+    only_fields = ["--annotate=n", "--form=y", "--modify-other=n", "--assemble=n"]
     kinds = {
-        "no_printing": ["--print=none"],
-        "low_printing": ["--print=low"],
-        "no_comments": ["--annotate=n", "--form=n"],
-        "only_assembly": ["--modify=assembly"],
+        "no_printing": ("beta", ["--print=none"]),
+        "low_printing": ("beta", ["--print=low"]),
+        "no_comments": ("beta", ["--annotate=n", "--form=n"]),
+        "only_assembly": ("beta", ["--modify=assembly"]),
+        "only_fields": ("form", only_fields),
+        "only_fields_empty": ("beta", only_fields),
     }
-    for name, kind in kinds.items():
+    for name, (source, kind) in kinds.items():
         subprocess.run(
             ["qpdf", "--static-id", "--static-aes-iv", "--encrypt", "", "owner", "256", *kind, "--"]
-            + [os.path.join(OUT, "..", "beta.pdf"), os.path.join(OUT, "..", "limits", f"{name}.pdf")],
+            + [os.path.join(OUT, "..", f"{source}.pdf"), os.path.join(OUT, "..", "limits", f"{name}.pdf")],
             check=True,
         )
 

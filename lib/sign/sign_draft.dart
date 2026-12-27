@@ -96,6 +96,9 @@ Future<({List<PlacedItem> items, Map<String, String> texts, Map<String, bool> ch
   );
 }
 
+/// Whether the [content] of a draft has something for the pages, and not only answers for the fields.
+bool hasPlacedItems(Map<String, Object?> content) => _listIn(content['items']).isNotEmpty;
+
 List<Object?> _listIn(Object? json) => json is List<Object?> ? json : const [];
 
 Map<String, T> _mapIn<T extends Object>(Object? json) => {

@@ -31,7 +31,12 @@ List<(String use, bool isAllowed)> _uses(Words words, PdfFacts facts) => [
   // Nobody can change an old kind of form here, with any password.
   if (!facts.isDynamicForm) ...[
     (words.toolComment, facts.allowsCommenting),
-    (words.toolSign, facts.allowsFilling),
+    if (facts.allowsOnlyFields) ...[
+      (words.quickFill, true),
+      (words.addText, false),
+      (words.addSignature, false),
+    ] else
+      (words.toolSign, facts.allowsFilling),
     (words.toolArrange, facts.allowsArranging),
     (words.useChange, facts.allowsChanging),
     (words.changePassword, facts.allowsNewPassword),
