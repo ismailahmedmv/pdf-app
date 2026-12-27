@@ -3727,9 +3727,9 @@
     "source_text": "What if the app stops before I save?",
     "description": "Question"
   },
-  "helpStoppedText": "ނުނިމި ހުރި މަސައްކަތް މި އެޕުގައި ރައްކާކުރެއެވެ. އެޕް އަލުން ހުޅުއްވުމުން އެ ފެންނާނީ \"ހޯމް\" އިންނެވެ. އެންމެ ފަހުން ކުރެއްވި ކަމެއް އޭގައި ނުހިމެނިދާނެއެވެ. އަދި ވަރަށް ބޮޑެތި ފައިލްތަކުގެ މަސައްކަތެއް ރައްކައެއް ނުކުރެއެވެ. މަސައްކަތް ނިންމެވުމުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "helpStoppedText": "ނުނިމި ހުރި މަސައްކަތް މި އެޕުގައި ރައްކާކުރެއެވެ. އެޕް އަލުން ހުޅުއްވުމުން އެ ފެންނާނީ \"ހޯމް\" އިންނެވެ. {days} ދުވަހު ކުރިއަށް ނުގެންދަވާ މަސައްކަތް ފޮހެލެވޭނެއެވެ. އެންމެ ފަހުން ކުރެއްވި ކަމެއް އޭގައި ނުހިމެނިދާނެއެވެ. އަދި ވަރަށް ބޮޑެތި ފައިލްތަކުގެ މަސައްކަތެއް ރައްކައެއް ނުކުރެއެވެ. މަސައްކަތް ނިންމެވުމުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@helpStoppedText": {
-    "source_text": "The app keeps your unfinished work, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+    "source_text": "The app keeps your unfinished work, and shows it on the home screen the next time. It goes when you leave it for {days} days. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
     "description": "Home is homeTab"
   },
   "helpSignature": "މި އެޕުން ޖައްސާ ސޮއި ފުދޭތަ؟",
@@ -3813,6 +3813,16 @@
   "helpScanningText": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު ފުރަތަމަ ފަހަރު އެ ގެންނަނީ އިންޓަނެޓުންނެވެ. އަދި އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ. ސްކޭނަކީ ފޮޓޯއެކެވެ. އެހެންކަމުން އޭގެ ލިޔުމުން އެއްޗެއް ހޯދުމެއް ނުވަތަ އަޑުން ކިޔުމެއް ނުވެއެވެ.",
   "@helpScanningText": {
     "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google gets it from the internet the first time and may count how often it is used. A scan is a picture, so its words cannot be searched or read aloud."
+  },
+  "helpDoubleClick": "ޑަބަލް ކްލިކަކުން ޕީޑީއެފް ހުޅުވާނީ ކިހިނެއް؟",
+  "@helpDoubleClick": {
+    "source_text": "How do I open PDFs with a double click?",
+    "description": "Question. Only on Windows"
+  },
+  "helpDoubleClickText": "މި އެޕުގެ ސެޓިންގްސްއިން “{setting}” އޯންކުރައްވާށެވެ. އެއަށްފަހު “{choice}” އިޚްތިޔާރުކުރައްވާށެވެ. ވިންޑޯޒްގައި އެކަން ކުރެއްވޭނީ ހަމައެކަނި ތިޔަބޭފުޅާއަށެވެ. އެޕް ފޮހެލެއްވުމުގެ ކުރިން އެ އޯފްކުރައްވާށެވެ.",
+  "@helpDoubleClickText": {
+    "source_text": "In the settings of this app, turn on “{setting}”. Then choose “{choice}”, because only you can do that in Windows. Turn it off again before you delete the app.",
+    "description": "The setting is openWith, and the choice is defaultApp"
   },
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"

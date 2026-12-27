@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../drafts/draft_stay.dart';
 import '../read_aloud/speaker.dart';
 import '../words/words.dart';
 
@@ -11,9 +12,10 @@ class HelpView extends StatelessWidget {
   /// Only what is true on this system.
   List<({String question, String answer})> _entries(Words words) {
     final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     return [
       (question: words.helpFiles, answer: kIsWeb ? words.helpFilesBrowser : words.helpFilesText),
-      if (!kIsWeb) (question: words.helpStopped, answer: words.helpStoppedText),
+      if (!kIsWeb) (question: words.helpStopped, answer: words.helpStoppedText(DraftStay.days)),
       (question: words.helpSignature, answer: words.helpSignatureText),
       (question: words.helpSending, answer: words.helpSendingText),
       (question: words.helpOwner, answer: words.helpOwnerText),
@@ -23,6 +25,11 @@ class HelpView extends StatelessWidget {
       (question: words.helpSize, answer: words.helpSizeText),
       if (canReadAloud) (question: words.helpVoice, answer: words.helpVoiceText),
       if (isAndroid) (question: words.helpScanning, answer: words.helpScanningText),
+      if (isWindows)
+        (
+          question: words.helpDoubleClick,
+          answer: words.helpDoubleClickText(words.openWith, words.defaultApp),
+        ),
     ];
   }
 

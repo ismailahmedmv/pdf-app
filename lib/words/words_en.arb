@@ -3356,9 +3356,14 @@
   "@helpStopped": {
     "description": "Question"
   },
-  "helpStoppedText": "The app keeps your unfinished work, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+  "helpStoppedText": "The app keeps your unfinished work, and shows it on the home screen the next time. It goes when you leave it for {days} days. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
   "@helpStoppedText": {
-    "description": "Home is homeTab"
+    "description": "Home is homeTab",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
   },
   "helpSignature": "Is my signature good enough?",
   "@helpSignature": {
@@ -3408,6 +3413,22 @@
     "description": "Question, on Android"
   },
   "helpScanningText": "Scanning opens the scanner of Google Play services. It works on this device, but Google gets it from the internet the first time and may count how often it is used. A scan is a picture, so its words cannot be searched or read aloud.",
+  "helpDoubleClick": "How do I open PDFs with a double click?",
+  "@helpDoubleClick": {
+    "description": "Question. Only on Windows"
+  },
+  "helpDoubleClickText": "In the settings of this app, turn on “{setting}”. Then choose “{choice}”, because only you can do that in Windows. Turn it off again before you delete the app.",
+  "@helpDoubleClickText": {
+    "description": "The setting is openWith, and the choice is defaultApp",
+    "placeholders": {
+      "setting": {
+        "type": "String"
+      },
+      "choice": {
+        "type": "String"
+      }
+    }
+  },
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
