@@ -1,15 +1,18 @@
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/key_list.dart';
 import 'package:pdf_app/sign/key_mark.dart';
 import 'package:pdf_app/sign/placed_item.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/sign/sign_tools.dart';
+import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/sign/signature_page.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -24,6 +27,14 @@ const _escape = LogicalKeyboardKey.escape;
 const _shift = LogicalKeyboardKey.shiftLeft;
 const _control = LogicalKeyboardKey.controlLeft;
 const _cm = 72 / 2.54;
+
+const drawing = DrawnSignature(
+  size: Size(200, 50),
+  ink: InkColor.blue,
+  strokes: [
+    [Offset(5, 5), Offset(100, 40), Offset(195, 10)],
+  ],
+);
 
 /// Uses the tool with keys only.
 class _Keys {
@@ -80,6 +91,10 @@ class _Keys {
   }
 
   bool get isOnPages => find.byType(KeyMark).evaluate().isNotEmpty;
+
+  /// Also with something on them.
+  bool get areOnPages =>
+      [primaryFocus!, ...primaryFocus!.ancestors].any((node) => node.debugLabel == 'Pages');
 
   /// Where something on a page is on the screen.
   Rect onScreen(int page, Rect rect) {
@@ -373,7 +388,7 @@ void main() {
     expect(keys.isOn('Cross'), isTrue);
   });
 
-  testWidgets('the pages scroll with the keys when nothing is selected', variant: onComputer, (tester) async {
+  testWidgets('the pages scroll with the keys', variant: onComputer, (tester) async {
     final keys = await open(tester, fixture: 'form.pdf');
     double top() => keys.viewer.visibleRect.top;
     await keys.press(_escape);
@@ -392,13 +407,17 @@ void main() {
       await keys.press(LogicalKeyboardKey.arrowUp);
       expect(keys.session.items, isEmpty);
     }
-    // It goes on the page in sight, and stays there while the pages are elsewhere.
+    // It goes on the page in sight. The keys can leave it there, and an arrow brings it back.
     await keys.press(LogicalKeyboardKey.end);
     await keys.press(_enter);
     expect(keys.item.page, 2);
-    final before = top();
     await keys.press(LogicalKeyboardKey.home);
-    expect(top(), before);
+    expect(keys.viewer.pageNumber, 1);
+    await keys.press(LogicalKeyboardKey.arrowRight);
+    expect(keys.item.page, 2);
+    keys.expectInSight(2, keys.item.rect);
+    // Lets the app remember the page.
+    await keys.app.settle();
   });
 
   testWidgets('a list in a form opens with Enter, and Tab goes on after it', variant: onComputer, (
@@ -420,6 +439,48 @@ void main() {
     await keys.type('Hello');
     expect(session.textOf(session.activeField!), 'Hello');
   });
+
+  for (final (name, size, variant) in [('phone', phone, onAndroid), ('computer', computer, onComputer)]) {
+    testWidgets('nothing goes wrong with keys in any order on a $name', variant: variant, (tester) async {
+      final keys = await open(tester, size: size, fixture: 'form.pdf', fields: formFields);
+      final session = keys.session..chooseSignature(drawing);
+      const seed = int.fromEnvironment('seed', defaultValue: 1);
+      const count = int.fromEnvironment('taps', defaultValue: 150);
+      final random = Random(seed);
+      final done = <String>[];
+      var most = 0;
+      for (var i = 0; i < count; i++) {
+        // Buttons outside the tool would close it.
+        if (!keys.areOnPages) await keys.press(LogicalKeyboardKey.f6);
+        if (session.selected == null && session.activeField == null && random.nextInt(3) == 0) {
+          session.chooseTool(SignTool.values[random.nextInt(SignTool.values.length)]);
+        }
+        final key = [
+          ...[_tab, _enter, _escape, LogicalKeyboardKey.space, LogicalKeyboardKey.delete],
+          ...[LogicalKeyboardKey.arrowDown, LogicalKeyboardKey.arrowRight, LogicalKeyboardKey.minus],
+          ...[LogicalKeyboardKey.pageDown, LogicalKeyboardKey.home, LogicalKeyboardKey.numpadAdd],
+        ][random.nextInt(11)];
+        // The Control key with Tab goes to another file.
+        final held = [null, null, _shift, if (key != _tab) _control].elementAtOrNull(random.nextInt(4));
+        done.add('$held $key');
+        await keys.press(key, held: held);
+        if (random.nextInt(4) == 0 && tester.testTextInput.hasAnyClients) await keys.type('Aishath');
+        if (random.nextInt(10) == 0) session.undo();
+        // A list of a field is open.
+        if (find.byType(SimpleDialog).evaluate().isNotEmpty) await keys.press(_escape);
+        expect(tester.takeException(), isNull, reason: 'Seed $seed: ${done.join(', ')}');
+        expect(primaryFocus?.context, isNotNull, reason: 'Seed $seed: ${done.join(', ')}');
+        for (final item in session.items) {
+          final page = Offset.zero & session.pageSize(item.page);
+          expect(page.expandToInclude(item.rect), page);
+        }
+        most = max(most, session.items.length);
+      }
+      expect(most, greaterThan(3));
+      // Lets the app remember the page.
+      await keys.app.settle();
+    });
+  }
 
   testWidgets('something at the edge of a page stays on it', variant: onComputer, (tester) async {
     final keys = await open(tester);

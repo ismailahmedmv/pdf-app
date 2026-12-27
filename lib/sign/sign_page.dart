@@ -314,16 +314,23 @@ class _SignPageState extends State<SignPage> {
 
   // Keys
 
+  bool get _isTyping => _session.editing != null || _session.activeField?.kind == PdfFieldKind.text;
+
+  /// These have no other use for something that is selected. An arrow then brings it back into view.
+  static final _scrollKeys = {
+    ...{LogicalKeyboardKey.pageUp, LogicalKeyboardKey.pageDown},
+    ...{LogicalKeyboardKey.home, LogicalKeyboardKey.end},
+  };
+
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (_isFinishing) return KeyEventResult.handled;
     if (event is KeyUpEvent) return KeyEventResult.ignored;
     final keyboard = HardwareKeyboard.instance;
     final key = event.logicalKey;
     final session = _session;
-    final isTyping = session.editing != null || session.activeField?.kind == PdfFieldKind.text;
     // Otherwise a button has it, and the keys are for that.
     final isOnPages = _viewerFocus.hasFocus;
-    if (isOnPages && !isTyping && session.selected != null && !keyboard.isMetaPressed) {
+    if (isOnPages && !_isTyping && session.selected != null && !keyboard.isMetaPressed) {
       if (_arrow(key) case final way?) {
         final isFine = keyboard.isControlPressed || keyboard.isAltPressed;
         _moveSelected(way * (isFine ? 1 : centimetre * (keyboard.isShiftPressed ? 2 : 0.2)));
@@ -338,7 +345,7 @@ class _SignPageState extends State<SignPage> {
         isOnPages ? _goToButtons() : _viewerFocus.requestFocus();
       case LogicalKeyboardKey.tab when isOnPages:
         _step(keyboard.isShiftPressed ? -1 : 1);
-      case _ when isTyping || !isOnPages:
+      case _ when _isTyping || !isOnPages:
         return KeyEventResult.ignored;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter || LogicalKeyboardKey.space:
         return _use(isEnter: key != LogicalKeyboardKey.space, isNew: event is KeyDownEvent);
@@ -643,8 +650,9 @@ class _SignPageState extends State<SignPage> {
     focusNode: _viewerFocus,
     // Null scrolls the pages. False leaves the key to the field or item in use, or to what is placed next.
     onKey: (_, key, _) {
-      final isFree = _session.selected == null && _session.activeField == null;
-      return isFree && (_session.tool == null || key != LogicalKeyboardKey.space) ? null : false;
+      final isInUse = _session.selected != null || _session.activeField != null;
+      if (isInUse && (_isTyping || !_scrollKeys.contains(key))) return false;
+      return _session.tool != null && key == LogicalKeyboardKey.space ? false : null;
     },
     onTapOutside: () => _session
       ..select(null)
