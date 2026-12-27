@@ -6,7 +6,6 @@ struct ReaderView: View {
     @EnvironmentObject private var app: AppState
     @Environment(\.isWide) private var wide
     @State private var pageNumber = ""
-    @State private var droppingWork = false
     @State private var bottomHeight: CGFloat = 60
     @State private var room: CGFloat = 1200
 
@@ -43,7 +42,8 @@ struct ReaderView: View {
         }
         .background(GeometryReader { place in Color.clear.onAppear { room = place.size.width }.onChange(of: place.size.width) { room = $0 } })
         .background(Color(.systemBackground).ignoresSafeArea())
-        .background(ReaderShortcuts(model: model, openPanel: openPanel, closeTool: closeTool))
+        .onAppear { model.hasRoom = wide }
+        .onChange(of: wide) { model.hasRoom = $0 }
         // The bars stay where they are when the keyboard opens.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .animation(.easeOut(duration: 0.2), value: model.barsShown)
@@ -163,23 +163,13 @@ struct ReaderView: View {
                 Button("Save") { model.sheet = .save }.font(.subheadline.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 44)
             }
             if wide {
-                ForEach(room < 740 ? [.comments] : PanelTab.allCases) { tab in IconButton(name: tab.name, symbol: tab.symbol) { openPanel(tab) } }
+                ForEach(room < 740 ? [.comments] : PanelTab.allCases) { tab in IconButton(name: tab.name, symbol: tab.symbol) { model.openPanel(tab) } }
             } else if !model.isChanged {
-                IconButton(name: String(localized: "Comments"), symbol: "text.bubble") { openPanel(.comments) }
+                IconButton(name: String(localized: "Comments"), symbol: "text.bubble") { model.openPanel(.comments) }
             }
             IconButton(name: String(localized: "Search"), symbol: "magnifyingglass") { model.searching = true }.accessibilityIdentifier("find-in-pdf")
             if wide || !model.isChanged { IconButton(name: String(localized: "Share"), symbol: "square.and.arrow.up") { model.share() } }
-            MoreMenu(model: model, wide: wide, listsPanels: !wide || room < 740, openPanel: openPanel)
-        }
-    }
-
-    private func openPanel(_ tab: PanelTab) {
-        if wide {
-            model.sidePanelShown = !(model.sidePanelShown && model.panel == tab)
-            model.panel = tab
-        } else {
-            model.panel = tab
-            model.sheet = .panel
+            MoreMenu(model: model, wide: wide, listsPanels: !wide || room < 740, openPanel: model.openPanel)
         }
     }
 
@@ -190,14 +180,10 @@ struct ReaderView: View {
         }
     }
 
-    private func closeTool() {
-        model.settle { if model.toolHasWork { droppingWork = true } else { model.mode = .reading } }
-    }
-
     private var toolTop: some View {
         HStack(spacing: 0) {
-                IconButton(name: String(localized: "Close"), symbol: "xmark", action: closeTool)
-                .confirmationDialog("Throw away your changes?", isPresented: $droppingWork, titleVisibility: .visible) {
+                IconButton(name: String(localized: "Close"), symbol: "xmark", action: model.closeTool)
+                .confirmationDialog("Throw away your changes?", isPresented: $model.askToDrop, titleVisibility: .visible) {
                     Button("Throw away", role: .destructive) {
                         model.undoToolWork()
                         model.mode = .reading

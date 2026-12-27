@@ -51,6 +51,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **One finger marks and two fingers scroll** in Highlight and Draw. Once a Pencil has been used, the Pencil marks and one
   finger scrolls, until the person chooses otherwise. `setTouches` arranges this on the scroll view
   inside Apple's PDF view. If a new iOS changes that view, look there first.
+- **Keyboard shortcuts are menus** (`AppCommands`), not hidden buttons: XCUITest, and maybe VoiceOver, finds hidden buttons and
+  takes them for the real ones. `ReaderModel.isInFront` keeps them away from a PDF behind a window.
 - **`PlacedItem.draw` runs in two kinds of space.** For the screen, pictures and thumbnails PDFKit does not apply the
   turn or the origin of the page. When it saves, it does. `PlacedItem.saving` tells them apart.
 - **PDFKit's own `go(to:)` stops in the wrong place** when pages differ in size. Use `PDFScreen.show`.

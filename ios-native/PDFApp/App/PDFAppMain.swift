@@ -20,6 +20,7 @@ struct PDFAppMain: App {
                 .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-dark") ? .dark : nil)
                 #endif
         }
+        .commands { AppCommands(app: app) }
     }
 }
 

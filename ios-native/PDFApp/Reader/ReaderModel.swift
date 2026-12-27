@@ -172,6 +172,14 @@ final class ReaderModel: ObservableObject {
     @Published var toast: String?
     @Published var askBeforeLeaving = false
     @Published var askForPage = false
+    @Published var askToDrop = false
+    /// On a wide screen the lists open beside the page, not over it.
+    var hasRoom = false
+
+    /// Nothing may happen to the PDF behind a window, a question or a message.
+    var isInFront: Bool {
+        sheet == nil && cover == nil && message == nil && !askForPage && !askBeforeLeaving && !askToDrop && !busy
+    }
     @Published var busy = false
     @Published private(set) var pageIndex = 0
     @Published var layout: PageLayout { didSet { UserDefaults.standard.set(layout.rawValue, forKey: "layout"); screen?.applyLayout() } }
@@ -324,6 +332,16 @@ final class ReaderModel: ObservableObject {
     func undoToolWork() {
         noteAnswers()
         while toolHasWork { undo() }
+    }
+
+    func closeTool() {
+        settle { if self.toolHasWork { self.askToDrop = true } else { self.mode = .reading } }
+    }
+
+    func openPanel(_ tab: PanelTab) {
+        if hasRoom { sidePanelShown = !(sidePanelShown && panel == tab) }
+        panel = tab
+        if !hasRoom { sheet = .panel }
     }
 
     func open(_ cover: ReaderCover) {

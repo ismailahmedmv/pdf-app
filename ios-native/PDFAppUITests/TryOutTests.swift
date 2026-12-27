@@ -381,6 +381,7 @@ final class TryOutTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 5), "Command W closes")
+        Thread.sleep(forTimeInterval: 1.5)
         app.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5), "Command 3 shows the tools")
     }
