@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcelable
 import android.provider.OpenableColumns
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
@@ -19,7 +20,8 @@ import java.util.concurrent.Executors
 /**
  * Copies PDFs from other apps into the private cache and keeps them until Dart asks for them.
  *
- * Dart deletes each copy once it has read it. Everything except copying runs on the main thread.
+ * Other files can come too, because many apps do not say what they send. Those are not copied, only reported. Dart
+ * deletes each copy once it has read it. Everything except copying runs on the main thread.
  */
 class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "incoming_files")
@@ -38,10 +40,16 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     fun receive(intent: Intent) {
-        val uri = pdfIn(intent) ?: return
+        val files = filesIn(intent) ?: return
         worker.execute {
-            val entry = copy(uri)
-            mainThread.post { deliver(entry) }
+            var room = MAX_SIZE
+            val entries = files.mapIndexed { index, file ->
+                val entry = copy(file, room) + ("more" to (index < files.lastIndex))
+                room -= (entry["path"] as? String)?.let { File(it).length() } ?: 0
+                entry
+            }
+            // An app can also send nothing but words.
+            mainThread.post { deliver(entries.ifEmpty { listOf(mapOf("name" to "")) }) }
         }
     }
 
@@ -53,12 +61,12 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
         waiting.clear()
     }
 
-    private fun deliver(entry: Map<String, Any>) {
+    private fun deliver(entries: List<Map<String, Any>>) {
         if (isClosed) {
-            deleteCopy(entry)
+            entries.forEach(::deleteCopy)
             return
         }
-        waiting.addLast(entry)
+        waiting.addAll(entries)
         channel.invokeMethod("available", null)
     }
 
@@ -66,35 +74,48 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
         (entry["path"] as? String)?.let { File(it).delete() }
     }
 
-    private fun pdfIn(intent: Intent): Uri? = try {
+    /** Null when the intent is about something else, such as starting the app. */
+    private fun filesIn(intent: Intent): List<Uri>? = try {
         when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> sharedStream(intent)
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(sharedFile(intent))
+            Intent.ACTION_SEND_MULTIPLE -> sharedFiles(intent)
             else -> null
         }
     } catch (_: RuntimeException) {
-        null // Another app can put anything in an intent, including data that does not unpack.
+        emptyList() // Another app can put anything in an intent, including data that does not unpack.
     }
 
-    private fun sharedStream(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    // Android 13 has the new functions too, but there they fail for some files.
+
+    private fun sharedFile(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            intent.getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) as? Uri
         }
 
-    private fun copy(uri: Uri): Map<String, Any> {
+    private fun sharedFiles(intent: Intent): List<Uri> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM)
+        }.orEmpty().filterIsInstance<Uri>()
+
+    private fun copy(uri: Uri, room: Long): Map<String, Any> {
         val name = nameOf(uri)
         val copy = File(folder, "${UUID.randomUUID()}.pdf")
-        return try {
+        val problem = try {
             folder.mkdirs()
-            open(uri).use { input -> copyWithLimit(input, copy) }
-            mapOf("name" to name, "path" to copy.path, "temporary" to true)
+            open(uri).use { input -> copyPdf(input, copy, room) }
         } catch (_: Exception) { // The other app's file provider runs our request and can fail in any way.
-            copy.delete()
-            mapOf("name" to name)
+            "unreadable"
         }
+        if (problem == null) return mapOf("name" to name, "path" to copy.path, "temporary" to true)
+        copy.delete()
+        return mapOf("name" to name, "problem" to problem)
     }
 
     private fun open(uri: Uri): InputStream {
@@ -106,15 +127,28 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     private fun isOurOwn(file: File): Boolean =
         file.canonicalFile.startsWith(File(context.applicationInfo.dataDir).canonicalFile)
 
-    private fun copyWithLimit(input: InputStream, target: File) {
+    /**
+     * Returns what is wrong with the file, or null when it is copied. Looks at its start first, so that nobody waits
+     * until a film is copied that is not a PDF.
+     */
+    private fun copyPdf(input: InputStream, target: File, room: Long): String? {
+        val start = ByteArray(1024)
+        var total = 0L
+        while (total < start.size) {
+            val count = input.read(start, total.toInt(), start.size - total.toInt())
+            if (count <= 0) break
+            total += count
+        }
+        if (total == 0L) return "empty"
+        if ("%PDF-" !in String(start, 0, total.toInt(), Charsets.ISO_8859_1)) return "notPdf"
         target.outputStream().use { output ->
+            output.write(start, 0, total.toInt())
             val buffer = ByteArray(256 * 1024)
-            var total = 0L
             while (true) {
                 val count = input.read(buffer)
-                if (count < 0) return
+                if (count < 0) return null
                 total += count
-                if (total > MAX_FILE_SIZE) throw IOException("Too big")
+                if (total > room) return "tooBig"
                 if (Thread.currentThread().isInterrupted) throw IOException("Closed")
                 output.write(buffer, 0, count)
             }
@@ -133,7 +167,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private companion object {
-        /** The whole file is held in memory while it is open, and phones stop apps that use much more. */
-        const val MAX_FILE_SIZE = 500L * 1024 * 1024
+        /** For all files that come together. They are held in memory, and phones stop apps that use much more. */
+        const val MAX_SIZE = 500L * 1024 * 1024
     }
 }

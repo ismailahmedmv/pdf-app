@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
@@ -6,11 +5,9 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
-import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -23,13 +20,7 @@ import 'package:pdf_app/workspace/workspace_page.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
-
-/// Files that the system hands over while the app is open.
-class _Incoming extends Fake implements IncomingFiles {
-  final _files = StreamController<PdfFile>.broadcast();
-  @override
-  Stream<PdfFile> get files => _files.stream;
-}
+import '../files/fake_incoming.dart';
 
 extension on AppTester {
   /// Turns the first page of the open file, and keeps nothing else.
@@ -136,11 +127,11 @@ void main() {
     tester,
   ) async {
     final app = await AppTester.start(tester);
-    final incoming = _Incoming();
+    final incoming = FakeIncoming();
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(PdfApp(workspace: app.workspace, incomingFiles: incoming));
     Future<void> receive(String fixture) async {
-      incoming._files.add(AppTester.read('test/fixtures/$fixture'));
+      incoming.add(AppTester.read('test/fixtures/$fixture'));
       await app.settle();
     }
 
@@ -172,7 +163,7 @@ void main() {
 
   testWidgets('a file from the system asks before a list of files to combine is gone', (tester) async {
     final app = await AppTester.start(tester);
-    final incoming = _Incoming();
+    final incoming = FakeIncoming();
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(PdfApp(workspace: app.workspace, incomingFiles: incoming));
     await app.settle();
@@ -184,7 +175,7 @@ void main() {
       ('Not now', isEmpty),
       ('Open', ['beta.pdf']),
     ]) {
-      incoming._files.add(AppTester.read('test/fixtures/beta.pdf'));
+      incoming.add(AppTester.read('test/fixtures/beta.pdf'));
       await app.settle();
       expect(find.text('Open beta.pdf?'), findsOneWidget);
       await app.tapText(answer);
@@ -332,7 +323,7 @@ void main() {
       MaterialApp(
         theme: buildTheme(Brightness.light),
         builder: (_, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: WorkspacePage(workspace: app.workspace, incomingFiles: _Incoming()),
+        home: WorkspacePage(workspace: app.workspace, incomingFiles: FakeIncoming()),
       ),
     );
     await app.settle();

@@ -1,37 +1,65 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/pdf_file.dart';
+import 'dropped_files.dart';
+import 'file_service.dart';
 
-/// A PDF the system handed over that could not be read.
-class IncomingFileException implements Exception {
-  const IncomingFileException(this.fileName);
+/// Why the app does not take a file. The system side of Android uses these names too.
+enum Refusal { notPdf, picture, empty, tooBig, folder, unreadable }
 
-  final String fileName;
+/// A file from outside that cannot be opened.
+class RefusedFile {
+  const RefusedFile(this.name, this.reason);
 
-  /// Ready to show to the person.
-  String get message => '$fileName could not be opened. It may have been moved, or it is too big.';
+  /// Empty when nobody said it.
+  final String name;
+  final Refusal reason;
 
-  @override
-  String toString() => message;
+  /// What is wrong and what to do about it, ready to show to the person.
+  String get message {
+    final file = name.isEmpty ? 'That file' : name;
+    return switch (reason) {
+      Refusal.notPdf =>
+        '$file is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here.',
+      Refusal.picture =>
+        '$file is a picture, not a PDF. To make a PDF from it, choose “Make a PDF from pictures” in this app.',
+      Refusal.empty => '$file is empty. Download it again, or ask for it again.',
+      Refusal.tooBig => '$file is too big for this app. Ask for a smaller file.',
+      Refusal.folder => '$file is a folder. Open it, and choose the PDFs in it.',
+      Refusal.unreadable =>
+        '$file could not be read. It may have been moved or deleted. Save it on this device first, then open it here.',
+    };
+  }
 }
 
-/// PDFs handed to the app by the system, for example with "Open with".
+/// Files that came together, such as those that were dropped on the window at once.
+class Arrival {
+  final pdfs = <PdfFile>[];
+
+  /// Pictures, as undecoded file contents. They can become a PDF.
+  final pictures = <PdfFile>[];
+  final refused = <RefusedFile>[];
+}
+
+/// Files handed to the app by the system, for example with "Open with", or dropped on its window.
 ///
-/// Phones and Macs send them over a channel, and the system side keeps each one
-/// until it is asked for. Windows and Linux start the app with the file's path
-/// in the arguments of `main`.
+/// The system side sends them over a channel, and keeps each one until it is
+/// asked for. Windows and Linux also start the app with the file's path in the
+/// arguments of `main`. A browser has no system side, see [listenForDrops].
 class IncomingFiles {
   IncomingFiles({
     List<String> arguments = const [],
     @visibleForTesting MethodChannel channel = const MethodChannel('incoming_files'),
   }) : _arguments = _hasPathArguments ? [...arguments.where((a) => !a.startsWith('-'))] : [],
-       _channel = _hasChannel ? channel : null {
-    _files = StreamController.broadcast(onListen: _start, onCancel: _stop);
+       _channel = kIsWeb ? null : channel {
+    _arrivals = StreamController.broadcast(onListen: _start, onCancel: _stop);
   }
 
   /// Larger files would not fit in the memory of one Dart list on every system.
@@ -41,44 +69,58 @@ class IncomingFiles {
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.linux);
 
-  static bool get _hasChannel =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS ||
-          defaultTargetPlatform == TargetPlatform.macOS);
-
   final List<String> _arguments;
   final MethodChannel? _channel;
-  late final StreamController<PdfFile> _files;
+  final _dropped = <OfferedFile>[];
+  late final StreamController<Arrival> _arrivals;
+  void Function()? _stopDrops;
   bool _delivering = false;
   bool _checkAgain = false;
 
-  /// Includes the file that started the app, if there was one.
+  /// Whether files are held over the window, where the person can drop them.
+  ValueListenable<bool> get isDragging => _isDragging;
+  final _isDragging = ValueNotifier(false);
+
+  /// Includes the files that started the app, if there were any.
   ///
-  /// Files that arrive while nobody listens are kept for the next listener. A
-  /// file that cannot be read is reported as an [IncomingFileException] error.
-  Stream<PdfFile> get files => _files.stream;
+  /// Files that arrive while nobody listens are kept for the next listener.
+  Stream<Arrival> get arrivals => _arrivals.stream;
 
   void _start() {
     _channel?.setMethodCallHandler((call) async {
-      if (call.method == 'available') unawaited(_deliver());
+      switch (call.method) {
+        case 'available':
+          unawaited(_deliver());
+        case 'dragging':
+          _isDragging.value = call.arguments == true;
+      }
     });
+    _stopDrops = listenForDrops(
+      onDragging: (isDragging) => _isDragging.value = isDragging,
+      onDrop: (files) {
+        _dropped.addAll(files);
+        unawaited(_deliver());
+      },
+    );
     unawaited(_deliver());
   }
 
-  void _stop() => _channel?.setMethodCallHandler(null);
+  void _stop() {
+    _channel?.setMethodCallHandler(null);
+    _stopDrops?.call();
+  }
 
   Future<void> _deliver() async {
     _checkAgain = true;
     if (_delivering) return;
     _delivering = true;
     try {
-      while (_checkAgain && _files.hasListener) {
+      while (_checkAgain && _arrivals.hasListener) {
         _checkAgain = false;
-        while (_files.hasListener) {
-          final entry = await _next();
-          if (entry == null) break;
-          await _read(entry);
+        while (_arrivals.hasListener) {
+          final arrival = await _nextArrival();
+          if (arrival == null) break;
+          _arrivals.add(arrival);
         }
       }
     } finally {
@@ -86,8 +128,22 @@ class IncomingFiles {
     }
   }
 
+  Future<Arrival?> _nextArrival() async {
+    Arrival? arrival;
+    while (true) {
+      final entry = await _next();
+      if (entry == null) return arrival;
+      await _take(entry, arrival ??= Arrival());
+      if (!entry.hasMore) return arrival;
+    }
+  }
+
   Future<_Entry?> _next() async {
-    if (_arguments.isNotEmpty) return _Entry.fromArgument(_arguments.removeAt(0));
+    if (_arguments.isNotEmpty) {
+      final path = _pathOf(_arguments.removeAt(0));
+      return _Entry(OfferedFile.onDisk(path), hasMore: _arguments.isNotEmpty);
+    }
+    if (_dropped.isNotEmpty) return _Entry(_dropped.removeAt(0), hasMore: _dropped.isNotEmpty);
     try {
       final reply = await _channel?.invokeMapMethod<String, Object?>('next');
       return reply == null ? null : _Entry.fromReply(reply);
@@ -96,61 +152,91 @@ class IncomingFiles {
     }
   }
 
-  Future<void> _read(_Entry entry) async {
-    final path = entry.path;
+  /// Puts the file where it belongs in [arrival], going by what is in it. Its name may be wrong, or say nothing.
+  static Future<void> _take(_Entry entry, Arrival arrival) async {
+    final file = entry.file;
+    final name = _cleanName(entry.name);
+    void refuse(Refusal reason) => arrival.refused.add(
+      RefusedFile(name, reason == Refusal.notPdf && _isPicture(name) ? Refusal.picture : reason),
+    );
     try {
-      if (path == null) throw IncomingFileException(entry.name);
-      final file = File(path);
-      if (await file.length() > maxFileSize) throw IncomingFileException(entry.name);
-      _files.add(PdfFile(name: entry.name, bytes: await file.readAsBytes()));
+      if (file == null) return refuse(entry.refusal ?? Refusal.unreadable);
+      if (await file.isFolder()) return refuse(Refusal.folder);
+      final size = await file.size();
+      if (size == 0) return refuse(Refusal.empty);
+      final isPdf = startsPdf(await file.read(min(size, 1024)));
+      if (!isPdf && !_isPicture(name)) return refuse(Refusal.notPdf);
+      if (size > maxFileSize) return refuse(Refusal.tooBig);
+      final bytes = await file.read();
+      isPdf
+          ? arrival.pdfs.add(PdfFile(name: _pdfName(name), bytes: bytes))
+          : arrival.pictures.add(PdfFile(name: name, bytes: bytes));
     } on Object {
-      _files.addError(IncomingFileException(entry.name));
+      refuse(Refusal.unreadable);
     } finally {
-      if (path != null && entry.isTemporary) await _delete(path);
+      await entry.close();
     }
   }
 
-  Future<void> _delete(String path) async {
+  static bool _isPicture(String name) =>
+      FileService.pictureExtensions.any((extension) => name.toLowerCase().endsWith('.$extension'));
+
+  /// Other apps choose this name, so keep only what is safe in a file name.
+  static String _cleanName(String name) => name.replaceAll(RegExp(r'[/\\\x00-\x1f\x7f]'), ' ').trim();
+
+  static String _pdfName(String name) => name.isEmpty
+      ? 'Document.pdf'
+      : name.toLowerCase().endsWith('.pdf')
+      ? name
+      : '$name.pdf';
+
+  static String _pathOf(String argument) {
+    if (!argument.startsWith('file:')) return argument;
     try {
-      await File(path).delete();
-    } on FileSystemException {
-      // The system side clears leftovers the next time the app starts.
+      return Uri.parse(argument).toFilePath();
+    } on Object {
+      // Not a usable address. Reading it as a path will report the problem.
+      return argument;
     }
   }
 }
 
+/// Whether a file that begins with [start] is a PDF. There may be other bytes before its first line.
+bool startsPdf(Uint8List start) =>
+    latin1.decode(Uint8List.sublistView(start, 0, min(start.length, 1024))).contains('%PDF-');
+
+/// A file as the system side offers it.
 class _Entry {
-  _Entry({required String name, required this.path, this.isTemporary = false}) : name = _cleanName(name);
+  _Entry(OfferedFile this.file, {required this.hasMore})
+    : name = file.name,
+      refusal = null,
+      _temporaryPath = null;
 
-  _Entry.fromReply(Map<String, Object?> reply)
-    : this(
-        name: reply['name'] as String? ?? '',
-        path: reply['path'] as String?,
-        isTemporary: reply['temporary'] == true,
-      );
-
-  factory _Entry.fromArgument(String argument) {
-    var path = argument;
-    if (argument.startsWith('file://')) {
-      try {
-        path = Uri.parse(argument).toFilePath();
-      } on Object {
-        // Not a usable address. Reading it as a path will report the problem.
-      }
-    }
-    return _Entry(name: p.basename(path), path: path);
+  /// The address or path of a file, or why there is none.
+  factory _Entry.fromReply(Map<String, Object?> reply) {
+    final path = reply['path'] as String?;
+    return _Entry._(
+      path == null ? null : OfferedFile.onDisk(IncomingFiles._pathOf(path)),
+      name: reply['name'] as String? ?? (path == null ? '' : p.basename(IncomingFiles._pathOf(path))),
+      refusal: Refusal.values.asNameMap()[reply['problem']],
+      temporaryPath: reply['temporary'] == true ? path : null,
+      hasMore: reply['more'] == true,
+    );
   }
 
-  final String name;
+  _Entry._(this.file, {required this.name, this.refusal, this._temporaryPath, required this.hasMore});
 
   /// Null when the system side could not get the file.
-  final String? path;
-  final bool isTemporary;
+  final OfferedFile? file;
+  final String name;
+  final Refusal? refusal;
 
-  /// Other apps choose this name, so keep only what is safe in a file name.
-  static String _cleanName(String name) {
-    final clean = name.replaceAll(RegExp(r'[/\\\x00-\x1f\x7f]'), ' ').trim();
-    if (clean.isEmpty) return 'Document.pdf';
-    return clean.toLowerCase().endsWith('.pdf') ? clean : '$clean.pdf';
+  /// Whether files follow that came together with this one.
+  final bool hasMore;
+  final String? _temporaryPath;
+
+  Future<void> close() async {
+    final path = _temporaryPath;
+    if (path != null) await File(path).delete().then((_) {}, onError: (_) {});
   }
 }

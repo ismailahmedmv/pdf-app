@@ -11,6 +11,7 @@ import 'files/incoming_files.dart';
 import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
 import 'files/share_folder.dart';
+import 'workspace/drop_cover.dart';
 import 'workspace/workspace.dart';
 import 'workspace/workspace_page.dart';
 
@@ -38,6 +39,7 @@ class PdfApp extends StatelessWidget {
     title: appName,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
+    builder: (context, child) => DropCover(isDragging: incomingFiles.isDragging, child: child!),
     home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles),
   );
 }

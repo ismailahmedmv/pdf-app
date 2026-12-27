@@ -1,0 +1,174 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/main.dart';
+
+import '../app_tester.dart';
+import '../files/fake_incoming.dart';
+
+/// Starts the app with files that come from outside.
+Future<(AppTester, FakeIncoming)> _start(
+  WidgetTester tester, {
+  Size size = phone,
+  double text = 1,
+  bool isDark = false,
+}) async {
+  final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
+  final incoming = FakeIncoming();
+  await tester.pumpWidget(const SizedBox());
+  await tester.pumpWidget(
+    RepaintBoundary(
+      key: const ValueKey('screen'),
+      child: PdfApp(workspace: app.workspace, incomingFiles: incoming),
+    ),
+  );
+  await app.settle(4);
+  return (app, incoming);
+}
+
+PdfFile _pdf(String name) => AppTester.read('test/fixtures/$name.pdf');
+
+void main() {
+  setUpAll(AppTester.prepare);
+
+  List<String> names(AppTester app) => [for (final tab in app.workspace.tabs) tab.file.file.name];
+
+  testWidgets('says which files are not PDFs, and keeps the open one', (tester) async {
+    final (app, incoming) = await _start(tester);
+    incoming.add(_pdf('beta'));
+    await app.settle();
+    incoming.addTogether([], refused: const [RefusedFile('letter.docx', Refusal.notPdf)]);
+    await app.settle();
+    expect(find.text('This file cannot be opened'), findsOneWidget);
+    expect(find.textContaining('letter.docx is not a PDF.'), findsOneWidget);
+    await app.picture('refused phone');
+    await app.tapText('OK');
+    expect(names(app), ['beta.pdf']);
+    expect([for (final file in app.workspace.recentFiles.files) file.name], isNot(contains('letter.docx')));
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (what, size, text, isDark) in [
+    ('small phone', smallPhone, 2.0, false),
+    ('tablet', tablet, 1.0, true),
+  ]) {
+    testWidgets('names a few of many files that are not PDFs on a $what', (tester) async {
+      final (app, incoming) = await _start(tester, size: size, text: text, isDark: isDark);
+      incoming.addTogether(
+        [],
+        refused: [
+          for (final reason in Refusal.values)
+            RefusedFile('A long name of a file ${reason.name}.bin', reason),
+          const RefusedFile('', Refusal.unreadable),
+        ],
+      );
+      await app.settle();
+      expect(find.text('Some files cannot be opened'), findsOneWidget);
+      expect(find.text('2 more files cannot be opened.'), findsOneWidget);
+      await app.picture('refused $what');
+      expect(tester.takeException(), isNull);
+      await app.tapText('OK');
+      expect(find.byType(AlertDialog), findsNothing);
+    });
+  }
+
+  testWidgets('several files on a phone: opens the first, combines them, or neither', (tester) async {
+    final (app, incoming) = await _start(tester, size: smallPhone, text: 2);
+    Future<void> send() async {
+      incoming.addTogether([_pdf('beta'), _pdf('form')]);
+      await app.settle();
+      expect(find.text('2 PDFs came together'), findsOneWidget);
+    }
+
+    await send();
+    await app.picture('several small phone');
+    await tester.tapAt(const Offset(4, 4));
+    await app.settle();
+    expect(names(app), isEmpty);
+    tester.view.physicalSize = phone;
+    tester.platformDispatcher.textScaleFactorTestValue = 1;
+    await send();
+    await app.tapText('Open the first');
+    expect(names(app), ['beta.pdf']);
+    await send();
+    await app.tapText('Combine them');
+    expect(find.text('Combine files'), findsOneWidget);
+    expect([find.text('beta.pdf').evaluate().length, find.text('form.pdf').evaluate().length], [1, 1]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('several files on a computer open beside each other', variant: onComputer, (tester) async {
+    final (app, incoming) = await _start(tester, size: computer);
+    incoming.addTogether(
+      [_pdf('beta'), _pdf('form')],
+      refused: const [RefusedFile('song.mp3', Refusal.notPdf)],
+    );
+    await app.settle(20);
+    expect(names(app), ['beta.pdf', 'form.pdf']);
+    expect(find.textContaining('song.mp3 is not a PDF.'), findsOneWidget);
+    await app.tapText('OK');
+    // Something with work in it asks first, once for all of them.
+    app.files.chosen = [_pdf('beta'), _pdf('form')];
+    app.workspace.show(null);
+    await app.settle();
+    await app.tapText('Combine files');
+    incoming.addTogether([_pdf('locked'), _pdf('beta')]);
+    await app.settle();
+    expect(find.text('Open 2 files?'), findsOneWidget);
+    await app.tapText('Not now');
+    expect(names(app), ['beta.pdf', 'form.pdf']);
+  });
+
+  testWidgets('pictures become a new PDF, when the person wants that', variant: onComputer, (tester) async {
+    final (app, incoming) = await _start(tester, size: computer);
+    final picture = AppTester.read('test/arrange/sideways.jpg');
+    for (final answer in ['Not now', 'Make a PDF']) {
+      expect(names(app), isEmpty);
+      incoming.addTogether([], pictures: [picture]);
+      await app.settle();
+      expect(find.text('Make a PDF from this picture?'), findsOneWidget);
+      await app.tapText(answer);
+      await app.settle(20);
+    }
+    expect(names(app), ['sideways.pdf']);
+    expect(app.workspace.active!.file.isNew, isTrue);
+    incoming.addTogether([], pictures: [picture, picture]);
+    await app.settle();
+    expect(find.text('Make a PDF from these 2 pictures?'), findsOneWidget);
+    await app.picture('pictures computer');
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final (what, size, text, isDark) in [
+    ('computer', computer, 1.0, false),
+    ('dark computer', computer, 1.0, true),
+    ('narrow window', smallPhone, 2.0, false),
+  ]) {
+    testWidgets('shows on a $what that files can be dropped, also over a question', variant: onComputer, (
+      tester,
+    ) async {
+      final (app, incoming) = await _start(tester, size: size, text: text, isDark: isDark);
+      incoming.add(_pdf('beta'));
+      await app.settle();
+      final invitation = find.text('Drop your PDFs here to open them');
+      expect(invitation, findsNothing);
+      incoming.isDragging.value = true;
+      await app.settle(4);
+      expect(invitation, findsOneWidget);
+      await app.picture('drop $what');
+      expect(tester.takeException(), isNull);
+      incoming.isDragging.value = false;
+      await app.settle(4);
+      expect(invitation, findsNothing);
+      incoming.addTogether([], refused: const [RefusedFile('a.zip', Refusal.notPdf)]);
+      incoming.isDragging.value = true;
+      await app.settle(4);
+      expect(invitation.hitTestable(), findsNothing);
+      expect(invitation, findsOneWidget);
+      incoming.isDragging.value = false;
+      await app.settle(4);
+      await app.tapText('OK');
+    });
+  }
+}

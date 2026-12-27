@@ -15,11 +15,12 @@ import 'source_files.dart';
 /// Joined files, and whether the person wants to arrange the pages next.
 typedef CombinedFile = ({PdfFile file, bool arrangesPages});
 
-/// Asks for files, lets the person put them in order, and joins them. [first] is there from the start.
+/// Asks for files, lets the person put them in order, and joins them. [first] is there from the start. Does not ask when
+/// it gets [files].
 ///
 /// Null when the person turns back. Throws when the chosen files cannot be read.
-Future<CombinedFile?> combineFiles(BuildContext context, {PdfFile? first}) async {
-  final picked = await fileService.pickPdfs();
+Future<CombinedFile?> combineFiles(BuildContext context, {PdfFile? first, List<PdfFile>? files}) async {
+  final picked = files ?? await fileService.pickPdfs();
   if (picked.isEmpty || !context.mounted) return null;
   return showDialog<CombinedFile>(
     context: context,

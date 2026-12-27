@@ -39,17 +39,60 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- PDFs from other apps. Many apps do not know what they send: they call it a stream of bytes or a
+                 download, or say nothing, and only the name ends in .pdf. A content: address often does not show
+                 the name, so no pattern can find them. That is why these filters take the names for "unknown", and
+                 the app looks at the file itself. Photos and music have names of their own, which are not here.
+                 "Any kind" fits every filter that names a kind. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="content"/>
                 <data android:scheme="file"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/x-pdf"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="binary/octet-stream"/>
+                <data android:mimeType="application/download"/>
+                <data android:mimeType="application/x-download"/>
+                <data android:mimeType="application/force-download"/>
+            </intent-filter>
+            <!-- No kind at all, also not from the app that has the file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+            </intent-filter>
+            <!-- The same for a file: address, which does show the name. A pattern stops at the first dot that fits,
+                 so there is one for each number of dots. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="file" android:host="*"/>
+                <data android:pathPattern=".*\\.pdf"/>
+                <data android:pathPattern=".*\\..*\\.pdf"/>
+                <data android:pathPattern=".*\\..*\\..*\\.pdf"/>
+                <data android:pathPattern=".*\\..*\\..*\\..*\\.pdf"/>
+                <data android:pathPattern=".*\\.PDF"/>
+                <data android:pathPattern=".*\\..*\\.PDF"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/x-pdf"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="binary/octet-stream"/>
+                <data android:mimeType="application/download"/>
+                <data android:mimeType="application/x-download"/>
+                <data android:mimeType="application/force-download"/>
+            </intent-filter>
+            <!-- Without data, it fits only what is sent without a kind. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.
