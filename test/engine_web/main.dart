@@ -173,6 +173,14 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
     final stamped = await pdfEditor.fill(await _fixture('engine/$name.pdf'), stamps: [stamp]);
     check('stamp on $name page', await _colorAt(_result(name, stamped), 0, 163, y.toInt() + 10), 'ff0000');
   }
+  final borrowed = await pdfEditor.fill(
+    await _fixture('engine/borrowed.pdf'),
+    stamps: [PictureStamp(page: 0, rect: const Rect.fromLTWH(20, 20, 20, 20), picture: _twoColours())],
+  );
+  check('a stamp leaves the page as it is', await _titles(_result('borrowed', borrowed)), [
+    'Borrowed page 1',
+    'Borrowed page 2',
+  ]);
   final limited = await pdfEditor.inspect(await _fixture('engine/limited.pdf'));
   check(
     'permissions',
@@ -240,7 +248,7 @@ Future<List<String>> _titles(PdfFile file) async {
   try {
     return [
       for (final page in document.pages)
-        RegExp(r'(Alpha|Beta|Nested) page \d').stringMatch((await page.loadText())!.fullText)!,
+        RegExp(r'(Alpha|Beta|Nested|Borrowed) page \d').stringMatch((await page.loadText())!.fullText)!,
     ];
   } finally {
     await document.dispose();

@@ -106,7 +106,9 @@ never mirrored.
   asks for the password again.
 - **An open file reads its older versions from disk.** Compare `Contents`, not bytes, and expect that reading can fail.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
-  copy it to a fresh document before drawing it.
+  copy it to a fresh document before drawing it. A missing font is drawn as Helvetica, so that check does not see when
+  Helvetica itself is lost. After PDFium writes a page again, `restoreLists` in `page_lists.dart` gives back what was
+  dropped.
 - **Passwords are added by our own code.** PDFium can only take one away. `password_writer.dart` lets it do that,
   `pdf_rewriter.dart` then locks every string and stream of that plain file, and `protection.dart` and `aes.dart` hold
   the method of the PDF 2.0 standard. This counts on PDFium saving plain files with nothing packed together, so run

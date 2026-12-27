@@ -510,6 +510,17 @@ void main() {
       expect(one.bytes.length, greaterThan(turned.bytes.length + 20000));
       expect(four.bytes.length, lessThan(one.bytes.length + 3000));
 
+      // Old pages, which draw with what only the page lists, keep their text.
+      final borrowed = fixture('engine/borrowed.pdf');
+      final both = await fill(
+        borrowed,
+        stamps: [
+          for (final page in [0, 1]) PictureStamp(page: page, rect: rect, picture: noise),
+        ],
+      );
+      expect(await texts(both), await texts(borrowed));
+      expect(both.bytes.length, lessThan(one.bytes.length));
+
       final shared = await stamped([0, 1, 2, 3], quarters());
       for (var page = 0; page < 4; page++) {
         final together = await draw(shared, page),
@@ -538,6 +549,29 @@ void main() {
       final color = (await draw(stamped)).at(425, 425);
       expect((color.r * 255).round(), 255);
       expect((color.g * 255).round(), closeTo(127, 3));
+    });
+
+    test('that are partly over a covering field are drawn once', () async {
+      final pixels = Uint8List.fromList([255, 0, 0, 128]);
+      // Both have the same place on their page, one under a field and one beside its middle.
+      final stamped = await fill(
+        fixture('engine/covered.pdf'),
+        stamps: [
+          for (var page = 0; page < 2; page++)
+            PictureStamp(
+              page: page,
+              rect: const Rect.fromLTWH(60, 80, 40, 60),
+              picture: RgbaPicture(pixels: pixels, width: 1, height: 1),
+            ),
+        ],
+      );
+      for (var page = 0; page < 2; page++) {
+        final drawing = await draw(stamped, page);
+        final onField = drawing.at(80, 90), beside = drawing.at(80, 120);
+        expect((onField.r, onField.b), (1, 0));
+        expect((onField.g * 255).round(), closeTo(127, 3));
+        expect((beside.g * 255).round(), closeTo(127, 3));
+      }
     });
 
     test('go together with values', () async {
