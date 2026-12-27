@@ -112,14 +112,17 @@ class _FileViewState extends State<FileView> implements FileController {
   Wording? _busy;
   int _news = 0;
 
-  /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it.
-  Object? _known;
+  /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it. It
+  /// does not keep that state in memory.
+  WeakReference<Object>? _known;
+
+  void _know() => _known = WeakReference(file.contentsNow);
 
   /// Whether the person knows that the file is damaged.
   bool _knowsDamage = false;
 
   void _setKnown() {
-    if (mounted) setState(() => _known = file.file.bytes);
+    if (mounted) setState(_know);
   }
 
   /// For a phone, which may stop an app that is not in sight.
@@ -142,7 +145,7 @@ class _FileViewState extends State<FileView> implements FileController {
   void initState() {
     super.initState();
     _lifecycle;
-    if (!file.isNew) _known = file.file.bytes;
+    if (!file.isNew) _know();
     file.addListener(_update);
     file.reading.addListener(_update);
     widget.tab
@@ -315,7 +318,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final wasReading = this.tool == null;
     if (!await _finishTool(goesOn: false) || !mounted || !await _mayUse(tool) || !mounted) return;
     setState(() {
-      if (wasReading && !file.isNew) _known = file.file.bytes;
+      if (wasReading && !file.isNew) _know();
       _knowsDamage = true;
       this.tool = tool;
       _start = start;
@@ -839,7 +842,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Widget? _buildNote(BuildContext context) {
     // In a low window with large letters, the pages need the room.
     final hasRoom = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
-    if (file.isChanged && !identical(_known, file.file.bytes)) {
+    if (file.isChanged && !identical(_known?.target, file.contentsNow)) {
       return SaveNote(controller: this, onClose: _setKnown, isShort: !hasRoom);
     }
     if (describeDamage(context.words, file.facts) case final damage? when !_knowsDamage) {

@@ -1,7 +1,10 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/crop/crop_work.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/workspace/save_note.dart';
 import 'package:pdf_app/workspace/working_file.dart';
 
 import '../app_tester.dart';
@@ -40,6 +43,32 @@ void main() {
     await device.turnPage();
     await device.wait();
     expect(device.files.where((file) => file.path.endsWith('.pdf')), hasLength(file.contents.length));
+  });
+
+  testWidgets('what was opened leaves the memory once it is changed', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    await app.open('form.pdf');
+    final opened = WeakReference(app.controller.file.file.bytes);
+    app.controller.open(cropTool).ignore();
+    await app.settle();
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await app.settle(2);
+    await app.tapText('Done');
+    await device.wait();
+    // The strip that offers to save it is there because the app knows what the person has seen before.
+    expect(find.byType(SaveNote), findsOneWidget);
+    for (var i = 0; i < 100 && opened.target != null; i++) {
+      // Makes the system look for what nobody uses any more.
+      await tester.runAsync(() async => List.generate(100, (_) => Uint8List(100 * 1024)).length);
+    }
+    expect(opened.target, isNull);
+    // It is still the state that the person knows.
+    app.controller.undo();
+    await app.settle();
+    app.controller.redo();
+    await app.settle();
+    expect(find.byType(SaveNote), findsNothing);
   });
 
   testWidgets('the oldest versions go when there are too many, on disk as well', (tester) async {

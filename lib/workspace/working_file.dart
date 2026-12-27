@@ -213,6 +213,9 @@ class WorkingFile extends ChangeNotifier {
   late PdfFile _file = _fileNow;
   PdfFile get _fileNow => PdfFile(name: _now.name, bytes: _now.contents.bytes!, password: _now.password);
 
+  /// The state in view. Going back and forward between two states gives the same ones again.
+  Contents get contentsNow => _now.contents;
+
   /// Whether [other] is the file that this one shows, apart from changes that are not saved.
   Future<bool> isFrom(PdfFile other) async {
     final saved = _saved;
