@@ -16,6 +16,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
@@ -63,13 +64,14 @@ void main() {
         tester.getTopLeft(page.first) + Offset(x, y) * tester.widget<PageOverlay>(page.first).scale;
 
     await tester.tapAt(onPage(200, 130));
-    await _until(tester, 'typing starts', () async => find.byType(EditableText).evaluate().isNotEmpty);
+    // The field has a text box all along, which the tap puts to use.
+    await _until(tester, 'typing starts', () async {
+      return tester.widget<EditableText>(find.byType(EditableText).first).focusNode.hasFocus;
+    });
     await tester.enterText(find.byType(EditableText).first, 'Aishath');
     await tester.pump();
-    // The keyboard of a phone hides the other tools.
-    if (find.byTooltip('Hide the keyboard').hitTestable().evaluate().isNotEmpty) {
-      await _tap(tester, find.byTooltip('Hide the keyboard'));
-    }
+    // The keyboard of a phone and a tablet hides the other tools.
+    if (!ScreenKind.hasWindows) await _tap(tester, find.byTooltip('Hide the keyboard'));
 
     await _tap(tester, find.byTooltip('Add a signature'), orElse: find.text('Sign'));
     await _tap(tester, find.text('Type'));
