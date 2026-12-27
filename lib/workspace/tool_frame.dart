@@ -24,6 +24,7 @@ class ToolFrame extends StatefulWidget {
     required this.bar,
     required this.panel,
     this.belowPanel,
+    this.insteadBelow,
     this.pages,
     this.comments,
     this.right,
@@ -43,6 +44,9 @@ class ToolFrame extends StatefulWidget {
 
   /// Something to know, below [panel] when there is room for all of it.
   final Widget? belowPanel;
+
+  /// Takes the place of [belowPanel] when there is not.
+  final Widget? insteadBelow;
   final PagesHandle? pages;
 
   /// See [PagesFrame.comments].
@@ -137,7 +141,12 @@ class _ToolFrameState extends State<ToolFrame> {
                   onClose: controller.finishTool,
                   child: LayoutBuilder(
                     builder: (context, room) => PanelScroll(
-                      child: RoomBelow(height: room.maxHeight, below: widget.belowPanel, child: widget.panel),
+                      child: RoomBelow(
+                        height: room.maxHeight,
+                        below: widget.belowPanel,
+                        instead: widget.insteadBelow,
+                        child: widget.panel,
+                      ),
                     ),
                   ),
                 )

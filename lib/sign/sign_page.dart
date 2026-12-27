@@ -343,6 +343,8 @@ class _SignPageState extends State<SignPage> {
         _escape();
       case LogicalKeyboardKey.f6:
         isOnPages ? _goToButtons() : _viewerFocus.requestFocus();
+      case LogicalKeyboardKey.f1:
+        unawaited(showKeyList(context));
       case LogicalKeyboardKey.tab when isOnPages:
         _step(keyboard.isShiftPressed ? -1 : 1);
       case _ when _isTyping || !isOnPages:
@@ -623,6 +625,7 @@ class _SignPageState extends State<SignPage> {
           bar: SignBar(session: _session, actions: _actions),
           panel: SignPanel(session: _session, actions: _actions),
           belowPanel: _session.shownTool == null || _session.editing != null ? null : const KeyList(),
+          insteadBelow: const KeyListButton(),
           child: Stack(
             children: [
               Semantics(container: true, label: context.words.pages, child: _view),
