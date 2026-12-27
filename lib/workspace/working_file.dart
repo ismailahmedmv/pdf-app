@@ -207,9 +207,10 @@ class WorkingFile extends ChangeNotifier {
     final last = _document;
     _document = opened;
     _facts = facts;
-    // A tool may have taken the password away.
+    // A tool may have taken the password away. In a browser, the viewer does not know about it.
+    final isLocked = opened.isEncrypted || (facts?.isEncrypted ?? true);
     _now = (
-      file: version.file.withPassword(facts?.isEncrypted ?? true ? password : null),
+      file: version.file.withPassword(isLocked ? password : null),
       changes: version.changes,
       pages: version.pages,
       move: version.move,
