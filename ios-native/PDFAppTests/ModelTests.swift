@@ -286,12 +286,58 @@ final class ReaderModelTests: XCTestCase {
         Drafts.clear()
         defer { Drafts.clear() }
         let model = try open("beta")
-        model.coverDraft = { try PDFWork.crop($0, boxes: [0: CGRect(x: 100, y: 100, width: 200, height: 300)]) }
+        let wide = model.document.page(at: 0)!.bounds(for: .cropBox).width
+        model.coverDraft = { try CropView.cropped($0, page: 0, keep: CGRect(x: 0, y: 0, width: 0.5, height: 1)) }
         model.keepDraft()
         model.waitForDraft()
         let draft = try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first)))
-        XCTAssertEqual(draft.page(at: 0)!.bounds(for: .cropBox).width, 200, accuracy: 1)
-        XCTAssertGreaterThan(model.document.page(at: 0)!.bounds(for: .cropBox).width, 300, "The open PDF stays as it was")
+        XCTAssertEqual(draft.page(at: 0)!.bounds(for: .cropBox).width, wide / 2, accuracy: 1)
+        XCTAssertEqual(model.document.page(at: 0)!.bounds(for: .cropBox).width, wide, "The open PDF stays as it was")
+        model.coverClosed()
+        XCTAssertTrue(Drafts.files.isEmpty, "A frame that was given up is gone")
+    }
+
+    func testAnArrangementThatWasGivenUpDoesNotComeBack() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("guide")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.coverDraft = { try PDFWork.arrange([$0], pages: [PageSource(file: 0, page: 0)]) }
+        model.keepDraft()
+        model.waitForDraft()
+        XCTAssertEqual(try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first))).pageCount, 1)
+        model.coverClosed()
+        model.waitForDraft()
+        XCTAssertEqual(try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first))).pageCount, model.pageCount)
+    }
+
+    func testAnswersInAFormAreInUnsavedWork() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let model = try open("form")
+        XCTAssertTrue(model.hasForm)
+        for (words, leaving) in [("First", false), ("Second", true)] {
+            let field = try XCTUnwrap(model.document.page(at: 0)?.annotations.first { $0.widgetFieldType == .text && $0.type == "Widget" })
+            field.widgetStringValue = words
+            model.keepDraft(leaving: leaving)
+            // Only a draft on the way out goes on in the background.
+            if leaving { model.waitForDraft() }
+            let draft = try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first)))
+            XCTAssertEqual(draft.page(at: 0)?.annotations.first { $0.widgetFieldType == .text && $0.type == "Widget" }?.widgetStringValue, words)
+        }
+    }
+
+    func testThePersonHearsWhenWorkCanNotBeKept() async throws {
+        Drafts.clearAll()
+        // A file in the place of the folder stops the writing, as a full device would.
+        let place = AppFolders.support.appendingPathComponent("unsaved")
+        try Data("x".utf8).write(to: place)
+        defer { Drafts.clearAll() }
+        let model = try open("beta")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        for _ in 0..<50 where model.message == nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNotNil(model.message)
     }
 
     func testLimitsStayInUnsavedWork() throws {

@@ -497,6 +497,7 @@ final class PDFWorkTests: XCTestCase {
         var data = try PDFWork.fromPictures(pictures, packed: true)
         XCTAssertGreaterThan(data.count, 20_000_000)
         let before = memoryInUse()
+        XCTAssertGreaterThan(before, 0, "The memory can be measured")
         var copies: [PDFDocument] = []
         for turn in 1...4 {
             data = try autoreleasepool { try PDFWork.arrange([PDFWork.open(data)], pages: (0..<6).map { PageSource(file: 0, page: $0, turn: turn == 1 ? 90 : 0) }) }

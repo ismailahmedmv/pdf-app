@@ -247,6 +247,9 @@ final class ReaderModel: ObservableObject {
     var coverDraft: ((PDFDocument) throws -> Data)?
     private var draftTask: Task<Void, Never>?
     private var draftCost: TimeInterval = 0
+    /// Changes have to wait while a draft is written. When that takes this long, none starts while a tool is open.
+    private var draftIsSlow: Bool { draftCost > 1 }
+    private var warnedAboutRoom = false
 
     // MARK: Search
 
@@ -326,6 +329,7 @@ final class ReaderModel: ObservableObject {
         rubbing = false
         noteAnswers()
         if old == .reading { undoCountAtToolStart = undoList.count }
+        if mode == .reading, draftIsSlow { keepDraft() }
         screen?.applyMode()
     }
 
@@ -428,7 +432,7 @@ final class ReaderModel: ObservableObject {
             guard !Task.isCancelled else { return }
             guard let self else { return }
             self.draftTask = nil
-            if self.screen?.isTouched == true { self.draftSoon(); return }
+            if self.screen?.isTouched == true || (self.draftIsSlow && self.mode != .reading) { self.draftSoon(); return }
             self.keepDraft()
         }
     }
@@ -442,21 +446,35 @@ final class ReaderModel: ObservableObject {
         let name = FileNames.base(name) + " recovered", round = Drafts.currentRound
         let work: @Sendable () -> Void = { [weak self] in
             let began = Date()
-            DarkPage.withoutDark {
+            let kept = DarkPage.withoutDark { () -> Bool in
                 // Work that can't be made into a PDF yet must not lose what was done before it.
                 let inCover = cover.flatMap { finish in try? finish(PDFWork.open(PDFWork.write(document), password: password)) }
-                guard let data = inCover ?? (isChanged ? try? PDFWork.write(document) : nil) else { return }
-                Drafts.write(data, name: name, round: round)
+                guard let data = inCover ?? (isChanged ? try? PDFWork.write(document) : nil) else { return false }
+                return Drafts.write(data, name: name, round: round)
             }
             let cost = Date().timeIntervalSince(began)
             DispatchQueue.main.async {
                 self?.draftCost = cost
+                if !kept { self?.tellAboutRoom() }
                 done()
             }
         }
         // PDFKit fills in forms by itself, which nothing here can hold back. So a form is written at once,
         // unless the app is out of sight.
         if hasForm, !leaving { Drafts.queue.sync(execute: work) } else { Drafts.queue.async(execute: work) }
+    }
+
+    /// Once is enough, and not while another window would hide it.
+    private func tellAboutRoom() {
+        guard !warnedAboutRoom, isInFront else { return }
+        warnedAboutRoom = true
+        message = String(localized: "The app can't keep your unsaved work safe. There may be too little free space. Save your work soon.")
+    }
+
+    /// Arrange or Crop was closed. What was given up there must not come back later as recovered work.
+    func coverClosed() {
+        coverDraft = nil
+        if isChanged { keepDraft() } else { dropDraft() }
     }
 
     func waitForDraft() { Drafts.queue.sync {} }

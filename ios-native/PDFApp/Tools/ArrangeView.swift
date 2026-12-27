@@ -147,10 +147,7 @@ struct ArrangeView: View {
             } : nil
             model.draftSoon()
         }
-        .onDisappear {
-            model.coverDraft = nil
-            model.draftSoon()
-        }
+        .onDisappear { model.coverClosed() }
         .fileImporter(isPresented: $addingFile, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { result in
             if case .success(let urls) = result { add(urls) }
         }

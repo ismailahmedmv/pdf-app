@@ -14,21 +14,23 @@ enum Drafts {
     /// Goes up when the work was saved or given up. What is still being written then doesn't count any more.
     static var currentRound: Int { lock.withLock { round } }
 
-    static func write(_ data: Data, name: String, round wanted: Int) {
+    /// False when it could not be written, such as on a full device.
+    static func write(_ data: Data, name: String, round wanted: Int) -> Bool {
         let temporary = AppFolders.working.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: temporary) }
-        guard (try? data.write(to: temporary, options: .completeFileProtectionUntilFirstUserAuthentication)) != nil else { return }
-        lock.withLock {
-            guard wanted == round else { return }
+        guard (try? data.write(to: temporary, options: .completeFileProtectionUntilFirstUserAuthentication)) != nil else { return false }
+        return lock.withLock {
+            guard wanted == round else { return true }
             let file = folder.appendingPathComponent(FileNames.clean(name))
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: file.path) {
-                guard (try? FileManager.default.replaceItemAt(file, withItemAt: temporary)) != nil else { return }
+                guard (try? FileManager.default.replaceItemAt(file, withItemAt: temporary)) != nil else { return false }
             } else {
-                guard (try? FileManager.default.moveItem(at: temporary, to: file)) != nil else { return }
+                guard (try? FileManager.default.moveItem(at: temporary, to: file)) != nil else { return false }
             }
             // Only the newest work counts.
             for old in contents(of: folder) where old.lastPathComponent != file.lastPathComponent { try? FileManager.default.removeItem(at: old) }
+            return true
         }
     }
 
@@ -45,6 +47,11 @@ enum Drafts {
             round += 1
             try? FileManager.default.removeItem(at: folder)
         }
+    }
+
+    /// Every start has a folder. The empty ones are of no use.
+    static func removeEmptyFolders() {
+        for old in contents(of: all) where old.lastPathComponent != folder.lastPathComponent && contents(of: old).isEmpty { try? FileManager.default.removeItem(at: old) }
     }
 
     static func clearAll() {

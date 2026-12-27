@@ -235,7 +235,7 @@ private struct QuickBar: View {
                 .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
         } else {
-            HStack(spacing: 0) { buttons }.padding(.horizontal, 4).padding(.vertical, 5).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            HStack(spacing: 0) { buttons }.padding(.horizontal, 4).padding(.vertical, 5).dynamicTypeSize(...DynamicTypeSize.xLarge)
         }
     }
 

@@ -79,6 +79,8 @@ struct BarButton: View {
         .buttonStyle(.plain)
         .accessibilityLabel(name)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+        // Bars have no room for the largest letters. Holding a button shows its name large.
+        .accessibilityShowsLargeContentViewer { Label(name, systemImage: symbol) }
     }
 }
 

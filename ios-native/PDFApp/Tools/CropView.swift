@@ -74,10 +74,7 @@ struct CropView: View {
         .onAppear { show(model.pageIndex) }
         .onChange(of: keep) { _ in noteDraft() }
         .onChange(of: everyPage) { _ in noteDraft() }
-        .onDisappear {
-            model.coverDraft = nil
-            model.draftSoon()
-        }
+        .onDisappear { model.coverClosed() }
         .problem($message)
     }
 
@@ -163,7 +160,7 @@ struct CropView: View {
     }
 
     /// `page` is nil for every page.
-    private nonisolated static func cropped(_ copy: PDFDocument, page: Int?, keep: CGRect) throws -> Data {
+    nonisolated static func cropped(_ copy: PDFDocument, page: Int?, keep: CGRect) throws -> Data {
         var boxes: [Int: CGRect] = [:]
         for place in page.map({ [$0] }) ?? Array(0..<copy.pageCount) {
             if let page = copy.page(at: place) { boxes[place] = page.box(showing: keep) }

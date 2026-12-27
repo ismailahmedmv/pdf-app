@@ -321,7 +321,9 @@ final class AppState: ObservableObject {
         guard !lookedForWork else { return }
         lookedForWork = true
         // What can't be moved stays for the next start.
-        guard let saved = Drafts.leftBehind.compactMap({ try? library.move($0) }).last else { return }
+        let moved = Drafts.leftBehind.compactMap { try? library.move($0) }
+        Drafts.removeEmptyFolders()
+        guard let saved = moved.last else { return }
         message = String(localized: "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”.")
     }
 

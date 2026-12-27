@@ -482,7 +482,9 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     }
 
     /// Form fields and links work while reading and filling in. For the other tools they are part of the page.
-    private func keepsTap(from other: UIGestureRecognizer) -> Bool { model.mode != .reading && model.mode != .fill && other is UITapGestureRecognizer }
+    private func keepsTap(from other: UIGestureRecognizer) -> Bool { 
+        model.mode != .reading && model.mode != .fill && (other as? UITapGestureRecognizer)?.numberOfTapsRequired == 1
+    }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gesture === tap && !keepsTap(from: other)
