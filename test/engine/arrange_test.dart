@@ -266,6 +266,8 @@ void main() {
   test('a page that cannot be read stops nothing but the changes around it', () async {
     // PDFium crashes when it moves or deletes pages beside such a page.
     final file = _withBrokenPage();
+    isSound = false;
+    addTearDown(() => isSound = true);
     final all = [for (var page = 0; page < 5; page++) page];
     Future<int> pagesAfter(List<PagePick> pages, {bool keep = true}) async =>
         withDocument(await arrange([file], pages, keep: keep), (document) async => document.pages.length);

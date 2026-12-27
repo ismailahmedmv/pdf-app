@@ -86,13 +86,13 @@ The rest is done by hand, or by an agent on emulators, simulators and desktops.
 | --- | --- | --- |
 | Unit and screen tests | `flutter test`, and the tests of the Swift app | Read the results |
 | A walk through every screen, button and setting | `try-out.yml` opens, fills in, signs, arranges and saves on every system. `TryOutTests.swift` opens the screens of the Swift app | Everything else, with a list of what was pressed |
-| Pictures of every screen, light and dark, normal and large text | `layout_test.dart` fails when something in the reader does not fit. `--dart-define=screens=true` makes the pictures | Make them for every screen and look at each: nothing cut off or crowded |
-| Random taps | Nothing yet | At least 10 minutes on each system |
-| Accessibility: names of buttons, size, contrast, a screen reader | Some names of buttons | All of it |
-| Speed: start, scrolling, a PDF of 1,000 pages and one of 300 MB | Nothing yet | Measure, and compare with the version before |
+| Pictures of every screen, light and dark, normal and large text | `test/screens` opens home and every tool in 12 looks, and `layout_test.dart` every part of the reader. They fail when something does not fit | Make the pictures with `flutter test test/screens test/workspace/layout_test.dart --dart-define=screens=true`, and look at each in `build/screens`: nothing cut off or crowded. For the Swift app, look at those of its try-out |
+| Random taps | `random_taps_test.dart` does 120 things in each layout | `flutter test test/random_taps_test.dart --dart-define=taps=2000 --dart-define=seed=<another number>`. The Swift app has no such test yet, so do it by hand |
+| Accessibility: names of buttons, size, contrast, a screen reader | `test/screens` checks the names, size and contrast in the Flutter app | Use the app with a screen reader and with a keyboard only |
+| Speed: start, scrolling, a PDF of 1,000 pages and one of 300 MB | Nothing, because GitHub's machines are too uneven | `flutter test integration_test/speed.dart -d <device>`, and compare with the version before on the same device. By hand for the Swift app |
 | Update from the version before | Nothing yet. The first release has none | Install the old version, open files, leave work unfinished and change settings. After the update all of it must still be there |
 | The core: open, edit, sign, fill in, scan, Dhivehi text, save, share | The engine tests, and `try-out.yml` for part of it | Scan with a real camera, share, print |
-| Saved files in other apps | Nothing yet | Open them in at least two other PDF apps, and compare the pages, text, fields and comments with the original |
+| Saved files in other apps | Nothing | Run `tool/check_saved_files.py`, which opens the files of the engine tests in qpdf, Poppler and MuPDF. Then open some in two apps that people use, and compare the pages, text, fields and comments with the original |
 | Crashes and hangs from testers | None: the app sends nothing | Ask the testers, and read the reports in the stores' own pages |
 
 Then three separate reviewers, none of whom wrote the code: a **critic** who looks for anything wrong or annoying, one for
