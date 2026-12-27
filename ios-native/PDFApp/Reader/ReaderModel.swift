@@ -210,9 +210,9 @@ final class ReaderModel: ObservableObject {
     private var warnedAboutCertificate = false
     /// Goes up with every change, so that lists of comments are made again.
     @Published private(set) var revision = 0
-    private var answers: [ObjectIdentifier: String] = [:]
+    private var answers: [FieldPlace: String] = [:]
     /// The fields that the file came with. PDFKit adds others by itself where it sees an empty line.
-    private var ownFields: Set<ObjectIdentifier> = []
+    private var ownFields: Set<FieldPlace> = []
     private var undoCountAtToolStart = 0
 
     // MARK: Search
@@ -576,7 +576,22 @@ final class ReaderModel: ObservableObject {
         (0..<document.pageCount).flatMap { document.page(at: $0)?.annotations ?? [] }.filter { $0.type == "Widget" }
     }
 
-    func isOwnField(_ annotation: PDFAnnotation) -> Bool { ownFields.contains(ObjectIdentifier(annotation)) }
+    /// PDFKit can swap the objects of a page for new ones, so a field is known by where it is.
+    private struct FieldPlace: Hashable {
+        let page: Int
+        let x: Int, y: Int, width: Int, height: Int
+    }
+
+    private func place(of field: PDFAnnotation) -> FieldPlace {
+        let box = field.bounds
+        let page = field.page.map { document.index(for: $0) } ?? -1
+        return FieldPlace(page: page, x: Int(box.minX.rounded()), y: Int(box.minY.rounded()),
+                          width: Int(box.width.rounded()), height: Int(box.height.rounded()))
+    }
+
+    func isOwnField(_ annotation: PDFAnnotation) -> Bool {
+        annotation.type == "Widget" && ownFields.contains(place(of: annotation))
+    }
 
     var hasForm: Bool { !ownFields.isEmpty }
 
@@ -584,11 +599,11 @@ final class ReaderModel: ObservableObject {
         field.widgetFieldType == .button ? "\(field.buttonWidgetState.rawValue)" : field.widgetStringValue ?? ""
     }
 
-    private func readAnswers() -> [ObjectIdentifier: String] {
+    private func readAnswers() -> [FieldPlace: String] {
         // Looking at every page takes time in long files, so ask first whether there is a form at all.
         var form: CGPDFDictionaryRef?
         guard let catalog = document.documentRef?.catalog, CGPDFDictionaryGetDictionary(catalog, "AcroForm", &form) else { return [:] }
-        return Dictionary(uniqueKeysWithValues: fields().map { (ObjectIdentifier($0), answer($0)) })
+        return Dictionary(fields().map { (place(of: $0), answer($0)) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// PDFKit writes an answer just after its box closes or is ticked.
@@ -612,8 +627,10 @@ final class ReaderModel: ObservableObject {
         // Without a form of its own, a file only has answers where PDFKit made a field for the person.
         let places = hasForm ? fields() : (screen?.pdfView.visiblePages ?? []).flatMap(\.annotations).filter { $0.type == "Widget" }
         var changed: [(PDFAnnotation, String, String)] = []
+        var seen = Set<FieldPlace>()
         for field in places {
-            let key = ObjectIdentifier(field), now = answer(field)
+            let key = place(of: field), now = answer(field)
+            guard seen.insert(key).inserted else { continue }
             let before = answers[key] ?? (field.widgetFieldType == .button ? "\(PDFWidgetCellState.offState.rawValue)" : "")
             if before != now {
                 changed.append((field, before, now))
@@ -623,13 +640,15 @@ final class ReaderModel: ObservableObject {
         guard !changed.isEmpty else { return }
         let put = { [weak self] (pick: @escaping ((PDFAnnotation, String, String)) -> String) in
             for item in changed {
-                let value = pick(item)
-                if item.0.widgetFieldType == .button {
-                    item.0.buttonWidgetState = PDFWidgetCellState(rawValue: Int(value) ?? 0) ?? .offState
+                guard let self else { return }
+                let value = pick(item), key = self.place(of: item.0)
+                let field = item.0.page?.annotations.first { $0.type == "Widget" && self.place(of: $0) == key } ?? item.0
+                if field.widgetFieldType == .button {
+                    field.buttonWidgetState = PDFWidgetCellState(rawValue: Int(value) ?? 0) ?? .offState
                 } else {
-                    item.0.widgetStringValue = value
+                    field.widgetStringValue = value
                 }
-                self?.answers[ObjectIdentifier(item.0)] = value
+                self.answers[key] = value
             }
             self?.screen?.redraw()
         }
