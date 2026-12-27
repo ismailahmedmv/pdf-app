@@ -227,7 +227,6 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
    privacy policy, pictures and texts.
 5. Have somebody who reads Dhivehi check `lib/words/words_dv.arb`. An AI wrote it.
-
 6. Try the switch for File Explorer on a real Windows 10 and Windows 11, and the page of default apps that it opens.
 
 New functions and visible changes of the design need the owner's choice first. So do releases and anything that costs
