@@ -165,10 +165,10 @@ final class TryOutTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         place(0.3, isPad ? 0.456 : 0.23).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The field takes words")
-        app.typeText("Aishath")
+        typeOnKeys("Aishath")
         shot("30-field")
         XCTAssertFalse(app.textViews["words"].exists, "The words go in the field itself")
-        app.typeText("\n")
+        endOnKeys()
         tap("Tick")
         place(0.6, 0.5).tap()
         shot("31-tick")
@@ -250,7 +250,7 @@ final class TryOutTests: XCTestCase {
         waitForReader()
         tap("Text")
         shot("59-turned-tool")
-        startTyping(at: [0.4, 0.6])
+        startTyping(at: isPad ? [0.6, 0.65] : [0.4, 0.6])
         app.typeText("Upright text")
         tap("Place")
         shot("60-turned")
@@ -323,12 +323,32 @@ final class TryOutTests: XCTestCase {
         shot("94-turned-reader")
     }
 
+    /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
+    private func typeOnKeys(_ words: String) {
+        for letter in words {
+            let key = app.keyboards.keys[String(letter)].firstMatch
+            let other = app.keyboards.keys[letter.isUppercase ? letter.lowercased() : letter.uppercased()].firstMatch
+            if key.waitForExistence(timeout: 2) { key.tap() } else { other.tap() }
+        }
+    }
+
+    private func endOnKeys() {
+        let names = ["return", "done", "go", "next"]
+        let key = app.keyboards.buttons.allElementsBoundByIndex.first {
+            names.contains($0.label.lowercased()) || names.contains($0.identifier.lowercased())
+        }
+        if let key { key.tap() } else {
+            XCTFail("No key to end with: \(app.keyboards.buttons.allElementsBoundByIndex.map { "\($0.label)/\($0.identifier)" })")
+        }
+        Thread.sleep(forTimeInterval: 1)
+    }
+
     /// Every page of the turned file has a form field without a border, where a tap opens the field instead.
     private func startTyping(at heights: [CGFloat]) {
         for height in heights {
             place(0.5, height).tap()
             if app.textViews["words"].waitForExistence(timeout: 3) { return }
-            if app.keyboards.firstMatch.exists { app.typeText("\n") }
+            if app.keyboards.firstMatch.exists { endOnKeys() }
         }
         XCTFail("No window to type in")
     }
