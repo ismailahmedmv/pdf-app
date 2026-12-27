@@ -126,7 +126,8 @@ apps are kept for five days at the bottom of each Build run.
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
 simulator of an iPhone sometimes never starts the app, so the try-out ends that wait after 20 minutes and tries once more.
-Once, the try-out also hung on Android 7 before its first test, and the reason is unknown.
+Twice, the try-out also hung on Android 7 before its first test, and the reason is unknown. It passed the next time. A step
+that takes 20 minutes now fails and prints the phone's log, so read that log if it happens again.
 
 ## Known limits
 

@@ -162,9 +162,25 @@ Future<PdfFile> _save(WidgetTester tester, _Files files) async {
 Future<void> _until(WidgetTester tester, String what, Future<bool> Function() isTrue) async {
   final watch = Stopwatch()..start();
   while (!await isTrue()) {
-    if (watch.elapsed > const Duration(seconds: 60)) fail('Waited a minute for this: $what');
+    if (watch.elapsed > const Duration(seconds: 60)) {
+      fail('Waited a minute for this: $what\n${_whatShows(tester)}');
+    }
     await tester.pump(const Duration(milliseconds: 100));
   }
+}
+
+/// To find out from a log what went wrong on a device that nobody can look at.
+String _whatShows(WidgetTester tester) {
+  final view = tester.view;
+  final buttons = [
+    for (final tooltip in tester.widgetList<Tooltip>(find.byType(Tooltip).hitTestable())) tooltip.message,
+  ];
+  final texts = [for (final text in tester.widgetList<Text>(find.byType(Text).hitTestable())) text.data];
+  return 'Screen: ${view.physicalSize / view.devicePixelRatio}, '
+      'covered by the keyboard: ${view.viewInsets.bottom / view.devicePixelRatio}, '
+      'focus: ${FocusManager.instance.primaryFocus}\n'
+      'Buttons: ${buttons.nonNulls.join(', ')}\n'
+      'Texts: ${texts.nonNulls.join(', ')}';
 }
 
 /// Taps the first of [finder], or of [orElse] where a wide screen has another control.

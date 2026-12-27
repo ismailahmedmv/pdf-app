@@ -62,12 +62,22 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
       - name: Try the app
-        timeout-minutes: 30
+        # Usually about six minutes. When it hangs, the next step shows what the phone was doing.
+        timeout-minutes: 20
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > emulator.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb"
           timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          flutter test integration_test -d emulator-5554
+      - name: Try the app on a tablet
+        if: ${{ matrix.api == 36 }}
+        timeout-minutes: 15
+        run: |
+          adb="$ANDROID_HOME/platform-tools/adb"
+          # The same phone with the screen of a tablet, 800 by 1280.
+          "$adb" shell wm size 1600x2560
+          "$adb" shell wm density 320
           flutter test integration_test -d emulator-5554
       - if: ${{ failure() }}
         run: |
