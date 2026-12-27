@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart';
@@ -20,8 +19,10 @@ import 'file_list.dart';
 import 'file_menu.dart';
 import 'file_previews.dart';
 import 'file_tools.dart';
+import 'first_screen.dart';
 import 'help_view.dart';
 import 'kept_view.dart';
+import 'language_question.dart';
 import 'pick_file.dart';
 import 'recent_dialogs.dart';
 import 'settings_view.dart';
@@ -262,6 +263,12 @@ class _HomePageState extends State<HomePage> {
   /// Whether the person wants a list at all.
   bool get _keepsFiles => _recentFiles.memory?.current.value.keepsFiles ?? true;
 
+  /// Whether the app still has to ask for the language.
+  bool get _hasNoLanguage => switch (_recentFiles.memory?.current.value) {
+    null => false,
+    final settings => settings.language == null,
+  };
+
   Future<void> _keepFiles(bool keeps) => _change(() async {
     if (keeps || await askToStopKeeping(context, starred: _starred)) await _recentFiles.keepFiles(keeps);
   });
@@ -288,8 +295,13 @@ class _HomePageState extends State<HomePage> {
       widget.view,
       _search,
     ]),
-    builder: (context, _) =>
-        ScreenKind.of(context) == ScreenKind.computer ? _buildForComputer(context) : _buildWithTabs(context),
+    builder: (context, _) => switch (ScreenKind.of(context)) {
+      _ when _hasNoLanguage => LanguageQuestion(
+        onChoose: (language) => changeLanguage(this.context, language),
+      ),
+      ScreenKind.computer => _buildForComputer(context),
+      _ => _buildWithTabs(context),
+    },
   );
 
   List<RecentFile> get _files => [
@@ -312,31 +324,29 @@ class _HomePageState extends State<HomePage> {
     label: Text(context.words.openPdf),
   );
 
-  /// Where the list would be.
-  Widget _buildWelcome(BuildContext context) {
-    final words = context.words;
-    if (!_keepsFiles) {
-      return _buildStart(context, words.listIsOff, words.listIsOffText, [
-        _buildOpenButton(),
-        TextButton(onPressed: () => _show(HomeView.settings), child: Text(words.openSettings)),
-      ]);
-    }
-    // A browser keeps no list, so nobody knows whether it is the first.
-    return _buildStart(context, kIsWeb ? words.welcomeBrowser : words.welcome, words.welcomeText, [
-      _buildOpenButton(),
-    ]);
-  }
+  /// Whether nothing was opened yet, or the list was cleared.
+  bool get _isFirstTime => _recentFiles.files.isEmpty && _keepsFiles;
 
-  Widget _buildStart(BuildContext context, String title, String text, List<Widget> buttons) => Padding(
+  /// Nothing until the list is loaded, so that this does not flash up before it.
+  Widget _buildFirstScreen() => SliverToBoxAdapter(
+    child: _recentFiles.isLoaded ? FirstScreen(onOpen: _open, onUse: _use) : null,
+  );
+
+  /// Where the list would be.
+  Widget _buildListIsOff(BuildContext context) => Padding(
     padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
       children: [
-        Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.headlineSmall)),
-        Text(text, style: Theme.of(context).textTheme.bodyLarge),
-        ...buttons,
+        Semantics(
+          header: true,
+          child: Text(context.words.listIsOff, style: Theme.of(context).textTheme.headlineSmall),
+        ),
+        Text(context.words.listIsOffText, style: Theme.of(context).textTheme.bodyLarge),
+        _buildOpenButton(),
+        TextButton(onPressed: () => _show(HomeView.settings), child: Text(context.words.openSettings)),
       ],
     ),
   );
@@ -375,15 +385,19 @@ class _HomePageState extends State<HomePage> {
                 icon: const Icon(Icons.arrow_back),
                 onPressed: () => _show(view.parent),
               ),
-        title: Text(switch (view) {
-          HomeView.home => appName,
-          HomeView.files => context.words.filesTab,
-          HomeView.tools => context.words.toolsTab,
-          HomeView.search => context.words.search,
-          HomeView.settings => context.words.settingsAndAbout,
-          HomeView.kept => context.words.whatAppKeeps,
-          HomeView.help => context.words.goodToKnow,
-        }),
+        // Some are too long for a small phone with large letters.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(switch (view) {
+            HomeView.home => appName,
+            HomeView.files => context.words.filesTab,
+            HomeView.tools => context.words.toolsTab,
+            HomeView.search => context.words.search,
+            HomeView.settings => context.words.settingsAndAbout,
+            HomeView.kept => context.words.whatAppKeeps,
+            HomeView.help => context.words.goodToKnow,
+          }),
+        ),
         actions: [
           if (view == HomeView.home)
             IconButton(
@@ -448,6 +462,15 @@ class _HomePageState extends State<HomePage> {
   bool _isTablet(BuildContext context) => ScreenKind.of(context) == ScreenKind.tablet;
 
   Widget _buildHome(BuildContext context) {
+    if (_isFirstTime) {
+      return CustomScrollView(
+        key: const PageStorageKey(HomeView.home),
+        slivers: [
+          _buildUnfinished(),
+          SliverPadding(padding: const EdgeInsets.all(16), sliver: _buildFirstScreen()),
+        ],
+      );
+    }
     final files = _files;
     final isTablet = _isTablet(context);
     final isButtonOverList = _isButtonOverList(context);
@@ -492,7 +515,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
         if (_recentFiles.files.isEmpty)
-          SliverFillRemaining(hasScrollBody: false, child: _buildWelcome(context))
+          SliverFillRemaining(hasScrollBody: false, child: _buildListIsOff(context))
         else ...[
           SliverToBoxAdapter(
             child: Padding(
@@ -770,7 +793,7 @@ class _HomePageState extends State<HomePage> {
           sliver: SliverMainAxisGroup(
             slivers: [
               _buildUnfinished(margin: const EdgeInsets.only(bottom: 20)),
-              if (!_onlyStarred)
+              if (!_isFirstTime && !_onlyStarred)
                 SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -787,8 +810,10 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                 ),
-              if (_recentFiles.files.isEmpty)
-                SliverToBoxAdapter(child: _buildWelcome(context))
+              if (_isFirstTime)
+                _buildFirstScreen()
+              else if (_recentFiles.files.isEmpty)
+                SliverToBoxAdapter(child: _buildListIsOff(context))
               else ...[
                 SliverToBoxAdapter(
                   child: Padding(

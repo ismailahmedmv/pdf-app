@@ -50,7 +50,7 @@ class PdfApp extends StatelessWidget {
       title: kIsWeb ? null : appName,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      locale: settings.language.locale,
+      locale: settings.language?.locale,
       supportedLocales: Words.supportedLocales,
       localizationsDelegates: [Words.delegate, ...dhivehiFrame],
       builder: (context, child) {

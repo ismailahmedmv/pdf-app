@@ -19,7 +19,7 @@ PdfFile fixture(String name) => AppTester.read('test/fixtures/$name');
 
 late WatchedEditor editor;
 
-/// Chooses 'Combine files' on the home screen, and then [names].
+/// Chooses 'Join files' on the first screen, and then [names].
 Future<AppTester> combine(
   WidgetTester tester,
   List<String> names, {
@@ -29,7 +29,7 @@ Future<AppTester> combine(
 }) async {
   final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
   app.files.chosen = [for (final name in names) fixture(name)];
-  await app.tapText(size.width < 720 ? 'Combine' : 'Combine files');
+  await app.tapText('Join files');
   // They are opened one after the other.
   await app.settle(names.length * 6);
   return app;
@@ -224,7 +224,7 @@ void main() {
     final app = await combine(tester, []);
     expect(find.text('One file, 5 pages'), findsNothing);
     app.files.chosen = [fixture('form.pdf'), fixture('beta.pdf')];
-    await app.tapText('Combine');
+    await app.tapText('Join files');
     await app.press('Close');
     expect(app.workspace.tabs, isEmpty);
     expect(editor.calls, isEmpty);

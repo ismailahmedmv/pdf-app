@@ -209,7 +209,7 @@ void main() {
     var app = await device.start();
     final scanner = _Scanner();
     scanner.pages = 2;
-    await app.tapText('Scan');
+    await app.tapText('Scan a paper');
     await device.rest();
     final name = app.names.single;
     app = await device.stopAndStart();
@@ -265,7 +265,8 @@ void main() {
     await app.tapButton('Close');
     await app.tapText('Throw away');
     await device.rest();
-    await app.tapText('Throw away');
+    // The home screen is still scrolled down to where the other work was.
+    await app.tap(find.text('Throw away', skipOffstage: false));
     await app.tap(find.text('Throw away').last);
     await device.rest();
     expect((find.text('Unfinished work').evaluate().length, device.files.length), (0, 0));

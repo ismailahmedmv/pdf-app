@@ -92,6 +92,10 @@ class RecentFiles extends ChangeNotifier {
   List<RecentFile> _files = const [];
   List<RecentFile> get files => _files;
 
+  /// Whether [load] has ended, so that no [files] means that there are none.
+  bool get isLoaded => _isLoaded;
+  bool _isLoaded = false;
+
   final _queue = ChangeQueue();
   late final _storage = FolderStorage(_dir);
 
@@ -147,15 +151,21 @@ class RecentFiles extends ChangeNotifier {
     if (!keeps) await clear();
   }
 
-  Future<void> load() => _change(() async {
-    // The app was stopped before it had emptied the list.
-    if (_files.isNotEmpty && !await keepsFiles()) {
-      await _keep(const []);
-      await memory?.forgetAll();
+  Future<void> load() async {
+    try {
+      await _change(() async {
+        // The app was stopped before it had emptied the list.
+        if (_files.isNotEmpty && !await keepsFiles()) {
+          await _keep(const []);
+          await memory?.forgetAll();
+        }
+        await _deleteUnlisted();
+      });
+    } finally {
+      _isLoaded = true;
+      notifyListeners();
     }
-    await _deleteUnlisted();
-    notifyListeners();
-  });
+  }
 
   Future<void> add(PdfFile file) => _change(() async {
     if (file.bytes.length > maxFileSize || !await keepsFiles()) return;

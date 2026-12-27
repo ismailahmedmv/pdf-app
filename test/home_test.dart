@@ -137,7 +137,8 @@ void main() {
   group('phone', () {
     testWidgets('starts with one way to open a file', (tester) async {
       final app = await start(tester);
-      expect(find.text('Open your first PDF'), findsOneWidget);
+      expect(find.text('Read, fill in and sign your PDFs'), findsOneWidget);
+      expect(find.text('Open a PDF'), findsOneWidget);
       expect(find.byType(FloatingActionButton), findsNothing);
       expect(find.text('Starred'), findsNothing);
       await app.picture('phone first time');
@@ -480,7 +481,7 @@ void main() {
       expect(recent.files, isEmpty);
       expect(find.text('The list was cleared.'), findsOneWidget);
       await app.pressButton('Back');
-      expect(find.text('Open your first PDF'), findsOneWidget);
+      expect(find.text('Read, fill in and sign your PDFs'), findsOneWidget);
     });
 
     testWidgets('keeps no list of recent files when the person does not want one', (tester) async {
@@ -524,7 +525,7 @@ void main() {
       await app.press('Open the settings');
       await app.press(keep);
       await app.pressButton('Back');
-      expect(find.text('Open your first PDF'), findsOneWidget);
+      expect(find.text('Read, fill in and sign your PDFs'), findsOneWidget);
       await app.openFile(AppTester.read('test/fixtures/beta.pdf'));
       await app.pressButton('More');
       await app.pressButton('Add star');

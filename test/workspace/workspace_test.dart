@@ -172,7 +172,7 @@ void main() {
     app.files.chosen = [
       for (final name in ['form', 'beta']) AppTester.read('test/fixtures/$name.pdf'),
     ];
-    await app.tapText('Combine');
+    await app.tapText('Join files');
     for (final (answer, names) in [
       ('Not now', isEmpty),
       ('Open', ['beta.pdf']),

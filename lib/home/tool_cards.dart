@@ -7,7 +7,7 @@ import '../words/words.dart';
 
 /// Cards in as many columns as fit, for the tools and other ways to start.
 class ToolCards extends StatelessWidget {
-  const ToolCards({super.key, required this.cards, this.maxColumns = 3});
+  const ToolCards({super.key, required this.cards, this.maxColumns = 3, this.minWidth = 225});
 
   /// The cards of [tools].
   ToolCards.of(
@@ -16,6 +16,7 @@ class ToolCards extends StatelessWidget {
     super.key,
     required ValueChanged<Tool> onChoose,
     this.maxColumns = 3,
+    this.minWidth = 225,
   }) : cards = [
          for (final tool in tools)
            ToolCard(tool.icon, tool.label(words), tool.description(words), onTap: () => onChoose(tool)),
@@ -24,10 +25,13 @@ class ToolCards extends StatelessWidget {
   final List<Widget> cards;
   final int maxColumns;
 
+  /// Of one card, at the normal size of the letters.
+  final double minWidth;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = MediaQuery.textScalerOf(context).scale(225);
+      final width = MediaQuery.textScalerOf(context).scale(minWidth);
       final columns = (constraints.maxWidth / width).floor().clamp(1, maxColumns);
       return Column(
         spacing: 12,
