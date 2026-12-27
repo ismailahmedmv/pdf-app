@@ -483,4 +483,10 @@ class _ArrangeWork implements PageWork {
 
   @override
   Future<PdfFile?> finish() => _finish();
+
+  @override
+  ToolDraft? get draft => null;
+
+  @override
+  Future<void> goOnWith(ToolDraft draft) async {}
 }

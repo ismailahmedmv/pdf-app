@@ -50,6 +50,11 @@ class _Turns extends ChangeNotifier implements ToolWork {
   String get change => 'turned';
 
   @override
+  ToolDraft? get draft => null;
+  @override
+  Future<void> goOnWith(ToolDraft draft) async {}
+
+  @override
   Future<PdfFile?> finish() async {
     finishes++;
     await isSlow?.future;

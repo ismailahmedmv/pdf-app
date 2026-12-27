@@ -147,4 +147,10 @@ class CropWork extends ChangeNotifier implements ToolWork {
       return null;
     }
   }
+
+  @override
+  ToolDraft? get draft => null;
+
+  @override
+  Future<void> goOnWith(ToolDraft draft) async {}
 }
