@@ -19,7 +19,8 @@ room=20 # GB that must be free before each step
 stop() { echo "STOP: $*" >&2; exit 1; }
 say() { echo "$(date '+%H:%M') $*"; }
 
-device='' had_setting='' setting_changed='' locked='' made_tmp=''
+device='' had_setting='' setting_changed='' locked='' made_tmp='' keep_app=''
+app_id=io.github.ismailahmedmv.pdfapp
 products="$home/build/Build/Products/Debug-iphonesimulator"
 
 leave_simulator() {
@@ -27,7 +28,7 @@ leave_simulator() {
   # Off means that somebody else shut it down, so there is nothing to put back.
   if [[ "$(xcrun simctl list devices | grep "$device")" == *Booted* ]]; then
     for app in "$products"/*.app; do
-      [ -d "$app" ] || continue
+      [ -d "$app" ] && [ -z "$keep_app" ] || continue
       xcrun simctl uninstall "$device" "$(plutil -extract CFBundleIdentifier raw "$app/Info.plist")" 2> /dev/null || true
     done
     if [ -n "$setting_changed" ]; then
@@ -39,7 +40,7 @@ leave_simulator() {
     fi
     xcrun simctl shutdown "$device" || true
   fi
-  device='' setting_changed='' had_setting=''
+  device='' setting_changed='' had_setting='' keep_app=''
 }
 
 leave() {
@@ -56,29 +57,36 @@ enough_room() {
   [ "$free" -ge "$room" ] || stop "Only $free GB are free, and this needs $room. Nothing was deleted."
 }
 
-# The newest simulator of this kind that is off. A running one may belong to another project.
+# A simulator of this kind that is off, because a running one may belong to another project. The tests passed on the models that
+# GitHub uses, and some tap at fixed places. So it is one of those if there is one, or else one of about the same size.
 simulator() {
   xcrun simctl list devices available --json | python3 -c '
 import json, re, sys
+usual = {"iPhone": "iPhone 16e", "iPad": "iPad Air 11-inch (M3)"}[sys.argv[1]]
+models = {"iPhone": r"iPhone 1[4-7](e| Pro)?", "iPad": r"iPad (Air|Pro) 11-inch.*|iPad \(A16\)"}
 found = []
 for system, devices in json.load(sys.stdin)["devices"].items():
     version = re.search(r"\.iOS-(\d+)-(\d+)", system)
-    if version and (int(version[1]), int(version[2])) >= (16, 4):
-        found += [((int(version[1]), int(version[2])), d["name"], d["udid"]) for d in devices
-                  if d["name"].startswith(sys.argv[1]) and d["state"] == "Shutdown"]
+    if version and version[1] == "26":
+        found += [(d["name"] == usual, int(version[2]), d["name"], d["udid"]) for d in devices
+                  if re.fullmatch(models[sys.argv[1]], d["name"]) and d["state"] == "Shutdown"]
 if found:
-    version, name, udid = max(found)
-    print(udid, f"{name}, iOS {version[0]}.{version[1]}")' "$1"
+    same, version, name, udid = max(found)
+    print(udid, f"{name}, iOS 26.{version}" + ("" if same else f" (GitHub uses {usual}, so look twice at a failed tap)"))' "$1"
 }
 
 look() {
   [ "$(uname)" = Darwin ] || stop "This needs a Mac."
   xcodebuild -version > /dev/null 2>&1 || stop "Xcode is missing, or its licence was not accepted. The owner of the Mac does that."
   enough_room
+  # The tests press the keys on the screen, and with this setting the open Simulator app hides them.
+  if pgrep -xq Simulator && [ "$(defaults read com.apple.iphonesimulator ConnectHardwareKeyboard 2> /dev/null)" != 0 ]; then
+    stop "The Simulator app is open and may use the keyboard of the Mac. Ask the owner to close it. This changes no setting."
+  fi
   say "$(xcodebuild -version | tr '\n' ' ')on macOS $(sw_vers -productVersion), $(df -g "$HOME" | awk 'NR == 2 { print $4 }') GB free"
   for kind in iPhone iPad; do
     found="$(simulator "$kind")"
-    [ -n "$found" ] || stop "There is no $kind simulator that is off, with iOS 16.4 or later. This does not add one."
+    [ -n "$found" ] || stop "There is no fitting $kind simulator that is off, with iOS 26. This does not add one."
     say "$kind: ${found#* }"
   done
 }
@@ -123,12 +131,22 @@ translations() {
 }
 
 try_on() {
-  local kind="$1" found status=0
+  local kind="$1" found language status=0
   found="$(simulator "$kind")"
   [ -n "$found" ] || { echo "No $kind simulator is off any more"; return 1; }
   device="${found%% *}"
   say "$kind: ${found#* }"
   xcrun simctl bootstatus "$device" -b > /dev/null || return 1
+  if xcrun simctl get_app_container "$device" "$app_id" > /dev/null 2>&1; then
+    echo "The app is on this simulator already. The tests would empty its files, so they did not start."
+    keep_app=1
+    return 1
+  fi
+  language="$(xcrun simctl spawn "$device" defaults read -g AppleLanguages 2> /dev/null | tr -d ' "()\n')" || language=''
+  case "$language" in
+    '' | en*) ;;
+    *) echo "This simulator speaks $language, and the tests need English."; return 1 ;;
+  esac
   had_setting="$(xcrun simctl spawn "$device" defaults read com.apple.keyboard.preferences DidShowContinuousPathIntroduction 2> /dev/null)" || had_setting=''
   setting_changed=1
   xcrun simctl spawn "$device" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
@@ -183,8 +201,10 @@ tests() {
     if part Build build; then
       part Translations translations || true
       made_tmp=1
-      part iPhone try_on iPhone || true
-      part iPad try_on iPad || true
+      for kind in iPhone iPad; do
+        part "$kind" try_on "$kind" || true
+        leave_simulator
+      done
       for folder in shots made; do
         if [ -e "/tmp/$folder" ]; then mv "/tmp/$folder" "$results/$folder"; fi
       done
