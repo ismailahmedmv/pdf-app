@@ -4,27 +4,11 @@ name: Native iPhone and iPad app
 # The condition at the start of the job is explained in build.yml.
 
 on:
-  push:
-    branches: [main, native-ios]
-    paths: [ios-native/**, .github/workflows/ios-native.yml]
-  pull_request:
-    paths: [ios-native/**, .github/workflows/ios-native.yml]
-  # A release runs all of this as one of its steps.
+  # checks.yml decides when this runs.
   workflow_call:
-    inputs:
-      release:
-        type: boolean
-        default: true
-  workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  # Apart from the others, so that a new change on main does not end the checks of a release.
-  group: ios-native-${{ inputs.release && 'release-' || '' }}${{ github.head_ref || github.ref_name }}
-  # A build that has a Mac may finish: it is hard to get one.
-  cancel-in-progress: false
 
 defaults:
   run:

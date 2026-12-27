@@ -81,20 +81,14 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     uses: ./.github/workflows/safety.yml
 
-  build:
+  checks:
     needs: gate
-    if: ${{ github.event_name != 'pull_request' && inputs.app != 'ios' }}
-    uses: ./.github/workflows/build.yml
-
-  try-out:
-    needs: gate
-    if: ${{ github.event_name != 'pull_request' && inputs.app != 'ios' }}
-    uses: ./.github/workflows/try-out.yml
-
-  ios-tests:
-    needs: gate
-    if: ${{ github.event_name != 'pull_request' && inputs.app != 'app' }}
-    uses: ./.github/workflows/ios-native.yml
+    if: ${{ github.event_name != 'pull_request' }}
+    uses: ./.github/workflows/checks.yml
+    with:
+      release: true
+      shared: ${{ inputs.app != 'ios' }}
+      swift: ${{ inputs.app != 'app' }}
 
   android:
     name: Pack for Google Play
@@ -160,7 +154,7 @@ jobs:
 
   ready:
     name: Has everything passed?
-    needs: [gate, safety, build, try-out, ios-tests, android, apple]
+    needs: [gate, safety, checks, android, apple]
     # Always, because GitHub would leave this out, and call it fine, when a job before it was left out.
     if: ${{ always() && github.event_name != 'pull_request' && !github.event.repository.private }}
     runs-on: ubuntu-24.04
@@ -205,6 +199,8 @@ jobs:
     if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && github.ref == 'refs/heads/main' }}
     strategy:
       fail-fast: false
+      # iPhone and iPad first.
+      max-parallel: 1
       matrix:
         system: ${{ fromJSON(inputs.app == 'app' && '["mac"]' || inputs.app == 'ios' && '["ios"]' || '["ios", "mac"]') }}
     runs-on: macos-26

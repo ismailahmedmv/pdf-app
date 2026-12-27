@@ -4,27 +4,16 @@ name: Try out
 # The condition at the start of every job is explained in build.yml.
 
 on:
-  push:
-    branches: [main]
-    # The Swift app has its own build.
-    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
-  pull_request:
-    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
-  # A release runs all of this as one of its steps.
+  # checks.yml decides when this runs, with the phones first.
   workflow_call:
     inputs:
-      release:
-        type: boolean
-        default: true
-  workflow_dispatch:
+      part:
+        description: phones or others
+        type: string
+        required: true
 
 permissions:
   contents: read
-
-concurrency:
-  # Apart from the others, so that a new change on main does not end the checks of a release.
-  group: try-out-${{ inputs.release && 'release-' || '' }}${{ github.ref }}
-  cancel-in-progress: true
 
 defaults:
   run:
@@ -32,7 +21,7 @@ defaults:
 
 jobs:
   android:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.part == 'phones' }}
     strategy:
       fail-fast: false
       matrix:
@@ -70,14 +59,30 @@ jobs:
           "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
       - name: Try the app
-        # Usually about six minutes. When it hangs, the next step shows what the phone was doing.
-        timeout-minutes: 20
+        # Usually about six minutes. When it hangs, the last step shows what the phone was doing.
+        timeout-minutes: 35
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
             -gpu swiftshader_indirect > emulator.log 2>&1 &
           adb="$ANDROID_HOME/platform-tools/adb"
           timeout 600 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
-          flutter test integration_test -d emulator-5554
+          # Android 7 sometimes never gets the app installed. Only then the phone starts again for a second try. Once the
+          # app is installed, a test that hangs or fails is not repeated.
+          for attempt in 1 2; do
+            result=0
+            timeout --kill-after=30 720 flutter test integration_test -d emulator-5554 > >(tee try-out.log) 2>&1 || result=$?
+            sleep 2
+            [ "$result" -ne 0 ] || break
+            case "$result" in 124 | 137) ;; *) exit "$result" ;; esac
+            if grep -qE 'Installing .*[0-9]m?s' try-out.log; then exit "$result"; fi
+            echo "::warning::Android ${{ matrix.api }} did not install the app (attempt $attempt)."
+            timeout 60 "$adb" logcat -d -t 100 || true
+            timeout 60 "$adb" kill-server || true
+            timeout 120 "$adb" wait-for-device reboot || true
+            sleep 10
+            timeout 300 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          done
+          exit "$result"
       - name: Try the app on a tablet
         if: ${{ matrix.api == 36 }}
         timeout-minutes: 15
@@ -94,7 +99,7 @@ jobs:
 
   # One job for all of Apple's systems, because GitHub has few free Macs.
   apple:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: macos-15
     timeout-minutes: 90
     steps:
@@ -124,7 +129,7 @@ jobs:
           done
 
   windows:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -135,7 +140,7 @@ jobs:
       - run: flutter test integration_test -d windows
 
   linux:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -137,14 +137,14 @@ class GateTest(Repository):
             release_notes.of("ios", "1.0.0", self.root)
 
     def test_a_job_that_was_left_out_is_not_a_job_that_passed(self):
-        jobs = ["gate", "safety", "apple", "build", "try-out", "android", "ios-tests"]
+        jobs = ["gate", "safety", "checks", "apple", "android"]
         needs = {job: {"result": "success"} for job in jobs}
         self.assertEqual(release.not_ready(("app", "ios"), needs), [])
-        self.assertEqual(release.not_ready(("ios",), {**needs, "build": {"result": "skipped"}}), [])
+        self.assertEqual(release.not_ready(("ios",), {**needs, "android": {"result": "skipped"}}), [])
         for result in ("skipped", "cancelled", "failure"):
             self.assertEqual(release.not_ready(("app",), {**needs, "safety": {"result": result}}), [f"safety: {result}"])
-        del needs["try-out"]
-        self.assertEqual(release.not_ready(("app",), needs), ["try-out: missing"])
+        del needs["checks"]
+        self.assertEqual(release.not_ready(("app",), needs), ["checks: missing"])
 
     def test_environments_must_be_limited_to_main(self):
         about = {"protection_rules": [], "deployment_branch_policy": {"custom_branch_policies": True}}

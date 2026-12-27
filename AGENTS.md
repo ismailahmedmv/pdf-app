@@ -122,14 +122,17 @@ flutter test integration_test -d linux   # or macos, windows, or a device from `
 On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
 see the top of `test/engine_web/run.mjs`. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
 
-On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
-apps are kept for five days at the bottom of each Build run.
+On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
+(`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
+`build.yml` checks and builds the shared app, and `try-out.yml` uses the real app. A newer push ends the older checks of the
+same branch. Merge only when "Everything passed" is green, and the scans too. The finished apps are kept for five days at the
+bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
 simulator of an iPhone sometimes never starts the app, so the try-out ends that wait after 20 minutes and tries once more.
-Twice, the try-out also hung on Android 7 before its first test, and the reason is unknown. It passed the next time. A step
-that takes 20 minutes now fails and prints the phone's log, so read that log if it happens again.
+Android 7 sometimes never gets the app installed, for an unknown reason. The try-out then ends the wait after 12 minutes,
+starts the phone again and tries once more. The log says so in a warning.
 
 `safety.yml` looks for leaked keys in every commit, and for known holes in the libraries of both apps. When it fails,
 [RELEASING.md](RELEASING.md) says what to do.
