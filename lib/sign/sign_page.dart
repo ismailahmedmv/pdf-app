@@ -712,7 +712,7 @@ class _SignPageState extends State<SignPage> {
             item: item,
             places: _places,
             viewSize: size,
-            onScroll: _viewer.handlePointerSignalEvent,
+            viewer: _viewer,
           );
         },
       ),

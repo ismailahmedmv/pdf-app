@@ -291,6 +291,75 @@ void main() {
       expect(session().selected!.rect.center.dy, closeTo(300, 0.5));
     });
 
+    testWidgets('ends at its last place when the phone is turned', (tester) async {
+      app = await open(tester);
+      session()
+        ..chooseSignature(drawing)
+        ..placeAt(0, const Offset(300, 300));
+      await app.settle(2);
+      final hold = await tester.startGesture(onScreen(0, const Offset(300, 300)));
+      for (var i = 0; i < 3; i++) {
+        await hold.moveBy(const Offset(0, 40));
+        await tester.pump();
+      }
+      final point = frame().center;
+      tester.view.physicalSize = phone.flipped;
+      await app.settle();
+      final item = session().selected!;
+      expect(item.rect.center.dx, closeTo(300, 0.5));
+      expect(item.rect.center.dy, greaterThan(400));
+      // The finger is somewhere else on the page now, and carries nothing.
+      await hold.moveTo(point + const Offset(60, -200));
+      await tester.pump();
+      await hold.up();
+      await app.settle(2);
+      expect(session().selected!.rect, item.rect);
+      expect(find.byKey(ValueKey('item ${item.id}')), findsOneWidget);
+
+      viewer().goToPage(pageNumber: 1, anchor: PdfPageAnchor.bottom).ignore();
+      await app.settle();
+      final corner = await tester.startGesture(tester.getCenter(find.byKey(const Key('resize'))));
+      await corner.moveBy(const Offset(30, 0));
+      await tester.pump();
+      final larger = session().selected!.rect;
+      expect(larger.width, greaterThan(item.rect.width));
+      tester.view.physicalSize = phone;
+      await app.settle();
+      await corner.moveBy(const Offset(-40, 0));
+      await corner.up();
+      await app.settle(2);
+      expect(session().selected!.rect, larger);
+      // Each was one step.
+      session().undo();
+      expect(session().selected!.rect, item.rect);
+      session().undo();
+      expect(session().selected!.rect.center.dy, closeTo(300, 0.5));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('with a touchpad scrolls the pages instead', variant: onComputer, (tester) async {
+      app = await open(tester, size: computer);
+      session()
+        ..chooseSignature(drawing)
+        ..placeAt(0, const Offset(300, 300));
+      await app.settle(2);
+      final rect = session().selected!.rect;
+      for (final part in ['move', 'resize']) {
+        final top = viewer().visibleRect.top;
+        final at = tester.getCenter(find.byKey(Key(part)));
+        final touchpad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+        await touchpad.panZoomStart(at);
+        for (var i = 1; i <= 5; i++) {
+          await touchpad.panZoomUpdate(at, pan: Offset(0, -10.0 * i));
+          await tester.pump();
+        }
+        await touchpad.panZoomEnd();
+        await app.settle();
+        expect(viewer().visibleRect.top, closeTo(top + 50 / viewer().currentZoom, 1), reason: part);
+        expect(session().selected!.rect, rect);
+      }
+    });
+
     testWidgets('near the edge of the screen scrolls, down and back up', (tester) async {
       app = await open(tester);
       session()
