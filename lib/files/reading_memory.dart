@@ -148,24 +148,34 @@ class ReadingMemory {
   /// Takes effect at once, also when it cannot be kept for the next time.
   Future<void> changeSettings(ReadingSettings Function(ReadingSettings old) change) {
     _waiting++;
+    final before = _current.value;
+    final now = change(before);
     final written = _queue.add(() async {
       try {
         final changed = change(await _readSettings());
         await _storage.write(_settingsName, jsonEncode(changed));
+        _unwrittenLanguage = null;
         if (_waiting == 1) _current.value = changed;
+      } on Object {
+        if (now.language != before.language) _unwrittenLanguage = now.language;
+        rethrow;
       } finally {
         _waiting--;
       }
     });
     // Comes last, so that what others then keep is written with the new settings.
-    _current.value = change(_current.value);
+    _current.value = now;
     return written;
   }
 
-  /// A language that could not be kept stays until the app is closed, so that nobody is asked for it twice.
+  /// A language that could not be written. It stays until the app is closed, and goes with the next change that can be
+  /// written, so that the words do not change back while somebody reads them.
+  AppLanguage? _unwrittenLanguage;
+
+  /// A person who has chosen a language is not asked again, whatever is stored.
   Future<ReadingSettings> _readSettings() async {
     final stored = ReadingSettings.fromJson(_parse(await _storage.read(_settingsName)));
-    return stored.language == null ? stored.copyWith(language: _current.value.language) : stored;
+    return stored.copyWith(language: _unwrittenLanguage ?? stored.language ?? _current.value.language);
   }
 
   Future<ReadingNotes> notesOf(String file) =>

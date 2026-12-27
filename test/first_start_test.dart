@@ -266,6 +266,28 @@ void main() {
       });
     }
 
+    testWidgets('a later choice stays until the app is closed, also when it cannot be written', (
+      tester,
+    ) async {
+      final storage = _FullStorage()..texts[_settings] = '{"language":"english"}';
+      var app = await AppTester.start(tester, storage: storage);
+      await app.tapButton('Settings and about');
+      await app.tapText('Language');
+      await app.tapText('ދިވެހި');
+      expect(app.words.localeName, 'dv');
+      expect(find.text(dhivehi.settingNotKept), findsOneWidget);
+      await app.tapButton(dhivehi.back);
+      // Opening a file reads the settings again.
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf'));
+      expect(app.words.localeName, 'dv');
+      await app.tapButton(dhivehi.back);
+      expect(find.text(dhivehi.homeTab), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      app = await AppTester.start(tester, storage: storage);
+      expect(app.words.localeName, 'en');
+    });
+
     for (final (tabs, language) in [(1, AppLanguage.dhivehi), (2, AppLanguage.english)]) {
       testWidgets('the keyboard can choose ${language.name}', variant: onComputer, (tester) async {
         final app = await AppTester.start(tester, size: computer, asksLanguage: true);

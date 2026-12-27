@@ -95,6 +95,27 @@ void main() {
     expect((await open().settings()).language, AppLanguage.dhivehi);
   });
 
+  test('so does one that was chosen after another, and only the language does', () async {
+    final memory = open();
+    await memory.changeSettings((old) => old.copyWith(language: AppLanguage.english));
+    final block = Directory('${dir.path}/reading_settings.json.new')..createSync();
+    for (final change in <ReadingSettings Function(ReadingSettings)>[
+      (old) => old.copyWith(language: AppLanguage.dhivehi),
+      (old) => old.copyWith(darkPages: true),
+    ]) {
+      await expectLater(memory.changeSettings(change), throwsA(isA<FileSystemException>()));
+    }
+    final settings = await memory.settings();
+    expect((settings.language, settings.darkPages), (AppLanguage.dhivehi, false));
+    expect((await open().settings()).language, AppLanguage.english);
+    block.deleteSync();
+    await memory.changeSettings((old) => old.copyWith(onePage: true));
+    expect((await open().settings()).language, AppLanguage.dhivehi);
+    // From then on, what is stored counts again. Another window may have changed it.
+    await open().changeSettings((old) => old.copyWith(language: AppLanguage.english));
+    expect((await memory.settings()).language, AppLanguage.english);
+  });
+
   test('a page has one bookmark, which can be renamed and removed', () {
     final notes = const ReadingNotes()
         .withBookmark(const Bookmark(4, 'Old'))
