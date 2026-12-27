@@ -24,6 +24,13 @@ class PagePlaces {
   /// [rect] on [page], in the view.
   Rect inView(int page, Rect rect) => MatrixUtils.transformRect(_viewer.value, inDocument(page, rect));
 
+  /// The middle of what is in sight of [page], and of the whole page when none of it is.
+  Offset middleInSight(int page) {
+    final whole = _pages[page];
+    final seen = whole.intersect(_viewer.visibleRect);
+    return ((seen.isEmpty ? whole : seen).center - whole.topLeft) / _scaleOf(page);
+  }
+
   /// The page below [point] in the view, or the one nearest to it, and that place on it.
   (int, Offset) at(Offset point) {
     final place = MatrixUtils.transformPoint(Matrix4.inverted(_viewer.value), point);

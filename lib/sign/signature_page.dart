@@ -1,11 +1,11 @@
-import '../core/close_page.dart';
-
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
+import '../core/close_page.dart';
 import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
@@ -62,6 +62,8 @@ class SignaturePage extends StatefulWidget {
 
 class _SignaturePageState extends State<SignaturePage> {
   final _typed = TextEditingController();
+  final _nameFocus = FocusNode(debugLabel: 'Name');
+  final _addFocus = FocusNode(debugLabel: 'Add to the page');
   final _strokes = <List<Offset>>[];
   _Way _way = _Way.draw;
   InkColor _ink = InkColor.black;
@@ -93,6 +95,8 @@ class _SignaturePageState extends State<SignaturePage> {
   @override
   void dispose() {
     _typed.dispose();
+    _nameFocus.dispose();
+    _addFocus.dispose();
     super.dispose();
   }
 
@@ -103,6 +107,22 @@ class _SignaturePageState extends State<SignaturePage> {
   };
 
   bool get _isBegun => _strokes.isNotEmpty || _typed.text.trim().isNotEmpty;
+
+  /// The next thing to do for the way to type is typing, also when it was chosen with a key.
+  void _choose(_Way way) {
+    setState(() => _way = way);
+    if (way != _Way.type) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nameFocus.requestFocus();
+    });
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final isEscape = event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape;
+    if (!isEscape) return KeyEventResult.ignored;
+    Navigator.maybePop(context);
+    return KeyEventResult.handled;
+  }
 
   Future<void> _askToLeave() async {
     final leaves = await askYesOrNo(
@@ -160,41 +180,48 @@ class _SignaturePageState extends State<SignaturePage> {
         if (didPop || _isStoring) return;
         _earlier == null ? _askToLeave() : setState(() => _makesNew = false);
       },
-      child: Scaffold(
-        appBar: AppBar(title: Text(context.words.addSignature)),
-        body: !_isReady
-            ? null
-            : SafeArea(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: earlier == null ? _making() : _choosing(earlier),
+      // Esc goes back, wherever the focus is.
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: Scaffold(
+          appBar: AppBar(title: Text(context.words.addSignature)),
+          body: !_isReady
+              ? null
+              : SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: earlier == null ? _making() : _choosing(earlier),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-        // Outside the list, so that the keyboard cannot cover it.
-        bottomNavigationBar: !_isReady || earlier != null
-            ? null
-            : Material(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: FilledButton(
-                      onPressed: art == null || _isStoring ? null : () => _use(art),
-                      child: Text(context.words.addToPage),
+          // Outside the list, so that the keyboard cannot cover it.
+          bottomNavigationBar: !_isReady || earlier != null
+              ? null
+              : Material(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: FilledButton(
+                        focusNode: _addFocus,
+                        onPressed: art == null || _isStoring ? null : () => _use(art),
+                        child: Text(context.words.addToPage),
+                      ),
                     ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }
@@ -244,7 +271,7 @@ class _SignaturePageState extends State<SignaturePage> {
         direction: constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
             ? Axis.vertical
             : Axis.horizontal,
-        onSelectionChanged: (chosen) => setState(() => _way = chosen.single),
+        onSelectionChanged: (chosen) => _choose(chosen.single),
       ),
     ),
     const SizedBox(height: 16),
@@ -303,7 +330,7 @@ class _SignaturePageState extends State<SignaturePage> {
   List<Widget> _typing() => [
     TextField(
       controller: _typed,
-      autofocus: true,
+      focusNode: _nameFocus,
       maxLength: 60,
       textCapitalization: TextCapitalization.words,
       textDirection: directionOf(_typed.text),
@@ -313,6 +340,7 @@ class _SignaturePageState extends State<SignaturePage> {
         counterText: '',
       ),
       onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _addFocus.requestFocus(),
     ),
     const SizedBox(height: 12),
     _Paper(

@@ -129,6 +129,8 @@ void main() {
       ...{'Noto Sans Thaana', 'Noto Sans Arabic', 'Dancing Script', 'Files', 'English'},
       // For the texts to choose from.
       ...{'Dhivehi', 'Arabic'},
+      // On the keys of a keyboard.
+      ...{'Enter', 'Tab', 'Delete', 'Shift', 'Ctrl', 'Option'},
     };
     final comment = RegExp(r'^\s*//');
     final unseen = RegExp(r'debugLabel|Exception\(|Error\(|Exception: ');

@@ -3933,5 +3933,85 @@
   },
   "@_placing": {
     "description": "Placing things on a page with a keyboard or a screen reader"
+  },
+  "placeOn": "{tool, select, text{ޞަފްޙާ {page} ގައި ލިޔުމެއް ޖައްސާ} tick{ޞަފްޙާ {page} ގައި ފާހަގައެއް ޖަހާ} cross{ޞަފްޙާ {page} ގައި ކްރޮހެއް ޖަހާ} day{ޞަފްޙާ {page} ގައި ތާރީޚު ޖަހާ} other{ޞަފްޙާ {page} ގައި ސޮއި ޖައްސާ}}",
+  "@placeOn": {
+    "source_text": "{tool, select, text{Put a text on page {page}} tick{Put a tick on page {page}} cross{Put a cross on page {page}} day{Put the date on page {page}} other{Put the signature on page {page}}}",
+    "description": "For screen readers. The whole page is this button. {tool} is the kind of thing"
+  },
+  "goesInMiddle": "އެ ޖެހޭނީ ސްކްރީނުގެ މެދުގައެވެ. އެއަށްފަހު އެހެން ތަނަކަށް ގެންދެވޭނެއެވެ.",
+  "@goesInMiddle": {
+    "source_text": "It goes in the middle of the screen. Then you can move it.",
+    "description": "For screen readers, after placeOn"
+  },
+  "enterHint": "މެދުގައި ޖެއްސުމަށް Enter އަށް ފިއްތަވާ",
+  "@enterHint": {
+    "source_text": "Press Enter to put it in the middle",
+    "description": "In place of textHint and the others like it, for a person who works with keys"
+  },
+  "itemOnPage": "{item}، ޞަފްޙާ {page}، {place}",
+  "@itemOnPage": {
+    "source_text": "{item} on page {page}, {place}",
+    "description": "For screen readers, such as: Signature on page 1, 9 cm from the top, 5 cm from the left. {place} is placeOfItem"
+  },
+  "placeOfItem": "މަތިން {top} ސެންޓިމީޓަރު، ވާތުން {left} ސެންޓިމީޓަރު",
+  "@placeOfItem": {
+    "source_text": "{top} cm from the top, {left} cm from the left",
+    "description": "For screen readers. How far something is from the edges of its page"
+  },
+  "itemWidth": "ފުޅާމިނުގައި {width} ސެންޓިމީޓަރު",
+  "@itemWidth": {
+    "source_text": "{width} cm wide",
+    "description": "For screen readers, after itemLarger or itemSmaller"
+  },
+  "itemLarger": "ބޮޑުކުރޭ",
+  "@itemLarger": {
+    "source_text": "Larger",
+    "description": "For screen readers. Makes a signature, a text or a mark larger"
+  },
+  "itemSmaller": "ކުޑަކުރޭ",
+  "@itemSmaller": {
+    "source_text": "Smaller",
+    "description": "For screen readers. Makes a signature, a text or a mark smaller"
+  },
+  "itemDeleted": "އެ ފޮހެވިއްޖެއެވެ.",
+  "@itemDeleted": {
+    "source_text": "It was deleted.",
+    "description": "For screen readers. A signature, a text or a mark"
+  },
+  "keys": "ކީތައް",
+  "@keys": {
+    "source_text": "Keys",
+    "description": "Title of a list of keys on the keyboard and what they do"
+  },
+  "moveFar": "ދުރަށް ގެންދޭ",
+  "@moveFar": {
+    "source_text": "Move far",
+    "description": "In the list of keys"
+  },
+  "moveALittle": "މަދުން ގެންދޭ",
+  "@moveALittle": {
+    "source_text": "Move a little",
+    "description": "In the list of keys"
+  },
+  "nextItem": "ދެން އޮތް އެއްޗެއް",
+  "@nextItem": {
+    "source_text": "Next item",
+    "description": "In the list of keys. Goes to the next signature, text, mark or field"
+  },
+  "toButtons": "ބަޓަންތަކަށް ދޭ",
+  "@toButtons": {
+    "source_text": "To the buttons",
+    "description": "In the list of keys. Goes from the pages to the buttons of the tool"
+  },
+  "arrowKeys": "އެރޯތައް",
+  "@arrowKeys": {
+    "source_text": "Arrows",
+    "description": "In the list of keys"
+  },
+  "arrowKeysWith": "{key} + އެރޯތައް",
+  "@arrowKeysWith": {
+    "source_text": "{key} + arrows",
+    "description": "In the list of keys. {key} is Shift, Ctrl or Option"
   }
 }

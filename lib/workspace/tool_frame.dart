@@ -7,6 +7,7 @@ import '../words/words.dart';
 import 'file_controller.dart';
 import 'pages_frame.dart';
 import 'pages_handle.dart';
+import 'room_below.dart';
 import 'side_panel.dart';
 import 'tool_work.dart';
 
@@ -22,6 +23,7 @@ class ToolFrame extends StatefulWidget {
     required this.child,
     required this.bar,
     required this.panel,
+    this.belowPanel,
     this.pages,
     this.comments,
     this.right,
@@ -38,6 +40,9 @@ class ToolFrame extends StatefulWidget {
 
   /// Scrolls when it does not fit.
   final Widget panel;
+
+  /// Something to know, below [panel] when there is room for all of it.
+  final Widget? belowPanel;
   final PagesHandle? pages;
 
   /// See [PagesFrame.comments].
@@ -130,7 +135,11 @@ class _ToolFrameState extends State<ToolFrame> {
                   title: widget.title,
                   onBack: controller.toggleAllTools,
                   onClose: controller.finishTool,
-                  child: PanelScroll(child: widget.panel),
+                  child: LayoutBuilder(
+                    builder: (context, room) => PanelScroll(
+                      child: RoomBelow(height: room.maxHeight, below: widget.belowPanel, child: widget.panel),
+                    ),
+                  ),
                 )
               : null,
           child: widget.child,
