@@ -80,7 +80,7 @@ class PageTurner extends StatelessWidget {
               IconButton(
                 tooltip: context.words.previousPage,
                 icon: const Icon(Icons.chevron_left),
-                onPressed: page > 1 ? () => pages.goToPage(page - 1) : null,
+                onPressed: page > 1 ? () => pages.turn(-1) : null,
               ),
               Flexible(
                 child: Tooltip(
@@ -104,7 +104,7 @@ class PageTurner extends StatelessWidget {
               IconButton(
                 tooltip: context.words.nextPage,
                 icon: const Icon(Icons.chevron_right),
-                onPressed: page < pages.pageCount ? () => pages.goToPage(page + 1) : null,
+                onPressed: page < pages.pageCount ? () => pages.turn(1) : null,
               ),
             ],
           ),

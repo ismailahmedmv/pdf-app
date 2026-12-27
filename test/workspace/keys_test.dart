@@ -154,6 +154,31 @@ void main() {
     });
   }
 
+  testWidgets('quick presses on a button go on by as many pages', variant: onComputer, (tester) async {
+    final app = await AppTester.start(tester, size: computer);
+    await app.openFile(AppTester.read('test/reader/guide.pdf'));
+    Focus.of(tester.element(find.byIcon(Icons.keyboard_arrow_down))).requestFocus();
+    await app.settle(1);
+    Future<void> press(LogicalKeyboardKey key, int times) async {
+      for (var i = 0; i < times; i++) {
+        await tester.sendKeyEvent(key);
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await app.settle();
+    }
+
+    final page = app.controller.pages!.page;
+    await press(LogicalKeyboardKey.pageDown, 4);
+    expect(page.value, 5);
+    await press(LogicalKeyboardKey.pageUp, 2);
+    expect(page.value, 3);
+    // What was pressed before does not count any more after going somewhere else.
+    app.controller.pages!.goToPage(8);
+    await app.settle();
+    await press(LogicalKeyboardKey.pageDown, 1);
+    expect(page.value, 9);
+  });
+
   testWidgets('a list that can scroll keeps these keys for itself', variant: onComputer, (tester) async {
     final app = await AppTester.start(tester, size: const Size(1280, 500));
     await app.open('form.pdf');

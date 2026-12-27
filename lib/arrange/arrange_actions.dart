@@ -44,7 +44,7 @@ class ActionBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: _padding, vertical: 2),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final narrowest = scaler.scale(hasShortLabels ? 56 : 84);
+              final narrowest = (hasShortLabels ? 56 : 84) * scaler.scale(1);
               var rows = 1;
               while (constraints.maxWidth / (actions.length / rows).ceil() < narrowest) {
                 rows++;

@@ -135,12 +135,12 @@ class PageGridState extends State<PageGrid> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final scaler = MediaQuery.textScalerOf(context);
-      final growth = (scaler.scale(14) / 14).clamp(1.0, 1.5);
+      final growth = scaler.scale(1).clamp(1.0, 1.5);
       _geometry = GridGeometry(
         width: constraints.maxWidth,
         count: _pages.length,
         minTileWidth: (isWideLayout(context) ? 150 : 104) * growth,
-        captionHeight: scaler.scale(widget.showNames ? 44 : 24) + 4,
+        captionHeight: (widget.showNames ? 44 : 24) * scaler.scale(1) + 4,
         isRightToLeft: Directionality.of(context) == TextDirection.rtl,
       );
       // The dragged pages may be scrolled out of sight, so gestures belong to

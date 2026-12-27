@@ -195,7 +195,7 @@ class _PageChooserState extends State<_PageChooser> {
                 sliver: SliverGrid.builder(
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 100,
-                    mainAxisExtent: 108 + letters.scale(20),
+                    mainAxisExtent: 108 + 20 * letters.scale(1),
                     mainAxisSpacing: 8,
                     crossAxisSpacing: 8,
                   ),

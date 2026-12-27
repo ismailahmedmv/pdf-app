@@ -195,6 +195,8 @@ void main() {
       // The person goes on as the owner.
       final file = app.controller.file;
       expect((file.isChanged, file.facts!.allowsPrinting, file.file.password), (false, true, 'owner'));
+      // The new pages may just have come.
+      await app.settle();
     });
 
     testWidgets('adds one to a file that is only limited, or removes the limits', (tester) async {

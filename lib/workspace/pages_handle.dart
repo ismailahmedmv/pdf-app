@@ -74,6 +74,25 @@ class PagesHandle {
     viewer.goToPage(pageNumber: page, anchor: PdfPageAnchor.top);
   }
 
+  /// Where [turn] is going.
+  int? _next;
+
+  /// Goes on by this many pages, or back. Quick presses add up, because the page in view follows only half way.
+  Future<void> turn(int pages) async {
+    final next = (_next ?? page.value) + pages;
+    if (!_canMove || next < 1 || next > pageCount) return;
+    _next = next;
+    try {
+      await viewer.goToPage(
+        pageNumber: next,
+        anchor: PdfPageAnchor.top,
+        duration: const Duration(milliseconds: 100),
+      );
+    } finally {
+      if (_next == next) _next = null;
+    }
+  }
+
   void goToEnd() {
     if (_canMove) viewer.goToPage(pageNumber: pageCount, anchor: viewer.params.pageAnchorEnd);
   }

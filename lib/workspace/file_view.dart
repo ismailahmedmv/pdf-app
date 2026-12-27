@@ -815,8 +815,8 @@ class _FileViewState extends State<FileView> implements FileController {
         command(LogicalKeyboardKey.numpad0): pages.fit,
         // The pages do this themselves while they have the focus.
         if (!_arePagesCovered) ...{
-          const _BesideLists(LogicalKeyboardKey.pageUp): () => pages.goToPage(pages.page.value - 1),
-          const _BesideLists(LogicalKeyboardKey.pageDown): () => pages.goToPage(pages.page.value + 1),
+          const _BesideLists(LogicalKeyboardKey.pageUp): () => pages.turn(-1),
+          const _BesideLists(LogicalKeyboardKey.pageDown): () => pages.turn(1),
           const _BesideLists(LogicalKeyboardKey.home): () => pages.goToPage(1),
           const _BesideLists(LogicalKeyboardKey.end): pages.goToEnd,
         },

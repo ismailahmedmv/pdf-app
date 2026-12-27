@@ -85,12 +85,12 @@ class SideStrip extends StatelessWidget {
         IconButton(
           tooltip: words.previousPage,
           icon: const Icon(Icons.keyboard_arrow_up),
-          onPressed: page > 1 ? () => pages.goToPage(page - 1) : null,
+          onPressed: page > 1 ? () => pages.turn(-1) : null,
         ),
         IconButton(
           tooltip: words.nextPage,
           icon: const Icon(Icons.keyboard_arrow_down),
-          onPressed: page < pages.pageCount ? () => pages.goToPage(page + 1) : null,
+          onPressed: page < pages.pageCount ? () => pages.turn(1) : null,
         ),
         const Divider(indent: 12, endIndent: 12, height: 8),
         IconButton(tooltip: words.zoomIn, icon: const Icon(Icons.add), onPressed: pages.zoomIn),
