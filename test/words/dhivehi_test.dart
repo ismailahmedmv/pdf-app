@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/home/home_page.dart';
+import 'package:pdf_app/home/settings_view.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
@@ -193,6 +194,8 @@ void main() {
       await picture('language');
       await tester.binding.handlePopRoute();
       await app.settle();
+      final settings = find.descendant(of: find.byType(SettingsView), matching: find.byType(Scrollable));
+      await tester.scrollUntilVisible(find.text(dhivehi.keepRecent), 100, scrollable: settings);
       await app.tapText(dhivehi.keepRecent);
       await picture('question');
       await app.tapText(dhivehi.stopKeeping);
