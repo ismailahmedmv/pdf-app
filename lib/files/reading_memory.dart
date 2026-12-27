@@ -11,21 +11,23 @@ class ReadingSettings {
   const ReadingSettings({
     this.darkPages = false,
     this.onePage = false,
-    this.language = AppLanguage.device,
+    this.language,
     this.keepsFiles = true,
   });
 
   ReadingSettings.fromJson(Map<String, Object?> json)
     : darkPages = json['darkPages'] == true,
       onePage = json['onePage'] == true,
-      language = AppLanguage.values.asNameMap()[json['language']] ?? AppLanguage.device,
+      language = AppLanguage.values.asNameMap()[json['language']],
       keepsFiles = json['keepsFiles'] != false;
 
   final bool darkPages;
 
   /// One page at a time, instead of scrolling through all of them.
   final bool onePage;
-  final AppLanguage language;
+
+  /// Null until the person has chosen one. The home screen asks for it then.
+  final AppLanguage? language;
 
   /// Whether there is a list of recent files, with a private copy, the page and the bookmarks of each.
   final bool keepsFiles;
@@ -41,11 +43,13 @@ class ReadingSettings {
   Map<String, Object?> toJson() => {
     'darkPages': darkPages,
     'onePage': onePage,
-    'language': language.name,
+    // Left out until it is chosen. Settings from before there was a question always have it, so nobody who has changed
+    // any of them is asked.
+    'language': ?language?.name,
     'keepsFiles': keepsFiles,
   };
 
-  (bool, bool, AppLanguage, bool) get _all => (darkPages, onePage, language, keepsFiles);
+  (bool, bool, AppLanguage?, bool) get _all => (darkPages, onePage, language, keepsFiles);
 
   @override
   bool operator ==(Object other) => other is ReadingSettings && other._all == _all;
@@ -158,8 +162,11 @@ class ReadingMemory {
     return written;
   }
 
-  Future<ReadingSettings> _readSettings() async =>
-      ReadingSettings.fromJson(_parse(await _storage.read(_settingsName)));
+  /// A language that could not be kept stays until the app is closed, so that nobody is asked for it twice.
+  Future<ReadingSettings> _readSettings() async {
+    final stored = ReadingSettings.fromJson(_parse(await _storage.read(_settingsName)));
+    return stored.language == null ? stored.copyWith(language: _current.value.language) : stored;
+  }
 
   Future<ReadingNotes> notesOf(String file) =>
       _queue.add(() async => (await _readNotes())[file] ?? const ReadingNotes());

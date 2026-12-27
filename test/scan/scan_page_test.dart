@@ -42,7 +42,7 @@ void main() {
   Future<AppTester> scan(WidgetTester tester, {int pages = 3, Size size = phone, double text = 1}) async {
     final app = await AppTester.start(tester, size: size, text: text);
     answer(pages: pages);
-    await app.tapText(size == tablet ? 'Scan paper' : 'Scan');
+    await app.tapText('Scan a paper');
     await app.settle(30);
     return app;
   }
@@ -121,11 +121,11 @@ void main() {
     final app = await AppTester.start(tester);
     fileService = _FilesWithPictures([AppTester.read('test/arrange/sideways.jpg')]);
     answer(problem: 'not_started');
-    await app.tapText('Scan');
+    await app.tapText('Scan a paper');
     expect(find.text('The scanner did not work'), findsOneWidget);
     await app.tapButton('Back');
     answer(problem: 'no_play_services');
-    await app.tapText('Scan');
+    await app.tapText('Scan a paper');
     expect(find.text('This device has no scanner that this app can use'), findsOneWidget);
     expect(find.textContaining('needs Google Play services'), findsOneWidget);
     await app.picture('phone no scanner');

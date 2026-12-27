@@ -133,7 +133,7 @@ class AppTester {
 
   /// Starts the app on its home screen. [text] is how large the person has set the letters. A device [inDhivehi] has
   /// its own letters, because the boxes that tests draw instead are much wider. Another window of the app would have the
-  /// same [storage].
+  /// same [storage]. The person has chosen a language before, unless the app is to ask for it with [asksLanguage].
   static Future<AppTester> start(
     WidgetTester tester, {
     Size size = phone,
@@ -141,10 +141,15 @@ class AppTester {
     bool isDark = false,
     bool inDhivehi = false,
     MemoryStorage? storage,
+    bool asksLanguage = false,
   }) async {
     final files = fileService = FakeFileService();
     addTearDown(() => fileService = const FileService());
-    readingMemory = ReadingMemory(storage: storage ?? MemoryStorage());
+    final kept = storage ?? MemoryStorage();
+    if (!asksLanguage) kept.texts.putIfAbsent('reading_settings.json', () => '{"language":"device"}');
+    readingMemory = ReadingMemory(storage: kept);
+    // Like `main`, which starts without them too.
+    await readingMemory.settings().then((_) {}, onError: (_) {});
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher
@@ -166,6 +171,10 @@ class AppTester {
     );
     final app = AppTester._(tester, files, workspace);
     await app.settle(4);
+    // The home screen waits for the list of recent files, and a busy computer can take long to read it.
+    for (var i = 0; i < 500 && !workspace.recentFiles.isLoaded; i++) {
+      await app.settle(1);
+    }
     return app;
   }
 

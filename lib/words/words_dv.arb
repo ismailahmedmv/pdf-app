@@ -551,20 +551,6 @@
     "source_text": "Open a PDF",
     "description": "The main button"
   },
-  "welcomeBrowser": "ޕީޑީއެފް އެއް ކިޔުއްވާ",
-  "@welcomeBrowser": {
-    "source_text": "Read a PDF",
-    "description": "Title, in a browser"
-  },
-  "welcome": "ފުރަތަމަ ޕީޑީއެފް ހުޅުއްވާ",
-  "@welcome": {
-    "source_text": "Open your first PDF",
-    "description": "Title, before a file was opened"
-  },
-  "welcomeText": "ކިޔުއްވުމާއި، ލިޔުއްވުމާއި، ސޮއިކުރެއްވުމާއި، ޞަފްޙާތައް ބަދަލުކުރެއްވުން މި އެޕުން ކުރެވޭނެއެވެ. ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ.",
-  "@welcomeText": {
-    "source_text": "Read it, write on it, sign it or change its pages. Your files stay on this device."
-  },
   "recent": "ފަހުން ހުޅުވި",
   "@recent": {
     "source_text": "Recent",
@@ -3484,11 +3470,198 @@
   "@_first": {
     "description": "The first screen, and the question for the language"
   },
+  "firstTitle": "ޕީޑީއެފް ކިޔުއްވައި، ފުރިހަމަކުރައްވައި، ސޮއިކުރައްވާ",
+  "@firstTitle": {
+    "source_text": "Read, fill in and sign your PDFs",
+    "description": "Title of the home screen until a file was opened"
+  },
+  "freeTitle": "ހިލޭ، އަދި އިޝްތިހާރެއް ނެތް",
+  "@freeTitle": {
+    "source_text": "Free, with no adverts"
+  },
+  "freeText": "އެކައުންޓެއް ބޭނުމެއް ނުވޭ، އަދި ގަންނަން ޖެހޭ އެއްޗެއް ނެތް",
+  "@freeText": {
+    "source_text": "No account and nothing to buy",
+    "description": "Below freeTitle"
+  },
+  "offlineTitle": "އިންޓަނެޓާ ނުލައި މަސައްކަތްކުރޭ",
+  "@offlineTitle": {
+    "source_text": "Works without the internet"
+  },
+  "filesStayHere": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައި",
+  "@filesStayHere": {
+    "source_text": "Your files stay on this device",
+    "description": "Below offlineTitle. In a browser it is a title itself"
+  },
+  "filesStayScanner": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައި. އިންޓަނެޓު ބޭނުންވާނީ ހަމައެކަނި ފުރަތަމަ ފަހަރު ސްކޭންކުރާއިރު",
+  "@filesStayScanner": {
+    "source_text": "Your files stay on this device. Only scanning needs the internet, the first time",
+    "description": "Below offlineTitle on Android, which gets its scanner from Google"
+  },
+  "nothingUploaded": "މި އެޕް މަސައްކަތްކުރަނީ މި ބްރައުޒަރުގައި. އެއްވެސް ފައިލެއް އަޕްލޯޑެއް ނުކުރޭ",
+  "@nothingUploaded": {
+    "source_text": "The app runs in this browser and uploads nothing",
+    "description": "Below filesStayHere, in a browser"
+  },
+  "originalStays": "އަސްލު ފައިލަކަށް ބަދަލެއް ނާންނާނެ",
+  "@originalStays": {
+    "source_text": "Your original stays as it is"
+  },
+  "originalStaysText": "ބަދަލުތައް އަންނާނީ ކޮޕީއަކަށް",
+  "@originalStaysText": {
+    "source_text": "Changes go into a copy",
+    "description": "Below originalStays"
+  },
+  "orStartWith": "ނުވަތަ މިއިން އެއްކަމަކުން ފަށްޓަވާ",
+  "@orStartWith": {
+    "source_text": "Or start with",
+    "description": "Below the button to open a PDF, above the names of four tools"
+  },
+  "startSign": "ފޯމެއްގައި ސޮއިކުރޭ",
+  "@startSign": {
+    "source_text": "Sign a form",
+    "description": "Button. Opens the tool toolSign"
+  },
+  "startScan": "ކަރުދާހެއް ސްކޭންކުރޭ",
+  "@startScan": {
+    "source_text": "Scan a paper",
+    "description": "Button. Opens the tool toolScan"
+  },
+  "startShrink": "ފައިލެއްގެ ސައިޒު ކުޑަކުރޭ",
+  "@startShrink": {
+    "source_text": "Make a file smaller",
+    "description": "Button. Opens the tool toolShrink"
+  },
+  "startJoin": "ފައިލްތައް އެއްކުރޭ",
+  "@startJoin": {
+    "source_text": "Join files",
+    "description": "Button. Opens the tool toolCombine"
+  },
+  "startJoinHint": "އެތައް ފައިލެއް އެއް ފައިލަކަށް",
+  "@startJoinHint": {
+    "source_text": "Several into one",
+    "description": "Below startJoin"
+  },
+  "chooseLanguage": "ބަސް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseLanguage": {
+    "source_text": "Choose your language",
+    "description": "Title at the very first start. Both languages show at once"
+  },
+  "languageLater": "މި އިޚްތިޔާރު ފަހުން ސެޓިންގްސްއިން ބަދަލުކުރެއްވިދާނެއެވެ.",
+  "@languageLater": {
+    "source_text": "You can change this in the settings.",
+    "description": "Below the buttons for the languages. Both languages show at once"
+  },
   "@_kept": {
     "description": "What this app keeps"
   },
   "@_help": {
     "description": "Good to know"
+  },
+  "helpFiles": "ފައިލްތައް ހުންނަނީ ކޮންތާކު؟",
+  "@helpFiles": {
+    "source_text": "Where are my files?",
+    "description": "Question. The answer is helpFilesText, or helpFilesBrowser"
+  },
+  "helpFilesText": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. ޝެއަރކުރައްވައިފިނަމަ މެނުވީ، މި އެޕަކުން އެއްވެސް ފައިލެއް އެހެން ތަނަކަށް ނުފޮނުވާނެއެވެ. ސޭވްކުރައްވާއިރު ތަން އިޚްތިޔާރުކުރެއްވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ. އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓުގައި ހުންނަނީ މި އެޕުގެ ތެރޭގައިވާ އަމިއްލަ ކޮޕީތަކެވެ.",
+  "@helpFilesText": {
+    "source_text": "They stay on this device. The app sends them nowhere unless you share them. When you save, you choose the place, and your original stays as it is. The list of recent files holds private copies inside the app."
+  },
+  "helpFilesBrowser": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެއްވެސް ފައިލެއް އަޕްލޯޑެއް ނުކުރެއެވެ. ސޭވްކުރައްވާ ކޮޕީ ދާނީ ބްރައުޒަރުން ޑައުންލޯޑުކުރާ އެއްޗެހި ހުންނަ ތަނަށެވެ. ބްރައުޒަރެއްގައި މި އެޕަކު ފައިލެއް ރައްކައެއް ނުކުރެއެވެ. އެހެންކަމުން، ބްރައުޒަރު ބަންދުކުރެއްވުމުގެ ކުރިން މަސައްކަތް ސޭވްކުރައްވާށެވެ.",
+  "@helpFilesBrowser": {
+    "source_text": "They stay on this device, and nothing is uploaded. A copy that you save goes where your browser puts its downloads. The app keeps no files in a browser, so save your work before you close the page."
+  },
+  "helpStopped": "ސޭވްކުރުމުގެ ކުރިން އެޕް ހުއްޓިއްޖެނަމަ ވާނީ ކިހިނެއް؟",
+  "@helpStopped": {
+    "source_text": "What if the app stops before I save?",
+    "description": "Question"
+  },
+  "helpStoppedText": "ނުނިމި ހުރި މަސައްކަތް މި އެޕުގައި ރައްކާކުރެއެވެ. އެޕް އަލުން ހުޅުއްވުމުން އެ ފެންނާނީ \"ހޯމް\" އިންނެވެ. އެންމެ ފަހުން ކުރެއްވި ކަމެއް އޭގައި ނުހިމެނިދާނެއެވެ. އަދި ވަރަށް ބޮޑެތި ފައިލްތަކުގެ މަސައްކަތެއް ރައްކައެއް ނުކުރެއެވެ. މަސައްކަތް ނިންމެވުމުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@helpStoppedText": {
+    "source_text": "The app keeps your unfinished work, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+    "description": "Home is homeTab"
+  },
+  "helpSignature": "މި އެޕުން ޖައްސާ ސޮއި ފުދޭތަ؟",
+  "@helpSignature": {
+    "source_text": "Is my signature good enough?",
+    "description": "Question"
+  },
+  "helpSignatureText": "މި އެޕުން ޖައްސާ ސޮއަކީ ޞަފްޙާގެ މައްޗަށް ޖެހޭ ފޮޓޯއެކެވެ. އެ ފުދޭތޯ ބެލެވެނީ ލިޔުން ބޭނުންވާ ފަރާތަކުންނެވެ. ޔަޤީން ނުވާނަމަ އެ ފަރާތާ ސުވާލުކުރައްވާށެވެ. ބައެއް ފަރާތްތަކުން ބޭނުންވަނީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ކުރާ ސޮއެކެވެ. އެފަދަ ސޮއެއް މި އެޕަކުން ނުކުރެވޭނެއެވެ.",
+  "@helpSignatureText": {
+    "source_text": "Here a signature is a picture on the page. Whether that is enough depends on who wants the paper, so ask them if you are not sure. Some want a certificate signature, which this app cannot make.",
+    "description": "A certificate signature is a digital one, not a picture of a signature"
+  },
+  "helpSending": "ފައިލެއް ފޮނުވުމުން އެހެން މީހުންނަށް ފެންނާނީ ކޯއްޗެއް؟",
+  "@helpSending": {
+    "source_text": "What do others see when I send a file?",
+    "description": "Question"
+  },
+  "helpSendingText": "ފެންނާނީ ޞަފްޙާތަކާއި، ތިޔަބޭފުޅާގެ ހައިލައިޓާއި، ކުރެހުމާއި، ނޯޓުތަކެވެ. ބުކްމާކުތަކާއި ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނެއް އެ ފައިލެއްގައި ނުހިމެނެއެވެ. އެއީ މި އެޕުގެ ތެރޭގައި ހުންނަ އެއްޗެއްސެވެ.",
+  "@helpSendingText": {
+    "source_text": "They see the pages, and your highlights, drawings and notes. Your bookmarks and the page where you stopped are not in the file. They stay in this app."
+  },
+  "helpOwner": "ޓޫލަކުން ޕާސްވޯޑެއް އެދެނީ ކީއްވެ؟",
+  "@helpOwner": {
+    "source_text": "Why does a tool ask for a password?",
+    "description": "Question"
+  },
+  "helpOwnerText": "ޕްރިންޓްކުރުމާއި، ކޮޕީކުރުމާއި، ބަދަލުކުރުންފަދަ ކަންކަމަށް ފައިލުގެ ވެރިފަރާތުން ހައްދުތަކެއް ކަނޑައެޅިދާނެއެވެ. ވެރިފަރާތުގެ ޕާސްވޯޑުން، ފައިލް ހުޅުވާފައި އޮންނަ އިރު އެ ހައްދުތައް ނެގޭނެއެވެ. އެ ޕާސްވޯޑް ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި އޮވެދާނެއެވެ.",
+  "@helpOwnerText": {
+    "source_text": "The owner of a file can limit what others do with it, such as printing, copying or changing it. The password of the owner lifts these limits while the file is open. Whoever sent you the file may have it."
+  },
+  "helpPasswords": "ބޭނުންކުރެވޭނީ ކޮންފަދަ ޕާސްވޯޑެއް؟",
+  "@helpPasswords": {
+    "source_text": "Which passwords can I use?",
+    "description": "Question"
+  },
+  "helpPasswordsText": "އިނގިރޭސި އަކުރާއި ނަންބަރާއި އާންމު ނިޝާންތައް ބޭނުންކުރައްވާށެވެ. ޔޫރަޕުގެ އެހެން ގިނަ އަކުރާއި، ގްރީކް އަކުރާއި، ސިރިލިކް އަކުރު ވެސް ޖެހޭނެއެވެ. ދިވެހި އަކުރެއް ނުޖެހޭނެއެވެ. އެއީ ބައެއް އެޕްތަކުން އެއެއް ޤަބޫލު ނުކުރާނެތީއެވެ. ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. މި އެޕަކަށް އެއެއް ހޯދައެއް ނުދެވޭނެއެވެ.",
+  "@helpPasswordsText": {
+    "source_text": "Use letters from A to Z, numbers and common signs. Most other European letters, Greek and Cyrillic work too. Dhivehi letters do not, because not every PDF app would accept them. Write the password down, because this app cannot find it for you."
+  },
+  "helpDhivehi": "ފޯމެއް ދިވެހި ބަހުން ފުރިހަމަކުރެވޭނެތަ؟",
+  "@helpDhivehi": {
+    "source_text": "Can I fill in a form in Dhivehi?",
+    "description": "Question"
+  },
+  "helpDhivehiText": "ފުރިހަމަކުރެވޭނެއެވެ. އެކަމަކު ފޯމުގެ ފީލްޑަކު ދިވެހި އަކުރެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ސޭވްކުރައްވާއިރު، އެ ލިޔުން މި އެޕުން ފީލްޑުގެ މައްޗަށް ޖެއްސިދާނެއެވެ. އެއީ ކޮންމެ މީހަކަށް ވެސް ކިޔޭނެ ލިޔުމެކެވެ. ނަމަވެސް ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.",
+  "@helpDhivehiText": {
+    "source_text": "Yes. A form field cannot show Dhivehi letters, so when you save, the app offers to put your words on the page, over the field. Everybody can read them there, but the field itself stays empty."
+  },
+  "helpCropping": "ޞަފްޙާގެ ކައިރިތައް ކެނޑުމުން އެ ބައި ފޮހެވޭތަ؟",
+  "@helpCropping": {
+    "source_text": "Does cropping remove what I cut off?",
+    "description": "Question"
+  },
+  "helpCroppingText": "ނުފޮހެވެއެވެ. އެ ބައި ވަނީ ހަމައެކަނި ފޮރުވިފައެވެ. އެއީ ފައިލުގައި ހުންނާނެ އެއްޗެކެވެ. އަދި އެހެން މީހުންނަށް އެ އަލުން ދެއްކިދާނެއެވެ. ފެންނަ ބައި އެކަނި ފޮނުއްވުމަށް، ޞަފްޙާތައް ފޮޓޯގެ ގޮތުގައި ސޭވްކުރެއްވުމަށްފަހު އެ ފޮޓޯތައް ފޮނުއްވާށެވެ.",
+  "@helpCroppingText": {
+    "source_text": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those."
+  },
+  "helpSize": "ފައިލެއްގެ ސައިޒު ކުޑަ ނުވަނީ ކީއްވެ؟",
+  "@helpSize": {
+    "source_text": "Why did my file not get smaller?",
+    "description": "Question"
+  },
+  "helpSizeText": "ކުޑަކުރެވެނީ ހަމައެކަނި ބޮޑެތި ފޮޓޯތަކެވެ. ގިނައިން ހުންނަނީ ލިޔުންނަމަ، އެއީ މިހާރުވެސް ކުޑަ ފައިލެކެވެ. އަދި ބައެއް ފޮޓޯތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ. މިސާލަކަށް، ހަމައެކަނި ކަޅު ކުލައާއި ހުދު ކުލައިން ސްކޭންކޮށްފައިވާ ޞަފްޙާތަކެވެ.",
+  "@helpSizeText": {
+    "source_text": "Only large pictures are made smaller. A file that is mostly words is small already. Some pictures stay as they are too, such as scans in pure black and white."
+  },
+  "helpVoice": "އަޑުން ކިޔައިދޭނެ އަޑެއް ނެތީ ކީއްވެ؟",
+  "@helpVoice": {
+    "source_text": "Why is there no voice for reading aloud?",
+    "description": "Question"
+  },
+  "helpVoiceText": "އަޑުން ކިޔައިދިނުމުގައި ބޭނުންކުރަނީ މި ޑިވައިސްގެ އަޑުތަކެވެ. އެއިން ވެސް ބޭނުންކުރަނީ އިންޓަނެޓާ ނުލައި މަސައްކަތްކުރާ އަޑުތަކެވެ. ދިވެހި ބަހުން ކިޔައިދޭނެ އަޑެއް ހުންނަ ޑިވައިހެއް ވަރަށް މަދެވެ. އިތުރު އަޑު ހޯއްދެވުމަށް ޑިވައިސްގެ ސެޓިންގްސްއިން text-to-speech ބައްލަވާށެވެ.",
+  "@helpVoiceText": {
+    "source_text": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. You may find more voices in the settings of the device, under text-to-speech."
+  },
+  "helpScanning": "ކަރުދާހެއް ސްކޭންކުރުމުން ވަނީ ކިހިނެއް؟",
+  "@helpScanning": {
+    "source_text": "What happens when I scan a paper?",
+    "description": "Question, on Android"
+  },
+  "helpScanningText": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު ފުރަތަމަ ފަހަރު އެ ގެންނަނީ އިންޓަނެޓުންނެވެ. އަދި އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ. ސްކޭނަކީ ފޮޓޯއެކެވެ. އެހެންކަމުން އޭގެ ލިޔުމުން އެއްޗެއް ހޯދުމެއް ނުވަތަ އަޑުން ކިޔުމެއް ނުވެއެވެ.",
+  "@helpScanningText": {
+    "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google gets it from the internet the first time and may count how often it is used. A scan is a picture, so its words cannot be searched or read aloud."
   },
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"

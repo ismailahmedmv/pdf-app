@@ -10,6 +10,7 @@ import '../sign/signature_art.dart';
 import '../sign/signature_store.dart';
 import '../words/words.dart';
 import 'home_page.dart';
+import 'language_question.dart';
 import 'recent_dialogs.dart';
 
 /// What the app keeps, and what it is.
@@ -72,19 +73,14 @@ class _SettingsViewState extends State<SettingsView> {
       context: context,
       builder: (context) => LanguageDialog(chosen: now),
     );
-    if (language == null) return;
-    try {
-      await readingMemory.changeSettings((old) => old.copyWith(language: language));
-    } on Object {
-      if (mounted) showMessage(context, context.words.settingNotKept);
-    }
+    if (language != null && mounted) await changeLanguage(context, language);
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final words = context.words;
-    final language = readingMemory.current.value.language;
+    final language = readingMemory.current.value.language ?? AppLanguage.device;
     final signature = _signature;
     Widget tile(IconData icon, String title, String subtitle, VoidCallback? onTap) => ListTile(
       leading: Icon(icon, color: theme.colorScheme.primary),

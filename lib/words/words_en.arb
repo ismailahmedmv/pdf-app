@@ -479,15 +479,6 @@
   "@openPdf": {
     "description": "The main button"
   },
-  "welcomeBrowser": "Read a PDF",
-  "@welcomeBrowser": {
-    "description": "Title, in a browser"
-  },
-  "welcome": "Open your first PDF",
-  "@welcome": {
-    "description": "Title, before a file was opened"
-  },
-  "welcomeText": "Read it, write on it, sign it or change its pages. Your files stay on this device.",
   "recent": "Recent",
   "@recent": {
     "description": "Title and button: the files that were opened last"
@@ -3093,12 +3084,133 @@
   "@_first": {
     "description": "The first screen, and the question for the language"
   },
+  "firstTitle": "Read, fill in and sign your PDFs",
+  "@firstTitle": {
+    "description": "Title of the home screen until a file was opened"
+  },
+  "freeTitle": "Free, with no adverts",
+  "freeText": "No account and nothing to buy",
+  "@freeText": {
+    "description": "Below freeTitle"
+  },
+  "offlineTitle": "Works without the internet",
+  "filesStayHere": "Your files stay on this device",
+  "@filesStayHere": {
+    "description": "Below offlineTitle. In a browser it is a title itself"
+  },
+  "filesStayScanner": "Your files stay on this device. Only scanning needs the internet, the first time",
+  "@filesStayScanner": {
+    "description": "Below offlineTitle on Android, which gets its scanner from Google"
+  },
+  "nothingUploaded": "The app runs in this browser and uploads nothing",
+  "@nothingUploaded": {
+    "description": "Below filesStayHere, in a browser"
+  },
+  "originalStays": "Your original stays as it is",
+  "originalStaysText": "Changes go into a copy",
+  "@originalStaysText": {
+    "description": "Below originalStays"
+  },
+  "orStartWith": "Or start with",
+  "@orStartWith": {
+    "description": "Below the button to open a PDF, above the names of four tools"
+  },
+  "startSign": "Sign a form",
+  "@startSign": {
+    "description": "Button. Opens the tool toolSign"
+  },
+  "startScan": "Scan a paper",
+  "@startScan": {
+    "description": "Button. Opens the tool toolScan"
+  },
+  "startShrink": "Make a file smaller",
+  "@startShrink": {
+    "description": "Button. Opens the tool toolShrink"
+  },
+  "startJoin": "Join files",
+  "@startJoin": {
+    "description": "Button. Opens the tool toolCombine"
+  },
+  "startJoinHint": "Several into one",
+  "@startJoinHint": {
+    "description": "Below startJoin"
+  },
+  "chooseLanguage": "Choose your language",
+  "@chooseLanguage": {
+    "description": "Title at the very first start. Both languages show at once"
+  },
+  "languageLater": "You can change this in the settings.",
+  "@languageLater": {
+    "description": "Below the buttons for the languages. Both languages show at once"
+  },
   "@_kept": {
     "description": "What this app keeps"
   },
   "@_help": {
     "description": "Good to know"
   },
+  "helpFiles": "Where are my files?",
+  "@helpFiles": {
+    "description": "Question. The answer is helpFilesText, or helpFilesBrowser"
+  },
+  "helpFilesText": "They stay on this device. The app sends them nowhere unless you share them. When you save, you choose the place, and your original stays as it is. The list of recent files holds private copies inside the app.",
+  "helpFilesBrowser": "They stay on this device, and nothing is uploaded. A copy that you save goes where your browser puts its downloads. The app keeps no files in a browser, so save your work before you close the page.",
+  "helpStopped": "What if the app stops before I save?",
+  "@helpStopped": {
+    "description": "Question"
+  },
+  "helpStoppedText": "The app keeps your unfinished work, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+  "@helpStoppedText": {
+    "description": "Home is homeTab"
+  },
+  "helpSignature": "Is my signature good enough?",
+  "@helpSignature": {
+    "description": "Question"
+  },
+  "helpSignatureText": "Here a signature is a picture on the page. Whether that is enough depends on who wants the paper, so ask them if you are not sure. Some want a certificate signature, which this app cannot make.",
+  "@helpSignatureText": {
+    "description": "A certificate signature is a digital one, not a picture of a signature"
+  },
+  "helpSending": "What do others see when I send a file?",
+  "@helpSending": {
+    "description": "Question"
+  },
+  "helpSendingText": "They see the pages, and your highlights, drawings and notes. Your bookmarks and the page where you stopped are not in the file. They stay in this app.",
+  "helpOwner": "Why does a tool ask for a password?",
+  "@helpOwner": {
+    "description": "Question"
+  },
+  "helpOwnerText": "The owner of a file can limit what others do with it, such as printing, copying or changing it. The password of the owner lifts these limits while the file is open. Whoever sent you the file may have it.",
+  "helpPasswords": "Which passwords can I use?",
+  "@helpPasswords": {
+    "description": "Question"
+  },
+  "helpPasswordsText": "Use letters from A to Z, numbers and common signs. Most other European letters, Greek and Cyrillic work too. Dhivehi letters do not, because not every PDF app would accept them. Write the password down, because this app cannot find it for you.",
+  "helpDhivehi": "Can I fill in a form in Dhivehi?",
+  "@helpDhivehi": {
+    "description": "Question"
+  },
+  "helpDhivehiText": "Yes. A form field cannot show Dhivehi letters, so when you save, the app offers to put your words on the page, over the field. Everybody can read them there, but the field itself stays empty.",
+  "helpCropping": "Does cropping remove what I cut off?",
+  "@helpCropping": {
+    "description": "Question"
+  },
+  "helpCroppingText": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those.",
+  "helpSize": "Why did my file not get smaller?",
+  "@helpSize": {
+    "description": "Question"
+  },
+  "helpSizeText": "Only large pictures are made smaller. A file that is mostly words is small already. Some pictures stay as they are too, such as scans in pure black and white.",
+  "helpVoice": "Why is there no voice for reading aloud?",
+  "@helpVoice": {
+    "description": "Question"
+  },
+  "helpVoiceText": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. You may find more voices in the settings of the device, under text-to-speech.",
+  "helpScanning": "What happens when I scan a paper?",
+  "@helpScanning": {
+    "description": "Question, on Android"
+  },
+  "helpScanningText": "Scanning opens the scanner of Google Play services. It works on this device, but Google gets it from the internet the first time and may count how often it is used. A scan is a picture, so its words cannot be searched or read aloud.",
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
