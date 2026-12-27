@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../files/recent_files.dart';
+import '../words/name_text.dart';
 import '../words/words.dart';
 import 'file_previews.dart';
 
@@ -68,7 +69,7 @@ class SliverFiles extends StatelessWidget {
     contentPadding: EdgeInsetsDirectional.only(start: 16, end: onMore == null ? 16 : 4),
     horizontalTitleGap: 14,
     leading: FilePicture(file: file, previews: previews),
-    title: Text(context.words.apart(file.name), maxLines: 2, overflow: TextOverflow.ellipsis),
+    title: NameText(file.name, maxLines: 2),
     subtitle: Text(
       [
         openedText(context, file.openedAt),
@@ -126,7 +127,7 @@ class SliverFiles extends StatelessWidget {
           spacing: 12,
           children: [
             FilePicture(file: file, previews: previews, width: 26),
-            Expanded(child: Text(context.words.apart(file.name), overflow: TextOverflow.ellipsis)),
+            Expanded(child: NameText(file.name)),
           ],
         ),
         opened: Text(openedText(context, file.openedAt)),

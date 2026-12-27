@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/theme.dart';
+import '../words/name_text.dart';
 import '../words/words.dart';
 import 'arrange_model.dart';
 import 'grid_geometry.dart';
@@ -301,13 +302,13 @@ class _PageTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final words = context.words;
-    final name = this.name == null ? null : words.apart(this.name!);
+    final name = this.name;
     final textColor = isSelected ? colors.onSecondaryContainer : colors.onSurface;
     return Semantics(
       container: true,
       button: true,
       selected: isSelected,
-      label: name == null ? words.pageNumber(number) : words.pageFrom(number, name),
+      label: name == null ? words.pageNumber(number) : words.pageFrom(number, words.apart(name)),
       child: Material(
         color: isSelected ? colors.secondaryContainer : colors.surfaceContainerHigh,
         clipBehavior: Clip.antiAlias,
@@ -335,10 +336,8 @@ class _PageTile extends StatelessWidget {
                     if (name != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
+                        child: NameText(
                           name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(color: textColor, height: 1.3),
                         ),
                       ),

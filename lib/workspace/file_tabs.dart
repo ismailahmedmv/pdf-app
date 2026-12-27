@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/name_text.dart';
 import '../words/words.dart';
 import 'workspace.dart';
 
@@ -69,7 +70,7 @@ class _FileTabsState extends State<FileTabs> {
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 220),
-                        child: Text(context.words.apart(tab.file.file.name), overflow: TextOverflow.ellipsis),
+                        child: NameText(tab.file.file.name),
                       ),
                       if (tab.file.isChanged)
                         Padding(

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/name_text.dart';
 import '../words/words.dart';
 
 /// The file's own contents list, with entries that open and close.
@@ -86,10 +87,9 @@ class _ContentsListState extends State<ContentsList> {
       selected: isHere,
       selectedColor: colors.onSecondaryContainer,
       selectedTileColor: colors.secondaryContainer,
-      title: Text(
-        title.isEmpty ? words.untitled : words.apart(title),
+      title: NameText(
+        title.isEmpty ? words.untitled : title,
         maxLines: 3,
-        overflow: TextOverflow.ellipsis,
         style: isHere ? const TextStyle(fontWeight: FontWeight.w600) : null,
       ),
       onTap: dest != null

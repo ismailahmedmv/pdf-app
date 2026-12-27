@@ -233,11 +233,14 @@ class AppTester {
     WidgetsApp.debugAllowBannerOverride = true;
   }
 
-  /// The Dhivehi texts that end in dots because there is no room for them. Names of files may do that.
+  /// The Dhivehi texts that end in dots, or have a word on two lines, because there is no room for them. Names of files
+  /// may do that.
   List<String> get cutOff => [
     for (final paragraph in tester.renderObjectList<RenderParagraph>(find.byType(RichText)))
       if (paragraph.text.toPlainText() case final text
-          when paragraph.didExceedMaxLines &&
+          when (paragraph.didExceedMaxLines ||
+                  paragraph.softWrap &&
+                      paragraph.getMinIntrinsicWidth(double.infinity) > paragraph.size.width + 1) &&
               text.contains(RegExp('[\u0780-\u07b1]')) &&
               !text.contains('.pdf'))
         text,

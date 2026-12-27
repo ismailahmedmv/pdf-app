@@ -39,6 +39,8 @@ enum ScreenKind {
 const scriptFonts = ['Noto Sans Thaana', 'Noto Sans Arabic'];
 
 ThemeData buildTheme(Brightness brightness) {
+  // For Dhivehi, whose signs above and below the letters need room. It has longer words, too.
+  final tall = Typography.tall2021.apply(heightFactor: 1.2);
   final colors = ColorScheme.fromSeed(seedColor: const Color(0xFF0B6E69), brightness: brightness);
   return ThemeData(
     colorScheme: colors,
@@ -46,8 +48,7 @@ ThemeData buildTheme(Brightness brightness) {
     typography: Typography.material2021(
       platform: defaultTargetPlatform,
       colorScheme: colors,
-      // For Dhivehi, whose signs above and below the letters need room.
-      tall: Typography.tall2021.apply(heightFactor: 1.2),
+      tall: tall.copyWith(headlineSmall: tall.headlineSmall?.copyWith(fontSize: 20)),
     ),
     appBarTheme: AppBarTheme(backgroundColor: colors.surface, scrolledUnderElevation: 1),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),

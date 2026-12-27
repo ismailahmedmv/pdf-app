@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../files/reading_memory.dart';
+import '../words/name_text.dart';
 import '../words/words.dart';
 import 'reading_session.dart';
 
@@ -72,11 +73,7 @@ class BookmarkList extends StatelessWidget {
       minTileHeight: 48,
       contentPadding: const EdgeInsetsDirectional.only(start: 16, end: 4),
       leading: Icon(Icons.bookmark, color: Theme.of(context).colorScheme.primary),
-      title: Text(
-        bookmark.name.isEmpty ? label : words.apart(bookmark.name),
-        maxLines: 3,
-        overflow: TextOverflow.ellipsis,
-      ),
+      title: NameText(bookmark.name.isEmpty ? label : bookmark.name, maxLines: 3),
       subtitle: bookmark.name.isEmpty ? null : Text(label),
       onTap: () => onOpen(bookmark.page),
       trailing: PopupMenuButton<ValueChanged<int>>(

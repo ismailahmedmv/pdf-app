@@ -807,7 +807,7 @@
   "@listCleared": {
     "source_text": "The list was cleared."
   },
-  "stopKeepingTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓެއް ނުބަހައްޓަންވީތަ؟",
+  "stopKeepingTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯފްކުރަންވީތަ؟",
   "@stopKeepingTitle": {
     "source_text": "Keep no list of recent files?",
     "description": "Title"

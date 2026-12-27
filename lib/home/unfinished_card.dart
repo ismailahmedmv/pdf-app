@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../drafts/draft_store.dart';
+import '../words/name_text.dart';
 import '../words/words.dart';
 import 'file_list.dart';
 
@@ -64,11 +65,10 @@ class UnfinishedCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
-        Text(
-          name ?? words.unreadableWork,
+        NameText(
+          work.name ?? words.unreadableWork,
           style: const TextStyle(fontWeight: FontWeight.w500),
           maxLines: 3,
-          overflow: TextOverflow.ellipsis,
         ),
         Text(work.at == null ? words.unreadableWorkText : _timeText(context, work.at!)),
         OverflowBar(

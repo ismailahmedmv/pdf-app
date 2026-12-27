@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/name_text.dart';
 import '../words/words.dart';
 import '../workspace/working_file.dart';
 
@@ -33,12 +34,7 @@ class FileSummary extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      context.words.apart(file.file.name),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.titleMedium,
-                    ),
+                    NameText(file.file.name, maxLines: 3, style: theme.textTheme.titleMedium),
                     Text(detail, style: theme.textTheme.bodyMedium),
                   ],
                 ),

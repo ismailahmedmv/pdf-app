@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../files/file_service.dart';
+import '../words/name_text.dart';
 import '../words/words.dart';
 import '../workspace/button_in_use.dart';
 import '../workspace/file_controller.dart';
@@ -37,10 +38,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
         onPressed: controller.closeFile,
       ),
       titleSpacing: 0,
-      title: Text(
-        words.apart(file.file.nameWithoutExtension),
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
+      title: NameText(file.file.nameWithoutExtension, style: Theme.of(context).textTheme.titleMedium),
       actions: [
         if (isTablet) ...[
           Semantics(

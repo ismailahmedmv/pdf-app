@@ -9,6 +9,7 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../words/name_text.dart';
 import '../words/words.dart';
 import 'page_grid.dart';
 import 'source_files.dart';
@@ -424,12 +425,7 @@ class _FileRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
-                      ),
+                      NameText(file.file.name, maxLines: 2, style: theme.textTheme.titleSmall),
                       Text(words.pageCount(count), style: theme.textTheme.bodyMedium),
                     ],
                   ),
