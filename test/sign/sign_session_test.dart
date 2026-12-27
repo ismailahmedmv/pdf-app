@@ -448,4 +448,92 @@ void main() {
     s.editText('Male');
     expect(s.editing!.rect.left, closeTo(left, 0.01));
   });
+
+  group('without a finger', () {
+    test('something goes with its middle on the place, and the next one below it', () {
+      for (final tool in SignTool.values) {
+        final s = session()..chooseSignature(drawing);
+        const middle = Offset(150, 200);
+        final placed = <PlacedItem>[];
+        for (var i = 0; i < 3; i++) {
+          s
+            ..chooseTool(tool)
+            ..placeAround(0, middle, today: '05/02/2026');
+          placed.add(s.selected!);
+          // An empty text would go away again.
+          if (tool == SignTool.text) s.editText('Aishath');
+          s.finishEditing();
+          expect(s.tool, isNull, reason: '$tool');
+        }
+        expect((placed.first.rect.center - middle).distance, lessThan(0.01), reason: '$tool');
+        final tops = [for (final item in placed) item.position.dy - placed.first.position.dy];
+        expect(tops, [0, 24, 48], reason: '$tool');
+      }
+    });
+
+    test('it stays on the page, also when the page is full', () {
+      final s = session();
+      for (var i = 0; i < 30; i++) {
+        s
+          ..chooseTool(SignTool.tick)
+          ..placeAround(0, const Offset(299, 1));
+      }
+      final all = Offset.zero & page;
+      for (final item in s.items) {
+        expect(all.expandToInclude(item.rect), all);
+      }
+    });
+
+    test('a step changes the size within its limits', () {
+      final s = session()
+        ..chooseSignature(drawing)
+        ..placeAround(0, const Offset(150, 200));
+      final width = s.selected!.size.width;
+      s.growSelected(-1);
+      expect(s.selected!.size.width, closeTo(width - 36 / 2.54, 0.01));
+      for (var i = 0; i < 100; i++) {
+        s.growSelected(1);
+      }
+      expect(s.selected!.rect.width, lessThanOrEqualTo(page.width));
+      for (var i = 0; i < 100; i++) {
+        s.growSelected(-1);
+      }
+      expect(s.selected!.rect.width, greaterThan(0));
+    });
+
+    test('goes through fields and items by page, and in rows', () {
+      PdfField at(String id, int page, Rect rect) =>
+          PdfField(id: id, name: id, kind: PdfFieldKind.text, page: page, rect: rect);
+      final fields = [
+        at('name', 0, const Rect.fromLTWH(10, 50, 100, 20)),
+        // A form may go down its columns.
+        at('left', 0, const Rect.fromLTWH(10, 200, 50, 20)),
+        at('right', 0, const Rect.fromLTWH(200, 100, 50, 20)),
+        at('last', 3, const Rect.fromLTWH(10, 50, 100, 20)),
+      ];
+      final s = session(fields)..chooseTool(SignTool.tick);
+      for (final (page, point) in const [
+        (0, Offset(250, 62)), // 1, right of the name
+        (0, Offset(150, 58)), // 2, between them
+        (0, Offset(20, 380)), // 3, below all
+        (2, Offset(20, 20)), // 4
+      ]) {
+        s.placeAt(page, point);
+      }
+      s.chooseTool(null);
+      Object? step(int by, {int page = 0}) {
+        final next = s.neighbour(by, page: page);
+        s
+          ..activateField(next is PdfField ? next : null)
+          ..select(next is PlacedItem ? next.id : null);
+        return next is PdfField ? next.id : (next as PlacedItem?)?.id;
+      }
+
+      expect([for (var i = 0; i < 9; i++) step(1)], ['name', 2, 1, 'left', 'right', 3, 4, 'last', null]);
+      expect(step(-1), isNull);
+      // From the page in sight on, also when nothing is on it.
+      expect(step(1, page: 1), 4);
+      expect([for (var i = 0; i < 7; i++) step(-1)], [3, 'right', 'left', 1, 2, 'name', null]);
+    });
+  });
 }
