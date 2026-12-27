@@ -1,0 +1,61 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 /MediaBox [0 0 300 400] /Resources 10 0 R >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /Contents 6 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /Contents 7 0 R >>
+endobj
+6 0 obj
+<< /Length 6 >>
+stream
+/X1 Do
+endstream
+endobj
+7 0 obj
+<< /Length 6 >>
+stream
+/X2 Do
+endstream
+endobj
+8 0 obj
+<< /Length 46 /Type /XObject /Subtype /Form /BBox [0 0 600 600] >>
+stream
+BT /F1 30 Tf 30 200 Td (Borrowed page 1) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Length 46 /Type /XObject /Subtype /Form /BBox [0 0 600 600] >>
+stream
+BT /F1 30 Tf 30 200 Td (Borrowed page 2) Tj ET
+endstream
+endobj
+10 0 obj
+<< /Font << /F1 3 0 R >> /XObject << /X1 8 0 R /X2 9 0 R >> >>
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000163 00000 n 
+0000000240 00000 n 
+0000000303 00000 n 
+0000000366 00000 n 
+0000000421 00000 n 
+0000000476 00000 n 
+0000000622 00000 n 
+0000000768 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+847
+%%EOF

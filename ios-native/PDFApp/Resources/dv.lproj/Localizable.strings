@@ -107,8 +107,8 @@
 "To search inside a PDF, open it first." = "ޕީޑީއެފް އެއްގެ ތެރެއިން ހޯދުމަށް ފުރަތަމަ އެ ހުޅުއްވާށެވެ.";
 "Nothing found" = "އެއްޗެއް ނުފެނުނު";
 "Check the spelling, or look for the file in Files." = "އިމްލާ ބައްލަވާށެވެ. ނުވަތަ ފައިލްތަކުން ފައިލް ހޯއްދަވާށެވެ.";
-"Recent" = "އެންމެ ފަހުގެ";
-"Recent files" = "އެންމެ ފަހުގެ ފައިލްތައް";
+"Recent" = "ފަހުން ހުޅުވި";
+"Recent files" = "ފަހުން ހުޅުވި ފައިލްތައް";
 "Starred" = "ތަރި ޖަހާފައިވާ";
 "Star" = "ތަރި ޖަހާ";
 "Star this file" = "މި ފައިލަށް ތަރި ޖަހާ";
@@ -129,8 +129,8 @@
 "Kept on this device" = "މި ޑިވައިސްގައި ރައްކާކޮށްފައިވާ";
 "Delete my signature" = "އަޅުގަނޑުގެ ސޮއި ފޮހެލާ";
 "Delete your signature?" = "ތިޔަ ސޮއި ފޮހެލަންވީތަ؟";
-"Clear the recent files" = "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ސާފުކުރޭ";
-"Clear the recent files?" = "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ސާފުކުރަންވީތަ؟";
+"Clear the recent files" = "ފަހުން ހުޅުވި ފައިލްތަކުގެ ލިސްޓު ސާފުކުރޭ";
+"Clear the recent files?" = "ފަހުން ހުޅުވި ފައިލްތަކުގެ ލިސްޓު ސާފުކުރަންވީތަ؟";
 "Stars and bookmarks go too. The files themselves are not deleted." = "ތަރިތަކާއި ބުކްމާކުތައް ވެސް ފޮހެވޭނެއެވެ. އެކަމަކު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ.";
 "Privacy" = "ޕްރައިވެސީ";
 "Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking." = "ޕީޑީއެފްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އަޕްލޯޑެއް، އިޝްތިހާރެއް އަދި ޓްރެކްކުރުމެއް ނެތެވެ.";
@@ -163,7 +163,7 @@
 "Drawing" = "ކުރެހުން";
 "Placed on the page" = "ޞަފްޙާގައި ޖައްސާފައިވާ";
 "Shape" = "ޝޭޕް";
-"Tick" = "ރަނގަޅު ފާހަގަ";
+"Tick" = "ފާހަގަ";
 "Cross" = "ކްރޮސް";
 "Dot" = "ތިކި";
 "Date" = "ތާރީޚު";
@@ -197,7 +197,7 @@
 "Tap a field to type, or tap the page to place %@" = "ލިޔުމަށް ފީލްޑަކަށް ޖައްސަވާ، ނުވަތަ %@ ޖެއްސުމަށް ޞަފްޙާއަށް ޖައްސަވާ";
 "Tap the page to place %@" = "%@ ޖެއްސުމަށް ޞަފްޙާއަށް ޖައްސަވާ";
 "text" = "ލިޔުން";
-"a tick" = "ރަނގަޅު ފާހަގަ";
+"a tick" = "ފާހަގަ";
 "a cross" = "ކްރޮސް";
 "a dot" = "ތިކި";
 "today's date" = "މިއަދުގެ ތާރީޚު";
@@ -248,8 +248,8 @@
 "Page before" = "ކުރީގެ ޞަފްޙާ";
 "1 to %lld" = "1 އިން %lld އަށް";
 "Choose a page from 1 to %lld" = "1 އާއި %lld އާ ދެމެދުގެ ޞަފްޙާއެއް އިޚްތިޔާރުކުރައްވާ";
-"Zoom in" = "ކައިރިކުރޭ";
-"Zoom out" = "ދުރުކުރޭ";
+"Zoom in" = "ބޮޑުކޮށް ދައްކާ";
+"Zoom out" = "ކުޑަކޮށް ދައްކާ";
 "Fit the page" = "ޞަފްޙާގެ ފުޅާމިނަށް ދައްކާ";
 "View" = "ފެންނަ ގޮތް";
 "Continuous" = "މެދުނުކެނޑި";
@@ -306,15 +306,15 @@
 "Drag the handles to change the order." = "ތަރުތީބު ބަދަލުކުރުމަށް ކައިރީގައިވާ ރޮނގުތަކުގައި ހިއްޕަވައިގެން ދައްމަވާ.";
 "Add PDFs" = "ޕީޑީއެފް އިތުރުކުރޭ";
 "Add pictures" = "ފޮޓޯ އިތުރުކުރޭ";
-"Add a recent file" = "އެންމެ ފަހުގެ ފައިލެއް އިތުރުކުރޭ";
+"Add a recent file" = "ފަހުން ހުޅުވި ފައިލެއް އިތުރުކުރޭ";
 "Combine" = "އެއްކުރޭ";
 "Whole page" = "މުޅި ޞަފްޙާ";
 "Crop every page in the same way" = "ހުރިހާ ޞަފްޙާއެއް އެއްގޮތަކަށް ކަނޑާ";
 "Cropping hides the edges. What was there is still inside the file, so don't use it to remove private details." = "މިކަމުން ކުރެވެނީ ކައިރިތައް ފޮރުވުމެވެ. އެތަނުގައި ހުރި އެއްޗެހި އަދި ވެސް ފައިލުގެ ތެރޭގައި ހުންނާނެއެވެ. އެހެންކަމުން ސިއްރު މަޢުލޫމާތު ނެގުމަށް މި ބޭނުންނުކުރައްވާށެވެ.";
-"Top left corner" = "މަތީ ވާތު ކަން";
-"Top right corner" = "މަތީ ކަނާތު ކަން";
-"Bottom left corner" = "ތިރީ ވާތު ކަން";
-"Bottom right corner" = "ތިރީ ކަނާތު ކަން";
+"Top left corner" = "މަތީ ވާތް ކަން";
+"Top right corner" = "މަތީ ކަނާތް ކަން";
+"Bottom left corner" = "ތިރީ ވާތް ކަން";
+"Bottom right corner" = "ތިރީ ކަނާތް ކަން";
 
 /* Smaller, password, export, words */
 "Good quality" = "ރަނގަޅު ކޮލިޓީ";
@@ -344,7 +344,7 @@
 "Saves the words as a plain file. Scans and pictures have no words to save." = "ބަސްތައް އާދައިގެ ލިޔުމުގެ ފައިލެއްގެ ގޮތުގައި ސޭވްކުރެވޭނެއެވެ. ސްކޭންތަކާއި ފޮޓޯތަކުގައި ސޭވްކުރެވޭނެ ބަހެއް ނުހުންނާނެއެވެ.";
 "Pages without words" = "ބަސް ނެތް ޞަފްޙާތައް";
 "The words go behind the picture, so the page looks the same. Then you can search, copy and listen to it. This happens on your device. Dhivehi can't be recognised yet." = "ބަސްތައް ޖެހެނީ ފޮޓޯގެ ފަހަތުގައެވެ. އެހެންކަމުން ޞަފްޙާ ފެންނާނީ ކުރިން ފެންނަ ގޮތަށެވެ. އެއަށްފަހު ބަސްތައް ހޯދައި، ކޮޕީކޮށް، އަޑުއެހޭނެއެވެ. މިކަން ކުރެވެނީ މި ޑިވައިސްގައެވެ. ދިވެހި ބަހެއް އަދި ދެނެއެއް ނުގަނެވޭނެއެވެ.";
-"Reading the pages. A long scan can take a few minutes." = "ޞަފްޙާތައް ކިޔަނީއެވެ. ދިގު ސްކޭނަކަށް ކުޑަކޮށް ވަގުތު ނަގާފާނެއެވެ.";
+"Reading the pages. A long scan can take a few minutes." = "ޞަފްޙާތައް ކިޔަނީއެވެ. ދިގު ސްކޭނަކަށް މަދު މިނެޓެއް ނަގާފާނެއެވެ.";
 "Every page has words already." = "ހުރިހާ ޞަފްޙާއެއްގައި މިހާރު ވެސް ބަސް އެބަހުއްޓެވެ.";
 "The words can be searched now" = "މިހާރު ބަސްތައް ހޯދޭނެ";
 "No words were found on these pages." = "މި ޞަފްޙާތަކަކުން ބަހެއް ނުފެނުނެވެ.";

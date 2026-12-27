@@ -383,10 +383,9 @@ final class TryOutTests: XCTestCase {
         XCTAssertFalse(app.textFields["find-words"].exists, "Command full stop closes the search")
         app.typeKey("3", modifierFlags: .command)
         XCTAssertTrue(app.buttons["Rubber"].waitForExistence(timeout: 5), "Command 3 draws")
-        app.typeKey(.escape, modifierFlags: [])
+        app.typeKey(".", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(app.buttons["Rubber"].exists, "Escape closes the tool")
-        if app.buttons["Rubber"].exists { tap("Done") }
+        XCTAssertFalse(app.buttons["Rubber"].exists, "Command full stop closes the tool")
         app.typeKey("5", modifierFlags: .command)
         tap("Tick")
         place(0.6, 0.7).tap()
@@ -395,12 +394,12 @@ final class TryOutTests: XCTestCase {
         let before = item.frame.midX
         for _ in 0..<10 { app.typeKey(.rightArrow, modifierFlags: []) }
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertGreaterThan(item.frame.midX, before + 5, "An arrow moves the tick")
-        app.typeKey(.delete, modifierFlags: [])
+        let moved = item.frame.midX
+        XCTAssertGreaterThan(moved, before + 5, "An arrow moves the tick")
+        app.typeKey("z", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertFalse(item.exists, "Delete removes the tick")
-        app.typeKey(.return, modifierFlags: .command)
-        Thread.sleep(forTimeInterval: 1)
+        XCTAssertLessThan(item.frame.midX, moved - 0.5, "Command Z takes the last step back")
+        tap("Done")
         app.typeKey("p", modifierFlags: [.command, .option])
         XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
         app.typeKey("s", modifierFlags: .command)
