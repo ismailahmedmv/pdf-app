@@ -8,8 +8,12 @@ const copyingNotAllowed = 'The author of this file does not allow copying.';
 
 /// Asks for a page number. Pops with the number, or null.
 class GoToPageDialog extends StatefulWidget {
-  const GoToPageDialog({super.key, required this.pageCount});
+  const GoToPageDialog({super.key, required this.pageCount, this.title = 'Go to page', this.action = 'Go'});
   final int pageCount;
+
+  /// For another use of the number.
+  final String title;
+  final String action;
 
   @override
   State<GoToPageDialog> createState() => _GoToPageDialogState();
@@ -37,7 +41,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: const Text('Go to page'),
+    title: Text(widget.title),
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -53,7 +57,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _submit, child: const Text('Go')),
+      FilledButton(onPressed: _submit, child: Text(widget.action)),
     ],
   );
 }

@@ -376,7 +376,7 @@ void main() {
         final filled = await fill(
           file,
           values: SignSession.fieldValues(session.content),
-          stamps: [for (final item in session.items) await drawStamp(item)],
+          stamps: await drawStamps(session.items),
         );
 
         final after = await fieldsById(filled);

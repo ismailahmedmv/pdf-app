@@ -11,7 +11,9 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../reader/reader_dialogs.dart';
 import '../tools/document_tools.dart';
+import '../tools/panel_parts.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/tool_frame.dart';
@@ -22,7 +24,9 @@ import 'date_text.dart';
 import 'field_text.dart';
 import 'form_fields.dart';
 import 'page_overlay.dart';
+import 'page_places.dart';
 import 'placed_item.dart';
+import 'repeat_dialog.dart';
 import 'selection_frame.dart';
 import 'sign_session.dart';
 import 'sign_tools.dart';
@@ -75,11 +79,15 @@ class _SignPageState extends State<SignPage> {
   String? _shownFieldId;
   double _shownHeight = 0;
 
+  late final _places = PagePlaces(_viewer, _document);
+
   late final _actions = SignActions(
     chooseTool: _chooseTool,
     stepField: _stepField,
     placeText: _placeText,
     changeSignature: _changeSignature,
+    moveToPage: _pages.pageCount > 1 ? _moveToPage : null,
+    repeat: _pages.pageCount > 1 ? _repeat : null,
   );
 
   @override
@@ -165,6 +173,38 @@ class _SignPageState extends State<SignPage> {
   Future<void> _changeSignature() async {
     final art = await askForSignature(context, lastUsed: _session.signature);
     if (art != null && mounted) _session.changeSignature(art);
+  }
+
+  Future<void> _moveToPage() async {
+    final page = await showDialog<int>(
+      context: context,
+      builder: (context) =>
+          GoToPageDialog(pageCount: _pages.pageCount, title: 'Move to another page', action: 'Move'),
+    );
+    if (page == null || !mounted) return;
+    _session.moveSelectedToPage(page - 1);
+    _showSelected();
+    showMessage(context, 'It is on page $page now.');
+  }
+
+  Future<void> _repeat() async {
+    final item = _session.selected;
+    if (item == null) return;
+    final pages = await askWhereToRepeat(context, _document, page: item.page + 1);
+    if (pages == null || !mounted) return;
+    final count = _session.repeatSelected(pages.map((page) => page - 1));
+    final others = pages.length - count;
+    showMessage(context, switch ((count, others)) {
+      (0, _) => 'Those pages have it there already.',
+      (_, 0) => 'Added to ${countOf(count, 'page')}.',
+      _ => 'Added to ${countOf(count, 'page')}. ${countOf(others, 'page')} had it there already.',
+    });
+  }
+
+  /// Also gives the keys back to the pages.
+  void _showSelected() {
+    _viewerFocus.requestFocus();
+    if (_session.selected case final item?) _show(item.page, item.rect);
   }
 
   void _place(int page, Offset point) => _session.placeAt(
@@ -291,12 +331,12 @@ class _SignPageState extends State<SignPage> {
     }
   }
 
-  /// Scrolls, and on a small screen zooms in, until [rect] can be read.
-  void _show(int page, Rect rect, double fontSize) {
+  /// Scrolls until [rect] is in view. On a small screen, zooms in until letters of [fontSize] can be read.
+  void _show(int page, Rect rect, [double fontSize = double.infinity]) {
     const margin = 16.0;
     const readable = 15.0;
     final view = _viewer.viewSize;
-    final place = _rectInDocument(page, rect);
+    final place = _places.inDocument(page, rect);
     final perPoint = place.width / rect.width;
     final current = _viewer.currentZoom;
     final widest = max(current, (view.width - margin * 2) / max(place.width, 1));
@@ -315,17 +355,6 @@ class _SignPageState extends State<SignPage> {
     _viewer.goTo(_viewer.makeMatrixInSafeRange(_viewer.calcMatrixFor(center, zoom: zoom)));
   }
 
-  Rect _rectInDocument(int page, Rect rect) {
-    final place = _viewer.layout.pageLayouts[page];
-    final perPoint = place.width / _document.pages[page].width;
-    return Rect.fromLTWH(
-      place.left + rect.left * perPoint,
-      place.top + rect.top * perPoint,
-      rect.width * perPoint,
-      rect.height * perPoint,
-    );
-  }
-
   // Putting the work into the file
 
   /// Null when something has to be done first. The person then sees what it is.
@@ -341,7 +370,7 @@ class _SignPageState extends State<SignPage> {
     _isFinishing = true;
     final PdfEditException problem;
     try {
-      final stamps = [for (final item in content.items) await drawStamp(item)];
+      final stamps = await drawStamps(content.items);
       final bytes = await pdfEditor.fill(
         widget.file.file,
         values: SignSession.fieldValues(content),
@@ -444,13 +473,11 @@ class _SignPageState extends State<SignPage> {
         builder: (context, _) {
           final item = _session.selected;
           if (item == null || _session.editing != null) return const SizedBox.shrink();
-          final rect = MatrixUtils.transformRect(_viewer.value, _rectInDocument(item.page, item.rect));
           return SelectionFrame(
             key: ValueKey(item.id),
             session: _session,
             item: item,
-            rect: rect,
-            scale: rect.width / item.size.width,
+            places: _places,
             viewSize: size,
             onScroll: _viewer.handlePointerSignalEvent,
           );
