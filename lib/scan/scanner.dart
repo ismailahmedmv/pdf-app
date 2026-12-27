@@ -40,19 +40,48 @@ class ScanException implements Exception {
 Future<PdfFile?> scanPaper() async {
   final pictures = await _takePictures();
   if (pictures.isEmpty) return null;
-  final pages = <PdfFile>[];
   try {
-    for (final picture in pictures) {
-      pages.add(await pictureAsPdf(PdfFile(name: 'page', bytes: await picture.readAsBytes())));
-    }
-    return PdfFile(name: timedName('Scan', DateTime.now()), bytes: await joinPages(pages));
+    return await _makePdf(pictures);
   } on Object {
     throw const ScanException('The scan could not be turned into a PDF. Try again with fewer pages.');
   } finally {
-    for (final picture in pictures) {
-      await _delete(picture);
+    await pictures.map(_delete).wait;
+  }
+}
+
+Future<PdfFile> _makePdf(List<File> pictures) async {
+  final pages = [
+    for (final picture in pictures)
+      await pictureAsPdf(PdfFile(name: 'page', bytes: await picture.readAsBytes())),
+  ];
+  return PdfFile(name: timedName('Scan', DateTime.now()), bytes: await joinPages(pages));
+}
+
+/// Android may stop the app while the scanner is in front of it. The pages then come to an app that has just started
+/// and waits for nothing. Hands them to [keep] as a PDF, now and whenever they come later. [onFailure] gets words for the
+/// person.
+Future<void> keepLateScans(
+  Future<void> Function(PdfFile scan) keep, {
+  required ValueChanged<String> onFailure,
+}) async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  Future<void> take() async {
+    final paths = await _channel.invokeListMethod<String>('late');
+    final pictures = [for (final path in paths ?? const <String>[]) File(path)];
+    if (pictures.isEmpty) return;
+    try {
+      await keep(await _makePdf(pictures));
+    } on Object {
+      onFailure('The pages that you scanned last could not be kept. Scan them again.');
+    } finally {
+      await pictures.map(_delete).wait;
     }
   }
+
+  _channel.setMethodCallHandler((call) async {
+    if (call.method == 'late') await take();
+  });
+  await take();
 }
 
 Future<List<File>> _takePictures() async {

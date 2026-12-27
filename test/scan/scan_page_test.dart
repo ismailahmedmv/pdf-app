@@ -28,6 +28,8 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('paper_scanner'),
       (call) async {
+        // No pages are left from a scan that nobody waited for.
+        if (call.method != 'scan') return null;
         if (problem != null) throw PlatformException(code: problem);
         return [
           for (var i = 0; i < pages; i++)

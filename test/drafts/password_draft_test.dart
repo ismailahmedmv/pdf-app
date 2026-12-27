@@ -1,0 +1,175 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/engine/editor_provider.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/tools/document_tools.dart';
+
+import '../app_tester.dart';
+import '../arrange/arrange_tools.dart';
+import 'draft_tester.dart';
+
+const _password = 'Correct-Horse-7';
+
+void main() {
+  setUpAll(AppTester.prepare);
+
+  Future<PdfFile> locked(WidgetTester tester, String fixture) async {
+    final file = AppTester.read('test/fixtures/$fixture');
+    final bytes = await tester.runAsync(() => pdfEditor.setPassword(file, _password));
+    return file.copyWith(bytes: bytes, password: _password);
+  }
+
+  /// Every PDF that is kept needs the password, and nothing says what it is.
+  Future<void> expectSafe(DraftTester device, {required int pdfs}) async {
+    var count = 0;
+    for (final file in device.files) {
+      final bytes = file.readAsBytesSync();
+      expect(latin1.decode(bytes), isNot(contains(_password)));
+      if (!file.path.endsWith('.pdf')) continue;
+      count++;
+      final pdf = PdfFile(name: 'x', bytes: bytes);
+      await device.tester.runAsync(
+        () => expectLater(pdfEditor.inspect(pdf), throwsA(isA<PdfEditException>()), reason: file.path),
+      );
+    }
+    expect(count, pdfs);
+  }
+
+  Future<void> type(AppTester app, String password) async {
+    await app.tester.enterText(find.byType(TextField), password);
+    await app.tapText('Open');
+  }
+
+  testWidgets('a file with a password stays locked, and going on asks for it', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    await device.turnPage();
+    await device.wait();
+    await expectSafe(device, pdfs: 2);
+    app = await device.stopAndStart();
+    await device.goOn();
+    // Turning back loses nothing.
+    await app.tapText('Cancel');
+    await device.rest();
+    expect([app.names, device.drafts], [isEmpty, 1]);
+    await device.goOn();
+    await type(app, 'wrong');
+    await type(app, _password);
+    await device.rest();
+    final file = app.controller.file;
+    expect(device.turns, [1, 0, 0]);
+    expect((file.file.password, file.facts!.isEncrypted, file.isChanged), (_password, true, true));
+    app.controller.undo();
+    await app.settle();
+    expect((device.turns.first, file.isChanged, file.file.password), (0, false, _password));
+    await app.settle();
+  });
+
+  testWidgets('a file that has lost its password is locked while it is kept', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    Future<void> leaveOutPages(List<int> kept) async {
+      final open = app.controller.file.file;
+      final bytes = await tester.runAsync(
+        () => pdfEditor.arrange(
+          sources: [open],
+          pages: [for (final page in kept) PagePick(source: 0, page: page)],
+          keepDocument: false,
+        ),
+      );
+      app.controller.keep(PdfFile(name: open.name, bytes: bytes!), 'arranged').ignore();
+      await app.settle();
+      await device.wait();
+    }
+
+    await leaveOutPages([1, 2]);
+    expect(app.controller.file.file.password, isNull);
+    await expectSafe(device, pdfs: 2);
+    // The version before is one that nobody should find either.
+    await leaveOutPages([0]);
+    await expectSafe(device, pdfs: 2);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await device.rest();
+    final file = app.controller.file;
+    expect((file.file.password, file.facts!.isEncrypted, device.turns.length), (null, false, 1));
+    await device.wait();
+    await expectSafe(device, pdfs: 2);
+    app.controller.undo();
+    await app.settle();
+    expect((file.file.password, device.turns.length, file.isChanged), (_password, 3, false));
+    app.controller.redo();
+    await app.settle();
+    await device.wait();
+    await expectSafe(device, pdfs: 2);
+    // A copy without a password is what the person wants to have on disk.
+    app.controller.saveCopy().ignore();
+    await app.settle();
+    await device.turnPage();
+    await device.wait();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect((app.controller.file.file.password, app.controller.file.file.name), (null, 'form arranged.pdf'));
+  });
+
+  testWidgets('files that were added while arranging come back, and ask again', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start(size: tablet);
+    await app.openFile(await locked(tester, 'form.pdf'));
+    app.controller.open(arrangeTool).ignore();
+    await app.settle();
+    await app.tap(tile(1));
+    await app.press('Turn right');
+    app.files.chosen = [await locked(tester, 'beta.pdf')];
+    await app.press('Add PDF files');
+    expect(tile(2, 'beta'), findsOneWidget);
+    await device.wait();
+    await expectSafe(device, pdfs: 2);
+    List<Object?> pages() => app.controller.work!.draft!.content['pages']! as List<Object?>;
+
+    app = await device.stopAndStart(size: tablet);
+    await device.goOn();
+    await type(app, _password);
+    await device.rest();
+    expect(find.textContaining('beta.pdf'), findsOneWidget, reason: 'the question names the file');
+    await app.tapText('Cancel');
+    expect(find.text('Go on without beta.pdf?'), findsOneWidget);
+    await app.tapText('Type the password');
+    await type(app, _password);
+    await device.rest();
+    expect(pages(), [
+      [0, 0, 1],
+      [1, 0, 0],
+      [1, 1, 0],
+      [0, 1, 0],
+      [0, 2, 0],
+    ]);
+    // Stopped again before anything else happened.
+    await device.wait();
+    await expectSafe(device, pdfs: 2);
+
+    app = await device.stopAndStart(size: tablet);
+    await device.goOn();
+    await type(app, _password);
+    await app.tapText('Cancel');
+    await app.tapText('Leave them out');
+    await device.rest();
+    expect(pages(), [
+      [0, 0, 1],
+      [0, 1, 0],
+      [0, 2, 0],
+    ]);
+    app.controller.finishTool().ignore();
+    await app.settle();
+    await device.wait();
+    expect(device.turns, [1, 0, 0]);
+    expect(app.controller.file.file.password, _password);
+    await expectSafe(device, pdfs: 2);
+  });
+}

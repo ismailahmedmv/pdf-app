@@ -54,6 +54,7 @@ void main() {
     await run(file().keep(await turned(), 'turned'));
     await run(file().keep(await turned(), 'turned'));
     expect((turns(), file().copy.name), (2, 'beta turned.pdf'));
+    expect(file().file, same(file().file), reason: 'tools tell by that whether something has changed');
     await run(file().undo());
     expect((turns(), file().canUndo, file().canRedo), (1, true, true));
     await run(file().undo());
@@ -75,7 +76,8 @@ void main() {
     final copy = file().copy;
     await run(file().markSaved(copy));
     expect((file().file.name, file().isChanged, file().canUndo), ('beta turned.pdf', false, true));
-    expect(file().isFrom(copy), isTrue);
+    expect(await run(file().isFrom(copy)), isTrue);
+    expect(await run(file().isFrom(copy.copyWith(name: 'other.pdf'))), isFalse);
     await run(file().keep(await turned(), 'turned'));
     expect(file().copy.name, 'beta turned 2.pdf');
     await run(file().undo());

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -6,40 +7,153 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
+import '../core/theme.dart';
+import '../drafts/draft.dart';
+import '../drafts/draft_folder.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../files/reading_memory.dart';
+import '../files/recent_files.dart';
 import '../reader/reading_session.dart';
 import 'page_order.dart';
 import 'view_place.dart';
 
-/// A state of an open file. States in which the pages are the same ones in the same order have the same [pages].
-typedef _Version = ({PdfFile file, Set<String> changes, Object pages, _Move? move});
+/// A state of an open file. Every page has a number that it keeps for as long as the file is open. States in which the
+/// pages are the same ones in the same order have the same list of [pages].
+typedef _Version = ({
+  String name,
+  Contents contents,
+  String? password,
+  Set<String> changes,
+  List<int> pages,
+  _Move? move,
+});
 
 /// How the pages changed places since the state before, and what was remembered about them then.
 typedef _Move = ({PageOrder order, ReadingNotes before});
 
-/// A PDF that is open, with everything that was done to it. Nothing of that is on disk until a copy is saved.
+/// A PDF that is open, with everything that was done to it. None of that is in a file of the person's own until a copy
+/// is saved.
 class WorkingFile extends ChangeNotifier {
-  WorkingFile._(OpenDocument opened, this._facts, this.reading, {required bool isNew})
-    : _document = opened.document,
-      _now = (file: opened.file, changes: const {}, pages: _firstPages, move: null),
-      _saved = isNew ? null : opened.file;
-
-  static const _firstPages = Object();
+  WorkingFile._(
+    this._document,
+    this._now,
+    this._facts,
+    this.reading, {
+    this.folder,
+    this._saved,
+    this._password,
+  }) : _savedPages = _saved?.pages ?? _now.pages,
+       _nextPage = [..._now.pages, ...?_saved?.pages].fold(0, max) + 1;
 
   /// Asks for a password when [file] needs one. Null when it cannot be opened, which the person has then been
   /// told, or when they turned back. A file [isNew] when this app has made it and the person has not saved it yet.
-  static Future<WorkingFile?> open(BuildContext context, PdfFile file, {bool isNew = false}) async {
+  /// Older versions and unfinished work go into [folder].
+  static Future<WorkingFile?> open(
+    BuildContext context,
+    PdfFile file, {
+    bool isNew = false,
+    DraftFolder? folder,
+  }) async {
     final opened = await openDocument(context, file);
     if (opened == null) return null;
     final (facts, reading) = await (
       _inspect(opened.file),
       ReadingSession.start(readingMemory, opened.file),
     ).wait;
-    return WorkingFile._(opened, facts, reading, isNew: isNew);
+    final PdfFile(:name, :bytes, :password) = opened.file;
+    final version = (
+      name: name,
+      contents: Contents(bytes),
+      password: password,
+      changes: const <String>{},
+      pages: _count(opened.document.pages.length),
+      move: null,
+    );
+    return WorkingFile._(
+      opened.document,
+      version,
+      facts,
+      reading,
+      folder: folder,
+      saved: isNew ? null : version,
+      password: password,
+    );
   }
+
+  /// Opens a file as it was when [draft] was kept in [folder]. The open tool is left to the view.
+  ///
+  /// Asks for the password again. Null when the person turned back. Throws when something cannot be read.
+  static Future<WorkingFile?> goOn(BuildContext context, Draft draft, DraftFolder folder) async {
+    final (:now, :changes, :saved, :savedPages, :order, :page, :notes) = draft.file;
+    final savedBytes = await saved?.contents.read();
+    final kept = await (draft.locked ?? now.contents).read();
+    if (!context.mounted) return null;
+    Future<OpenDocument?> open(Uint8List bytes) => openDocument(
+      context,
+      PdfFile(name: now.name, bytes: bytes),
+      onFailure: (message) => throw FormatException(message),
+    );
+    var opened = await open(kept);
+    final password = opened?.file.password;
+    var contents = now.contents;
+    if (opened != null && draft.locked != null) {
+      await opened.document.dispose();
+      final bytes = await pdfEditor.setPassword(opened.file, null);
+      contents = Contents(bytes);
+      opened = context.mounted ? await open(bytes) : null;
+    }
+    if (opened == null) return null;
+    final OpenDocument(:document, :file) = opened;
+    contents.hold(file.bytes);
+    final (facts, reading) = await (
+      _inspect(file),
+      ReadingSession.start(readingMemory, savedBytes == null ? file : file.copyWith(bytes: savedBytes)),
+    ).wait;
+    final before = reading.notes;
+    final pageCount = document.pages.length;
+    final shownPage = page.clamp(1, pageCount);
+    if (notes == null) {
+      reading.page = shownPage;
+    } else {
+      reading.followPages(notes.withPage(shownPage), isOnDisk: false);
+    }
+    final first = _count(saved == null ? pageCount : savedPages);
+    var next = savedPages;
+    final original = saved == null
+        ? null
+        : (
+            name: saved.name,
+            contents: saved.contents,
+            password: password,
+            changes: const <String>{},
+            pages: first,
+            move: null,
+          );
+    final version = (
+      name: now.name,
+      contents: contents,
+      password: file.password,
+      changes: changes,
+      pages: order == null ? first : [for (final from in order) from ?? next++],
+      move: order == null ? null : (order: order, before: before),
+    );
+    final result = WorkingFile._(
+      document,
+      version,
+      facts,
+      reading,
+      folder: folder,
+      saved: original,
+      password: password,
+    );
+    if (original != null && result.isChanged) result._before.add(original);
+    unawaited(result._putAway());
+    return result;
+  }
+
+  static List<int> _count(int pages) => List.generate(pages, (index) => index);
 
   /// Null when it cannot be found out, which should not stop anyone from reading the file.
   static Future<PdfFacts?> _inspect(PdfFile file) async {
@@ -50,24 +164,34 @@ class WorkingFile extends ChangeNotifier {
     }
   }
 
-  /// Together, the older versions may take this much memory. There is always one.
+  /// Together, the older versions may take this much room. There is always one. They are on disk where there is one, and
+  /// a browser on a phone has little memory.
   @visibleForTesting
-  static int roomForVersions = 300 * 1024 * 1024;
+  static int roomForVersions = (kIsWeb && !ScreenKind.hasWindows ? 100 : 300) * 1024 * 1024;
+
+  /// Where older versions and unfinished work are kept. Null in a browser.
+  final DraftFolder? folder;
 
   /// The page in view, bookmarks and how pages are shown.
   final ReadingSession reading;
 
   PdfDocument _document;
   PdfFacts? _facts;
+
+  /// Always in memory. The others are only on disk when they can be.
   _Version _now;
   final _before = <_Version>[];
   final _after = <_Version>[];
 
-  /// Null while there is nothing on disk.
-  PdfFile? _saved;
+  /// Null while the person has no file of it.
+  _Version? _saved;
 
   /// The pages of the file that the reading notes are remembered for.
-  Object _savedPages = _firstPages;
+  List<int> _savedPages;
+  int _nextPage;
+
+  /// Of what was opened, or saved last.
+  String? _password;
   bool _isClosed = false;
 
   /// Where the last view of the pages was. The next one starts there.
@@ -76,22 +200,39 @@ class WorkingFile extends ChangeNotifier {
   /// Another one after every change. Do not keep it, and do not dispose it.
   PdfDocument get document => _document;
 
-  /// With everything that was done so far, under the name it was opened with.
-  PdfFile get file => _now.file;
-
-  /// What was opened, or the last copy that was saved. Null while there is nothing on disk.
-  PdfFile? get saved => _saved;
+  /// With everything that was done so far, under the name it was opened with. It is the same object until that changes.
+  PdfFile get file => _file;
+  late PdfFile _file = _fileNow;
+  PdfFile get _fileNow => PdfFile(name: _now.name, bytes: _now.contents.bytes!, password: _now.password);
 
   /// Whether [other] is the file that this one shows, apart from changes that are not saved.
-  bool isFrom(PdfFile other) => _saved?.name == other.name && listEquals(_saved?.bytes, other.bytes);
+  Future<bool> isFrom(PdfFile other) async {
+    final saved = _saved;
+    if (saved == null || saved.name != other.name || saved.contents.size != other.bytes.length) return false;
+    try {
+      return listEquals(await saved.contents.read(), other.bytes);
+    } on Object {
+      // Then it is opened once more, which does no harm.
+      return false;
+    }
+  }
+
+  _Version get _listed => _saved ?? _now;
+
+  /// How the list of recent files knows this one. Changes that are not saved are not in that list.
+  FileMark get mark => (name: _listed.name, size: _listed.contents.size, content: _listed.contents.key);
+
+  /// The file with this [mark].
+  Future<PdfFile> readMarked() async =>
+      PdfFile(name: _listed.name, bytes: await _listed.contents.read(), password: _listed.password);
 
   /// What the author allows, and more.
   PdfFacts? get facts => _facts;
 
-  /// Whether this app has made the file and nothing of it is on disk yet.
+  /// Whether this app has made the file and the person has not saved it yet.
   bool get isNew => _saved == null;
 
-  bool get isChanged => !identical(_now.file.bytes, _saved?.bytes);
+  bool get isChanged => !identical(_now.contents, _saved?.contents);
   bool get canUndo => _before.isNotEmpty;
   bool get canRedo => _after.isNotEmpty;
 
@@ -112,9 +253,13 @@ class WorkingFile extends ChangeNotifier {
     final last = _now;
     final notes = reading.notes;
     final isShown = await _show((
-      file: PdfFile(name: file.name, bytes: changed.bytes, password: changed.password),
-      changes: {..._now.changes, change},
-      pages: order == null ? _now.pages : Object(),
+      name: last.name,
+      contents: Contents(changed.bytes),
+      password: changed.password,
+      changes: {...last.changes, change},
+      pages: order == null
+          ? last.pages
+          : [for (final from in order) from == null ? _nextPage++ : last.pages[from]],
       move: order == null ? null : (order: order, before: notes),
     ));
     if (!isShown) return;
@@ -122,11 +267,9 @@ class WorkingFile extends ChangeNotifier {
     _before.add(last);
     _after.clear();
     var size = 0;
-    final kept = _before.reversed
-        .takeWhile((old) => (size += old.file.bytes.length) < roomForVersions)
-        .length;
+    final kept = _before.reversed.takeWhile((old) => (size += old.contents.size) < roomForVersions).length;
     if (kept < _before.length) _before.removeRange(0, _before.length - (kept == 0 ? 1 : kept));
-    notifyListeners();
+    _changed();
   }
 
   Future<void> undo() async {
@@ -139,20 +282,28 @@ class WorkingFile extends ChangeNotifier {
     }
     _before.removeLast();
     _after.add(last);
-    notifyListeners();
+    _changed();
   }
 
   Future<void> redo() async {
     if (_after.isEmpty) return;
     final last = _now;
-    final (:file, :changes, :pages, :move) = _after.last;
+    final next = _after.last;
     final notes = reading.notes;
-    final again = move == null ? null : (order: move.order, before: notes);
-    if (!await _show((file: file, changes: changes, pages: pages, move: again))) return;
+    final again = next.move == null ? null : (order: next.move!.order, before: notes);
+    final isShown = await _show((
+      name: next.name,
+      contents: next.contents,
+      password: next.password,
+      changes: next.changes,
+      pages: next.pages,
+      move: again,
+    ));
+    if (!isShown) return;
     if (again != null) _followPages(notesAfter(notes, again.order));
     _after.removeLast();
     _before.add(last);
-    notifyListeners();
+    _changed();
   }
 
   void _followPages(ReadingNotes notes) {
@@ -162,28 +313,52 @@ class WorkingFile extends ChangeNotifier {
 
   /// The person has saved [saved], a copy of this file. It is the open file from now on.
   Future<void> markSaved(PdfFile saved) async {
-    if (!identical(saved.bytes, file.bytes)) {
-      if (!await _show((file: saved, changes: const {}, pages: _now.pages, move: null))) return;
+    if (!identical(saved.bytes, _now.contents.bytes)) {
+      final isShown = await _show((
+        name: saved.name,
+        contents: Contents(saved.bytes),
+        password: saved.password,
+        changes: const {},
+        pages: _now.pages,
+        move: null,
+      ));
+      if (!isShown) return;
       _before.clear();
       _after.clear();
     }
-    _now = (file: saved.withPassword(file.password), changes: const {}, pages: _now.pages, move: _now.move);
-    _saved = _now.file;
-    _savedPages = _now.pages;
+    final (name: _, :contents, :password, changes: _, :pages, :move) = _now;
+    _now = (
+      name: saved.name,
+      contents: contents,
+      password: password,
+      changes: const {},
+      pages: pages,
+      move: move,
+    );
+    _file = _fileNow;
+    _saved = _now;
+    _savedPages = pages;
+    _password = password;
     unawaited(reading.goOnWith(saved));
+    _changed();
+  }
+
+  void _changed() {
     notifyListeners();
+    unawaited(_putAway());
   }
 
   /// Opens [version] and puts it in the place of what is there now. False when this file was closed meanwhile.
   Future<bool> _show(_Version version) async {
-    final password = version.file.password;
+    final (:name, :contents, :password, :changes, :pages, :move) = version;
+    final bytes = await contents.read();
     var asked = 0;
     final opened = await PdfDocument.openData(
-      version.file.bytes,
-      sourceName: '${version.file.name}#${identityHashCode(version.file.bytes)}',
+      bytes,
+      sourceName: '$name#${identityHashCode(bytes)}',
       passwordProvider: () => asked++ == 0 ? password : null,
     );
-    final facts = await _inspect(version.file);
+    final facts = await _inspect(PdfFile(name: name, bytes: bytes, password: password));
     if (_isClosed) {
       await opened.dispose();
       return false;
@@ -191,15 +366,20 @@ class WorkingFile extends ChangeNotifier {
     final last = _document;
     _document = opened;
     _facts = facts;
-    // A tool may have taken the password away.
-    _now = (
-      file: version.file.withPassword(asked == 0 ? null : password),
-      changes: version.changes,
-      pages: version.pages,
-      move: version.move,
-    );
-    // There may be fewer pages than before.
+    contents.hold(bytes);
     final pageCount = opened.pages.length;
+    _now = (
+      name: name,
+      contents: contents,
+      // A tool may have taken the password away.
+      password: asked == 0 ? null : password,
+      changes: changes,
+      // Not every tool says how it changed the pages.
+      pages: pages.length == pageCount ? pages : [for (var i = 0; i < pageCount; i++) _nextPage++],
+      move: move,
+    );
+    _file = _fileNow;
+    // There may be fewer pages than before.
     if (reading.page > pageCount) reading.page = pageCount;
     if ((place?.page ?? 1) > pageCount) place = null;
     // The views of the last one go away with the next frame.
@@ -207,6 +387,49 @@ class WorkingFile extends ChangeNotifier {
       ..addPostFrameCallback((_) => last.dispose())
       ..ensureVisualUpdate();
     return true;
+  }
+
+  // On disk
+
+  /// All contents that this file can still show.
+  Set<Contents> get contents => {
+    for (final version in [_now, ?_saved, ..._before, ..._after]) version.contents,
+  };
+
+  /// Leaves only the state in view in memory. The others stay there too when they cannot be written.
+  Future<void> _putAway() async {
+    final folder = this.folder;
+    if (folder == null) return;
+    for (final version in [?_saved, ..._before, ..._after]) {
+      if (identical(version.contents, _now.contents) || !version.contents.isInMemory) continue;
+      // Nobody should find the pages without the password that they had.
+      if (version.password == null && _password != null) continue;
+      try {
+        await folder.put(version.contents);
+      } on Object {
+        return;
+      }
+      if (!identical(version.contents, _now.contents)) version.contents.release();
+    }
+  }
+
+  /// The password to lock a draft with. Null when the file has one, or never had any.
+  String? get passwordForDraft => _now.password == null ? _password : null;
+
+  /// For a draft.
+  FileState get state {
+    final saved = _saved;
+    final isSamePages = _now.pages == _savedPages;
+    final places = {for (final (index, page) in _savedPages.indexed) page: index};
+    return (
+      now: (name: _now.name, contents: _now.contents),
+      changes: _now.changes,
+      saved: saved == null ? null : (name: saved.name, contents: saved.contents),
+      savedPages: saved == null ? _now.pages.length : _savedPages.length,
+      order: saved == null || isSamePages ? null : [for (final page in _now.pages) places[page]],
+      page: reading.page,
+      notes: saved != null && isSamePages ? null : reading.notes,
+    );
   }
 
   @override

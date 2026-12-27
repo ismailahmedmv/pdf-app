@@ -1,0 +1,100 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../drafts/draft_store.dart';
+import 'file_list.dart';
+
+/// The work that was left when the app was stopped, on the home screen. Takes no room when there is none.
+class UnfinishedCard extends StatelessWidget {
+  const UnfinishedCard({
+    super.key,
+    required this.drafts,
+    required this.onGoOn,
+    required this.onThrowAway,
+    this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 8),
+  });
+  final DraftStore drafts;
+  final ValueChanged<UnfinishedWork> onGoOn;
+  final ValueChanged<UnfinishedWork> onThrowAway;
+  final EdgeInsets margin;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: drafts,
+    builder: (context, _) {
+      if (drafts.unfinished.isEmpty) return const SizedBox.shrink();
+      final theme = Theme.of(context);
+      final colors = theme.colorScheme;
+      return Card.filled(
+        margin: margin,
+        color: colors.secondaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(color: colors.onSecondaryContainer),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Unfinished work',
+                    style: theme.textTheme.titleMedium?.copyWith(color: colors.onSecondaryContainer),
+                  ),
+                ),
+                for (final (index, work) in drafts.unfinished.indexed) ...[
+                  if (index > 0) Divider(color: colors.outline),
+                  _buildWork(context, work),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
+  Widget _buildWork(BuildContext context, UnfinishedWork work) {
+    final name = work.name;
+    final about = name ?? 'the work that cannot be read';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 4),
+        Text(
+          name ?? 'A file that cannot be read',
+          style: const TextStyle(fontWeight: FontWeight.w500),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+        Text(
+          work.at == null ? 'It may be damaged. You can only throw it away.' : _timeText(context, work.at!),
+        ),
+        OverflowBar(
+          alignment: MainAxisAlignment.end,
+          overflowAlignment: OverflowBarAlignment.end,
+          spacing: 8,
+          children: [
+            TextButton(
+              onPressed: () => onThrowAway(work),
+              child: Text('Throw away', semanticsLabel: 'Throw away $about'),
+            ),
+            if (name != null)
+              FilledButton(
+                onPressed: () => onGoOn(work),
+                child: Text('Go on', semanticsLabel: 'Go on with $name'),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Such as 'Today, 14:05'.
+  static String _timeText(BuildContext context, DateTime time) {
+    final clock = MaterialLocalizations.of(context).formatTimeOfDay(
+      TimeOfDay.fromDateTime(time),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    return '${openedText(context, time)}, $clock';
+  }
+}
