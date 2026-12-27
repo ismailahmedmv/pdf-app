@@ -105,6 +105,69 @@ void main() {
     expect(reader.hasSelection.value, isFalse);
   });
 
+  for (final (name, size, variant) in [
+    ('phone', phone, onAndroid),
+    ('tablet', tablet, onAndroid),
+    ('computer', computer, onComputer),
+  ]) {
+    testWidgets('the keys of the pages turn them from any button on a $name', variant: variant, (
+      tester,
+    ) async {
+      final app = await AppTester.start(tester, size: size);
+      await app.open('form.pdf');
+      int page() => app.controller.pages!.page.value;
+      double top() => app.controller.pages!.viewer.visibleRect.top;
+      for (final tool in [null, signTool]) {
+        if (tool != null) {
+          app.controller.open(tool).ignore();
+          await app.settle();
+        }
+        // Beside, above or below the pages.
+        final button = Focus.of(tester.element(find.byIcon(tool == null ? Icons.search : Icons.check).first));
+        final pages = <int>[];
+        for (final key in [
+          ...[LogicalKeyboardKey.pageDown, LogicalKeyboardKey.pageUp],
+          ...[LogicalKeyboardKey.end, LogicalKeyboardKey.home],
+        ]) {
+          button.requestFocus();
+          await app.settle(1);
+          expect(button.hasPrimaryFocus, isTrue);
+          await _press(app, key);
+          pages.add(page());
+          expect(button.hasPrimaryFocus, isTrue);
+        }
+        expect(pages, [2, 1, 3, 1]);
+        // Not further than there are pages.
+        await _press(app, LogicalKeyboardKey.pageUp);
+        expect((page(), top()), (1, 0));
+      }
+      // In a field these keys are for the text.
+      await app.controller.search();
+      await app.settle();
+      await tester.enterText(find.byType(EditableText), 'page');
+      await app.settle();
+      final before = top();
+      await _press(app, LogicalKeyboardKey.end);
+      await _press(app, LogicalKeyboardKey.home);
+      expect(top(), before);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a list that can scroll keeps these keys for itself', variant: onComputer, (tester) async {
+    final app = await AppTester.start(tester, size: const Size(1280, 500));
+    await app.open('form.pdf');
+    app.controller.toggleAllTools();
+    await app.settle();
+    final inList = tester.element(find.text('Crop pages'));
+    Focus.of(inList).requestFocus();
+    await app.settle(1);
+    final list = Scrollable.of(inList).position;
+    await _press(app, LogicalKeyboardKey.pageDown);
+    expect(list.pixels, greaterThan(0));
+    expect(app.controller.pages!.page.value, 1);
+  });
+
   testWidgets('a key prints, saves and closes once', variant: _computers, (tester) async {
     final app = await AppTester.start(tester, size: computer);
     await app.open('beta.pdf');
