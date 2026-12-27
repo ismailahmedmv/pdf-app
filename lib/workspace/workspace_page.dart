@@ -13,6 +13,7 @@ import '../files/incoming_files.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
 import '../reader/dark_pages.dart';
+import '../scan/scanner.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
 import 'leave_page.dart';
@@ -43,6 +44,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.initState();
     _lifecycle;
     _stopAsking;
+    unawaited(_findUnfinished());
     _incoming = widget.incomingFiles.files.listen(
       _receive,
       onError: (Object error) {
@@ -60,8 +62,21 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.dispose();
   }
 
-  Future<AppExitResponse> _mayExit() async =>
-      await _workspace.mayClose(_workspace.tabs) ? AppExitResponse.exit : AppExitResponse.cancel;
+  /// Shows on the home screen what was left when the app was stopped. A file from another app does not wait for that.
+  Future<void> _findUnfinished() async {
+    try {
+      await _workspace.drafts.load();
+      await keepLateScans((scan) => _workspace.drafts.add(scan, tool: 'scan'));
+    } on Object {
+      // The app works without it.
+    }
+  }
+
+  Future<AppExitResponse> _mayExit() async {
+    if (!await _workspace.mayClose(_workspace.tabs)) return AppExitResponse.cancel;
+    await _workspace.discardDrafts();
+    return AppExitResponse.exit;
+  }
 
   Future<void> _receive(PdfFile file) async {
     if (!mounted) return;

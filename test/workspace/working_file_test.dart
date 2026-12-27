@@ -75,7 +75,8 @@ void main() {
     final copy = file().copy;
     await run(file().markSaved(copy));
     expect((file().file.name, file().isChanged, file().canUndo), ('beta turned.pdf', false, true));
-    expect(file().isFrom(copy), isTrue);
+    expect(await run(file().isFrom(copy)), isTrue);
+    expect(await run(file().isFrom(copy.copyWith(name: 'other.pdf'))), isFalse);
     await run(file().keep(await turned(), 'turned'));
     expect(file().copy.name, 'beta turned 2.pdf');
     await run(file().undo());

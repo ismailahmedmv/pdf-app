@@ -11,6 +11,8 @@ import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
+import '../drafts/draft.dart';
+import '../drafts/draft_keeper.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
@@ -94,7 +96,17 @@ class _FileViewState extends State<FileView> implements FileController {
   int _news = 0;
 
   /// For a phone, which may stop an app that is not in sight.
-  late final _lifecycle = AppLifecycleListener(onHide: file.reading.savePage);
+  late final _lifecycle = AppLifecycleListener(
+    onHide: () {
+      file.reading.savePage();
+      _keeper.keepNow();
+    },
+  );
+  late final _keeper = DraftKeeper(
+    file,
+    toolState: () => (tool: tool, quickTool: quickTool, work: work),
+    tell: _tell,
+  );
 
   /// Inside the messenger and the theme of this file.
   BuildContext get _context => _inside.currentContext ?? context;
@@ -114,6 +126,12 @@ class _FileViewState extends State<FileView> implements FileController {
       widget.tab.firstTool = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => open(first));
     }
+    if (widget.tab.draft case final draft?) {
+      widget.tab.draft = null;
+      unawaited(_goOn(draft));
+    }
+    // A new file is nowhere else.
+    if (file.isNew) unawaited(_keeper.keepNow());
   }
 
   @override
@@ -127,6 +145,7 @@ class _FileViewState extends State<FileView> implements FileController {
     file.removeListener(_update);
     file.reading.removeListener(_update);
     _lifecycle.dispose();
+    _keeper.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -138,6 +157,7 @@ class _FileViewState extends State<FileView> implements FileController {
       WidgetsBinding.instance.addPostFrameCallback((_) => _update());
     } else {
       setState(() => _news++);
+      _keeper.changed();
     }
   }
 
@@ -180,6 +200,43 @@ class _FileViewState extends State<FileView> implements FileController {
         mounted && widget.workspace.active == widget.tab && (ModalRoute.of(context)?.isCurrent ?? true);
     return isCovered ? KeyEventResult.handled : KeyEventResult.ignored;
   }
+
+  /// Opens the tool that was open when the app was stopped, and gives it back what was in it.
+  Future<void> _goOn(Draft draft) => _alone(() async {
+    tool = draftTools[draft.tool];
+    final start = QuickTool.values.asNameMap()[draft.start];
+    // That would go to the first field, which is not always where the person was.
+    if (start != QuickTool.fill) _start = start;
+    final draftWork = draft.work;
+    if (draftWork == null) return;
+    _keeper.isPaused = true;
+    // The tool tells about its work while it is built.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final work = this.work;
+    try {
+      await _during('Bringing back your work…', () async {
+        final files = [
+          for (final (:name, :contents) in draftWork.files) PdfFile(name: name, bytes: await contents.read()),
+        ];
+        await work?.goOnWith((content: draftWork.content, files: files));
+      });
+    } on Object {
+      // The tool has less than before, or nothing. See below.
+    }
+    if (!mounted) return;
+    if (!_hasUnsavedWork()) {
+      showMessage(
+        context,
+        'This work could not be read. It stays on the home screen until you throw it away.',
+      );
+      return widget.workspace.giveBack(widget.tab);
+    }
+    if (!(work?.hasChanges ?? false)) _tell('What you did in this tool could not be read. The rest is here.');
+    _keeper
+      ..isPaused = false
+      ..changed();
+  });
 
   // Tools
 
@@ -224,6 +281,7 @@ class _FileViewState extends State<FileView> implements FileController {
       _toolKey = GlobalKey();
       showsAllTools = false;
     });
+    _keeper.changed();
   });
 
   /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
@@ -254,6 +312,7 @@ class _FileViewState extends State<FileView> implements FileController {
       _start = null;
       quickTool = null;
     });
+    _keeper.changed();
     _returnFocus();
   }
 
@@ -537,20 +596,17 @@ class _FileViewState extends State<FileView> implements FileController {
 
   // Star
 
-  /// Changes that are not saved are not in the list of recent files.
-  PdfFile get _listed => file.saved ?? file.file;
+  @override
+  bool get canHaveStar => widget.workspace.canHaveStar(file.mark);
 
   @override
-  bool get canHaveStar => widget.workspace.canHaveStar(_listed);
-
-  @override
-  bool get isStarred => widget.workspace.recentFiles.find(_listed)?.isStarred ?? false;
+  bool get isStarred => widget.workspace.recentFiles.findMarked(file.mark)?.isStarred ?? false;
 
   @override
   Future<bool> toggleStar() async {
     var isDone = false;
     try {
-      isDone = await widget.workspace.setStarred(_listed, !isStarred);
+      isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;
         _tell('$most files have a star, which is the most. Take one off first.');

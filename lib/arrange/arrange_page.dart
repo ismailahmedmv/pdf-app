@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
@@ -31,7 +32,13 @@ enum _Destination { save, share }
 
 class _ArrangePageState extends State<ArrangePage> {
   final _model = ArrangeModel();
-  late final _work = _ArrangeWork(_model, _finish, pageCount: widget.file.document.pages.length);
+  late final _work = _ArrangeWork(
+    _model,
+    pageCount: widget.file.document.pages.length,
+    onFinish: _finish,
+    onDraft: _makeDraft,
+    onGoOn: _goOn,
+  );
 
   /// The open file, and then every file that was added. They stay open until the tool closes, because undo can
   /// bring back any page.
@@ -269,6 +276,65 @@ class _ArrangePageState extends State<ArrangePage> {
     }
   }
 
+  // Unfinished work
+
+  ToolDraft _makeDraft() {
+    // Without the files whose pages are all deleted.
+    final used = {0, ..._model.usedSources}.toList();
+    return (
+      content: {
+        'pages': [
+          for (final page in _model.pages) [used.indexOf(page.source), page.page, page.quarterTurns],
+        ],
+        'pictures': [for (final source in used.skip(1)) _sources[source].isPicture],
+      },
+      files: [for (final source in used.skip(1)) _file(source)],
+    );
+  }
+
+  Future<void> _goOn(ToolDraft draft) async {
+    final notes = <String>[];
+    // Where the files are now. One that cannot be opened is missing here.
+    final places = {0: 0};
+    final pictures = draft.content['pictures'];
+    for (final (index, file) in draft.files.indexed) {
+      final source = await _openAgain(file, notes);
+      if (!mounted) return source?.document.dispose();
+      if (source == null) continue;
+      final isPicture = pictures is List<Object?> && index < pictures.length && pictures[index] == true;
+      places[index + 1] = _sources.length;
+      _sources.add((document: source.document, file: source.file, isPicture: isPicture));
+    }
+    final pages = [
+      for (final item in draft.content['pages']! as List<Object?>)
+        if (item case [final int from, final int page, final int turns])
+          if (places[from] case final source? when page < _sources[source].document.pages.length)
+            (source: source, page: page, quarterTurns: turns),
+    ];
+    if (pages.isNotEmpty) _model.goOnWith(pages);
+    if (notes.isNotEmpty) await showNotes(context, notes);
+  }
+
+  /// Opens a [file] that was added before. Its password is not in the draft, and without it, its pages would be gone.
+  Future<OpenDocument?> _openAgain(PdfFile file, List<String> notes) async {
+    final problems = <String>[];
+    while (true) {
+      final opened = await openDocument(context, file, onFailure: problems.add);
+      if (!mounted || opened != null || problems.isNotEmpty) {
+        notes.addAll(problems);
+        return opened;
+      }
+      final leavesOut = await askYesOrNo(
+        context,
+        title: 'Go on without ${file.name}?',
+        text: 'You added its pages before. Without the password they are left out.',
+        no: 'Type the password',
+        yes: 'Leave them out',
+      );
+      if (leavesOut || !mounted) return null;
+    }
+  }
+
   // Screen
 
   /// Null, which greys out the button, unless pages are selected.
@@ -449,12 +515,20 @@ class _ArrangePageState extends State<ArrangePage> {
 
 /// The arrangement, as the bars around the tool see it.
 class _ArrangeWork implements PageWork {
-  _ArrangeWork(this._model, this._finish, {required this.pageCount});
+  _ArrangeWork(
+    this._model, {
+    required this.pageCount,
+    required this.onFinish,
+    required this.onDraft,
+    required this.onGoOn,
+  });
   final ArrangeModel _model;
 
   /// Of the open file.
   final int pageCount;
-  final Future<PdfFile?> Function() _finish;
+  final Future<PdfFile?> Function() onFinish;
+  final ToolDraft Function() onDraft;
+  final Future<void> Function(ToolDraft draft) onGoOn;
 
   @override
   void addListener(VoidCallback listener) => _model.addListener(listener);
@@ -482,11 +556,11 @@ class _ArrangeWork implements PageWork {
   }
 
   @override
-  Future<PdfFile?> finish() => _finish();
+  Future<PdfFile?> finish() => onFinish();
 
   @override
-  ToolDraft? get draft => null;
+  ToolDraft? get draft => hasChanges ? onDraft() : null;
 
   @override
-  Future<void> goOnWith(ToolDraft draft) async {}
+  Future<void> goOnWith(ToolDraft draft) => onGoOn(draft);
 }

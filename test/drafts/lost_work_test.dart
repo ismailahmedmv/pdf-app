@@ -1,0 +1,464 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' show AppExitResponse;
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/drafts/draft_keeper.dart';
+import 'package:pdf_app/files/file_service.dart';
+import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/reading_memory.dart';
+import 'package:pdf_app/main.dart';
+import 'package:pdf_app/scan/scan_review.dart';
+import 'package:pdf_app/tools/document_tools.dart';
+
+import '../app_tester.dart';
+import 'draft_tester.dart';
+import 'letter_tool.dart';
+
+/// The person takes for ever to choose a place.
+class _SlowFiles extends FakeFileService {
+  @override
+  Future<bool> saveCopy(PdfFile file) => Completer<bool>().future;
+}
+
+void main() {
+  setUpAll(() async {
+    await AppTester.prepare();
+    draftTools['letter'] = letterTool;
+  });
+
+  testWidgets('a changed file is there again, as it was', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('form.pdf');
+    await device.turnPage();
+    expect(device.drafts, 0, reason: 'the person may go on at once');
+    await device.wait();
+    expect(device.drafts, 1);
+
+    app = await device.stopAndStart();
+    expect(app.workspace.tabs, isEmpty);
+    expect(find.text('Unfinished work'), findsOneWidget);
+    await device.goOn();
+    expect(find.text('Unfinished work'), findsNothing);
+    final file = app.controller.file;
+    expect(device.turns, [1, 0, 0]);
+    expect((file.isChanged, file.canUndo, file.copy.name), (true, true, 'form turned.pdf'));
+    // The same file from another place is the open one.
+    await app.openFile(AppTester.read('test/fixtures/form.pdf'));
+    expect(app.names, ['form.pdf']);
+    // One step back leads to what was opened.
+    app.controller.undo();
+    await app.settle();
+    expect(device.turns, [0, 0, 0]);
+    expect((file.isChanged, file.canUndo, file.canRedo), (false, false, true));
+    expect(file.file.bytes, device.fixture('form.pdf'));
+    await device.rest();
+    expect(device.drafts, 0, reason: 'there is nothing left to go on with');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('what is typed is kept while the person goes on typing', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('beta.pdf', tool: letterTool);
+    Letter letter() => app.controller.work! as Letter;
+    await app.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'D');
+    await device.wait();
+    await tester.enterText(find.byType(TextField), 'Dear neighbour');
+    await device.wait(const Duration(seconds: 5));
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect((app.controller.tool, letter().text.text), (letterTool, 'Dear neighbour'));
+
+    // A call comes in the middle of a word.
+    await app.tap(find.byType(TextField));
+    await tester.enterText(find.byType(TextField), 'Dear neighbour, we');
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(letter().text.text, 'Dear neighbour, we');
+    expect(app.controller.file.isChanged, isFalse, reason: 'nothing was put into the file');
+    // Now it goes into the file.
+    app.controller.finishTool().ignore();
+    await app.settle();
+    expect((app.controller.tool, app.controller.file.copy.name), (null, 'beta written.pdf'));
+    await device.wait();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(
+      [app.controller.tool, device.turns],
+      [
+        null,
+        [1],
+      ],
+    );
+  });
+
+  testWidgets('somebody who never rests is not forgotten', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    await app.open('beta.pdf', tool: letterTool);
+    final letter = app.controller.work! as Letter;
+    for (var second = 0; second < 11; second++) {
+      letter.text.text += 'x';
+      letter.write('');
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await device.rest();
+    await device.stopAndStart();
+    await device.goOn();
+    expect((device.app.controller.work! as Letter).text.text, startsWith('xxxxxxxxx'));
+  });
+
+  testWidgets('the app may be stopped during Done and while a place to save is chosen', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('beta.pdf', tool: letterTool);
+    (app.controller.work! as Letter)
+      ..text.text = 'Dear neighbour'
+      ..write('')
+      ..isSlow = Completer();
+    await app.tapText('Done');
+    expect(find.text('Making your changes…'), findsOneWidget);
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect((app.controller.work! as Letter).text.text, 'Dear neighbour');
+
+    fileService = _SlowFiles();
+    app.controller.saveCopy().ignore();
+    await app.settle();
+    expect(
+      [app.controller.tool, device.turns],
+      [
+        null,
+        [1],
+      ],
+      reason: 'it is in the file by now',
+    );
+    // The window of the system is in front of the app.
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(
+      [app.controller.file.copy.name, device.turns],
+      [
+        'beta written.pdf',
+        [1],
+      ],
+    );
+  });
+
+  testWidgets('a panel over the pages does not get in the way', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('form.pdf');
+    await device.turnPage();
+    app.controller.open(protectTool).ignore();
+    await app.settle();
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(
+      [app.controller.tool, device.turns],
+      [
+        null,
+        [1, 0, 0],
+      ],
+    );
+  });
+
+  testWidgets('several open files each have their own', variant: onComputer, (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start(size: computer);
+    await app.open('form.pdf');
+    await device.turnPage();
+    await app.open('beta.pdf', tool: letterTool);
+    (app.controller.work! as Letter)
+      ..text.text = 'Dear neighbour'
+      ..write('');
+    await device.wait();
+    // Nothing was done to this one.
+    await app.openFile(AppTester.read('test/reader/guide.pdf'));
+    await device.wait();
+    expect(device.drafts, 2);
+    app = await device.stopAndStart(size: computer);
+    expect(find.text('Go on'), findsNWidgets(2));
+    await device.goOn('form.pdf');
+    expect(app.names, ['form.pdf']);
+    await app.tapText('Home');
+    expect(find.text('Go on'), findsOneWidget);
+    await device.goOn('beta.pdf');
+    expect(app.names, ['form.pdf', 'beta.pdf']);
+    expect((app.controller.work! as Letter).text.text, 'Dear neighbour');
+    // The app stops again before anything else is done.
+    app = await device.stopAndStart(size: computer);
+    expect(find.text('Go on'), findsNWidgets(2));
+  });
+
+  testWidgets('a new scan is kept at once, and with all its changes', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    final scanner = _Scanner();
+    scanner.pages = 2;
+    await app.tapText('Scan');
+    await device.rest();
+    final name = app.names.single;
+    app = await device.stopAndStart();
+    expect(find.text(name), findsWidgets);
+    await device.goOn();
+    app.controller.open(scanReviewTool).ignore();
+    await device.wait();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect((app.controller.tool, app.names.single), (scanReviewTool, name));
+    expect(find.text('2 pages scanned'), findsOneWidget);
+    expect((app.controller.file.isNew, app.controller.file.canUndo), (true, false));
+
+    await app.tapText('Add a page');
+    await app.settle(20);
+    expect(find.text('4 pages scanned'), findsOneWidget);
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(find.text('4 pages scanned'), findsOneWidget);
+    // Then it can be saved as if nothing had happened.
+    await app.tapText('Save as PDF');
+    await device.rest();
+    expect(
+      [app.files.done, device.drafts],
+      [
+        ['save $name'],
+        0,
+      ],
+    );
+  });
+
+  testWidgets('pages that come from the scanner after the app was stopped are offered', (tester) async {
+    final device = DraftTester(tester);
+    final scanner = _Scanner();
+    // Before the app asks for the first time, and after that.
+    scanner.late = 2;
+    var app = await device.start();
+    await device.rest();
+    expect(find.text('Go on'), findsOneWidget);
+    expect(scanner.folder.listSync(), isEmpty);
+    scanner.late = 1;
+    scanner.call().ignore();
+    await device.rest();
+    expect(find.text('Go on'), findsNWidgets(2));
+    app = await device.stopAndStart();
+    await app.tap(find.text('Go on').last);
+    await device.rest();
+    await app.settle();
+    expect(find.text('2 pages scanned'), findsOneWidget);
+    expect((app.controller.file.isNew, app.controller.tool), (true, scanReviewTool));
+    // Nothing of it stays when it is thrown away.
+    await app.tapButton('Close');
+    await app.tapText('Throw away');
+    await device.rest();
+    await app.tapText('Throw away');
+    await app.tap(find.text('Throw away').last);
+    await device.rest();
+    expect((find.text('Unfinished work').evaluate().length, device.files.length), (0, 0));
+  });
+
+  testWidgets('the page, the bookmarks and their pages are as they were', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('form.pdf');
+    app.controller.file.reading.setBookmark(const Bookmark(1, 'Names')).ignore();
+    app.controller.open(arrangeTool).ignore();
+    await app.settle();
+    // The last page goes to the front.
+    app.controller.work!.goOnWith((
+      content: {
+        'pages': [
+          [0, 2, 0],
+          [0, 0, 0],
+          [0, 1, 0],
+        ],
+      },
+      files: const [],
+    )).ignore();
+    await app.settle();
+    app.controller.finishTool().ignore();
+    await app.settle();
+    await device.rest();
+    app.controller.reader!.pages.goToPage(3);
+    await app.settle();
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    final reading = app.controller.file.reading;
+    expect((reading.page, reading.bookmarkOn(2)?.name, reading.bookmarks.length), (3, 'Names', 1));
+    app.controller.undo();
+    await app.settle();
+    expect((reading.page, reading.bookmarkOn(1)?.name, reading.bookmarks.length), (2, 'Names', 1));
+    // A new bookmark is remembered for the file on disk again.
+    reading.setBookmark(const Bookmark(3)).ignore();
+    await device.rest();
+    expect(device.read('reading_notes.json'), contains('{"page":3}'));
+  });
+
+  testWidgets('what was saved before the app was stopped is not work any more', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('form.pdf');
+    await device.turnPage();
+    await device.wait();
+    app.controller.saveCopy().ignore();
+    await app.settle();
+    await device.rest();
+    expect(
+      [app.files.done, device.drafts],
+      [
+        ['save form turned.pdf'],
+        0,
+      ],
+    );
+    // What comes after that is again.
+    await device.turnPage();
+    await device.wait();
+    app = await device.stopAndStart();
+    await device.goOn();
+    final file = app.controller.file;
+    expect((file.file.name, file.copy.name), ('form turned.pdf', 'form turned 2.pdf'));
+    expect(device.turns.first, 2);
+    app.controller.undo();
+    await app.settle();
+    expect((device.turns.first, file.isChanged), (1, false));
+  });
+
+  testWidgets('nothing is offered after the person has thrown it away', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('form.pdf');
+    await device.turnPage();
+    await device.wait();
+    app.controller.closeFile().ignore();
+    await app.settle();
+    await app.tapText('Throw away');
+    await device.rest();
+    expect(device.files, isEmpty);
+    app = await device.stopAndStart();
+    expect(find.text('Unfinished work'), findsNothing);
+  });
+
+  testWidgets('leaving the app deletes what the person throws away', variant: onComputer, (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start(size: computer);
+    await app.open('form.pdf');
+    await device.turnPage();
+    await device.wait();
+    AppExitResponse? response;
+    Future<void> leave(String answer) async {
+      tester.binding.handleRequestAppExit().then((r) => response = r).ignore();
+      await app.settle();
+      await app.tapText(answer);
+      await device.rest();
+    }
+
+    await leave('Cancel');
+    expect((response, device.drafts), (AppExitResponse.cancel, 1));
+    await leave('Throw away');
+    expect([response, device.files], [AppExitResponse.exit, isEmpty]);
+  });
+
+  testWidgets('a file from another app does not wait for unfinished work', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('form.pdf');
+    await device.turnPage();
+    await device.wait();
+    app = await device.stopAndStart();
+    final incoming = StreamController<PdfFile>.broadcast();
+    addTearDown(incoming.close);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(PdfApp(workspace: app.workspace, incomingFiles: _Incoming(incoming.stream)));
+    incoming.add(AppTester.read('test/fixtures/beta.pdf'));
+    await app.settle();
+    expect(app.names, ['beta.pdf']);
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(find.text('Go on'), findsOneWidget);
+  });
+
+  testWidgets('work that the tool cannot read stays on the list', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('beta.pdf', tool: letterTool);
+    (app.controller.work! as Letter)
+      ..text.text = Letter.unreadable
+      ..write('');
+    await device.hide();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(find.textContaining('This work could not be read.'), findsOneWidget);
+    expect([app.names, device.drafts], [isEmpty, 1]);
+    expect(find.text('Go on'), findsOneWidget);
+  });
+
+  testWidgets('says once on a phone when a file is too big to keep', (tester) async {
+    final size = DraftKeeper.maxSize;
+    addTearDown(() => DraftKeeper.maxSize = size);
+    DraftKeeper.maxSize = 1000;
+    final device = DraftTester(tester);
+    final app = await device.start();
+    await app.open('form.pdf');
+    await device.wait();
+    final message = find.textContaining('This file is too big');
+    expect(message, findsNothing, reason: 'there is nothing to lose');
+    await device.turnPage();
+    await device.wait();
+    expect(message, findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pump(const Duration(seconds: 5));
+    await app.settle();
+    expect(message, findsNothing);
+    await device.turnPage();
+    await device.wait();
+    expect((message.evaluate().length, device.drafts), (0, 0));
+  });
+}
+
+/// The scanner of the system.
+class _Scanner {
+  _Scanner() {
+    addTearDown(() => folder.deleteSync(recursive: true));
+    _messenger.setMockMethodCallHandler(_channel, (call) async {
+      final count = call.method == 'late' ? late : pages;
+      late = 0;
+      return [
+        for (var i = 0; i < count; i++)
+          File('test/arrange/sideways.jpg').copySync('${folder.path}/${call.method} $i.jpg').path,
+      ];
+    });
+    addTearDown(() => _messenger.setMockMethodCallHandler(_channel, null));
+  }
+
+  static const _channel = MethodChannel('paper_scanner');
+  final _messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+  final folder = Directory.systemTemp.createTempSync('scan');
+
+  /// How many pages the next scan has, and how many are left from a scan that nobody waits for.
+  int pages = 0, late = 0;
+
+  /// Says that there are late pages.
+  Future<void> call() => _messenger.handlePlatformMessage(
+    _channel.name,
+    _channel.codec.encodeMethodCall(const MethodCall('late')),
+    (_) {},
+  );
+}
+
+class _Incoming extends Fake implements IncomingFiles {
+  _Incoming(this.files);
+  @override
+  final Stream<PdfFile> files;
+}

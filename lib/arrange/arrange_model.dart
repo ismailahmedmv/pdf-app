@@ -67,6 +67,21 @@ class ArrangeModel extends ChangeNotifier {
     _firstPages = _pages;
   }
 
+  /// Makes [pages] the arrangement, as one change. [page] counts from 0 in its file, as in [ArrangedPage].
+  void goOnWith(Iterable<({int source, int page, int quarterTurns})> pages) {
+    // The pages of the open file keep their ids, so that they count as the same ones.
+    final known = {for (final page in _pages) (page.source, page.page): page.id};
+    _change([
+      for (final (:source, :page, :quarterTurns) in pages)
+        ArrangedPage(
+          id: known.remove((source, page)) ?? _nextId++,
+          source: source,
+          page: page,
+          quarterTurns: quarterTurns % 4,
+        ),
+    ]);
+  }
+
   void toggle(ArrangedPage page) =>
       _select(isSelected(page) ? _selectedIds.difference({page.id}) : {..._selectedIds, page.id});
 
