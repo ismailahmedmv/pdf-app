@@ -4,9 +4,11 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import '../engine/pdf_editor.dart';
+import '../workspace/tool_work.dart';
 import 'field_text.dart';
 import 'ink_color.dart';
 import 'placed_item.dart';
+import 'sign_draft.dart';
 import 'signature_art.dart';
 import 'text_direction.dart';
 
@@ -38,8 +40,8 @@ class SignContent {
 /// The work on one file: what is filled in and placed, what is selected, and
 /// the history to undo and redo.
 class SignSession extends ChangeNotifier {
-  SignSession({required this.pageSize, List<PdfField> fields = const []}) {
-    this.fields = fields;
+  SignSession({required this.pageSize, List<PdfField>? fields}) {
+    if (fields != null) this.fields = fields;
   }
 
   /// Size in points of a page, counting from 0.
@@ -55,9 +57,15 @@ class SignSession extends ChangeNotifier {
       for (final field in fields)
         if (!field.isReadOnly) field,
     ];
+    _areFieldsRead = true;
+    _content = _withKnownFields(_content);
+    for (final steps in [_undo, _redo]) {
+      steps.setAll(0, [for (final step in steps) _withKnownFields(step)]);
+    }
     notifyListeners();
   }
 
+  bool _areFieldsRead = false;
   Map<String, PdfField> _fieldsById = const {};
 
   /// The fields that can be filled in, in the order to step through them.
@@ -111,6 +119,47 @@ class SignSession extends ChangeNotifier {
     _editingId = null;
     if (selected == null) _selectedId = null;
     notifyListeners();
+  }
+
+  // Unfinished work
+
+  /// See [ToolWork.draft].
+  ToolDraft? get draft => hasChanges ? writeSignDraft(_content) : null;
+
+  /// See [ToolWork.goOnWith].
+  Future<void> goOnWith(ToolDraft draft) async {
+    final (:items, :texts, :checks) = await readSignDraft(draft, newId: () => _nextId++, pageSize: pageSize);
+    _change(
+      _withKnownFields(
+        SignContent(
+          items: List.unmodifiable([for (final item in items) _inside(item)]),
+          texts: texts,
+          checks: checks,
+        ),
+      ),
+    );
+  }
+
+  /// Without the answers from a draft that no field can take. All of them stay until the fields are read.
+  SignContent _withKnownFields(SignContent content) {
+    if (!_areFieldsRead) return content;
+    bool isKnown(String id, {required bool isTick}) {
+      final field = _fieldsById[id];
+      if (field == null || field.isReadOnly) return false;
+      return isTick == (field.kind == PdfFieldKind.checkBox || field.kind == PdfFieldKind.radioButton);
+    }
+
+    return SignContent(
+      items: content.items,
+      texts: {
+        for (final MapEntry(:key, :value) in content.texts.entries)
+          if (isKnown(key, isTick: false)) key: value,
+      },
+      checks: {
+        for (final MapEntry(:key, :value) in content.checks.entries)
+          if (isKnown(key, isTick: true)) key: value,
+      },
+    );
   }
 
   // Form fields
@@ -269,8 +318,22 @@ class SignSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The same picture, opened once more, takes its room in memory and in a draft only once.
+  SignatureArt _once(SignatureArt art) {
+    if (art is! PictureSignature) return art;
+    final used = {
+      ?_signature,
+      for (final item in items)
+        if (item is SignatureItem) item.art,
+    };
+    return used.whereType<PictureSignature>().firstWhere(
+      (other) => listEquals(other.data, art.data),
+      orElse: () => art,
+    );
+  }
+
   void chooseSignature(SignatureArt art) {
-    _signature = art;
+    _signature = _once(art);
     _ink = art.ink ?? _ink;
     chooseTool(SignTool.signature);
   }
@@ -279,13 +342,13 @@ class SignSession extends ChangeNotifier {
   void changeSignature(SignatureArt art) {
     final item = selected;
     if (item is! SignatureItem) return;
-    _signature = art;
+    final signature = _signature = _once(art);
     _ink = art.ink ?? _ink;
     final changed = SignatureItem(
       id: item.id,
       page: item.page,
       position: item.position,
-      art: art,
+      art: signature,
       width: 1,
     ).resizedTo(Size(0, item.size.height), pageSize(item.page));
     _replace(_inside(changed.movedTo(item.rect.center - changed.size.center(Offset.zero))));

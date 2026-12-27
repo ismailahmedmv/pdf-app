@@ -46,12 +46,6 @@ class _Work extends SignSession implements ToolWork {
 
   @override
   Future<PdfFile?> finish() => onFinish();
-
-  @override
-  ToolDraft? get draft => null;
-
-  @override
-  Future<void> goOnWith(ToolDraft draft) async {}
 }
 
 class _SignPageState extends State<SignPage> {

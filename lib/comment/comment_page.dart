@@ -31,7 +31,11 @@ class CommentPage extends StatefulWidget {
 }
 
 class _CommentPageState extends State<CommentPage> {
-  late final _session = CommentSession(widget.file.file, onProblem: _tell);
+  late final _session = CommentSession(
+    widget.file.file,
+    pageCount: widget.file.document.pages.length,
+    onProblem: _tell,
+  );
   late final _cleanPages = CleanPages(widget.file.file);
   late final _pages = PagesHandle(
     PdfViewerController(),
@@ -115,7 +119,8 @@ class _CommentPageState extends State<CommentPage> {
   /// The rest of the screen follows what happens in the session.
   void _follow() {
     _controller?.showQuickTool(_quickTool);
-    _cleanPages.show(_session.removed, _inFile);
+    // After going on with unfinished work, the comments may not be read yet.
+    if (_inFile.isNotEmpty) _cleanPages.show(_session.removed, _inFile);
     if (_session.added.isNotEmpty) _hasHint = false;
     // The keys work in the pages again after something was written.
     final isWriting = _session.writing != null;
