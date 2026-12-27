@@ -93,6 +93,7 @@ The rest is done by hand, or by an agent on emulators, simulators and desktops.
 | Update from the version before | Nothing yet. The first release has none | Install the old version, open files, leave work unfinished and change settings. After the update all of it must still be there |
 | The core: open, edit, sign, fill in, scan, Dhivehi text, save, share | The engine tests, and `try-out.yml` for part of it | Scan with a real camera, share, print |
 | Saved files in other apps | Nothing yet | Open them in at least two other PDF apps, and compare the pages, text, fields and comments with the original |
+| The icon next to others | Nothing yet | Look up "PDF" and "sign PDF" in the App Store and on Google Play, and compare the icon with the first 20 of each, at the size of a phone. Tell the owner before the release if one is very close |
 | Crashes and hangs from testers | None: the app sends nothing | Ask the testers, and read the reports in the stores' own pages |
 
 Then three separate reviewers, none of whom wrote the code: a **critic** who looks for anything wrong or annoying, one for

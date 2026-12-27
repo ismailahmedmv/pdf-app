@@ -93,7 +93,7 @@ After a change in `lib/engine/pdfium`, run `dart run tool/build_engine_worker.da
 `flutter test integration_test -d <device>` uses the real app on a phone, simulator or computer. GitHub does this on
 every system for each change.
 
-`tool/icon/make_icons.py` draws every app icon again from the SVG files beside it.
+`tool/icon/make_icons.py` draws every app icon again from the flat layers beside it, and the pictures for the stores.
 
 To work on the code, read [AGENTS.md](AGENTS.md) first.
 

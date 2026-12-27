@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <g transform="translate(-36 0)">
+  <!-- For Android's themed icons, which use only the shape. The pen is cut free from the page. -->
+  <mask id="page">
+    <path fill="#FFFFFF" d="M282 150H640A64 64 0 0 1 704 214V806A64 64 0 0 1 640 870H282A64 64 0 0 1 218 806V214A64 64 0 0 1 282 150Z"/>
+    <path fill="none" stroke="#000000" stroke-width="54" stroke-linecap="round" d="M296 728C330 610 404 622 372 712C358 764 410 770 440 742"/>
+    <path fill="#000000" stroke="#000000" stroke-width="76" stroke-linejoin="round" transform="rotate(38 640 480)" d="M555 168A85 85 0 0 1 725 168V600L660 764A21 21 0 0 1 620 764L555 600Z"/>
+  </mask>
+  <rect width="1100" height="1024" fill="#FFFFFF" mask="url(#page)"/>
+  <path fill="#FFFFFF" transform="rotate(38 640 480)" d="M555 168A85 85 0 0 1 725 168V572H555ZM555 604H725L660 764A21 21 0 0 1 620 764Z"/>
+  </g>
+</svg>

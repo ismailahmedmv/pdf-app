@@ -109,6 +109,13 @@ its name in `EngineFailure`.
 - **GitHub builds run only while the repository is public**, because the minutes are then free. Keep that condition on
   every job, and do not use larger machines, which always cost money.
 
+## The icon
+
+A glass page with a pen, on red. The owner chose it on 27 December 2026. Do not edit the finished pictures: change the
+layers in `tool/icon` and run `python3 tool/icon/make_icons.py`, which also draws the icons of the Swift app. The
+background on Android is `drawable/ic_launcher_background.xml`. The flat layers in `tool/icon/layers` can go into Apple's
+Icon Composer on a Mac, which adds Apple's own glass. That has not been done. The colours inside the app are still teal.
+
 ## Checking a change
 
 ```sh
