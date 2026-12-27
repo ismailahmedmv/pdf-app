@@ -247,7 +247,7 @@ void main() {
     app = await open();
     app.controller.work!.goOnWith(draft).ignore();
     await app.settle();
-    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Text: ދިވެހި on page')), findsOneWidget);
     expect(tester.widget<EditableText>(find.byType(EditableText).first).controller.text, 'Aishath');
     expect(_describe((app.controller.work! as SignSession).items.single), _describe(item));
     await app.tapText('Done');
