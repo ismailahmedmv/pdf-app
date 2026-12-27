@@ -957,9 +957,9 @@
     "source_text": "Leave answers out",
     "description": "Button"
   },
-  "pagesMustStay": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އާ ފައިލަކަށް ނުލެވޭނެއެވެ.",
+  "pagesMustStay": "{name} ބޭނުންކުރެވޭނެ ގޮތްތަކަށް އޭގެ ވެރިފަރާތުން ވަކި ހައްދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ.",
   "@pagesMustStay": {
-    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file."
+    "source_text": "The owner of {name} limits what others may do with it, so its pages cannot go into another file."
   },
   "newFileTitle": "{count, plural, =1{1 ޞަފްޙާގެ އާ ފައިލެއް} other{{count} ޞަފްޙާގެ އާ ފައިލެއް}}",
   "@newFileTitle": {
@@ -1213,14 +1213,6 @@
   "fileIsOldForm": "{name} އަކީ މި އެޕުން ބަދަލު ނުގެނެވޭނެ ބާވަތެއްގެ ބާ ފޯމެކެވެ (XFA). އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileIsOldForm": {
     "source_text": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out."
-  },
-  "fileNotArrangeable": "{name} ގެ ޞަފްޙާތައް ބަދަލުކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
-  "@fileNotArrangeable": {
-    "source_text": "The owner of {name} does not allow its pages to be changed, so it was left out."
-  },
-  "fileNotCopyable": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ. އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
-  "@fileNotCopyable": {
-    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it."
   },
   "fileIsSigned": "{name} ގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. އާ ފައިލެއް ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ.",
   "@fileIsSigned": {
@@ -3826,6 +3818,11 @@
   },
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
+  },
+  "canAddPages": "އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
+  "@canAddPages": {
+    "source_text": "But you can open it and add other pages to it.",
+    "description": "After pagesMustStay"
   },
   "limitedFile": "ވެރިފަރާތުން ހައްދުތަކެއް ކަނޑައަޅާފައި",
   "@limitedFile": {

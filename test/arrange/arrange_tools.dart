@@ -9,6 +9,15 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 
 import '../app_tester.dart';
 
+/// Files that open without a password and whose pages may be arranged, but whose owner limits something else.
+const limitedFiles = [
+  'engine/limited.pdf',
+  'limits/no_printing.pdf',
+  'limits/low_printing.pdf',
+  'limits/no_comments.pdf',
+  'limits/only_assembly.pdf',
+];
+
 typedef ArrangeCall = ({List<PdfFile> sources, List<PagePick> pages, bool keepDocument});
 
 /// The real editor. It notes what it is asked to arrange, and can fail.
@@ -75,6 +84,16 @@ extension PressButton on AppTester {
       find.bySemanticsLabel(name),
     ].firstWhere((finder) => finder.evaluate().isNotEmpty).last,
   );
+}
+
+extension OwnerQuestion on AppTester {
+  /// Answers the question about the pages of a limited file with the password of its owner.
+  Future<void> typeAsOwner() async {
+    expect(find.textContaining('its pages cannot go into another file'), findsOneWidget);
+    await press('I have the password');
+    await tester.enterText(find.byType(TextField), 'owner');
+    await press('Continue');
+  }
 }
 
 /// The picture of a page in the grid.

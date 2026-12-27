@@ -774,6 +774,22 @@ def limits():
 
 
 
+def one_limit():
+    """Files that open without a password, whose owner limits only one thing or allows only one."""
+    kinds = {
+        "no_printing": ["--print=none"],
+        "low_printing": ["--print=low"],
+        "no_comments": ["--annotate=n", "--form=n"],
+        "only_assembly": ["--modify=assembly"],
+    }
+    for name, kind in kinds.items():
+        subprocess.run(
+            ["qpdf", "--static-id", "--static-aes-iv", "--encrypt", "", "owner", "256", *kind, "--"]
+            + [os.path.join(OUT, "..", "beta.pdf"), os.path.join(OUT, "..", "limits", f"{name}.pdf")],
+            check=True,
+        )
+
+
 def linear():
     """What readers need first stands at the start of the file, so it still opens when its end is missing."""
     page = io.BytesIO()
@@ -818,4 +834,5 @@ locked_pictures()
 commented()
 comments_only()
 limits()
+one_limit()
 linear()

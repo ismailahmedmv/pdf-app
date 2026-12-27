@@ -817,7 +817,7 @@
   "@leaveAnswersOut": {
     "description": "Button"
   },
-  "pagesMustStay": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file.",
+  "pagesMustStay": "The owner of {name} limits what others may do with it, so its pages cannot go into another file.",
   "@pagesMustStay": {
     "placeholders": {
       "name": {
@@ -1071,22 +1071,6 @@
   },
   "fileIsOldForm": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out.",
   "@fileIsOldForm": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "fileNotArrangeable": "The owner of {name} does not allow its pages to be changed, so it was left out.",
-  "@fileNotArrangeable": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "fileNotCopyable": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it.",
-  "@fileNotCopyable": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -3431,6 +3415,10 @@
   },
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
+  },
+  "canAddPages": "But you can open it and add other pages to it.",
+  "@canAddPages": {
+    "description": "After pagesMustStay"
   },
   "limitedFile": "limited by its owner",
   "@limitedFile": {
