@@ -407,10 +407,15 @@ class _SignPageState extends State<SignPage> {
           ..select(null)
           ..activateField(null);
         _viewerFocus.requestFocus();
-        if (step > 0) {
+        if (step < 0) {
+          if (!isUsed) _viewerFocus.previousFocus();
+        } else if (isUsed) {
+          // The buttons for what was in use are gone only then.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _viewerFocus.nextFocus();
+          });
+        } else {
           _viewerFocus.nextFocus();
-        } else if (!isUsed) {
-          _viewerFocus.previousFocus();
         }
     }
   }
@@ -728,6 +733,7 @@ class _Hint extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               child: Semantics(
+                container: true,
                 liveRegion: true,
                 // Who cannot see the page does not tap a place on it.
                 label: context.words.goesInMiddle,

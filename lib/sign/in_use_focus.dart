@@ -34,7 +34,9 @@ class _InUseFocusState extends State<InUseFocus> {
   void _takeOver() {
     if (!widget.isInUse || !_pages.hasPrimaryFocus) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.isInUse && _pages.hasPrimaryFocus) _focus.requestFocus();
+      if (!mounted || !widget.isInUse || !_pages.hasPrimaryFocus) return;
+      // A window that has just opened gets the focus in a moment.
+      if (ModalRoute.of(context)?.isCurrent ?? true) _focus.requestFocus();
     });
   }
 
