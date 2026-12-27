@@ -3432,6 +3432,11 @@
   "@_first": {
     "description": "The first screen, and the question for the language"
   },
+  "scanNeedsInternet": "ސްކޭންކުރުމަށް އިންޓަނެޓު ބޭނުންވާނީ ހަމައެކަނި ފުރަތަމަ ފަހަރު",
+  "@scanNeedsInternet": {
+    "source_text": "Scanning needs the internet the first time",
+    "description": "Below the names of the four tools, on Android, which gets its scanner from Google"
+  },
   "firstTitle": "ޕީޑީއެފް ކިޔުއްވައި، ފުރިހަމަކުރައްވައި، ސޮއިކުރައްވާ",
   "@firstTitle": {
     "source_text": "Read, fill in and sign your PDFs",
@@ -3454,11 +3459,6 @@
   "@filesStayHere": {
     "source_text": "Your files stay on this device",
     "description": "Below offlineTitle. In a browser it is a title itself"
-  },
-  "filesStayScanner": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައި. އިންޓަނެޓު ބޭނުންވާނީ ހަމައެކަނި ފުރަތަމަ ފަހަރު ސްކޭންކުރާއިރު",
-  "@filesStayScanner": {
-    "source_text": "Your files stay on this device. Only scanning needs the internet, the first time",
-    "description": "Below offlineTitle on Android, which gets its scanner from Google"
   },
   "nothingUploaded": "މި އެޕް މަސައްކަތްކުރަނީ މި ބްރައުޒަރުގައި. އެއްވެސް ފައިލެއް އަޕްލޯޑެއް ނުކުރޭ",
   "@nothingUploaded": {

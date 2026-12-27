@@ -3079,6 +3079,10 @@
   "@_first": {
     "description": "The first screen, and the question for the language"
   },
+  "scanNeedsInternet": "Scanning needs the internet the first time",
+  "@scanNeedsInternet": {
+    "description": "Below the names of the four tools, on Android, which gets its scanner from Google"
+  },
   "firstTitle": "Read, fill in and sign your PDFs",
   "@firstTitle": {
     "description": "Title of the home screen until a file was opened"
@@ -3092,10 +3096,6 @@
   "filesStayHere": "Your files stay on this device",
   "@filesStayHere": {
     "description": "Below offlineTitle. In a browser it is a title itself"
-  },
-  "filesStayScanner": "Your files stay on this device. Only scanning needs the internet, the first time",
-  "@filesStayScanner": {
-    "description": "Below offlineTitle on Android, which gets its scanner from Google"
   },
   "nothingUploaded": "The app runs in this browser and uploads nothing",
   "@nothingUploaded": {

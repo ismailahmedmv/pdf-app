@@ -352,7 +352,7 @@ class _HomePageState extends State<HomePage> {
   /// work the buttons for that. Then it comes before the list.
   bool _isButtonOverList(BuildContext context) =>
       widget.workspace.drafts.unfinished.isEmpty &&
-      MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
+      MediaQuery.sizeOf(context).height >= 480 * MediaQuery.textScalerOf(context).scale(1);
 
   Widget _buildWithTabs(BuildContext context) {
     final view = widget.view.value;

@@ -34,6 +34,20 @@ class FirstScreen extends StatelessWidget {
       icon: const Icon(Icons.folder_open),
       label: Text(words.openPdf),
     );
+    final promises = ToolCards(
+      cards: [
+        _Promise(Icons.money_off, words.freeTitle, words.freeText),
+        // A browser gets the app itself from the internet.
+        if (kIsWeb)
+          _Promise(Icons.cloud_off_outlined, words.filesStayHere, words.nothingUploaded)
+        else
+          _Promise(Icons.wifi_off, words.offlineTitle, words.filesStayHere),
+        _Promise(Icons.verified_user_outlined, words.originalStays, words.originalStaysText),
+      ],
+    );
+    // Large letters in the promises would push the button out of sight, and most people come for that.
+    final isButtonFirst = MediaQuery.sizeOf(context).height < 480 * MediaQuery.textScalerOf(context).scale(1);
+    final open = isWide ? Align(alignment: AlignmentDirectional.centerStart, child: button) : button;
     return Align(
       alignment: AlignmentDirectional.topStart,
       child: ConstrainedBox(
@@ -43,29 +57,21 @@ class FirstScreen extends StatelessWidget {
           children: [
             Semantics(header: true, child: Text(words.firstTitle, style: theme.textTheme.headlineSmall)),
             const SizedBox(height: 16),
-            ToolCards(
-              cards: [
-                _Promise(Icons.money_off, words.freeTitle, words.freeText),
-                // A browser gets the app itself from the internet.
-                if (kIsWeb)
-                  _Promise(Icons.cloud_off_outlined, words.filesStayHere, words.nothingUploaded)
-                else
-                  _Promise(
-                    Icons.wifi_off,
-                    words.offlineTitle,
-                    defaultTargetPlatform == TargetPlatform.android
-                        ? words.filesStayScanner
-                        : words.filesStayHere,
-                  ),
-                _Promise(Icons.verified_user_outlined, words.originalStays, words.originalStaysText),
-              ],
-            ),
+            isButtonFirst ? open : promises,
             const SizedBox(height: 20),
-            isWide ? Align(alignment: AlignmentDirectional.centerStart, child: button) : button,
+            isButtonFirst ? promises : open,
             SizedBox(height: isWide ? 28 : 20),
             SectionTitle(words.orStartWith),
             const SizedBox(height: 12),
             ToolCards(cards: cards, maxColumns: isWide ? min(cards.length, 4) : 2, minWidth: 150),
+            if (canScan && defaultTargetPlatform == TargetPlatform.android)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: Text(
+                  words.scanNeedsInternet,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
           ],
         ),
       ),

@@ -31,7 +31,8 @@ class ToolCards extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = MediaQuery.textScalerOf(context).scale(minWidth);
+      // Not [TextScaler.scale] with the width: newer Androids hardly enlarge what is large already.
+      final width = minWidth * MediaQuery.textScalerOf(context).scale(1);
       final columns = (constraints.maxWidth / width).floor().clamp(1, maxColumns);
       return Column(
         spacing: 12,
@@ -146,7 +147,7 @@ class ToolShortcuts extends StatelessWidget {
       builder: (context, constraints) {
         final width = max(
           (constraints.maxWidth - 16) / buttons.length,
-          MediaQuery.textScalerOf(context).scale(60),
+          60 * MediaQuery.textScalerOf(context).scale(1),
         );
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,
