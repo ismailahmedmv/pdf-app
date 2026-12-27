@@ -7,6 +7,7 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
 - **Scan** paper with a phone or a tablet, or make a PDF from pictures.
+- **In English and Dhivehi,** and unfinished work is still there when the app was stopped.
 
 The iPhone and iPad app is written in Swift and lives in [`ios-native`](ios-native/README.md). The other systems share one
 Flutter app, which the rest of this page is about.
@@ -24,7 +25,11 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
   first time and may count how often it is used. This app sends nothing.
 - Only voices that work without the internet read aloud, so no text leaves the device.
 - The last 10 files you opened are kept as private copies inside the app, and are left out of iCloud and Google backups.
-  Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept.
+  Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept. A switch in the
+  settings turns the list off and deletes the copies.
+- Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
+  what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
+  a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
@@ -45,6 +50,11 @@ A file leaves the device only when you send it yourself, for example by sharing 
 - Making a file smaller makes its pictures less sharp. A file without large pictures hardly gets smaller.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
   extracted file has no password.
+- The app tells you when pages of a file are damaged or part of it is missing. It cannot find every kind of damage.
+- When the author limits what may be done with a file, the owner password lifts the limits while the file is open.
+- The Dhivehi texts were written by a computer. If you read Dhivehi, please help to correct them: they are all in
+  `lib/words/words_dv.arb`.
+- Putting a signature on hundreds of pages at once takes a while when you save.
 - A form that is there twice, as ordinary fields and in the old XFA format, becomes an ordinary form when it is changed.
   Forms that exist only as XFA cannot be changed.
 - Form fields take the letters of Western Europe. For other scripts, such as Dhivehi and Arabic, the app offers to put

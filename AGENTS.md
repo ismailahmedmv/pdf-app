@@ -21,6 +21,9 @@ upgrading Flutter.
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
 | A separate app for iPhone and iPad, in Swift | In `ios-native`, with its own guide. It takes the place of the Flutter app there, so the iOS parts of the Flutter app get nothing new |
+| Unfinished work comes back after the system has stopped the app | Done. Tested by killing the Linux app. Not tried on Android |
+| English and Dhivehi, from right to left | Done. No Dhivehi reader has checked the words yet |
+| Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
 | Saved files opened in other PDF apps, such as Apple Preview | Not tried. PDFium, Poppler, MuPDF, qpdf and pypdf read them correctly |
@@ -45,6 +48,8 @@ upgrading Flutter.
 | --- | --- |
 | `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, and `tool_frame.dart` the screen of a tool |
 | `lib/home` | First screen: recent files, the tools and settings |
+| `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write |
+| `lib/words` | Every text that a person can see, in `words_en.arb` and `words_dv.arb`. `words.dart` has the ways to reach them |
 | `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices |
 | `lib/comment` | Highlights, drawings and notes. `comment_session.dart` holds the work and undo |
 | `lib/arrange` | The page grid. `arrange_model.dart` holds the order, selection and undo, with no screen code |
@@ -64,14 +69,20 @@ tablet adds panels at the sides. A computer has a row of open files, the open to
 the right. A narrow window on a computer looks like a phone, but keeps its row of files.
 
 A tool that works on the pages builds a `ToolFrame` and hands it a `ToolWork`, which has the undo steps and makes the
-changed file. A tool with only choices to make builds a `PanelTool`. Both reach the open file through
+changed file. Its `draft` is what to keep on disk in case the app is stopped, and `goOnWith` brings that back. A tool with only choices to make builds a `PanelTool`. Both reach the open file through
 `FileController.of(context)`. Work on a file becomes a new version of its `WorkingFile` and is on disk only after Save. A
 tool that moves, adds or deletes pages hands over a `PageWork`, so that bookmarks can follow their pages.
 
 A change to a PDF goes from a screen to `pdfEditor`, then as plain numbers, text and bytes to another isolate, or to a web
-worker in the browser. `engine_request.dart` runs it there and returns new bytes or a message fit to show. A problem with
-form fields also carries their ids. A problem that a screen can solve carries a `PdfEditReason`, which the engine gives by
-its name in `EngineFailure`.
+worker in the browser. `engine_request.dart` runs it there and returns new bytes or a problem. The engine knows no
+sentences: it throws an `EngineFailure` with a `PdfEditReason`, which travels by its name, and `words.problem` has the text
+for it. A problem with form fields also carries their ids.
+
+Texts come from `context.words`, or from `currentWords` where there is no context. `flutter pub get` and every build make
+the code for them from the `.arb` files. A new text goes into both files, with a description in the English one. A test
+finds English texts that are left in the code. Put names of files into a sentence with `words.apart`, so that English and
+Dhivehi do not get mixed up. Use `start` and `end` instead of `left` and `right`, except on the pages of a PDF, which are
+never mirrored.
 
 ## Rules that are easy to break
 
@@ -91,6 +102,9 @@ its name in `EngineFailure`.
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
   back asks, and so does a file that another app sends.
+- **Never write a password or an unlocked copy of a locked file to disk.** `lib/drafts` keeps locked files locked, and
+  asks for the password again.
+- **An open file reads its older versions from disk.** Compare `Contents`, not bytes, and expect that reading can fail.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it.
 - **Passwords are added by our own code.** PDFium can only take one away. `password_writer.dart` lets it do that,
@@ -157,7 +171,12 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 
 - The screens go by the limits that an author has put on a file. The engine itself does not check them all.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
-- Work that is not saved is lost when the system stops the app.
+- Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
+  and neither does work on files over 300 MB. In a browser nothing does.
+- Items on hundreds of pages take long to save, because PDFium goes through the whole file for each page: 800 pages took
+  16 seconds, 3,000 took 102.
+- A few changed bytes inside a page are not noticed as damage. PDFium's own sign for a repaired file is not used, because
+  whole files set it off too.
 - When pages of a form are deleted, PDFium cannot always remove their answers from the form's hidden data. The app then
   asks whether to keep the form or to leave the answers out, which makes the copy an ordinary PDF without fields.
 - PDFium spoils packed document information (XMP metadata) when it saves, and in a file with a password it writes that
@@ -188,18 +207,12 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 4. Prepare the stores: signing keys kept outside the repository, an installer package for Windows, a Snap for Linux, a
    privacy policy, pictures and texts.
 
-Reviews of the app also suggested these changes, the most useful first. The owner has not chosen any yet.
+5. Have somebody who reads Dhivehi check `lib/words/words_dv.arb`. An AI wrote it.
 
-1. Keep work that is not saved when the system stops the app, and offer to go on with it.
-2. Show the app itself in Dhivehi, from right to left.
-3. After Done, offer to save a copy or to share it.
-4. Accept a PDF that another app sends as a file of an unknown type.
-5. On computers: open PDFs that are dropped on the window, a full menu on the Mac, and the name of the file in the title.
-6. Let the owner of a restricted file enter the owner password to lift its limits.
-7. Look for damaged pages when a file is opened, and say so.
-8. Move a placed item to another page, and sign in the same place on several pages.
-9. Tap a drawing to choose it, a setting to keep no recent files, and less memory for undo on phones.
-10. Place text, ticks and signatures with a keyboard or a screen reader.
-11. On Windows, add the app to the "Open with" list. This needs an installer or the Microsoft Store.
+Reviews of the app also suggested these changes. The owner has not chosen them yet.
+
+1. Place text, ticks and signatures with a keyboard or a screen reader.
+2. On Windows, add the app to the "Open with" list. This needs an installer, the Microsoft Store, or entries that the app
+   writes itself under `HKCU\Software\Classes`.
 
 Changes to what the app does need the owner's yes first. So do releases and anything that costs money.
