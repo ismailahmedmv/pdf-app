@@ -311,6 +311,24 @@ class WorkingFile extends ChangeNotifier {
     reading.followPages(notes, isOnDisk: _now.pages == _savedPages);
   }
 
+  /// Opens the file again with the password of its owner, which lifts the limits that the author has set. They are back
+  /// the next time that the person opens the file, because nothing keeps the password.
+  Future<void> openAsOwner(String password) async {
+    _Version owned(_Version version) {
+      final (:name, :contents, password: old, :changes, :pages, :move) = version;
+      // A version that a tool has made without the password of the file still has none.
+      if (old == null && _password != null) return version;
+      return (name: name, contents: contents, password: password, changes: changes, pages: pages, move: move);
+    }
+
+    final saved = _saved;
+    if (!await _show(owned(_now))) return;
+    _saved = saved == null ? null : owned(saved);
+    _before.setAll(0, _before.map(owned).toList());
+    _after.setAll(0, _after.map(owned).toList());
+    notifyListeners();
+  }
+
   /// The person has saved [saved], a copy of this file. It is the open file from now on.
   Future<void> markSaved(PdfFile saved) async {
     if (!identical(saved.bytes, _now.contents.bytes)) {
@@ -356,6 +374,7 @@ class WorkingFile extends ChangeNotifier {
     final opened = await PdfDocument.openData(
       bytes,
       sourceName: '$name#${identityHashCode(bytes)}',
+      firstAttemptByEmptyPassword: password == null,
       passwordProvider: () => asked++ == 0 ? password : null,
     );
     final facts = await _inspect(PdfFile(name: name, bytes: bytes, password: password));
@@ -367,12 +386,13 @@ class WorkingFile extends ChangeNotifier {
     _document = opened;
     _facts = facts;
     contents.hold(bytes);
+    // A tool may have taken the password away. In a browser, the viewer does not know about it.
+    final isLocked = opened.isEncrypted || (facts?.isEncrypted ?? true);
     final pageCount = opened.pages.length;
     _now = (
       name: name,
       contents: contents,
-      // A tool may have taken the password away.
-      password: asked == 0 ? null : password,
+      password: isLocked ? password : null,
       changes: changes,
       // Not every tool says how it changed the pages.
       pages: pages.length == pageCount ? pages : [for (var i = 0; i < pageCount; i++) _nextPage++],

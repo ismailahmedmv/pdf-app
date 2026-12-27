@@ -341,11 +341,32 @@ void main() {
     await select(app, [1]);
     await app.press('New file');
     expect(find.textContaining('does not allow it to be copied or printed'), findsOneWidget);
+    await app.press('Go back');
     expect(find.byType(AlertDialog), findsNothing);
+    expect(editor.calls, isEmpty);
     await app.press('Move later');
     await app.press('Done');
     expect(editor.calls.single.keepDocument, isTrue);
     expect(app.controller.file.facts!.allowsCopying, isFalse);
+  });
+
+  testWidgets('the owner may copy them, and what was moved before stays', (tester) async {
+    final app = await arrange(tester, 'engine/limited.pdf');
+    await select(app, [1]);
+    await app.press('Move later');
+    await app.press('New file');
+    await app.press('I have the password');
+    await tester.enterText(find.byType(TextField), 'owner');
+    await app.press('Continue');
+    expect(find.textContaining('The new file will have no password and no limits.'), findsOneWidget);
+    await app.press('Save');
+    expect(app.files.saved!.password, isNull);
+    final facts = (await tester.runAsync(() => editor.inspect(app.files.saved!)))!;
+    expect((facts.pageCount, facts.isEncrypted), (1, false));
+    await app.press('Done');
+    expect(editor.lastOrder, '0:1 0:0');
+    final file = app.controller.file;
+    expect((file.facts!.limitsReaders, file.facts!.allowsCopying), (true, true));
   });
 
   testWidgets('the result is made from a file that still has pages in it', (tester) async {

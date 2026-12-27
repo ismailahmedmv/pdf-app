@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
@@ -70,9 +71,16 @@ class _ArrangePageState extends State<ArrangePage> {
 
   PdfFile _file(int source) => _sources[source].file;
 
+  /// Whether the person has given the password of the owner of the open file here.
+  bool _isOwner = false;
+
   /// Whether the pages of the open file have to stay in it, because its author does not allow copying or printing.
   bool get _isLimited =>
-      widget.file.facts != null && !(widget.file.facts!.allowsCopying && widget.file.facts!.allowsPrinting);
+      !_isOwner &&
+      widget.file.facts != null &&
+      !(widget.file.facts!.allowsCopying && widget.file.facts!.allowsPrinting);
+
+  bool get _limitsReaders => widget.file.facts?.limitsReaders ?? false;
 
   // Adding files
 
@@ -199,6 +207,7 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<bool?> _askAboutAnswers(int source) {
     final canCopy = source != 0 || !_isLimited;
     final hasPassword = _file(source).password != null;
+    final losesLimits = source == 0 && _limitsReaders;
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -207,7 +216,11 @@ class _ArrangePageState extends State<ArrangePage> {
         content: Text(
           'What was filled in on the deleted pages stays hidden inside the form, where others could find it.'
           '${canCopy ? '\n\nLeaving it out also means that the copy can no longer be filled in, '
-                    'and has no contents list${hasPassword ? ' or password' : ''}.' : ''}',
+                    'and has no contents list${losesLimits
+                        ? ', password or limits'
+                        : hasPassword
+                        ? ' or password'
+                        : ''}.' : ''}',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
@@ -226,14 +239,26 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<void> _makeNewFile() async {
     final pages = _model.selectedPages;
     if (_isLimited && pages.any((page) => page.source == 0)) {
-      showMessage(
+      final password = await askOwnerPassword(
         context,
-        'The author of ${_file(0).name} does not allow it to be copied or printed, '
-        'so its pages cannot go into a new file.',
+        _file(0),
+        problem:
+            'The author of ${_file(0).name} does not allow it to be copied or printed, '
+            'so its pages cannot go into a new file.',
       );
-      return;
+      if (password == null || !mounted) return;
+      // For the pages here. To open the whole file again would lose what was done with them.
+      setState(() {
+        _isOwner = true;
+        _sources[0] = (
+          document: _sources[0].document,
+          file: _file(0).withPassword(password),
+          isPicture: false,
+        );
+      });
     }
     final hasPassword = pages.any((page) => _file(page.source).password != null);
+    final losesLimits = _limitsReaders && pages.any((page) => page.source == 0);
     final destination = await showDialog<_Destination>(
       context: context,
       builder: (context) => AlertDialog(
@@ -241,7 +266,11 @@ class _ArrangePageState extends State<ArrangePage> {
         title: Text('New file with ${pages.length == 1 ? '1 page' : '${pages.length} pages'}'),
         content: Text(
           'The selected pages are copied into a file of their own. The pages here stay as they are.'
-          '${hasPassword ? '\n\nThe new file will not be protected with a password.' : ''}',
+          '${losesLimits
+              ? '\n\nThe new file will have no password and no limits.'
+              : hasPassword
+              ? '\n\nThe new file will not be protected with a password.'
+              : ''}',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

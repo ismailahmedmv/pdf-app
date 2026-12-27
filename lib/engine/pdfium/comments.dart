@@ -30,7 +30,7 @@ List<Map<String, Object?>> readComments(PdfiumLibrary pdfium, PdfSource source) 
     using(OpenPdf.open(pdfium, source), (pdf) {
       return [
         for (var index = 0; index < pdf.pageCount; index++)
-          ...pdf.withPage(index, (page) => _readPage(pdfium, page, index)),
+          if (pdf.hasPage(index)) ...pdf.withPage(index, (page) => _readPage(pdfium, page, index)),
       ];
     });
 

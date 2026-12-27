@@ -65,6 +65,7 @@ abstract interface class PdfEditor {
 
   /// Makes a copy that needs [password] to open, or none when it is null. Refuses
   /// a file with limits set by its author, unless it is open with the owner password.
+  /// Then the limits and that password stay, or go too when [password] is null.
   Future<Uint8List> setPassword(PdfFile file, String? password);
 }
 
@@ -100,6 +101,10 @@ class PdfFacts {
     this.allowsNewPassword = true,
     this.allowsCommenting = true,
     this.isDynamicForm = false,
+    this.limitsReaders = false,
+    this.needsPassword = false,
+    this.damagedPages = const [],
+    this.isIncomplete = false,
   });
 
   final int pageCount;
@@ -118,9 +123,24 @@ class PdfFacts {
   /// Whether [PdfEditor.setPassword] may be used. Not when there is any limit, because it lifts them all.
   final bool allowsNewPassword;
 
+  /// Whether the author allows only some uses to people without the owner password. Nothing above is limited while the
+  /// file is open with that password.
+  final bool limitsReaders;
+
+  /// Whether nobody can open the file without a password.
+  final bool needsPassword;
+
   /// Whether this is an old kind of form (XFA) whose pages are only a stand-in.
   /// It cannot be arranged or filled in.
   final bool isDynamicForm;
+
+  /// The pages that cannot be read, by index. In a file with many thousands of pages, only the first ones are known.
+  final List<int> damagedPages;
+
+  /// Whether a part of the file is missing, so that any page may lack something.
+  final bool isIncomplete;
+
+  bool get isDamaged => isIncomplete || damagedPages.isNotEmpty;
 }
 
 /// One page of the result.

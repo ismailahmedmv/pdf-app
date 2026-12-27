@@ -335,9 +335,13 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         (keyboard.isControlPressed || keyboard.isMetaPressed) &&
         isRealKeyPress;
     if (!isCopy || _allowsCopying) return null;
-    _tell(copyingNotAllowed);
+    _askToCopy();
     return true;
   }
+
+  void _askToCopy() => unawaited(
+    _controller!.liftLimits(problem: copyingNotAllowed, news: 'You can copy now. Select the words again.'),
+  );
 
   Map<ShortcutActivator, VoidCallback> get _shortcuts {
     final apple =
@@ -486,8 +490,16 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       controller.layout.fitMode == PdfFitMode.fit ? coverScale : pages.startZoom;
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
-    if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
-    items.insert(0, const ContextMenuButtonItem(onPressed: null, label: 'Copying is not allowed'));
+    if (_allowsCopying || !params.textSelectionDelegate.hasSelectedText) return;
+    void ask() {
+      params.dismissContextMenu();
+      _askToCopy();
+    }
+
+    // In a browser the viewer does not know about the limits.
+    items
+      ..removeWhere((item) => item.type == ContextMenuButtonType.copy)
+      ..insert(0, ContextMenuButtonItem(onPressed: ask, label: 'Copying is not allowed'));
   }
 
   bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;
@@ -521,8 +533,6 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final showsBars = _showsBars || _alwaysShowsBars;
     // Searching and listening have bars of their own, and a phone has room for no more.
     final showsTools = showsBars && !_searching && !isReadingAloud;
-    // In a low window with large letters, the pages need the room.
-    final hasRoomForNote = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
     return CallbackShortcuts(
       bindings: _shortcuts,
       child: Scaffold(
@@ -553,7 +563,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                   child: _buildViewer(),
                 ),
               ),
-              if (showsTools && hasRoomForNote) ?widget.note,
+              if (showsTools) ?widget.note,
               if (isReadingAloud)
                 ReadAloudBar(
                   key: const ValueKey('read aloud'),

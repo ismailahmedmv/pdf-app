@@ -301,7 +301,7 @@ class _CombinePageState extends State<_CombinePage> {
             Text(
               _base.file.password == null
                   ? lostPasswordNote(locked)
-                  : 'The new file will open with the password of ${_base.file.name}.',
+                  : 'The new file will be locked in the same way as ${_base.file.name}.',
             ),
         ],
       ),

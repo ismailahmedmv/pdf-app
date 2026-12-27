@@ -164,7 +164,7 @@ void main() {
     expect(app.names, ['form.pdf']);
     expect(app.controller.file.isChanged, isTrue);
     await receive('beta.pdf');
-    await app.tap(find.widgetWithText(FilledButton, 'Save a copy'));
+    await app.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Save a copy')));
     expect(app.files.done, ['save form turned.pdf']);
     expect(app.names, ['beta.pdf']);
     expect(tester.takeException(), isNull);
