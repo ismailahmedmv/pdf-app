@@ -197,8 +197,9 @@ class AppTester {
     await settle();
   }
 
-  Future<void> openFile(PdfFile file) async {
-    workspace.open(tester.element(find.byType(IndexedStack).first), file).ignore();
+  /// See `Workspace.open` for [isNew].
+  Future<void> openFile(PdfFile file, {bool isNew = false}) async {
+    workspace.open(tester.element(find.byType(IndexedStack).first), file, isNew: isNew).ignore();
     await settle();
   }
 

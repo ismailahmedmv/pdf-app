@@ -364,6 +364,60 @@ void main() {
     expect(find.text('Unfinished work'), findsNothing);
   });
 
+  testWidgets('a new file that is thrown away takes no other with the same name along', variant: onComputer, (
+    tester,
+  ) async {
+    final device = DraftTester(tester);
+    var app = await device.start(size: computer);
+    final made = AppTester.read('test/fixtures/form.pdf').copyWith(name: 'beach.pdf');
+    final other = AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'beach.pdf');
+    List<int> listed() => [for (final file in app.workspace.recentFiles.files) file.size];
+    Future<void> throwAway() async {
+      app.controller.closeFile().ignore();
+      await app.settle();
+      await app.tapText('Throw away');
+      await device.rest();
+    }
+
+    await app.openFile(made, isNew: true);
+    await device.turnPage();
+    expect(listed(), [made.bytes.length]);
+    await throwAway();
+    expect(listed(), isEmpty);
+
+    await app.openFile(made, isNew: true);
+    await app.openFile(other);
+    await device.rest();
+    app.workspace.show(app.workspace.tabs.first);
+    await app.settle();
+    await throwAway();
+    expect(listed(), [other.bytes.length]);
+    await app.controller.closeFile();
+    await device.rest();
+
+    // The same after the app was stopped.
+    for (final comesAnother in [false, true]) {
+      await app.openFile(made, isNew: true);
+      await device.turnPage();
+      await device.wait();
+      app = await device.stopAndStart(size: computer);
+      expect(listed(), [made.bytes.length]);
+      if (comesAnother) await app.openFile(other);
+      app.workspace.show(null);
+      await device.rest();
+      await app.tapText('Throw away');
+      await app.tap(find.text('Throw away').last);
+      await device.rest();
+      expect(
+        [find.text('Unfinished work').evaluate(), listed()],
+        [
+          isEmpty,
+          comesAnother ? [other.bytes.length] : isEmpty,
+        ],
+      );
+    }
+  });
+
   testWidgets('leaving the app deletes what the person throws away', variant: onComputer, (tester) async {
     final device = DraftTester(tester);
     final app = await device.start(size: computer);

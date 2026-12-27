@@ -12,6 +12,7 @@ import '../drafts/draft.dart';
 import '../drafts/draft_folder.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../files/content_key.dart';
 import '../files/file_service.dart';
 import '../files/reading_memory.dart';
 import '../files/recent_files.dart';
@@ -42,6 +43,7 @@ class WorkingFile extends ChangeNotifier {
     this._facts,
     this.reading, {
     this.folder,
+    this.made,
     this._saved,
     this._password,
   }) : _savedPages = _saved?.pages ?? _now.pages,
@@ -77,6 +79,7 @@ class WorkingFile extends ChangeNotifier {
       facts,
       reading,
       folder: folder,
+      made: isNew ? knownContentKey(bytes) : null,
       saved: isNew ? null : version,
       password: password,
     );
@@ -86,7 +89,7 @@ class WorkingFile extends ChangeNotifier {
   ///
   /// Asks for the password again. Null when the person turned back. Throws when something cannot be read.
   static Future<WorkingFile?> goOn(BuildContext context, Draft draft, DraftFolder folder) async {
-    final (:now, :changes, :saved, :savedPages, :order, :page, :notes) = draft.file;
+    final (:now, :changes, :saved, :made, :savedPages, :order, :page, :notes) = draft.file;
     final savedBytes = await saved?.contents.read();
     final kept = await (draft.locked ?? now.contents).read();
     if (!context.mounted) return null;
@@ -145,6 +148,7 @@ class WorkingFile extends ChangeNotifier {
       facts,
       reading,
       folder: folder,
+      made: made,
       saved: original,
       password: password,
     );
@@ -171,6 +175,10 @@ class WorkingFile extends ChangeNotifier {
 
   /// Where older versions and unfinished work are kept. Null in a browser.
   final DraftFolder? folder;
+
+  /// What `contentKey` gives for a new file as this app has made it. The list of recent files knows it by that. Null for
+  /// other files, and when it is not in that list.
+  final String? made;
 
   /// The page in view, bookmarks and how pages are shown.
   final ReadingSession reading;
@@ -445,6 +453,7 @@ class WorkingFile extends ChangeNotifier {
       now: (name: _now.name, contents: _now.contents),
       changes: _now.changes,
       saved: saved == null ? null : (name: saved.name, contents: saved.contents),
+      made: made,
       savedPages: saved == null ? _now.pages.length : _savedPages.length,
       order: saved == null || isSamePages ? null : [for (final page in _now.pages) places[page]],
       page: reading.page,

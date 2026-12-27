@@ -13,7 +13,7 @@ import 'draft_folder.dart';
 
 /// Work that was left when the app was stopped, as the home screen shows it.
 class UnfinishedWork {
-  const UnfinishedWork({required this.id, this.name, this.at, this.isNew = false});
+  const UnfinishedWork({required this.id, this.name, this.at, this.isNew = false, this.made});
 
   /// The name of its folder.
   final String id;
@@ -24,6 +24,9 @@ class UnfinishedWork {
 
   /// Whether the app has made the file, and the person has not saved it anywhere.
   final bool isNew;
+
+  /// See `WorkingFile.made`.
+  final String? made;
 }
 
 /// Unfinished work could not be taken up again.
@@ -119,7 +122,14 @@ class DraftStore extends ChangeNotifier {
       }
       try {
         final (:at, :draft) = await _read(folder, entry.path);
-        return UnfinishedWork(id: id, name: draft.file.now.name, at: at, isNew: draft.file.saved == null);
+        final file = draft.file;
+        return UnfinishedWork(
+          id: id,
+          name: file.now.name,
+          at: at,
+          isNew: file.saved == null,
+          made: file.made,
+        );
       } on Object {
         return UnfinishedWork(id: id);
       }
@@ -182,6 +192,7 @@ class DraftStore extends ChangeNotifier {
       now: (name: made.name, contents: contents),
       changes: const {},
       saved: null,
+      made: null,
       savedPages: 0,
       order: null,
       page: 1,
