@@ -93,7 +93,7 @@ void main() {
     expect(note, findsNothing);
 
     await changeAndFinish();
-    await app.tapButton('Close this note');
+    await app.tapButton('Close this message');
     expect(note, findsNothing);
     expect(app.controller.file.isChanged, isTrue);
     expect(find.text('Save a copy'), findsOneWidget);

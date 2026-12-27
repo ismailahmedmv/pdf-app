@@ -149,9 +149,9 @@ void main() {
     expect(app.controller.file.document.pages, hasLength(3));
   });
 
-  testWidgets('does not lift the limits of an author', (tester) async {
+  testWidgets('does not lift the limits of an owner', (tester) async {
     await start(tester, file: 'engine/limited.pdf');
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
   });
 
   testWidgets('stays open when the copy cannot be saved', (tester) async {

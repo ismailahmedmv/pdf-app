@@ -61,7 +61,7 @@ void main() {
       expect(app.controller.file.reading.page, page);
       await app.picture('damage at page $page');
     }
-    await app.tapButton('Close this note');
+    await app.tapButton('Close this message');
     expect(find.text(_onePage), findsNothing);
     app.controller.open(cropTool).ignore();
     await app.settle();

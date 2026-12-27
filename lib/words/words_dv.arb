@@ -277,19 +277,19 @@
   "@formNotUsable": {
     "source_text": "It is an old kind of form, called XFA, that most apps cannot show or change. Ask whoever sent it for an ordinary PDF."
   },
-  "notAllowedTitle": "މިކަމުގެ ހުއްދައެއް ނެތް",
+  "notAllowedTitle": "މި ފައިލުގެ ވެރިފަރާތުން ވަނީ ހައްދުތަކެއް ކަނޑައަޅާފައި",
   "@notAllowedTitle": {
-    "source_text": "This is not allowed",
+    "source_text": "The owner has limited this file",
     "description": "Title"
   },
   "changeNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން މި ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
   "@changeNotAllowed": {
-    "source_text": "The author of this file does not allow this change."
+    "source_text": "The owner of this file does not allow this change."
   },
   "ownerCanLift": "އެ ހަދުތައް ނެގޭނެ ޕާސްވޯޑެއް މި ފައިލުގެ ވެރިފަރާތުގެ އަތުގައި އެބައޮތެވެ.",
   "@ownerCanLift": {
     "source_text": "Its owner has a password that lifts the limits.",
-    "description": "Below a sentence such as changeNotAllowed. The limits are what the author does not allow"
+    "description": "Below a sentence such as changeNotAllowed. The limits are what the owner does not allow"
   },
   "haveOwnerPassword": "އެ ޕާސްވޯޑް އެބައޮތް",
   "@haveOwnerPassword": {
@@ -979,7 +979,7 @@
   "answersLeaveOutLimits": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ނުފުރޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް، ޕާސްވޯޑެއް ނުވަތަ ހަދެއް ނުވެސް އޮންނާނެއެވެ.",
   "@answersLeaveOutLimits": {
     "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list, password or limits.",
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "keepForm": "ފޯމު ބަހައްޓާ",
   "@keepForm": {
@@ -993,7 +993,7 @@
   },
   "pagesMustStay": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އާ ފައިލަކަށް ނުލެވޭނެއެވެ.",
   "@pagesMustStay": {
-    "source_text": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into a new file."
+    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file."
   },
   "newFileTitle": "{count, plural, =1{1 ޞަފްޙާގެ އާ ފައިލެއް} other{{count} ޞަފްޙާގެ އާ ފައިލެއް}}",
   "@newFileTitle": {
@@ -1011,7 +1011,7 @@
   "newFileNoLimits": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުވަތަ އެއްވެސް ހަދެއް ނޯންނާނެއެވެ.",
   "@newFileNoLimits": {
     "source_text": "The new file will have no password and no limits.",
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "goOnWithoutTitle": "{name} އާ ނުލައި ކުރިއަށް ދަންވީތަ؟",
   "@goOnWithoutTitle": {
@@ -1250,11 +1250,11 @@
   },
   "fileNotArrangeable": "{name} ގެ ޞަފްޙާތައް ބަދަލުކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileNotArrangeable": {
-    "source_text": "The author of {name} does not allow its pages to be changed, so it was left out."
+    "source_text": "The owner of {name} does not allow its pages to be changed, so it was left out."
   },
   "fileNotCopyable": "{name} ކޮޕީކުރުމުގެ ނުވަތަ ޕްރިންޓްކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ. އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
   "@fileNotCopyable": {
-    "source_text": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it."
+    "source_text": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it."
   },
   "fileIsSigned": "{name} ގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. އާ ފައިލެއް ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ.",
   "@fileIsSigned": {
@@ -1364,7 +1364,7 @@
   },
   "noGain": "މި ގޮތަކުން މި ފައިލެއްގެ ސައިޒެއް ކުޑައެއް ނުކުރެވޭނެއެވެ. އެއީ މި ފައިލުގައި ބޮޑެތި ފޮޓޯ ނެތީމަ، ނުވަތަ ފޮޓޯތައް މިހާރުވެސް ކުޑަކޮށް ހުރީމައެވެ. ސޭވްކުރަން ބޭނުންވާ އެއްޗެއް ނެތެވެ.",
   "@noGain": {
-    "source_text": "The file does not get smaller this way. It has no large photos, or they are small already. There is nothing to save."
+    "source_text": "The file does not get smaller this way. It has no large pictures, or they are small already. There is nothing to save."
   },
   "keepSmallerTitle": "ސައިޒު ކުޑަކޮށްފައިވާ ފޮޓޯތައް ބަހައްޓަންވީތަ؟",
   "@keepSmallerTitle": {
@@ -1405,7 +1405,7 @@
   },
   "smallestHint": "ފޮނުވުމަށް. ފޮޓޯތަކުގެ ސާފުކަން ކުޑަވާނެ. އަދި ސްކޭންތަކުގައިވާ ވަރަށް ކުދި އަކުރު ނުކިޔޭ ވަރުވެދާނެ",
   "@smallestHint": {
-    "source_text": "For sending. Photos look softer, and very small print in scans can become unreadable"
+    "source_text": "For sending. Pictures look softer, and very small print in scans can become unreadable"
   },
   "sharpest": "އެންމެ ސާފު",
   "@sharpest": {
@@ -1414,7 +1414,7 @@
   },
   "sharpestHint": "ފޮޓޯ ޕްރިންޓްކުރުމަށް",
   "@sharpestHint": {
-    "source_text": "For printing photos"
+    "source_text": "For printing pictures"
   },
   "shrinkNote": "ކުޑަކުރެވޭނީ ހަމައެކަނި ފޮޓޯތަކެވެ. ސްކޭންކޮށްފައިވާ ޞަފްޙާތައް ފިޔަވައި، ލިޔުންތައް ހުންނާނީ ސާފުކޮށެވެ. ސްކޭންކޮށްފައިވާ ޞަފްޙާއަކީ ވެސް ފޮޓޯއެކެވެ. ސޭވްކުރެއްވުމުގެ ކުރިން އާ ސައިޒު ފެންނާނެއެވެ.",
   "@shrinkNote": {
@@ -1479,7 +1479,7 @@
   },
   "exportNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. އެހެންކަމުން މީގެ ޞަފްޙާތަކެއް ފޮޓޯ ނުވަތަ ލިޔުމެއްގެ ގޮތުގައެއް ސޭވެއް ނުކުރެވޭނެއެވެ.",
   "@exportNotAllowed": {
-    "source_text": "The author of this file does not allow copying. Its pages cannot be saved as pictures or text."
+    "source_text": "The owner of this file does not allow copying. Its pages cannot be saved as pictures or text."
   },
   "unreadablePagesLeftOut": "{count, plural, =1{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާއެއް ނުހިމެނެއެވެ.} other{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާތަކެއް ނުހިމެނެއެވެ.}}",
   "@unreadablePagesLeftOut": {
@@ -1540,7 +1540,7 @@
   },
   "shareToKeep": "އެއް ފޮޓޯއަށްވުރެ ގިނަ ފޮޓޯ މި ޑިވައިސްގައި ރައްކާކުރެއްވުމަށް، ފޮޓޯގެ ނުވަތަ ފައިލުގެ އެޕަކަށް ޝެއަރކުރައްވާށެވެ.",
   "@shareToKeep": {
-    "source_text": "To keep several pictures on this device, share them to your photos or files app."
+    "source_text": "To keep several pictures on this device, share them to your pictures or files app."
   },
   "sharePictures": "{count} ފޮޓޯ ޝެއަރކުރޭ",
   "@sharePictures": {
@@ -1575,7 +1575,7 @@
   "isLockedAndLimited": "ޕާސްވޯޑަކުން ތަޅުލާ، ހަދުތަކެއް ކަނޑައަޅާފައި",
   "@isLockedAndLimited": {
     "source_text": "Locked with a password, and limited",
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "isLimited": "ހަދުތަކެއް ކަނޑައަޅާފައި، އެކަމަކު ޕާސްވޯޑާ ނުލައި ހުޅުވޭ",
   "@isLimited": {
@@ -1763,12 +1763,12 @@
   },
   "noScanner": "މި އެޕަށް ބޭނުންކުރެވޭނެ ސްކޭނަރެއް މި ޑިވައިހަކު ނެތް",
   "@noScanner": {
-    "source_text": "This device has no scanner we can use",
+    "source_text": "This device has no scanner that this app can use",
     "description": "Title"
   },
   "photosInstead": "ކެމެރާ އެޕުން ފޮޓޯ ނަންގަވައި، އެ ފޮޓޯތައް މިތަނަށް އިތުރުކުރެއްވިދާނެއެވެ. އެއީ ޕީޑީއެފްގެ ޞަފްޙާތަކަކަށް ވާނެއެވެ.",
   "@photosInstead": {
-    "source_text": "You can also take photos with your camera app, then add them here. They become pages of a PDF."
+    "source_text": "You can also take pictures with your camera app, then add them here. They become pages of a PDF."
   },
   "checkScan": "ސްކޭން ބަލާ",
   "@checkScan": {
@@ -1983,11 +1983,11 @@
   },
   "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
   "@printingNotAllowed": {
-    "source_text": "The author of this file does not allow printing."
+    "source_text": "The owner of this file does not allow printing."
   },
   "copyingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
   "@copyingNotAllowed": {
-    "source_text": "The author of this file does not allow copying."
+    "source_text": "The owner of this file does not allow copying."
   },
   "copyingNotAllowedShort": "ކޮޕީކުރުމުގެ ހުއްދައެއް ނެތް",
   "@copyingNotAllowedShort": {
@@ -2269,7 +2269,7 @@
   },
   "problemLimits": "މި ޕީޑީއެފް ބޭނުންކުރެވޭނެ ގޮތްތަކަށް ވެރިފަރާތުން ވަކި ހަދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހަދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
   "@problemLimits": {
-    "source_text": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits."
+    "source_text": "The owner of this PDF limits what can be done with it, so its password cannot be changed. Ask the owner for a copy without limits."
   },
   "problemUnusualLock": "މި ޕީޑީއެފް ތަޅުލާފައިވަނީ އާންމު ގޮތަކަށް ނޫނެވެ. އެހެންކަމުން ބަދަލުގެނެވޭ ކޮޕީއެއް އަލުން ނުހުޅުވިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، ފުރަތަމަ މީގެ ޕާސްވޯޑް ނައްޓަވާށެވެ.",
   "@problemUnusualLock": {
@@ -3056,7 +3056,7 @@
   },
   "changesNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
   "@changesNotAllowed": {
-    "source_text": "The author of this file does not allow changes."
+    "source_text": "The owner of this file does not allow changes."
   },
   "commentCount": "{count, plural, =1{1 ކޮމެންޓް} other{{count} ކޮމެންޓް}}",
   "@commentCount": {
@@ -3272,7 +3272,7 @@
   },
   "closeNote": "މި މެސެޖު ބަންދުކުރޭ",
   "@closeNote": {
-    "source_text": "Close this note",
+    "source_text": "Close this message",
     "description": "Button with a cross, on something to know below the pages"
   },
   "fileSaved": "ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މިހާރު މި އޮތީ އެ ފައިލެވެ.",

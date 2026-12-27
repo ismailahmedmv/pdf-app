@@ -250,14 +250,14 @@
     "description": "Title"
   },
   "formNotUsable": "It is an old kind of form, called XFA, that most apps cannot show or change. Ask whoever sent it for an ordinary PDF.",
-  "notAllowedTitle": "This is not allowed",
+  "notAllowedTitle": "The owner has limited this file",
   "@notAllowedTitle": {
     "description": "Title"
   },
-  "changeNotAllowed": "The author of this file does not allow this change.",
+  "changeNotAllowed": "The owner of this file does not allow this change.",
   "ownerCanLift": "Its owner has a password that lifts the limits.",
   "@ownerCanLift": {
-    "description": "Below a sentence such as changeNotAllowed. The limits are what the author does not allow"
+    "description": "Below a sentence such as changeNotAllowed. The limits are what the owner does not allow"
   },
   "haveOwnerPassword": "I have the password",
   "@haveOwnerPassword": {
@@ -811,7 +811,7 @@
   "answersLeaveOutPassword": "Leaving it out also means that the copy can no longer be filled in, and has no contents list or password.",
   "answersLeaveOutLimits": "Leaving it out also means that the copy can no longer be filled in, and has no contents list, password or limits.",
   "@answersLeaveOutLimits": {
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "keepForm": "Keep the form",
   "@keepForm": {
@@ -821,7 +821,7 @@
   "@leaveAnswersOut": {
     "description": "Button"
   },
-  "pagesMustStay": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into a new file.",
+  "pagesMustStay": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into a new file.",
   "@pagesMustStay": {
     "placeholders": {
       "name": {
@@ -842,7 +842,7 @@
   "newFileNoPassword": "The new file will not be protected with a password.",
   "newFileNoLimits": "The new file will have no password and no limits.",
   "@newFileNoLimits": {
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "goOnWithoutTitle": "Go on without {name}?",
   "@goOnWithoutTitle": {
@@ -1081,7 +1081,7 @@
       }
     }
   },
-  "fileNotArrangeable": "The author of {name} does not allow its pages to be changed, so it was left out.",
+  "fileNotArrangeable": "The owner of {name} does not allow its pages to be changed, so it was left out.",
   "@fileNotArrangeable": {
     "placeholders": {
       "name": {
@@ -1089,7 +1089,7 @@
       }
     }
   },
-  "fileNotCopyable": "The author of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it.",
+  "fileNotCopyable": "The owner of {name} does not allow it to be copied or printed, so its pages cannot go into another file. You can still open it and add other pages to it.",
   "@fileNotCopyable": {
     "placeholders": {
       "name": {
@@ -1251,7 +1251,7 @@
   "@_shrink": {
     "description": "Making a file smaller"
   },
-  "noGain": "The file does not get smaller this way. It has no large photos, or they are small already. There is nothing to save.",
+  "noGain": "The file does not get smaller this way. It has no large pictures, or they are small already. There is nothing to save.",
   "keepSmallerTitle": "Keep the smaller pictures?",
   "@keepSmallerTitle": {
     "description": "Title"
@@ -1275,12 +1275,12 @@
   "@smallest": {
     "description": "A choice: the smallest file"
   },
-  "smallestHint": "For sending. Photos look softer, and very small print in scans can become unreadable",
+  "smallestHint": "For sending. Pictures look softer, and very small print in scans can become unreadable",
   "sharpest": "Sharpest",
   "@sharpest": {
     "description": "A choice: the clearest pictures"
   },
-  "sharpestHint": "For printing photos",
+  "sharpestHint": "For printing pictures",
   "shrinkNote": "Only pictures are made smaller. Words stay sharp, except on scanned pages, which are pictures too. You see the new size before you save.",
   "sizeBefore": "Before",
   "@sizeBefore": {
@@ -1344,7 +1344,7 @@
     }
   },
   "exportFailed": "That could not be saved. Check that there is enough space, or try another folder.",
-  "exportNotAllowed": "The author of this file does not allow copying. Its pages cannot be saved as pictures or text.",
+  "exportNotAllowed": "The owner of this file does not allow copying. Its pages cannot be saved as pictures or text.",
   "unreadablePagesLeftOut": "{count, plural, =1{{pages} cannot be read and is left out.} other{{pages} cannot be read and are left out.}}",
   "@unreadablePagesLeftOut": {
     "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are",
@@ -1405,7 +1405,7 @@
   "@pngSharper": {
     "description": "A choice. PNG is the name of a kind of picture"
   },
-  "shareToKeep": "To keep several pictures on this device, share them to your photos or files app.",
+  "shareToKeep": "To keep several pictures on this device, share them to your pictures or files app.",
   "sharePictures": "Share {count} pictures",
   "@sharePictures": {
     "description": "Button",
@@ -1436,7 +1436,7 @@
   "hasNoPassword": "No password yet",
   "isLockedAndLimited": "Locked with a password, and limited",
   "@isLockedAndLimited": {
-    "description": "The limits are what the author does not allow"
+    "description": "The limits are what the owner does not allow"
   },
   "isLimited": "Limited, but opens without a password",
   "saveLockedCopy": "Save a locked copy",
@@ -1585,11 +1585,11 @@
   "@scannerFailed": {
     "description": "Title"
   },
-  "noScanner": "This device has no scanner we can use",
+  "noScanner": "This device has no scanner that this app can use",
   "@noScanner": {
     "description": "Title"
   },
-  "photosInstead": "You can also take photos with your camera app, then add them here. They become pages of a PDF.",
+  "photosInstead": "You can also take pictures with your camera app, then add them here. They become pages of a PDF.",
   "checkScan": "Check the scan",
   "@checkScan": {
     "description": "Title"
@@ -1767,8 +1767,8 @@
     "description": "Button"
   },
   "linkCopied": "Link copied",
-  "printingNotAllowed": "The author of this file does not allow printing.",
-  "copyingNotAllowed": "The author of this file does not allow copying.",
+  "printingNotAllowed": "The owner of this file does not allow printing.",
+  "copyingNotAllowed": "The owner of this file does not allow copying.",
   "copyingNotAllowedShort": "Copying is not allowed",
   "@copyingNotAllowedShort": {
     "description": "In a small menu"
@@ -1995,7 +1995,7 @@
     }
   },
   "problemOrder": "The pages could not be put in this order.",
-  "problemLimits": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits.",
+  "problemLimits": "The owner of this PDF limits what can be done with it, so its password cannot be changed. Ask the owner for a copy without limits.",
   "problemUnusualLock": "This PDF is locked in an unusual way, and a changed copy could not be opened again. Take its password away first, if you can.",
   "problemIsOwnerPassword": "This is the owner password. Choose another one, or everyone who can open the copy could lift its limits.",
   "problemLimitsWouldGetLost": "Some PDF apps would no longer accept the owner password of this file, so its password cannot be changed without losing the limits.",
@@ -2738,7 +2738,7 @@
   "markWithoutNote": "It has no note.",
   "commentEmpty": "It says nothing.",
   "commentIsLocked": "This comment is locked.",
-  "changesNotAllowed": "The author of this file does not allow changes.",
+  "changesNotAllowed": "The owner of this file does not allow changes.",
   "commentCount": "{count, plural, =1{1 comment} other{{count} comments}}",
   "@commentCount": {
     "placeholders": {
@@ -2906,7 +2906,7 @@
   "@noteChangesNotSaved": {
     "description": "Below the pages"
   },
-  "closeNote": "Close this note",
+  "closeNote": "Close this message",
   "@closeNote": {
     "description": "Button with a cross, on something to know below the pages"
   },

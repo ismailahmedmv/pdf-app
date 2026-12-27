@@ -12,7 +12,7 @@ import 'package:pdf_app/tools/document_tools.dart';
 import '../app_tester.dart';
 import '../arrange/arrange_tools.dart';
 
-const _question = 'This is not allowed';
+const _question = 'The owner has limited this file';
 const _hasIt = 'I have the password';
 
 void main() {

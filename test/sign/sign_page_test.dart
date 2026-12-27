@@ -534,9 +534,9 @@ void main() {
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
-  testWidgets('says so when the author does not allow filling in', (tester) async {
+  testWidgets('says so when the owner does not allow filling in', (tester) async {
     await open(tester, FakeEditor(allowsFilling: false));
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
     await app.tapText('Go back');
     expect(find.byType(SignPage), findsNothing);
   });

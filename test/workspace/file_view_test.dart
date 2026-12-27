@@ -248,7 +248,7 @@ void main() {
   testWidgets('a file that is not allowed to change says so', (tester) async {
     final app = await AppTester.start(tester);
     await app.open('engine/restricted.pdf', tool: arrangeTool);
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
     await app.tapText('Go back');
     expect(app.controller.tool, isNull);
   });

@@ -218,7 +218,7 @@ void main() {
     expect(app.controller.tool, exportTool);
   });
 
-  testWidgets('does nothing when the author does not allow copying', (tester) async {
+  testWidgets('does nothing when the owner does not allow copying', (tester) async {
     final app = await start(tester, file: guide);
     expect(app.controller.file.facts!.allowsCopying, isFalse);
     expect(find.textContaining('does not allow copying'), findsOneWidget);

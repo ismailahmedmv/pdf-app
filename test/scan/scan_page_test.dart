@@ -117,7 +117,7 @@ void main() {
     expect(app.controller.file.isNew, isTrue);
   });
 
-  testWidgets('without a scanner, photos can be added instead', (tester) async {
+  testWidgets('without a scanner, pictures can be added instead', (tester) async {
     final app = await AppTester.start(tester);
     fileService = _FilesWithPictures([AppTester.read('test/arrange/sideways.jpg')]);
     answer(problem: 'not_started');
@@ -126,7 +126,7 @@ void main() {
     await app.tapButton('Back');
     answer(problem: 'no_play_services');
     await app.tapText('Scan');
-    expect(find.text('This device has no scanner we can use'), findsOneWidget);
+    expect(find.text('This device has no scanner that this app can use'), findsOneWidget);
     expect(find.textContaining('needs Google Play services'), findsOneWidget);
     await app.picture('phone no scanner');
     await app.tapText('Add pictures');
