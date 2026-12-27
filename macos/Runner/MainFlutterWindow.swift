@@ -1,7 +1,10 @@
 import Cocoa
 import FlutterMacOS
 
-class MainFlutterWindow: NSWindow, NSWindowDelegate {
+class MainFlutterWindow: NSWindow {
+  // A window keeps no hold of its delegate.
+  private let keeper = WindowKeeper()
+
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
     self.contentViewController = flutterViewController
@@ -16,14 +19,58 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     RegisterGeneratedPlugins(registry: flutterViewController)
     IncomingFiles.shared.connect(to: flutterViewController.engine.binaryMessenger)
 
-    self.delegate = self
+    let titles = FlutterMethodChannel(name: "app_window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    titles.setMethodCallHandler { [weak self] call, result in
+      guard let self, call.method == "setTitle", let title = call.arguments as? [String: Any] else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self.title = title["title"] as? String ?? ""
+      self.isDocumentEdited = title["isEdited"] as? Bool ?? false
+      result(nil)
+    }
+
+    self.delegate = keeper
+    self.registerForDraggedTypes([.fileURL])
 
     super.awakeFromNib()
   }
+}
 
+/// Answers for the window. A window passes what is dragged over it on to its delegate, so this must be another object.
+private final class WindowKeeper: NSObject, NSWindowDelegate, NSDraggingDestination {
   /// Closing the window ends the app, which asks first when there is unsaved work. The window has to stay for that.
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     NSApp.terminate(nil)
     return false
+  }
+
+  func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    IncomingFiles.shared.isDragging(true)
+    return .copy
+  }
+
+  func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+    return .copy
+  }
+
+  func draggingExited(_ sender: NSDraggingInfo?) {
+    IncomingFiles.shared.isDragging(false)
+  }
+
+  func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    return true
+  }
+
+  /// Reading the addresses from the pasteboard also lets the app read the files, in spite of the sandbox.
+  func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    IncomingFiles.shared.isDragging(false)
+    let files = sender.draggingPasteboard.readObjects(
+      forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+    guard let urls = files as? [URL], !urls.isEmpty else { return false }
+    IncomingFiles.shared.receive(urls)
+    // The other app was in use until now.
+    NSApp.activate(ignoringOtherApps: true)
+    return true
   }
 }
