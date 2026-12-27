@@ -446,17 +446,18 @@ void main() {
       expect(find.text('Version $appVersion'), findsOneWidget);
       expect(find.textContaining('this app does no tracking'), findsOneWidget);
       expect(find.textContaining('Google may count how often it is used'), findsOneWidget);
-      expect(find.textContaining('keeps your unfinished work on this device until'), findsOneWidget);
       await app.picture('phone settings');
-      await app.press('Saved signature');
+      await app.press('What this app keeps');
+      await app.press('Show');
       expect(find.bySemanticsLabel('Your signature'), findsWidgets);
       await app.picture('phone signature');
       await app.press('Close');
-      await app.press('Saved signature');
+      await app.press('Show');
       await app.press('Delete from this device');
       expect(find.text('Your signature was deleted from this device.'), findsOneWidget);
       expect(find.textContaining('None yet.'), findsOneWidget);
       expect(await tester.runAsync(signatureStore.load), isNull);
+      await app.pressButton('Back');
       await app.press('Licences');
       expect(find.byType(LicensePage), findsOneWidget);
     });
@@ -466,7 +467,8 @@ void main() {
       final recent = app.workspace.recentFiles;
       await app.pressButton('Star b.pdf');
       await app.pressButton('Settings and about');
-      const clear = 'Clear the list of recent files';
+      await app.press('What this app keeps');
+      const clear = 'Delete';
       await app.press(clear);
       expect(find.text('One file has a star. You can keep it, with its bookmarks.'), findsOneWidget);
       await app.picture('phone clear');
@@ -476,9 +478,10 @@ void main() {
       await app.press('Keep starred');
       expect(recent.files.single.name, 'b.pdf');
       await app.press(clear);
-      await app.press('Clear everything');
+      await app.press('Delete all');
       expect(recent.files, isEmpty);
-      expect(find.text('The list was cleared.'), findsOneWidget);
+      expect(find.text('Deleted: Recent files'), findsOneWidget);
+      await app.pressButton('Back');
       await app.pressButton('Back');
       expect(find.text('Open your first PDF'), findsOneWidget);
     });
@@ -489,6 +492,7 @@ void main() {
       final recent = app.workspace.recentFiles;
       const keep = 'Keep a list of recent files';
       await app.pressButton('Settings and about');
+      await app.press('What this app keeps');
       await app.press(keep);
       expect(find.textContaining('takes out the file with a star too'), findsOneWidget);
       await app.picture('phone no list');
@@ -501,9 +505,10 @@ void main() {
         find.textContaining('no copies, pages or bookmarks of your files, only unfinished work'),
         findsOneWidget,
       );
-      expect(find.textContaining('keeps your unfinished work on this device until'), findsOneWidget);
-      expect(find.text('Clear the list of recent files'), findsNothing);
-      await app.picture('phone settings without a list');
+      expect(find.textContaining('do not touch for 30 days is deleted'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
+      await app.picture('phone kept without a list');
+      await app.pressButton('Back');
       await app.pressButton('Back');
       expect(find.text('The app keeps no list of recent files'), findsOneWidget);
       await app.picture('phone home without a list');
@@ -513,16 +518,17 @@ void main() {
       expect(recent.files, isEmpty);
       await app.pressButton('More');
       expect(find.byTooltip('Add star'), findsNothing);
-      expect(find.textContaining('A star needs the list of recent files.'), findsOneWidget);
+      expect(find.textContaining('in the settings of the app, under “What this app keeps”.'), findsOneWidget);
       await app.picture('phone no star');
       await app.press('Bookmark this page');
       expect(find.textContaining('bookmarks last only until you close the file'), findsOneWidget);
       await app.press('Add');
       await app.pressButton('Back');
 
-      // On again, without a question.
-      await app.press('Open the settings');
+      // On again, without a question. The home screen leads there.
+      await app.press('What this app keeps');
       await app.press(keep);
+      await app.pressButton('Back');
       await app.pressButton('Back');
       expect(find.text('Open your first PDF'), findsOneWidget);
       await app.openFile(AppTester.read('test/fixtures/beta.pdf'));

@@ -775,9 +775,9 @@
     "source_text": "{bookmarks, plural, =0{This removes the copy in this app, its star and the page where you stopped. Your own file stays.} =1{This removes the copy in this app, its star, the page where you stopped and your bookmark. Your own file stays.} other{This removes the copy in this app, its star, the page where you stopped and your {bookmarks} bookmarks. Your own file stays.}}",
     "description": "The same for a file with a star"
   },
-  "clearRecentTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ސާފުކުރަންވީތަ؟",
+  "clearRecentTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ކޮޕީތައް ފޮހެލަންވީތަ؟",
   "@clearRecentTitle": {
-    "source_text": "Clear the list of recent files?",
+    "source_text": "Delete the copies of recent files?",
     "description": "Title"
   },
   "clearRecentText": "އަސްލު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ. ފޮހެވޭނީ މި އެޕުގައިވާ ކޮޕީތަކާއި، އެޕުގެ ހަނދާނުގައިވާ ޞަފްޙާތަކާއި ބުކްމާކުތަކެވެ.",
@@ -788,24 +788,10 @@
   "@clearRecentStarred": {
     "source_text": "{count, plural, =1{One file has a star. You can keep it, with its bookmarks.} other{{count} files have a star. You can keep them, with their bookmarks.}}"
   },
-  "clearEverything": "ހުރިހާ އެއްޗެއް ފޮހެލާ",
-  "@clearEverything": {
-    "source_text": "Clear everything",
-    "description": "Button"
-  },
   "keepStarred": "ތަރި ޖަހާފައިވާ ފައިލް ބަހައްޓާ",
   "@keepStarred": {
     "source_text": "Keep starred",
     "description": "Button. Clears the list, but not the files with a star"
-  },
-  "clearList": "ލިސްޓު ސާފުކުރޭ",
-  "@clearList": {
-    "source_text": "Clear the list",
-    "description": "Button"
-  },
-  "listCleared": "ލިސްޓު ސާފުކުރެވިއްޖެއެވެ.",
-  "@listCleared": {
-    "source_text": "The list was cleared."
   },
   "stopKeepingTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯފްކުރަންވީތަ؟",
   "@stopKeepingTitle": {
@@ -826,18 +812,15 @@
     "source_text": "The app keeps no list of recent files",
     "description": "Title, on the first screen when the person has turned the list off"
   },
-  "listIsOffText": "މި ލިސްޓު ވަނީ އޯފްކުރައްވާފައެވެ. އެހެންކަމުން މިތަނަކުން ފައިލެއް ނުފެންނާނެއެވެ. އަލުން އޯންކުރެއްވޭނީ ސެޓިންގްސްއިންނެވެ.",
+  "listIsOffText": "މި ލިސްޓު ވަނީ އޯފްކުރައްވާފައެވެ. އެހެންކަމުން މިތަނަކުން ފައިލެއް ނުފެންނާނެއެވެ. އަލުން އޯންކުރެއްވޭނީ ސެޓިންގްސްގެ \"{page}\" އިންނެވެ.",
   "@listIsOffText": {
-    "source_text": "You turned it off, so files are not listed here. You can turn it on again in the settings."
+    "source_text": "You turned it off, so files are not listed here. You can turn it on again in the settings, under “{page}”.",
+    "description": "The page is whatAppKeeps"
   },
-  "openSettings": "ސެޓިންގްސް ހުޅުވާ",
-  "@openSettings": {
-    "source_text": "Open the settings",
-    "description": "Button"
-  },
-  "starNeedsList": "ތަރި ޖެހޭނީ އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯންކޮށްފައި އޮންނަނިކޮށެވެ. އެ އޯންކުރައްވާނީ އެޕުގެ ސެޓިންގްސްއިންނެވެ.",
+  "starNeedsList": "ތަރި ޖެހޭނީ އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯންކޮށްފައި އޮންނަނިކޮށެވެ. އެ އޯންކުރައްވާނީ އެޕުގެ ސެޓިންގްސްގެ \"{page}\" އިންނެވެ.",
   "@starNeedsList": {
-    "source_text": "A star needs the list of recent files. Turn it on in the settings of the app."
+    "source_text": "A star needs the list of recent files. Turn it on in the settings of the app, under “{page}”.",
+    "description": "The page is whatAppKeeps"
   },
   "@_settings": {
     "description": "Settings"
@@ -889,17 +872,13 @@
   "@settingNotKept": {
     "source_text": "The app could not remember this choice for next time."
   },
-  "savedSignature": "ރައްކާކޮށްފައިވާ ސޮއި",
-  "@savedSignature": {
-    "source_text": "Saved signature"
-  },
   "savedSignatureNone": "އަދި ސޮއެއް ނެތެވެ. ފައިލެއްގައި ސޮއިކުރައްވާއިރު ސޮއި ރައްކާކުރެވިދާނެއެވެ.",
   "@savedSignatureNone": {
     "source_text": "None yet. You can keep one when you sign a file."
   },
-  "savedSignatureKept": "ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައި",
+  "savedSignatureKept": "ތިޔަބޭފުޅާގެ އެދިވަޑައިގަތުމުން ރައްކާކޮށްފައިވާ",
   "@savedSignatureKept": {
-    "source_text": "Kept only inside this app"
+    "source_text": "Kept because you asked for it"
   },
   "yourSignature": "ތިޔަބޭފުޅާގެ ސޮއި",
   "@yourSignature": {
@@ -923,15 +902,6 @@
   "@signatureNotDeleted": {
     "source_text": "Your signature could not be deleted. Please try again."
   },
-  "clearRecent": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ސާފުކުރޭ",
-  "@clearRecent": {
-    "source_text": "Clear the list of recent files",
-    "description": "Button"
-  },
-  "clearRecentHint": "ފުރަތަމަ ސުވާލުކުރާނެ. އަސްލު ފައިލްތަކެއް ނުފޮހެވޭނެ",
-  "@clearRecentHint": {
-    "source_text": "Asks first. Your own files stay"
-  },
   "licences": "ލައިސަންސްތައް",
   "@licences": {
     "source_text": "Licences",
@@ -952,14 +922,6 @@
   "aboutScanner": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ.",
   "@aboutScanner": {
     "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google may count how often it is used."
-  },
-  "aboutRecent": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓަށްޓަކައި، އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާ މި އެޕުގައި ރައްކާކުރެއެވެ. ލިސްޓު ސާފުކުރެއްވުމުން މި ދެބާވަތް ވެސް ފޮހެވޭނެއެވެ.",
-  "@aboutRecent": {
-    "source_text": "For the list of recent files, the app keeps private copies of them, and the page where you stopped. Clearing the list deletes both."
-  },
-  "aboutUnfinished": "ނުނިމި ހުރި މަސައްކަތް، ސޭވްކުރައްވަންދެން ނުވަތަ ދޫކޮށްލައްވަންދެން މި އެޕުގައި ރައްކާކުރެއެވެ.",
-  "@aboutUnfinished": {
-    "source_text": "The app keeps your unfinished work on this device until you save it or throw it away."
   },
   "@_arrange": {
     "description": "Arranging pages"
@@ -3486,6 +3448,176 @@
   },
   "@_kept": {
     "description": "What this app keeps"
+  },
+  "keptOnDevice": "މި ތަކެތި ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި ޑިވައިސްގައި، މި އެޕުގެ އަމިއްލަ ފޯލްޑަރުތަކުގައެވެ. އަސްލު ފައިލްތަކެއް މީގެ ތެރޭގައެއް ނުހިމެނެއެވެ.",
+  "@keptOnDevice": {
+    "source_text": "Only on this device, in private folders of this app. Your own files are not part of it.",
+    "description": "Below the size of everything that the app keeps"
+  },
+  "keptInBrowser": "މި ތަކެތި ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި ބްރައުޒަރުގައެވެ. މިތަނުގައި މި އެޕަކު ފައިލެއް ރައްކައެއް ނުކުރެއެވެ.",
+  "@keptInBrowser": {
+    "source_text": "Only in this browser. The app keeps no files here.",
+    "description": "Like keptOnDevice, in a browser"
+  },
+  "keptCounting": "ގުނަނީ…",
+  "@keptCounting": {
+    "source_text": "Counting…",
+    "description": "In the place of a size or a number, while the app looks"
+  },
+  "keptNone": "ނެތް",
+  "@keptNone": {
+    "source_text": "None",
+    "description": "Such as no recent files"
+  },
+  "keptNotRead": "މިއެއް ނުކިޔުނެވެ.",
+  "@keptNotRead": {
+    "source_text": "This could not be read."
+  },
+  "keptRecent": "އެންމެ ފަހުގެ ފައިލްތައް",
+  "@keptRecent": {
+    "source_text": "Recent files",
+    "description": "Title"
+  },
+  "keptCopies": "{count, plural, =1{1 ކޮޕީ، {size}} other{{count} ކޮޕީ، {size}}}",
+  "@keptCopies": {
+    "source_text": "{count, plural, =1{1 copy, {size}} other{{count} copies, {size}}}",
+    "description": "Such as: 8 copies, 34 MB"
+  },
+  "keptWork": "{count, plural, =1{1 ފައިލް، {size}} other{{count} ފައިލް، {size}}}",
+  "@keptWork": {
+    "source_text": "{count, plural, =1{1 file, {size}} other{{count} files, {size}}}",
+    "description": "Below unfinishedWork, such as: 2 files, 4 MB"
+  },
+  "workStays": "{days} ދުވަހު ކުރިއަށް ނުގެންދަވާ މަސައްކަތް މި އެޕުން ފޮހެލާނެއެވެ. އެކަން އެއް ހަފްތާ ކުރިން \"ހޯމް\" އިން އެންގޭނެއެވެ.",
+  "@workStays": {
+    "source_text": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before.",
+    "description": "Home is homeTab"
+  },
+  "keptOpen": "ހުޅުވާފައިވާ ފައިލްތައް",
+  "@keptOpen": {
+    "source_text": "Files that are open",
+    "description": "Title"
+  },
+  "keptOpenText": "{size}. އެއީ ކުރައްވަމުން ގެންދަވާ މަސައްކަތާއި، އަނބުރާ ގެންދިއުމަށް ބޭނުންވާ މަޢުލޫމާތެވެ. ފައިލްތައް ބަންދުކުރެއްވުމުން އެ ފޮހެވޭނެއެވެ.",
+  "@keptOpenText": {
+    "source_text": "{size} for your work and for undo. It goes when you close them."
+  },
+  "readingPlaces": "ކިޔުއްވި ތަންތަނާއި ބުކްމާކުތައް",
+  "@readingPlaces": {
+    "source_text": "Reading places and bookmarks",
+    "description": "Title. A reading place is the page where the person stopped"
+  },
+  "readingPlacesOf": "{count, plural, =1{1 ފައިލެއްގެ} other{{count} ފައިލެއްގެ}}",
+  "@readingPlacesOf": {
+    "source_text": "{count, plural, =1{For 1 file} other{For {count} files}}",
+    "description": "Below readingPlaces"
+  },
+  "temporaryCopies": "ވަގުތީ ކޮޕީތައް",
+  "@temporaryCopies": {
+    "source_text": "Temporary copies",
+    "description": "Title"
+  },
+  "temporaryCopiesText": "ޝެއަރކުރެއްވި ފައިލެއް އެހެން އެޕަކަށް އަދިވެސް ބޭނުންވެދާނެއެވެ. އެހެންކަމުން މި ކޮޕީތައް ގަޑިއިރަކު ހުންނާނެއެވެ.",
+  "@temporaryCopiesText": {
+    "source_text": "Another app may still need a file that you shared, so they stay for an hour.",
+    "description": "Below temporaryCopies and their size"
+  },
+  "show": "ދައްކާ",
+  "@show": {
+    "source_text": "Show",
+    "description": "Button"
+  },
+  "showSignature": "ތިޔަބޭފުޅާގެ ސޮއި ދައްކާ",
+  "@showSignature": {
+    "source_text": "Show your signature",
+    "description": "Button, for screen readers"
+  },
+  "deleteName": "{name} ފޮހެލާ",
+  "@deleteName": {
+    "source_text": "Delete {name}",
+    "description": "Button, for screen readers. The name is a title, such as keptRecent"
+  },
+  "deleteAllCopies": "ހުރިހާ ކޮޕީއެއް ފޮހެލާ",
+  "@deleteAllCopies": {
+    "source_text": "Delete all",
+    "description": "Button. Beside keepStarred"
+  },
+  "deleteWorkTitle": "ނުނިމި ހުރި ހުރިހާ މަސައްކަތެއް ފޮހެލަންވީތަ؟",
+  "@deleteWorkTitle": {
+    "source_text": "Delete all unfinished work?",
+    "description": "Title"
+  },
+  "deleteWorkText": "{count, plural, =1{1 ފައިލެއްގައި ކުރެއްވި މަސައްކަތް ({size}) ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. ހުޅުއްވި ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.} other{{count} ފައިލެއްގައި ކުރެއްވި މަސައްކަތް ({size}) ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. ހުޅުއްވި ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.}}",
+  "@deleteWorkText": {
+    "source_text": "{count, plural, =1{What you did in 1 file goes ({size}). It cannot be brought back. The file you opened stays as it is.} other{What you did in {count} files goes ({size}). It cannot be brought back. The files you opened stay as they are.}}"
+  },
+  "deleteNewWork": "އެއްފަހަރު ވެސް ސޭވްކޮށްފައި ނުވާ އާ ފައިލެއް ވެސް، މިސާލަކަށް ސްކޭނެއް، ފޮހެވޭނެއެވެ.",
+  "@deleteNewWork": {
+    "source_text": "A new file that you never saved, such as a scan, goes too."
+  },
+  "forgetPlacesTitle": "ބުކްމާކުތައް ފޮހެލަންވީތަ؟",
+  "@forgetPlacesTitle": {
+    "source_text": "Delete your bookmarks?",
+    "description": "Title"
+  },
+  "forgetPlacesText": "{bookmarks, plural, =1{ތިޔަބޭފުޅާގެ ބުކްމާކާއި، ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާން ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.} other{ތިޔަބޭފުޅާގެ {bookmarks} ބުކްމާކާއި، ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާން ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.}}",
+  "@forgetPlacesText": {
+    "source_text": "{bookmarks, plural, =1{Your bookmark goes, and so does the page where you stopped in each file. This cannot be undone. Your own files stay as they are.} other{Your {bookmarks} bookmarks go, and so does the page where you stopped in each file. This cannot be undone. Your own files stay as they are.}}"
+  },
+  "deleteTemporaryTitle": "ވަގުތީ ކޮޕީތައް ފޮހެލަންވީތަ؟",
+  "@deleteTemporaryTitle": {
+    "source_text": "Delete the temporary copies?",
+    "description": "Title"
+  },
+  "deleteTemporaryText": "ޝެއަރކުރެއްވި ފައިލެއް އެހެން އެޕަކުން އަދިވެސް ބޭނުންކުރަމުންދާނަމަ، އެ ފައިލް އެ އެޕަކަށް ގެއްލިދާނެއެވެ. މިސާލަކަށް އަދި ނުފޮނުއްވާ އީމެއިލެކެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@deleteTemporaryText": {
+    "source_text": "An app that is not done with a file you shared, such as an email that is not sent yet, may lose it. Your own files stay as they are."
+  },
+  "deleteEverything": "ހުރިހާ އެއްޗެއް ފޮހެލާ",
+  "@deleteEverything": {
+    "source_text": "Delete everything",
+    "description": "Button"
+  },
+  "deleteEverythingTitle": "ހުރިހާ އެއްޗެއް ފޮހެލަންވީތަ؟",
+  "@deleteEverythingTitle": {
+    "source_text": "Delete all of this?",
+    "description": "Title"
+  },
+  "deleteEverythingText": "މި ތަކެތި ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ.",
+  "@deleteEverythingText": {
+    "source_text": "This goes, and cannot be brought back:",
+    "description": "Above a list with titles such as keptRecent"
+  },
+  "starredGoToo": "{count, plural, =1{ތަރި ޖަހާފައިވާ 1 ފައިލެއް ވެސް މީގެ ތެރޭގައި ހިމެނެއެވެ.} other{ތަރި ޖަހާފައިވާ {count} ފައިލެއް ވެސް މީގެ ތެރޭގައި ހިމެނެއެވެ.}}",
+  "@starredGoToo": {
+    "source_text": "{count, plural, =1{1 file with a star is among them.} other{{count} files with a star are among them.}}",
+    "description": "Below keptRecent, in the question about everything"
+  },
+  "everythingElseStays": "އަސްލު ފައިލްތަކާއި، ބަހާއި، އެހެން ސެޓިންގްސް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@everythingElseStays": {
+    "source_text": "Your own files stay, and so do the language and the other settings."
+  },
+  "openFilesStay": "ހުޅުވާފައިވާ ފައިލްތައް، އޭގައި ކުރައްވަމުން ގެންދަވާ މަސައްކަތާއެކު، ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@openFilesStay": {
+    "source_text": "Files that are open stay open, with your work in them."
+  },
+  "partsDeleted": "ފޮހެވިއްޖެއެވެ: {names}",
+  "@partsDeleted": {
+    "source_text": "Deleted: {names}",
+    "description": "The names are titles, such as keptRecent"
+  },
+  "partsNotDeleted": "ނުފޮހެވުނު ތަކެތި: {names}. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@partsNotDeleted": {
+    "source_text": "Could not be deleted: {names}. Please try again.",
+    "description": "The names are titles, such as keptRecent"
+  },
+  "everythingDeleted": "ހުރިހާ އެއްޗެއް ފޮހެވިއްޖެއެވެ.",
+  "@everythingDeleted": {
+    "source_text": "Everything was deleted."
+  },
+  "settingsKeptToo": "މީގެ އިތުރުން، ބަހާއި އެހެން ސެޓިންގްސް ވެސް މި އެޕުގެ ހަނދާނުގައި ބަހައްޓައެވެ.",
+  "@settingsKeptToo": {
+    "source_text": "The app also remembers your settings, such as the language."
   },
   "workGoesInDays": "{days, plural, =1{މި މަސައްކަތް މާދަމާ ފޮހެވޭނެއެވެ.} other{މި މަސައްކަތް {days} ދުވަސް ފަހުން ފޮހެވޭނެއެވެ.}}",
   "@workGoesInDays": {

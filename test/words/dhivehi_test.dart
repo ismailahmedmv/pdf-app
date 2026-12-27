@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/home/home_page.dart';
-import 'package:pdf_app/home/settings_view.dart';
+import 'package:pdf_app/home/kept_view.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
@@ -77,7 +77,7 @@ void main() {
 
     await choose(AppLanguage.device, AppLanguage.dhivehi);
     expect(directionOf(tester), TextDirection.rtl);
-    expect(find.text(dhivehi.keepRecent).hitTestable(), findsOneWidget);
+    expect(find.text(dhivehi.whatAppKeeps).hitTestable(), findsOneWidget);
     await app.picture('computer Dhivehi settings');
 
     app.workspace.show(app.workspace.tabs.single);
@@ -92,7 +92,7 @@ void main() {
     // It is the choice for next time, whatever the device says.
     expect((await readingMemory.settings()).language, AppLanguage.dhivehi);
     await choose(AppLanguage.dhivehi, AppLanguage.english);
-    expect(find.text(englishWords.keepRecent), findsOneWidget);
+    expect(find.text(englishWords.whatAppKeeps), findsOneWidget);
     expect(directionOf(tester), TextDirection.ltr);
   });
 
@@ -194,14 +194,17 @@ void main() {
       await picture('language');
       await tester.binding.handlePopRoute();
       await app.settle();
-      final settings = find.descendant(of: find.byType(SettingsView), matching: find.byType(Scrollable));
-      await tester.scrollUntilVisible(find.text(dhivehi.keepRecent), 100, scrollable: settings);
+      await app.tapText(dhivehi.whatAppKeeps);
+      await picture('kept');
+      final kept = find.descendant(of: find.byType(KeptView), matching: find.byType(Scrollable));
+      await tester.scrollUntilVisible(find.text(dhivehi.keepRecent), 100, scrollable: kept);
       await app.tapText(dhivehi.keepRecent);
       await picture('question');
       await app.tapText(dhivehi.stopKeeping);
       if (isComputer) {
         await show(app, dhivehi.recent);
       } else {
+        await app.tapButton(dhivehi.back);
         await app.tapButton(dhivehi.back);
       }
       await tester.scrollUntilVisible(find.text(dhivehi.listIsOff), 100, scrollable: list.first);
