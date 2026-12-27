@@ -1,0 +1,7 @@
+# Known holes that do not stop a change. RELEASING.md says when one may be added.
+# There were none when the scan was set up. An entry looks like this:
+#
+# [[IgnoredVulns]]
+# id = "GHSA-xxxx-xxxx-xxxx"
+# ignoreUntil = 2027-03-01
+# reason = "Why it cannot harm this app"
