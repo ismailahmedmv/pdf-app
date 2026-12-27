@@ -91,13 +91,26 @@ double distanceToStroke(List<Offset> stroke, Offset point, double width) {
 }
 
 /// The comment at [point] on [page], or the nearest one within [reach] points. Of several, the one on top.
-PdfComment? commentAt(List<PdfComment> comments, int page, Offset point, {double reach = 0}) {
+///
+/// The lines of drawings can have a [lineReach] of their own.
+PdfComment? commentAt(
+  List<PdfComment> comments,
+  int page,
+  Offset point, {
+  double reach = 0,
+  double? lineReach,
+}) {
   PdfComment? found;
-  var shortest = reach;
+  var shortest = double.infinity;
   for (final comment in comments) {
     // Answers are read with the comment that they belong to.
     if (comment.page != page || comment.answerTo.isNotEmpty) continue;
-    final distance = comment.distanceTo(point);
+    final isDrawing = comment.kind == CommentKind.drawing;
+    final limit = isDrawing ? lineReach ?? reach : reach;
+    var distance = comment.distanceTo(point);
+    if (distance > limit) continue;
+    // Nobody hits a thin line exactly, so close to it is as good as on it.
+    if (isDrawing) distance = max(0, distance - limit / 3);
     if (distance > shortest) continue;
     found = comment;
     shortest = distance;

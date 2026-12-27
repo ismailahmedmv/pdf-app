@@ -70,6 +70,12 @@ abstract class FileController {
   Future<void> share(BuildContext button, [PdfFile? copy]);
   Future<void> print();
 
+  /// Tells the person that the author does not allow something, with [problem], and lets the owner lift the limits with
+  /// their password. [news] then says what is possible. False when the limits are still there.
+  ///
+  /// No tool may have work, because the file is opened again.
+  Future<bool> liftLimits({String? problem, String? news});
+
   /// Whether the file can have a star, which keeps it in the list of recent files.
   bool get canHaveStar;
   bool get isStarred;

@@ -51,6 +51,9 @@ class RecentFile {
   };
 }
 
+/// What to tell a file by. The [content] is what `contentKey` gives, or null when it is not known yet.
+typedef FileMark = ({String name, int size, String? content});
+
 /// The files whose name has every word of [search], in any order.
 List<RecentFile> findByName(List<RecentFile> files, String search) {
   final words = search.toLowerCase().split(RegExp(r'\s+'));
@@ -180,10 +183,14 @@ class RecentFiles extends ChangeNotifier {
   });
 
   /// The entry of [file]. Null when it is not in the list.
-  RecentFile? find(PdfFile file) {
-    final content = knownContentKey(file.bytes);
+  RecentFile? find(PdfFile file) =>
+      findMarked((name: file.name, size: file.bytes.length, content: knownContentKey(file.bytes)));
+
+  /// Like [find], for a file that is not in memory.
+  RecentFile? findMarked(FileMark file) {
+    final (:name, :size, :content) = file;
     return _files
-        .where((listed) => listed.name == file.name && listed.size == file.bytes.length)
+        .where((listed) => listed.name == name && listed.size == size)
         .where((listed) => content == null || listed.content == null || listed.content == content)
         .firstOrNull;
   }

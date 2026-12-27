@@ -26,8 +26,8 @@ void main() {
   }
 
   /// Hands a tap on a page to [CommentTaps], as the reader does. Returns whether there was a comment.
-  Future<bool> tapComment(AppTester app, Offset point, {int page = 0}) async {
-    late bool Function(int page, Offset point) onTapPage;
+  Future<bool> tapComment(AppTester app, Offset point, {int page = 0, double scale = 1}) async {
+    late bool Function(int page, Offset point, double scale) onTapPage;
     final controller = app.controller;
     final entry = OverlayEntry(
       builder: (_) => FileScope(
@@ -44,7 +44,7 @@ void main() {
     );
     Overlay.of(app.tester.element(find.byType(PdfViewer).last)).insert(entry);
     await app.settle(3);
-    final wasThere = onTapPage(page, point);
+    final wasThere = onTapPage(page, point, scale);
     await app.settle();
     // The comment itself stays open.
     entry.remove();
@@ -62,6 +62,14 @@ void main() {
     expect(await tapComment(app, const Offset(160, 60), page: 1), isTrue);
     expect(find.text('ދިވެހި'), findsOneWidget);
     expect(tester.widget<SelectableText>(find.byType(SelectableText)).textDirection, TextDirection.rtl);
+  });
+
+  testWidgets('a tap finds a thin line as well on a small page as on a large one', (tester) async {
+    final app = await start(tester);
+    // The line at the top of the drawing goes from 42 to 98.
+    expect(await tapComment(app, const Offset(108, 162), scale: 2), isFalse);
+    expect(await tapComment(app, const Offset(108, 162), scale: 0.5), isTrue);
+    expect(find.text('Drawing, page 1'), findsOneWidget);
   });
 
   testWidgets('a comment is read, changed and deleted, and the file can be undone', (tester) async {

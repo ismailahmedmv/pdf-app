@@ -13,6 +13,9 @@ import '../workspace/tool_frame.dart';
 import '../workspace/working_file.dart';
 
 /// Makes a copy with another password, or without one.
+///
+/// Limits that the author has set stay with a new password, as does the password of the owner. Only the owner gets here
+/// with such a file.
 class ProtectPage extends StatefulWidget {
   const ProtectPage({super.key, required this.file});
   final WorkingFile file;
@@ -34,8 +37,12 @@ class _ProtectPageState extends State<ProtectPage> {
   Wording? _problemAgain;
 
   PdfFile get _file => widget.file.file;
-  bool get _hasPassword => _file.password != null;
-  bool get _takesNew => !_hasPassword || !_removes;
+  bool get _isLimited => widget.file.facts?.limitsReaders ?? false;
+
+  /// Whether there is one to open the file, or only the one of the owner.
+  bool get _hasPassword => _file.password != null && (!_isLimited || widget.file.facts!.needsPassword);
+  bool get _isLocked => _hasPassword || _isLimited;
+  bool get _takesNew => !_isLocked || !_removes;
 
   @override
   void dispose() {
@@ -64,7 +71,8 @@ class _ProtectPageState extends State<ProtectPage> {
     try {
       final bytes = await pdfEditor.setPassword(_file, password);
       if (!mounted) return;
-      final locked = PdfFile(name: _file.name, bytes: bytes, password: password);
+      final opensWith = _isLimited && password != null ? _file.password : password;
+      final locked = PdfFile(name: _file.name, bytes: bytes, password: opensWith);
       await use(widget.file.copyOf(locked, password == null ? 'unlocked' : 'locked'));
     } on PdfEditException catch (error) {
       if (mounted) setState(() => _problem = (words) => words.problem(error));
@@ -78,7 +86,12 @@ class _ProtectPageState extends State<ProtectPage> {
     final controller = FileController.of(context);
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
     final words = context.words;
-    final state = _hasPassword ? words.isLocked : words.hasNoPassword;
+    final state = switch ((_hasPassword, _isLimited)) {
+      (true, false) => words.isLocked,
+      (true, true) => words.isLockedAndLimited,
+      (false, true) => words.isLimited,
+      (false, false) => words.hasNoPassword,
+    };
     return PanelTool(
       title: words.password,
       isBusy: _isBusy,
@@ -103,11 +116,22 @@ class _ProtectPageState extends State<ProtectPage> {
         children: [
           isComputer ? Text(state) : FileSummary(file: widget.file, detail: state),
           if (_isBusy) PanelProgress(words.makingCopy),
-          if (_hasPassword)
+          if (_isLocked)
             OptionCards(
               options: [
-                (value: true, title: words.removePassword, description: words.removePasswordHint),
-                (value: false, title: words.changePassword, description: words.changePasswordHint),
+                if (_isLimited)
+                  (
+                    value: true,
+                    title: _hasPassword ? words.removePasswordAndLimits : words.removeLimits,
+                    description: words.removeLimitsHint,
+                  )
+                else
+                  (value: true, title: words.removePassword, description: words.removePasswordHint),
+                (
+                  value: false,
+                  title: _hasPassword ? words.changePassword : words.addPassword,
+                  description: _isLimited ? words.limitsStayHint : words.changePasswordHint,
+                ),
               ],
               chosen: _removes,
               onChoose: (removes) => setState(() {
@@ -134,10 +158,10 @@ class _ProtectPageState extends State<ProtectPage> {
               onChanged: _forgetProblems,
               onSubmitted: () => _make(controller.saveCopy),
             ),
-            InfoNote(words.passwordNote, icon: Icons.lock_outline),
+            InfoNote(_isLimited ? words.passwordNoteLimited : words.passwordNote, icon: Icons.lock_outline),
           ] else if (_problem case final problem?)
             InfoNote(problem(words), icon: Icons.error_outline, isNews: true),
-          if (_hasPassword) InfoNote(words.lockedOriginalStays),
+          if (_isLocked) InfoNote(words.lockedOriginalStays),
         ],
       ),
     );

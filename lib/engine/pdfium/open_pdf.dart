@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import '../pdf_edit_reason.dart';
+import 'damage_finder.dart';
 import 'page_geometry.dart';
 import 'pdfium_library.dart';
 
@@ -65,7 +66,7 @@ class PdfSource {
 
 /// A document in PDFium's memory. [close] releases everything it uses.
 class OpenPdf {
-  OpenPdf._(this.pdfium, this.document, this._data);
+  OpenPdf._(this.pdfium, this.document, this._data, [this._password]);
 
   factory OpenPdf.empty(PdfiumLibrary pdfium) {
     final document = pdfium.createDocument();
@@ -91,12 +92,13 @@ class OpenPdf {
         _ => PdfEditReason.notPdf,
       });
     }
-    return OpenPdf._(pdfium, document, data);
+    return OpenPdf._(pdfium, document, data, password);
   }
 
   final PdfiumLibrary pdfium;
   final int document;
   final int _data;
+  final String? _password;
   int _form = 0;
 
   int get pageCount => pdfium.pageCount(document);
@@ -138,6 +140,9 @@ class OpenPdf {
     }
   }
 
+  /// Says the same as [canRead] without reading what is on the page, which can take long.
+  bool hasPage(int index) => pdfium.withMemory(8, (size) => pdfium.pageSize(document, index, size) != 0);
+
   bool canRead(int index) {
     final page = pdfium.loadPage(document, index);
     if (page == 0) return false;
@@ -151,7 +156,23 @@ class OpenPdf {
     if (_hasSecondForm && !_hideSecondForm(bytes)) {
       throw const EngineFailure(PdfEditReason.formUnchangeable);
     }
+    if (!withoutSecurity && isEncrypted) _checkLock(bytes);
     return bytes;
+  }
+
+  /// PDFium locks a changed file wrongly when the original has a lock but no ID, which the key is made from. The
+  /// passwords would then no longer open it, or the one of the owner would come under the limits of the others.
+  void _checkLock(Uint8List bytes) {
+    int? allowed;
+    try {
+      allowed = using(OpenPdf.open(pdfium, PdfSource(bytes, _password)), (copy) {
+        return pdfium.permissions(copy.document);
+      });
+    } on EngineFailure {
+      // It cannot be opened.
+    }
+    if (allowed == pdfium.permissions(document)) return;
+    throw const EngineFailure(PdfEditReason.unusualLock);
   }
 
   void close() {
@@ -181,24 +202,23 @@ bool _hideSecondForm(Uint8List bytes) {
 
 /// Where [text] starts at or after [from], or -1.
 int indexOfText(Uint8List bytes, String text, int from) {
-  final wanted = text.codeUnits, last = bytes.length - wanted.length;
-  for (var i = from; i <= last; i++) {
-    if (bytes[i] == wanted[0] && _isTextAt(bytes, wanted, i)) return i;
+  for (var i = from; i <= bytes.length - text.length; i++) {
+    if (isTextAt(bytes, text, i)) return i;
   }
   return -1;
 }
 
 int _lastIndexOfText(Uint8List bytes, String text, int before) {
-  final wanted = text.codeUnits;
-  for (var i = before - wanted.length; i >= 0; i--) {
-    if (bytes[i] == wanted[0] && _isTextAt(bytes, wanted, i)) return i;
+  for (var i = before - text.length; i >= 0; i--) {
+    if (isTextAt(bytes, text, i)) return i;
   }
   return -1;
 }
 
-bool _isTextAt(Uint8List bytes, List<int> wanted, int at) {
-  for (var i = 0; i < wanted.length; i++) {
-    if (bytes[at + i] != wanted[i]) return false;
+bool isTextAt(Uint8List bytes, String text, int at) {
+  if (at + text.length > bytes.length) return false;
+  for (var i = 0; i < text.length; i++) {
+    if (bytes[at + i] != text.codeUnitAt(i)) return false;
   }
   return true;
 }
@@ -225,11 +245,26 @@ PageGeometry readGeometry(PdfiumLibrary pdfium, int page) => pdfium.withMemory(1
 
 /// Whether the author allows only some uses of the document. Taking away or replacing its password would lift
 /// those limits, so it needs the owner password, with which PDFium reports none.
-bool hasLimits(OpenPdf pdf) {
+bool hasLimits(OpenPdf pdf) => _isLimited(pdf, pdf.pdfium.permissions(pdf.document));
+
+/// Whether the author allows only some uses to people without the owner password, also when it is open with that.
+bool limitsReaders(OpenPdf pdf) => _isLimited(pdf, pdf.pdfium.userPermissions(pdf.document));
+
+bool _isLimited(OpenPdf pdf, int permissions) {
   final revision = pdf.pdfium.securityRevision(pdf.document);
   // Printing, changing, copying and commenting, and from revision 3 also filling in, arranging and fine printing.
   final all = revision >= 3 ? 0xD3C : 0x3C;
-  return revision >= 0 && pdf.pdfium.permissions(pdf.document) & all != all;
+  return revision >= 0 && permissions & all != all;
+}
+
+/// Whether nobody can open [source] without a password. A file with limits only has a password for its owner.
+bool _needsPassword(PdfiumLibrary pdfium, PdfSource source) {
+  try {
+    OpenPdf.open(pdfium, PdfSource(source.bytes, null)).close();
+    return false;
+  } on EngineFailure {
+    return true;
+  }
 }
 
 Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
@@ -251,5 +286,9 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsCopying': allows(copy),
         'allowsNewPassword': !hasLimits(pdf),
         'allowsCommenting': allows(annotate),
+        'limitsReaders': limitsReaders(pdf),
+        'needsPassword': isEncrypted && source.password != null && _needsPassword(pdfium, source),
+        'damagedPages': findDamagedPages(pdf),
+        'isIncomplete': isIncomplete(source.bytes),
       };
     });

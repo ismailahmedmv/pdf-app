@@ -92,7 +92,6 @@ class MoreButton extends StatelessWidget {
           Icons.print_outlined,
           words.print,
           controller.print,
-          isPossible: allowsPrinting,
           note: allowsPrinting ? null : words.printingNotAllowed,
         ),
       ],

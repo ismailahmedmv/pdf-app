@@ -38,7 +38,7 @@ sealed class SignatureArt {
     InkColor ink() => InkColor.values.byName(json['ink'] as String);
     switch (json['kind']) {
       case 'drawn':
-        return DrawnSignature(
+        final drawn = DrawnSignature(
           size: Size((json['width'] as num).toDouble(), (json['height'] as num).toDouble()),
           ink: ink(),
           strokes: [
@@ -49,6 +49,10 @@ sealed class SignatureArt {
               ],
           ],
         );
+        if (drawn.size.isEmpty || drawn.strokes.isEmpty || drawn.strokes.any((stroke) => stroke.isEmpty)) {
+          throw const FormatException('An empty signature');
+        }
+        return drawn;
       case 'typed':
         return TypedSignature(json['text'] as String, ink());
       case 'picture':

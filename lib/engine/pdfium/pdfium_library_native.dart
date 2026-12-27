@@ -90,6 +90,9 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   int permissions(int document) => _pdfium.FPDF_GetDocPermissions(_p(document));
 
   @override
+  int userPermissions(int document) => _pdfium.FPDF_GetDocUserPermissions(_p(document));
+
+  @override
   int signatureCount(int document) => _pdfium.FPDF_GetSignatureCount(_p(document));
 
   @override
@@ -105,6 +108,10 @@ class NativePdfiumLibrary extends PdfiumLibrary {
 
   @override
   void deletePage(int document, int index) => _pdfium.FPDFPage_Delete(_p(document), index);
+
+  @override
+  int pageSize(int document, int index, int size) =>
+      _pdfium.FPDF_GetPageSizeByIndexF(_p(document), index, _p(size));
 
   @override
   int loadPage(int document, int index) => _pdfium.FPDF_LoadPage(_p(document), index).address;

@@ -42,9 +42,10 @@ class ReaderView extends StatefulWidget {
   /// while the person searches or listens.
   final Widget? note;
 
-  /// Gets a tap on a page that no link has used: the page, counted from 0, and the point on it, measured like
-  /// `PdfComment.rect`. Returns whether it has used the tap. Otherwise the bars come or go.
-  final bool Function(int page, Offset point)? onTapPage;
+  /// Gets a tap on a page that no link has used: the page, counted from 0, the point on it, measured like
+  /// `PdfComment.rect`, and how many pixels one of those points is. Returns whether it has used the tap. Otherwise the
+  /// bars come or go.
+  final bool Function(int page, Offset point, double scale)? onTapPage;
 
   @override
   State<ReaderView> createState() => _ReaderViewState();
@@ -338,15 +339,20 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         (keyboard.isControlPressed || keyboard.isMetaPressed) &&
         isRealKeyPress;
     if (!isCopy || _allowsCopying) return null;
-    _tell(context.words.copyingNotAllowed);
+    _askToCopy();
     return true;
+  }
+
+  void _askToCopy() {
+    final words = context.words;
+    unawaited(_controller!.liftLimits(problem: words.copyingNotAllowed, news: words.canCopyNow));
   }
 
   void _noteSelection(PdfTextSelection selection) => hasSelection.value = selection.hasSelectedText;
 
   @override
   void copySelection() {
-    if (!_allowsCopying) return _tell(context.words.copyingNotAllowed);
+    if (!_allowsCopying) return _askToCopy();
     unawaited(_viewer.textSelectionDelegate.copyTextSelection());
   }
 
@@ -486,8 +492,16 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       controller.layout.fitMode == PdfFitMode.fit ? coverScale : pages.startZoom;
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
-    if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
-    items.insert(0, ContextMenuButtonItem(onPressed: null, label: context.words.copyingNotAllowedShort));
+    if (_allowsCopying || !params.textSelectionDelegate.hasSelectedText) return;
+    void ask() {
+      params.dismissContextMenu();
+      _askToCopy();
+    }
+
+    // In a browser the viewer does not know about the limits.
+    items
+      ..removeWhere((item) => item.type == ContextMenuButtonType.copy)
+      ..insert(0, ContextMenuButtonItem(onPressed: ask, label: context.words.copyingNotAllowedShort));
   }
 
   bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;
@@ -507,8 +521,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final index = _viewer.layout.pageLayouts.indexWhere((page) => page.contains(position));
     if (index < 0) return false;
     final place = _viewer.layout.pageLayouts[index];
-    final point = (position - place.topLeft) * _document.pages[index].width / place.width;
-    return widget.onTapPage?.call(index, point) ?? false;
+    final scale = place.width / _document.pages[index].width;
+    return widget.onTapPage?.call(index, (position - place.topLeft) / scale, scale * _viewer.currentZoom) ??
+        false;
   }
 
   /// A computer has room for them. With a screen reader they would be hard to bring back.
@@ -521,8 +536,6 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final showsBars = _showsBars || _alwaysShowsBars;
     // Searching and listening have bars of their own, and a phone has room for no more.
     final showsTools = showsBars && !_searching && !isReadingAloud;
-    // In a low window with large letters, the pages need the room.
-    final hasRoomForNote = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
     return Scaffold(
       appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
           ? null
@@ -551,7 +564,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                 child: _buildViewer(),
               ),
             ),
-            if (showsTools && hasRoomForNote) ?widget.note,
+            if (showsTools) ?widget.note,
             if (isReadingAloud)
               ReadAloudBar(
                 key: const ValueKey('read aloud'),

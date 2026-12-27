@@ -20,9 +20,20 @@ class PaperScanner(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "paper_scanner")
     private var waiting: MethodChannel.Result? = null
 
+    /** Pages that nobody waited for, because the system had stopped the app while the scanner was open. */
+    private var late = emptyList<String>()
+
     init {
         channel.setMethodCallHandler { call, result ->
-            if (call.method == "scan") scan(result) else result.notImplemented()
+            when (call.method) {
+                "scan" -> scan(result)
+                "late" -> {
+                    val pictures = late
+                    late = emptyList()
+                    result.success(pictures)
+                }
+                else -> result.notImplemented()
+            }
         }
     }
 
@@ -63,8 +74,16 @@ class PaperScanner(private val activity: Activity, messenger: BinaryMessenger) {
         } else {
             emptyList() // The person turned back.
         }
-        waiting?.success(pages.mapNotNull { it.imageUri.path })
+        val pictures = pages.mapNotNull { it.imageUri.path }
+        val result = waiting
         waiting = null
+        if (result != null) {
+            result.success(pictures)
+        } else if (pictures.isNotEmpty()) {
+            late = late + pictures
+            // Dart may be listening already. Otherwise it asks when it is ready.
+            channel.invokeMethod("late", null)
+        }
         return true
     }
 

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
@@ -23,13 +24,16 @@ Future<List<SourceFile>> openSourceFiles(
   final words = context.words;
   for (final file in arePictures ? await _asPdfs(words, picked, notes) : picked) {
     if (!context.mounted) break;
-    final opened = await openDocument(context, file, onFailure: notes.add);
+    var opened = await openDocument(context, file, onFailure: notes.add);
     if (opened == null) continue;
-    if (arePictures || await _mayGoIntoAnother(words, opened.file, notes)) {
-      result.add((document: opened.document, file: opened.file, isPicture: arePictures));
-    } else {
+    final usable = arePictures ? opened.file : await _asSource(words, opened.file, notes);
+    if (!identical(usable, opened.file)) {
       await opened.document.dispose();
+      if (usable == null || !context.mounted) continue;
+      opened = await openDocument(context, usable, onFailure: notes.add);
+      if (opened == null) continue;
     }
+    result.add((document: opened.document, file: opened.file, isPicture: arePictures));
   }
   return result;
 }
@@ -48,31 +52,58 @@ Future<List<PdfFile>> _asPdfs(Words words, List<PdfFile> pictures, List<String> 
   return converted;
 }
 
-Future<bool> _mayGoIntoAnother(Words words, PdfFile file, List<String> notes) async {
+/// [file] without its damaged pages, which cannot go into another file. Null when none of it can.
+Future<PdfFile?> _asSource(Words words, PdfFile file, List<String> notes) async {
   final name = words.apart(file.name);
   final PdfFacts facts;
   try {
     facts = await pdfEditor.inspect(file);
   } on PdfEditException {
     notes.add(words.fileNotPrepared(name));
-    return false;
+    return null;
   }
   if (facts.isDynamicForm) {
     notes.add(words.fileIsOldForm(name));
-    return false;
+    return null;
   }
   if (!facts.allowsArranging) {
     notes.add(words.fileNotArrangeable(name));
-    return false;
+    return null;
   }
   if (!facts.allowsPrinting || !facts.allowsCopying) {
     notes.add(words.fileNotCopyable(name));
-    return false;
+    return null;
   }
   if (facts.certificateSignatures > 0) {
     notes.add(words.fileIsSigned(name));
   }
-  return true;
+  if (facts.isIncomplete) {
+    notes.add(words.fileIncomplete(name));
+  }
+  return facts.damagedPages.isEmpty ? file : _withoutDamagedPages(words, file, facts, notes);
+}
+
+Future<PdfFile?> _withoutDamagedPages(Words words, PdfFile file, PdfFacts facts, List<String> notes) async {
+  final damaged = facts.damagedPages.toSet();
+  final good = [
+    for (var page = 0; page < facts.pageCount; page++)
+      if (!damaged.contains(page)) PagePick(source: 0, page: page),
+  ];
+  final name = words.apart(file.name);
+  final pages = namePages(words, facts.damagedPages);
+  // A copy without them would have no password.
+  if (good.isEmpty || file.password != null) {
+    notes.add(words.damagedFileLeftOut(damaged.length, pages, name));
+    return null;
+  }
+  try {
+    final bytes = await pdfEditor.arrange(sources: [file], pages: good, keepDocument: false);
+    notes.add(words.damagedPagesLeftOut(damaged.length, pages, name));
+    return PdfFile(name: file.name, bytes: bytes);
+  } on PdfEditException {
+    notes.add(words.damagedFileLeftOut(damaged.length, pages, name));
+    return null;
+  }
 }
 
 /// What to know when the files [names] are locked and the file that their pages go into is not.

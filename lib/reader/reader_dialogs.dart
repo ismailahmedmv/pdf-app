@@ -6,8 +6,12 @@ import 'bookmark_list.dart';
 
 /// Asks for a page number. Pops with the number, or null.
 class GoToPageDialog extends StatefulWidget {
-  const GoToPageDialog({super.key, required this.pageCount});
+  const GoToPageDialog({super.key, required this.pageCount, this.title, this.action});
   final int pageCount;
+
+  /// For another use of the number.
+  final String? title;
+  final String? action;
 
   @override
   State<GoToPageDialog> createState() => _GoToPageDialogState();
@@ -35,7 +39,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(context.words.goToPage),
+    title: Text(widget.title ?? context.words.goToPage),
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -51,7 +55,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
     ),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
-      FilledButton(onPressed: _submit, child: Text(context.words.go)),
+      FilledButton(onPressed: _submit, child: Text(widget.action ?? context.words.go)),
     ],
   );
 }

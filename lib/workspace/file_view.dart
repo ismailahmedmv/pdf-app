@@ -8,13 +8,18 @@ import 'package:material_ui/material_ui.dart';
 import '../comment/open_comment.dart';
 import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
+import '../core/damage.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
+import '../drafts/draft.dart';
+import '../drafts/draft_keeper.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
+import '../reader/reader_note.dart';
 import '../reader/reader_view.dart';
 import '../sign/form_note.dart';
 import '../tools/document_tools.dart';
@@ -24,6 +29,7 @@ import 'computer_bar.dart';
 import 'file_controller.dart';
 import 'page_order.dart';
 import 'pages_handle.dart';
+import 'save_note.dart';
 import 'side_panel.dart';
 import 'tool_work.dart';
 import 'working_file.dart';
@@ -106,8 +112,28 @@ class _FileViewState extends State<FileView> implements FileController {
   String? _busy;
   int _news = 0;
 
+  /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it.
+  Object? _known;
+
+  /// Whether the person knows that the file is damaged.
+  bool _knowsDamage = false;
+
+  void _setKnown() {
+    if (mounted) setState(() => _known = file.file.bytes);
+  }
+
   /// For a phone, which may stop an app that is not in sight.
-  late final _lifecycle = AppLifecycleListener(onHide: file.reading.savePage);
+  late final _lifecycle = AppLifecycleListener(
+    onHide: () {
+      file.reading.savePage();
+      _keeper.keepNow();
+    },
+  );
+  late final _keeper = DraftKeeper(
+    file,
+    toolState: () => (tool: tool, quickTool: quickTool, work: work),
+    tell: _tell,
+  );
 
   /// Inside the messenger and the theme of this file.
   BuildContext get _context => _inside.currentContext ?? context;
@@ -116,6 +142,7 @@ class _FileViewState extends State<FileView> implements FileController {
   void initState() {
     super.initState();
     _lifecycle;
+    if (!file.isNew) _known = file.file.bytes;
     file.addListener(_update);
     file.reading.addListener(_update);
     widget.tab
@@ -128,6 +155,12 @@ class _FileViewState extends State<FileView> implements FileController {
       widget.tab.firstTool = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => open(first));
     }
+    if (widget.tab.draft case final draft?) {
+      widget.tab.draft = null;
+      unawaited(_goOn(draft));
+    }
+    // A new file is nowhere else.
+    if (file.isNew) unawaited(_keeper.keepNow());
   }
 
   @override
@@ -142,6 +175,7 @@ class _FileViewState extends State<FileView> implements FileController {
     file.removeListener(_update);
     file.reading.removeListener(_update);
     _lifecycle.dispose();
+    _keeper.dispose();
     _focus.dispose();
     super.dispose();
   }
@@ -153,6 +187,7 @@ class _FileViewState extends State<FileView> implements FileController {
       WidgetsBinding.instance.addPostFrameCallback((_) => _update());
     } else {
       setState(() => _news++);
+      _keeper.changed();
     }
   }
 
@@ -196,6 +231,54 @@ class _FileViewState extends State<FileView> implements FileController {
     return isCovered ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
+  /// Opens the tool that was open when the app was stopped, and gives it back what was in it.
+  Future<void> _goOn(Draft draft) => _alone(() async {
+    final tool = draftTools[draft.tool];
+    if (tool != null && !_allows(tool)) {
+      // The owner's password was not kept.
+      _keeper.isPaused = true;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+      final isAllowed = await _mayUse(tool);
+      if (!mounted) return;
+      if (!isAllowed) return widget.workspace.giveBack(widget.tab);
+      _keeper.isPaused = false;
+    }
+    this.tool = tool;
+    final start = QuickTool.values.asNameMap()[draft.start];
+    // That would go to the first field, which is not always where the person was.
+    if (start != QuickTool.fill) _start = start;
+    final draftWork = draft.work;
+    if (draftWork == null) return;
+    _keeper.isPaused = true;
+    // The tool tells about its work while it is built.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    final work = this.work;
+    try {
+      await _during('Bringing back your work…', () async {
+        final files = [
+          for (final (:name, :contents) in draftWork.files) PdfFile(name: name, bytes: await contents.read()),
+        ];
+        await work?.goOnWith((content: draftWork.content, files: files));
+      });
+    } on Object {
+      // The tool has less than before, or nothing. See below.
+    }
+    if (!mounted) return;
+    if (!_hasUnsavedWork()) {
+      showMessage(
+        context,
+        'This work could not be read. It stays on the home screen until you throw it away.',
+      );
+      return widget.workspace.giveBack(widget.tab);
+    }
+    if (!(work?.hasChanges ?? false)) _tell('What you did in this tool could not be read. The rest is here.');
+    _keeper
+      ..isPaused = false
+      ..changed();
+  });
+
   // Tools
 
   @override
@@ -232,31 +315,64 @@ class _FileViewState extends State<FileView> implements FileController {
       }
       return setState(() => _start = start);
     }
-    if (!await _finishTool() || !mounted || !await _mayUse(tool) || !mounted) return;
+    final wasReading = this.tool == null;
+    if (!await _finishTool(goesOn: false) || !mounted || !await _mayUse(tool) || !mounted) return;
     setState(() {
+      if (wasReading && !file.isNew) _known = file.file.bytes;
+      _knowsDamage = true;
       this.tool = tool;
       _start = start;
       _toolKey = GlobalKey();
       showsAllTools = false;
     });
+    _keeper.changed();
   });
 
-  /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
-  Future<bool> _mayUse(DocumentTool tool) async {
+  /// Whether the author of the file allows what [tool] does.
+  bool _allows(DocumentTool tool) {
     final facts = file.facts;
-    if (facts == null || tool == exportTool) return true;
-    final allowed = switch (tool) {
+    return switch (tool) {
+      _ when facts == null || tool == exportTool => true,
       _ when tool == commentTool => facts.allowsCommenting,
       _ when tool == signTool => facts.allowsFilling,
       _ when tool == protectTool => facts.allowsNewPassword,
       _ => facts.allowsArranging,
     };
-    return mayChange(_context, file.file, facts, isAllowed: allowed, isFirstChange: !file.isChanged);
+  }
+
+  /// Whether the file can be changed with [tool]. Tells the person why not, or what they should know first.
+  Future<bool> _mayUse(DocumentTool tool) async {
+    final facts = file.facts;
+    if (facts == null || tool == exportTool) return true;
+    return mayChange(
+      _context,
+      facts,
+      isAllowed: _allows(tool),
+      liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
+      isFirstChange: !file.isChanged,
+    );
+  }
+
+  @override
+  Future<bool> liftLimits({String? problem, String? news}) async =>
+      await _alone(() => _liftLimits(problem: problem, news: news)) ?? false;
+
+  Future<bool> _liftLimits({String? problem, String? news}) async {
+    final password = await askOwnerPassword(_context, file.file, problem: problem);
+    if (password == null || !mounted) return false;
+    try {
+      await file.openAsOwner(password);
+      if (news != null) _tell(news);
+      return true;
+    } on Object {
+      _tell('That did not work. The file is as it was.');
+      return false;
+    }
   }
 
   @override
   Future<void> openFileTool(FileTool tool) async {
-    if (!await finishTool() || !mounted) return;
+    if (!(await _alone(_finishTool) ?? false) || !mounted) return;
     setState(() => showsAllTools = false);
     // Not alone, because it stays open for long and may never end, such as a window of the system to choose files.
     await widget.onFileTool(tool, file.copy);
@@ -269,6 +385,7 @@ class _FileViewState extends State<FileView> implements FileController {
       _start = null;
       quickTool = null;
     });
+    _keeper.changed();
     _returnFocus();
   }
 
@@ -280,9 +397,10 @@ class _FileViewState extends State<FileView> implements FileController {
   static const _makingChanges = 'Making your changes…';
 
   @override
-  Future<bool> finishTool() async => await _alone(_finishTool) ?? false;
+  Future<bool> finishTool() async => await _alone(() => _finishTool(goesOn: false)) ?? false;
 
-  Future<bool> _finishTool() async {
+  /// The person [goesOn] with something for which the tool had to close, such as saving.
+  Future<bool> _finishTool({bool goesOn = true}) async {
     final work = this.work;
     if (tool != null && work != null && work.hasChanges) {
       final isDone = await _during(_makingChanges, () async {
@@ -298,6 +416,7 @@ class _FileViewState extends State<FileView> implements FileController {
       });
       if (!isDone) return false;
     }
+    if (goesOn && tool != null) _setKnown();
     _closeTool();
     return true;
   }
@@ -368,6 +487,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (tool != null) return;
     try {
       await _during('One moment…', step);
+      _setKnown();
     } on Object {
       _tell('That did not work. The file is as it was.');
     }
@@ -447,7 +567,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final isCovered = tool != null && ScreenKind.of(context) == ScreenKind.tablet;
     if (reader != null && !isCovered) return reader!.search();
     startsWithSearch = reader == null;
-    if (await finishTool()) {
+    if (await _alone(_finishTool) ?? false) {
       reader?.search();
     } else {
       startsWithSearch = false;
@@ -509,6 +629,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final box = button.mounted ? button.findRenderObject() as RenderBox? : null;
     final origin = box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size;
     if (copy == null && (_refusesToSave() || !await _finishTool())) return;
+    if (copy == null || identical(copy.bytes, file.file.bytes)) _setKnown();
     await _handOver(
       () => fileService.share(copy ?? file.copy, origin: origin),
       'Sharing did not work. You can save a copy instead.',
@@ -517,8 +638,9 @@ class _FileViewState extends State<FileView> implements FileController {
 
   @override
   Future<void> print() => _alone(() async {
-    if (!(file.facts?.allowsPrinting ?? true)) return _tell(context.words.printingNotAllowed);
-    if (!await _finishTool()) return;
+    final isAllowed = file.facts?.allowsPrinting ?? true;
+    if (!await _finishTool(goesOn: isAllowed) || !mounted) return;
+    if (!isAllowed && !await _liftLimits(problem: context.words.printingNotAllowed)) return;
     const failure = 'This file could not be printed.';
     final PdfFile open;
     try {
@@ -552,20 +674,17 @@ class _FileViewState extends State<FileView> implements FileController {
 
   // Star
 
-  /// Changes that are not saved are not in the list of recent files.
-  PdfFile get _listed => file.saved ?? file.file;
+  @override
+  bool get canHaveStar => widget.workspace.canHaveStar(file.mark);
 
   @override
-  bool get canHaveStar => widget.workspace.canHaveStar(_listed);
-
-  @override
-  bool get isStarred => widget.workspace.recentFiles.find(_listed)?.isStarred ?? false;
+  bool get isStarred => widget.workspace.recentFiles.findMarked(file.mark)?.isStarred ?? false;
 
   @override
   Future<bool> toggleStar() async {
     var isDone = false;
     try {
-      isDone = await widget.workspace.setStarred(_listed, !isStarred);
+      isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;
         _tell('$most files have a star, which is the most. Take one off first.');
@@ -714,6 +833,23 @@ class _FileViewState extends State<FileView> implements FileController {
     );
   }
 
+  Widget? _buildNote(BuildContext context) {
+    // In a low window with large letters, the pages need the room.
+    final hasRoom = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
+    if (file.isChanged && !identical(_known, file.file.bytes)) {
+      return SaveNote(controller: this, onClose: _setKnown, isShort: !hasRoom);
+    }
+    if (describeDamage(context.words, file.facts) case final damage? when !_knowsDamage) {
+      return ReaderNote(damage, onClose: () => setState(() => _knowsDamage = true));
+    }
+    if (!hasRoom) return null;
+    return FormNote(
+      file: file,
+      onFillIn: () => open(signTool, start: QuickTool.fill),
+      onClose: _update,
+    );
+  }
+
   Widget _buildFile(BuildContext context) {
     final kind = ScreenKind.of(context);
     final tool = this.tool;
@@ -739,13 +875,7 @@ class _FileViewState extends State<FileView> implements FileController {
         builder: (onTapPage) => ReaderView(
           file: file,
           onTapPage: onTapPage,
-          note: tool == null
-              ? FormNote(
-                  file: file,
-                  onFillIn: () => open(signTool, start: QuickTool.fill),
-                  onClose: _update,
-                )
-              : null,
+          note: tool == null ? _buildNote(context) : null,
           left: isPanel && kind == ScreenKind.computer
               ? toolView
               : showsAllTools && kind != ScreenKind.phone

@@ -2,35 +2,44 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
-import 'pdf_file.dart';
+import 'damage.dart';
 
-/// Whether [file] may be changed. Tells the person why not, and asks when a change costs the file something.
+/// Whether a file may be changed. Tells the person why not, and asks when a change costs the file something.
 ///
-/// [isAllowed] says what its author allows. The question comes only with the [isFirstChange].
+/// When its author does not allow the change, [liftLimits] has the last word. The question comes only with the
+/// [isFirstChange].
 Future<bool> mayChange(
   BuildContext context,
-  PdfFile file,
   PdfFacts facts, {
   required bool isAllowed,
+  required Future<bool> Function() liftLimits,
   required bool isFirstChange,
 }) async {
-  if (!isAllowed || facts.isDynamicForm) {
+  if (facts.isDynamicForm) {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text(facts.isDynamicForm ? context.words.formNotUsableTitle : context.words.notAllowedTitle),
-        content: Text(
-          facts.isDynamicForm
-              ? context.words.formNotUsable
-              : context.words.changeNotAllowed(context.words.apart(file.name)),
-        ),
+        title: Text(context.words.formNotUsableTitle),
+        content: Text(context.words.formNotUsable),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.goBack))],
       ),
     );
     return false;
   }
-  if (facts.certificateSignatures == 0 || !isFirstChange) return true;
+  if (!isAllowed && !await liftLimits()) return false;
+  if (!isFirstChange || !context.mounted) return true;
+  if (describeDamage(context.words, facts) case final damage?) {
+    final goesOn = await askYesOrNo(
+      context,
+      title: context.words.damagedTitle,
+      text: [damage, context.words.damagedText].join('\n\n'),
+      no: context.words.goBack,
+      yes: context.words.goOn,
+    );
+    if (!goesOn || !context.mounted) return false;
+  }
+  if (facts.certificateSignatures == 0) return true;
   return askYesOrNo(
     context,
     title: context.words.alreadySignedTitle,

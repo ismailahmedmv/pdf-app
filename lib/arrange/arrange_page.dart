@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
@@ -32,7 +34,13 @@ enum _Destination { save, share }
 
 class _ArrangePageState extends State<ArrangePage> {
   final _model = ArrangeModel();
-  late final _work = _ArrangeWork(_model, _finish, pageCount: widget.file.document.pages.length);
+  late final _work = _ArrangeWork(
+    _model,
+    pageCount: widget.file.document.pages.length,
+    onFinish: _finish,
+    onDraft: _makeDraft,
+    onGoOn: _goOn,
+  );
 
   /// The open file, and then every file that was added. They stay open until the tool closes, because undo can
   /// bring back any page.
@@ -64,9 +72,16 @@ class _ArrangePageState extends State<ArrangePage> {
 
   PdfFile _file(int source) => _sources[source].file;
 
+  /// Whether the person has given the password of the owner of the open file here.
+  bool _isOwner = false;
+
   /// Whether the pages of the open file have to stay in it, because its author does not allow copying or printing.
   bool get _isLimited =>
-      widget.file.facts != null && !(widget.file.facts!.allowsCopying && widget.file.facts!.allowsPrinting);
+      !_isOwner &&
+      widget.file.facts != null &&
+      !(widget.file.facts!.allowsCopying && widget.file.facts!.allowsPrinting);
+
+  bool get _limitsReaders => widget.file.facts?.limitsReaders ?? false;
 
   // Adding files
 
@@ -193,6 +208,7 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<bool?> _askAboutAnswers(int source) {
     final canCopy = source != 0 || !_isLimited;
     final hasPassword = _file(source).password != null;
+    final losesLimits = source == 0 && _limitsReaders;
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -201,7 +217,12 @@ class _ArrangePageState extends State<ArrangePage> {
         content: Text(
           [
             context.words.answersText,
-            if (canCopy) hasPassword ? context.words.answersLeaveOutPassword : context.words.answersLeaveOut,
+            if (canCopy)
+              losesLimits
+                  ? context.words.answersLeaveOutLimits
+                  : hasPassword
+                  ? context.words.answersLeaveOutPassword
+                  : context.words.answersLeaveOut,
           ].join('\n\n'),
         ),
         actions: [
@@ -221,17 +242,37 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<void> _makeNewFile() async {
     final pages = _model.selectedPages;
     if (_isLimited && pages.any((page) => page.source == 0)) {
-      showMessage(context, context.words.pagesMustStay(context.words.apart(_file(0).name)));
-      return;
+      final password = await askOwnerPassword(
+        context,
+        _file(0),
+        problem: context.words.pagesMustStay(context.words.apart(_file(0).name)),
+      );
+      if (password == null || !mounted) return;
+      // For the pages here. To open the whole file again would lose what was done with them.
+      setState(() {
+        _isOwner = true;
+        _sources[0] = (
+          document: _sources[0].document,
+          file: _file(0).withPassword(password),
+          isPicture: false,
+        );
+      });
     }
     final hasPassword = pages.any((page) => _file(page.source).password != null);
+    final losesLimits = _limitsReaders && pages.any((page) => page.source == 0);
     final destination = await showDialog<_Destination>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
         title: Text(context.words.newFileTitle(pages.length)),
         content: Text(
-          [context.words.newFileText, if (hasPassword) context.words.newFileNoPassword].join('\n\n'),
+          [
+            context.words.newFileText,
+            if (losesLimits)
+              context.words.newFileNoLimits
+            else if (hasPassword)
+              context.words.newFileNoPassword,
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
@@ -266,6 +307,65 @@ class _ArrangePageState extends State<ArrangePage> {
         await controller.saveNewFile(file);
       case _Destination.share:
         await controller.share(_newFileKey.currentContext ?? context, file);
+    }
+  }
+
+  // Unfinished work
+
+  ToolDraft _makeDraft() {
+    // Without the files whose pages are all deleted.
+    final used = {0, ..._model.usedSources}.toList();
+    return (
+      content: {
+        'pages': [
+          for (final page in _model.pages) [used.indexOf(page.source), page.page, page.quarterTurns],
+        ],
+        'pictures': [for (final source in used.skip(1)) _sources[source].isPicture],
+      },
+      files: [for (final source in used.skip(1)) _file(source)],
+    );
+  }
+
+  Future<void> _goOn(ToolDraft draft) async {
+    final notes = <String>[];
+    // Where the files are now. One that cannot be opened is missing here.
+    final places = {0: 0};
+    final pictures = draft.content['pictures'];
+    for (final (index, file) in draft.files.indexed) {
+      final source = await _openAgain(file, notes);
+      if (!mounted) return source?.document.dispose();
+      if (source == null) continue;
+      final isPicture = pictures is List<Object?> && index < pictures.length && pictures[index] == true;
+      places[index + 1] = _sources.length;
+      _sources.add((document: source.document, file: source.file, isPicture: isPicture));
+    }
+    final pages = [
+      for (final item in draft.content['pages']! as List<Object?>)
+        if (item case [final int from, final int page, final int turns])
+          if (places[from] case final source? when page < _sources[source].document.pages.length)
+            (source: source, page: page, quarterTurns: turns),
+    ];
+    if (pages.isNotEmpty) _model.goOnWith(pages);
+    if (notes.isNotEmpty) await showNotes(context, notes);
+  }
+
+  /// Opens a [file] that was added before. Its password is not in the draft, and without it, its pages would be gone.
+  Future<OpenDocument?> _openAgain(PdfFile file, List<String> notes) async {
+    final problems = <String>[];
+    while (true) {
+      final opened = await openDocument(context, file, onFailure: problems.add);
+      if (!mounted || opened != null || problems.isNotEmpty) {
+        notes.addAll(problems);
+        return opened;
+      }
+      final leavesOut = await askYesOrNo(
+        context,
+        title: context.words.goOnWithoutTitle(context.words.apart(file.name)),
+        text: context.words.goOnWithoutText,
+        no: context.words.typePassword,
+        yes: context.words.leaveThemOut,
+      );
+      if (leavesOut || !mounted) return null;
     }
   }
 
@@ -459,12 +559,20 @@ class _ArrangePageState extends State<ArrangePage> {
 
 /// The arrangement, as the bars around the tool see it.
 class _ArrangeWork implements PageWork {
-  _ArrangeWork(this._model, this._finish, {required this.pageCount});
+  _ArrangeWork(
+    this._model, {
+    required this.pageCount,
+    required this.onFinish,
+    required this.onDraft,
+    required this.onGoOn,
+  });
   final ArrangeModel _model;
 
   /// Of the open file.
   final int pageCount;
-  final Future<PdfFile?> Function() _finish;
+  final Future<PdfFile?> Function() onFinish;
+  final ToolDraft Function() onDraft;
+  final Future<void> Function(ToolDraft draft) onGoOn;
 
   @override
   void addListener(VoidCallback listener) => _model.addListener(listener);
@@ -492,11 +600,11 @@ class _ArrangeWork implements PageWork {
   }
 
   @override
-  Future<PdfFile?> finish() => _finish();
+  Future<PdfFile?> finish() => onFinish();
 
   @override
-  ToolDraft? get draft => null;
+  ToolDraft? get draft => hasChanges ? onDraft() : null;
 
   @override
-  Future<void> goOnWith(ToolDraft draft) async {}
+  Future<void> goOnWith(ToolDraft draft) => onGoOn(draft);
 }

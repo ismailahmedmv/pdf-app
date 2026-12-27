@@ -32,6 +32,27 @@ void insertPicture(OpenPdf pdf, int page, Picture picture, List<double> matrix) 
       return true;
     });
 
+/// Puts [picture] in the file, to show it in many places with [insertDrawing]. Has to be closed with `closeXObject`.
+int newDrawing(OpenPdf pdf, Picture picture) => using(OpenPdf.empty(pdf.pdfium), (pictureOnly) {
+  final pdfium = pdf.pdfium;
+  pdfium.closePage(pdfium.newPage(pictureOnly.document, 0, 1, 1));
+  pictureOnly.withPage(0, (page) {
+    insertPicture(pictureOnly, page, picture, const [1, 0, 0, 1, 0, 0]);
+    writeContent(pdfium, page);
+  });
+  final drawing = pdfium.newXObject(pdf.document, pictureOnly.document, 0);
+  if (drawing == 0) throw const EngineFailure(PdfEditReason.pictureNotAdded);
+  return drawing;
+});
+
+/// Like [insertPicture], for what [newDrawing] made.
+void insertDrawing(OpenPdf pdf, int page, int drawing, List<double> matrix) {
+  final pdfium = pdf.pdfium;
+  final object = pdfium.newFormObject(drawing);
+  pdfium.withFloats(matrix, (address) => pdfium.setObjectMatrix(object, address));
+  pdfium.insertObject(page, object);
+}
+
 /// Puts [picture] on [page] as a stamp, which also covers form fields and notes.
 void insertPictureOnTop(OpenPdf pdf, int page, Picture picture, List<double> matrix) {
   const stamp = 13, print = 0x4, readOnly = 0x40, locked = 0x80;

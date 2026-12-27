@@ -5,25 +5,25 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
 import '../workspace/tool_work.dart';
+import 'comment_draft.dart';
 import 'comment_look.dart';
 import 'file_comments.dart';
 
-/// What is new, by the id of the comment in the file.
-typedef _Changes = ({List<PdfComment> added, Map<String, String> texts, Set<String> removed});
-
 /// The comments in a file with everything the person has done to them. Nothing of that is in the file until [finish].
 class CommentSession extends ChangeNotifier implements ToolWork {
-  CommentSession(this._file, {required this.onProblem});
+  CommentSession(this._file, {required this.pageCount, required this.onProblem});
 
   final PdfFile _file;
+  final int pageCount;
 
   /// Gets a sentence for the person when [finish] did not work.
   final void Function(String message) onProblem;
 
   List<PdfComment> _inFile = const [];
-  _Changes _now = (added: const [], texts: const {}, removed: const {});
-  final _before = <_Changes>[];
-  final _after = <_Changes>[];
+  bool _isFileRead = false;
+  CommentChanges _now = (added: const [], texts: const {}, removed: const {});
+  final _before = <CommentChanges>[];
+  final _after = <CommentChanges>[];
   int _lastId = 0;
 
   /// All comments, in the order in which they are drawn. New ones have an id that starts with 'new'.
@@ -38,6 +38,11 @@ class CommentSession extends ChangeNotifier implements ToolWork {
   /// Those in the file, once they are read.
   void addFromFile(List<PdfComment> comments) {
     _inFile = comments;
+    _isFileRead = true;
+    _now = _withKnownComments(_now);
+    for (final steps in [_before, _after]) {
+      steps.setAll(0, [for (final step in steps) _withKnownComments(step)]);
+    }
     _update();
   }
 
@@ -80,10 +85,12 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   double _lineWidth = 3;
   double get lineWidth => _lineWidth;
+
+  /// Is about the next lines, so the chosen comment is let go.
   set lineWidth(double width) {
     _lineWidth = width;
     _isRubbing = false;
-    notifyListeners();
+    choose(null);
   }
 
   /// Whether a drag takes lines away instead of drawing them.
@@ -91,7 +98,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
   bool _isRubbing = false;
   set isRubbing(bool isRubbing) {
     _isRubbing = isRubbing;
-    notifyListeners();
+    choose(null);
   }
 
   // The chosen one
@@ -169,6 +176,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   /// The drawing that the next line can join.
   String? _growing;
+  bool isGrowing(PdfComment comment) => comment.id == _growing;
 
   /// Lines this close to each other, in points, are one drawing.
   static const _together = 40.0;
@@ -313,25 +321,31 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   /// Keeps what was written. Whatever the person does next, their words are not lost.
   void finishWriting() {
-    final comment = _writing;
-    if (comment == null) return;
-    final isWorthIt = _hasWritten;
-    final text = _written.trim();
+    if (_writing == null) return;
+    final next = _hasWritten ? _withWords(_newId()) : null;
     _writing = null;
-    if (!isWorthIt) {
+    if (next == null) {
       notifyListeners();
-    } else if (comment.id.isEmpty) {
-      _change(added: [..._now.added, comment.copyAs(_newId()).withText(text)]);
-    } else if (isNew(comment)) {
-      _change(
-        added: [
-          for (final other in _now.added)
-            if (other.id == comment.id) other.withText(text) else other,
-        ],
-      );
     } else {
-      _change(texts: {..._now.texts, comment.id: text});
+      _change(added: next.added, texts: next.texts);
     }
+  }
+
+  /// All changes, with the words that are being written. A new note gets [newId].
+  CommentChanges _withWords(String newId) {
+    final (:added, :texts, :removed) = _now;
+    final comment = _writing;
+    if (comment == null || !_hasWritten) return _now;
+    final text = _written.trim();
+    if (comment.id.isEmpty) {
+      return (added: [...added, comment.copyAs(newId).withText(text)], texts: texts, removed: removed);
+    }
+    if (!isNew(comment)) return (added: added, texts: {...texts, comment.id: text}, removed: removed);
+    return (
+      added: [for (final other in added) other.id == comment.id ? other.withText(text) : other],
+      texts: texts,
+      removed: removed,
+    );
   }
 
   // Undo and finish
@@ -353,7 +367,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
     _step(_after, _before);
   }
 
-  void _step(List<_Changes> from, List<_Changes> to) {
+  void _step(List<CommentChanges> from, List<CommentChanges> to) {
     if (from.isEmpty) return;
     to.add(_now);
     _now = from.removeLast();
@@ -384,9 +398,60 @@ class CommentSession extends ChangeNotifier implements ToolWork {
     }
   }
 
-  @override
-  ToolDraft? get draft => null;
+  // Unfinished work
 
   @override
-  Future<void> goOnWith(ToolDraft draft) async {}
+  ToolDraft? get draft {
+    if (!hasChanges) return null;
+    final writing = _hasWritten ? _writing : null;
+    // A new note has no id yet.
+    const newId = 'new';
+    return (
+      content: {
+        ...writeCommentDraft(_withWords(newId)),
+        if (writing != null) 'writing': writing.id.isEmpty ? newId : writing.id,
+      },
+      files: const [],
+    );
+  }
+
+  @override
+  Future<void> goOnWith(ToolDraft draft) async {
+    final (:added, :texts, :removed) = _withKnownComments(
+      readCommentDraft(draft.content, pageCount: pageCount),
+    );
+    if (added.isEmpty && texts.isEmpty && removed.isEmpty) return;
+    final ids = <Object?, String>{};
+    _change(
+      added: [for (final comment in added) comment.copyAs(ids[comment.id] = _newId())],
+      texts: texts,
+      removed: removed,
+    );
+    final id = draft.content['writing'];
+    // Not there while the comments in the file are not read. Then the words are in it all the same.
+    final writing = comments.where((comment) => comment.id == (ids[id] ?? id)).firstOrNull;
+    if (writing != null) startWriting(writing);
+  }
+
+  /// Without the changes from a draft to comments that the file does not have, or that cannot be changed. All of them
+  /// stay until the comments are read.
+  CommentChanges _withKnownComments(CommentChanges changes) {
+    if (!_isFileRead) return changes;
+    final canChange = {
+      for (final comment in _inFile)
+        if (comment.canChangeText) comment.id,
+    };
+    final canRemove = {
+      for (final comment in _inFile)
+        if (comment.canRemove) comment.id,
+    };
+    return (
+      added: changes.added,
+      texts: {
+        for (final MapEntry(:key, :value) in changes.texts.entries)
+          if (canChange.contains(key)) key: value,
+      },
+      removed: changes.removed.intersection(canRemove),
+    );
+  }
 }

@@ -289,11 +289,12 @@ void main() {
     await app.tapButton('More');
     expect(find.text('The author of this file does not allow printing.'), findsOneWidget);
     await app.tapText('Print');
+    expect(find.textContaining('The author of this file does not allow printing.'), findsOneWidget);
+    await app.tapText('Go back');
     expect(app.files.done, isEmpty);
-    await app.key(LogicalKeyboardKey.escape);
     app.viewer.requestFocus();
     await app.press(LogicalKeyboardKey.keyC);
-    expect(find.text('The author of this file does not allow copying.'), findsOneWidget);
+    expect(find.textContaining('The author of this file does not allow copying.'), findsOneWidget);
   });
 
   testWidgets('web links offer to copy, links in the file go to their page', (tester) async {
@@ -620,7 +621,8 @@ void main() {
           child: ReaderView(
             file: file,
             note: const Text('Something to know'),
-            onTapPage: (page, point) {
+            onTapPage: (page, point, scale) {
+              expect(scale, moreOrLessEquals(phone.width / 595, epsilon: 0.05));
               taps.add((page, point));
               return uses;
             },

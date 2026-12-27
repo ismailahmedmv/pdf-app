@@ -8,6 +8,7 @@ import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
+import '../drafts/draft_store.dart';
 import '../files/file_service.dart';
 import '../files/recent_files.dart';
 import '../scan/scanner.dart';
@@ -23,6 +24,7 @@ import 'pick_file.dart';
 import 'recent_dialogs.dart';
 import 'settings_view.dart';
 import 'tool_cards.dart';
+import 'unfinished_card.dart';
 
 /// The parts of the home screen. A computer has no [files] and no [search]: its [home] shows and searches all files.
 enum HomeView { home, files, tools, search, settings }
@@ -107,6 +109,46 @@ class _HomePageState extends State<HomePage> {
         if (file != null) await _run(() => _read(file, tool: tool));
     }
   }
+
+  // Unfinished work
+
+  /// Runs [action], and shows what it says when it does not work.
+  Future<void> _withDraft(Future<void> Function() action) => _run(() async {
+    try {
+      await action();
+    } on DraftException catch (error) {
+      if (mounted) showMessage(context, error.message);
+    }
+  });
+
+  void _goOn(UnfinishedWork work) => _withDraft(() => widget.workspace.goOn(context, work));
+
+  Future<void> _throwAway(UnfinishedWork work) async {
+    final name = work.name;
+    final keeps = await askWhich(
+      context,
+      title: 'Throw away unfinished work?',
+      text: switch (name) {
+        null => 'It cannot be brought back.',
+        _ when work.isNew => '$name was never saved. It will be gone and cannot be brought back.',
+        _ =>
+          'What you did in $name will be gone and cannot be brought back. The file you opened stays as it is.',
+      },
+      no: 'Throw away',
+      yes: 'Keep it',
+    );
+    if (keeps == false) await _withDraft(() => widget.workspace.throwAway(work));
+  }
+
+  Widget _buildUnfinished({EdgeInsets margin = const EdgeInsets.fromLTRB(16, 8, 16, 8)}) =>
+      SliverToBoxAdapter(
+        child: UnfinishedCard(
+          drafts: widget.workspace.drafts,
+          onGoOn: _goOn,
+          onThrowAway: _throwAway,
+          margin: margin,
+        ),
+      );
 
   // Recent files
 
@@ -401,6 +443,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
+        _buildUnfinished(),
         if (_recentFiles.files.isEmpty)
           SliverFillRemaining(hasScrollBody: false, child: _buildWelcome(context))
         else ...[
@@ -649,6 +692,7 @@ class _HomePageState extends State<HomePage> {
           padding: _computerPadding,
           sliver: SliverMainAxisGroup(
             slivers: [
+              _buildUnfinished(margin: const EdgeInsets.only(bottom: 20)),
               if (!_onlyStarred)
                 SliverToBoxAdapter(
                   child: Column(

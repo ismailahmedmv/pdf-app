@@ -305,7 +305,7 @@ class _CombinePageState extends State<_CombinePage> {
             Text(
               _base.file.password == null
                   ? lostPasswordNote(context.words, locked)
-                  : context.words.opensWithPassword(context.words.apart(_base.file.name)),
+                  : context.words.lockedLike(context.words.apart(_base.file.name)),
             ),
         ],
       ),

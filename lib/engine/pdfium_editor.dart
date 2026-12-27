@@ -29,6 +29,10 @@ class PdfiumEditor implements PdfEditor {
       allowsCopying: facts['allowsCopying']! as bool,
       allowsNewPassword: facts['allowsNewPassword']! as bool,
       allowsCommenting: facts['allowsCommenting']! as bool,
+      limitsReaders: facts['limitsReaders']! as bool,
+      needsPassword: facts['needsPassword']! as bool,
+      damagedPages: [for (final page in facts['damagedPages']! as List) _int(page)],
+      isIncomplete: facts['isIncomplete']! as bool,
     );
   }
 
@@ -60,15 +64,23 @@ class PdfiumEditor implements PdfEditor {
     PdfFile file, {
     List<FieldValue> values = const [],
     List<PictureStamp> stamps = const [],
-  }) => _ask('fill', {
-    'file': _file(file),
-    'values': [
-      for (final value in values) [value.fieldId, value.text, value.isChecked],
-    ],
-    'stamps': [
-      for (final PictureStamp(:page, :rect, :picture) in stamps) [page, _numbers(rect), _picture(picture)],
-    ],
-  });
+  }) {
+    // Each picture is sent once, however many pages it goes on.
+    final numbers = <RgbaPicture, int>{};
+    for (final stamp in stamps) {
+      numbers[stamp.picture] ??= numbers.length;
+    }
+    return _ask('fill', {
+      'file': _file(file),
+      'values': [
+        for (final value in values) [value.fieldId, value.text, value.isChecked],
+      ],
+      'pictures': [for (final picture in numbers.keys) _picture(picture)],
+      'stamps': [
+        for (final PictureStamp(:page, :rect, :picture) in stamps) [page, _numbers(rect), numbers[picture]],
+      ],
+    });
+  }
 
   @override
   Future<List<PdfComment>> readComments(PdfFile file) async {

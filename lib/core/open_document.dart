@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../engine/editor_provider.dart';
 import '../words/words.dart';
+import 'damage.dart';
 import 'password_field.dart';
 import 'pdf_file.dart';
 import 'theme.dart';
@@ -26,11 +29,14 @@ Future<OpenDocument?> openDocument(
     final document = await PdfDocument.openData(
       file.bytes,
       sourceName: '${file.name}#${identityHashCode(file.bytes)}',
+      // The password of the owner lifts limits, also in a file that opens without one.
+      firstAttemptByEmptyPassword: password == null,
       passwordProvider: () async {
         attempts++;
         if (attempts == 1 && password != null) return password;
         if (!context.mounted) return null;
-        password = await askForPassword(context, file.name, wasWrong: attempts > 1);
+        final problem = attempts > 1 ? context.words.passwordWrong : null;
+        password = await askForPassword(context, file.name, problem: problem);
         cancelled = password == null;
         return password;
       },
@@ -40,24 +46,43 @@ Future<OpenDocument?> openDocument(
       await document.dispose();
       throw const FormatException('No pages');
     }
-    return (
-      document: document,
-      file: PdfFile(name: file.name, bytes: file.bytes, password: attempts > 0 ? password : null),
-    );
+    return (document: document, file: file.withPassword(attempts > 0 ? password : null));
   } on Object {
-    if (!cancelled && context.mounted) {
-      final message = context.words.fileNotOpened(context.words.apart(file.name));
-      onFailure == null ? showMessage(context, message) : onFailure(message);
-    }
+    if (cancelled) return null;
+    final message = await _reasonFor(file);
+    if (!context.mounted) return null;
+    final text = message(context.words);
+    onFailure == null ? showMessage(context, text) : onFailure(text);
     return null;
   }
 }
 
-Future<String?> askForPassword(BuildContext context, String fileName, {bool wasWrong = false}) =>
-    showDialog<String>(
-      context: context,
-      builder: (context) => _PasswordDialog(fileName: fileName, wasWrong: wasWrong),
-    );
+Future<Wording> _reasonFor(PdfFile file) async {
+  // In a browser, the viewer opens no file with a page that it cannot read.
+  if (kIsWeb) {
+    try {
+      final damaged = (await pdfEditor.inspect(file)).damagedPages;
+      if (damaged.isNotEmpty) {
+        return (Words words) => words.damageInBrowser(namePages(words, damaged), words.apart(file.name));
+      }
+    } on Object {
+      // Nothing of it can be read.
+    }
+  }
+  return (Words words) => words.fileNotOpened(words.apart(file.name));
+}
+
+/// Asks for the password that opens a file, or for the one of its owner when it [isOwner]. [problem] says what was wrong
+/// with the last one.
+Future<String?> askForPassword(
+  BuildContext context,
+  String fileName, {
+  bool isOwner = false,
+  String? problem,
+}) => showDialog<String>(
+  context: context,
+  builder: (context) => _PasswordDialog(fileName: fileName, isOwner: isOwner, problem: problem),
+);
 
 void showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
@@ -72,9 +97,10 @@ void showMessage(BuildContext context, String message) {
 }
 
 class _PasswordDialog extends StatefulWidget {
-  const _PasswordDialog({required this.fileName, required this.wasWrong});
+  const _PasswordDialog({required this.fileName, required this.isOwner, required this.problem});
   final String fileName;
-  final bool wasWrong;
+  final bool isOwner;
+  final String? problem;
 
   @override
   State<_PasswordDialog> createState() => _PasswordDialogState();
@@ -95,6 +121,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final words = context.words;
     // Leaves room for the message below the field when the letters are large.
     final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return AlertDialog(
@@ -105,7 +132,7 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         spacing: 16,
         children: [
           if (!isLarge) Icon(Icons.lock_outline, color: theme.colorScheme.primary),
-          Expanded(child: Text(context.words.passwordTitle)),
+          Expanded(child: Text(widget.isOwner ? words.ownerPassword : words.passwordTitle)),
         ],
       ),
       content: Column(
@@ -113,21 +140,21 @@ class _PasswordDialogState extends State<_PasswordDialog> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 16,
         children: [
-          Text(context.words.apart(widget.fileName)),
+          Text(widget.isOwner ? words.ownerPasswordText : words.apart(widget.fileName)),
           PasswordField(
             controller: _password,
-            label: context.words.password,
+            label: words.password,
             isHidden: _isHidden,
             onHide: (isHidden) => setState(() => _isHidden = isHidden),
-            problem: widget.wasWrong ? context.words.passwordWrong : null,
+            problem: widget.problem,
             autofocus: true,
             onSubmitted: _submit,
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
-        FilledButton(onPressed: _submit, child: Text(context.words.open)),
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
+        FilledButton(onPressed: _submit, child: Text(widget.isOwner ? words.goOn : words.open)),
       ],
     );
   }

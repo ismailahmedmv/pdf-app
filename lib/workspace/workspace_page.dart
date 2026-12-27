@@ -13,7 +13,9 @@ import '../files/incoming_files.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
 import '../reader/dark_pages.dart';
+import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import 'arrivals.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
@@ -47,6 +49,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.initState();
     _lifecycle;
     _stopAsking;
+    // The home screen shows it as soon as it is found. A file from another app does not wait for that.
+    unawaited(_quietly(_workspace.drafts.load));
+    unawaited(
+      _quietly(
+        () => keepLateScans(
+          (scan) => _workspace.drafts.add(scan, tool: 'scan'),
+          onFailure: (message) {
+            if (mounted) showMessage(context, message(context.words));
+          },
+        ),
+      ),
+    );
     _incoming = widget.incomingFiles.arrivals.listen(_receive);
   }
 
@@ -59,8 +73,20 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.dispose();
   }
 
-  Future<AppExitResponse> _mayExit() async =>
-      await _workspace.mayClose(_workspace.tabs) ? AppExitResponse.exit : AppExitResponse.cancel;
+  /// The app works without what [action] does.
+  static Future<void> _quietly(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object {
+      // Nobody has asked for it.
+    }
+  }
+
+  Future<AppExitResponse> _mayExit() async {
+    if (!await _workspace.mayClose(_workspace.tabs)) return AppExitResponse.cancel;
+    await _workspace.discardDrafts();
+    return AppExitResponse.exit;
+  }
 
   Future<void> _receive(Arrival arrival) async {
     if (!mounted) return;

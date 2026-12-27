@@ -12,6 +12,8 @@ Uint8List crop(PdfiumLibrary pdfium, PdfSource source, Map<int, List<double>> ar
       if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
       areas.forEach((index, area) {
         pdf.checkPage(index);
+        // A page that cannot be read must not stop the others.
+        if (areas.length > 1 && !pdf.hasPage(index)) return;
         pdf.withPage(index, (page) => _cropPage(pdfium, page, index, area));
       });
       return pdf.save();

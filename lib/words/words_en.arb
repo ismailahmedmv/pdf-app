@@ -185,6 +185,49 @@
       }
     }
   },
+  "damageInBrowser": "{pages} of {name} cannot be read, and a browser does not open such a file. This app on a phone or computer does.",
+  "@damageInBrowser": {
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8",
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "damageMissingPart": "Part of this file is missing. Pages may look empty or wrong. If you can, get the file again.",
+  "damageMissingPages": "Part of this file is missing. {pages} cannot be read, and others may look wrong. If you can, get the file again.",
+  "@damageMissingPages": {
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8",
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "damageAllPages": "The pages of this file are damaged and may look empty.",
+  "damageSomePages": "{count, plural, =1{{pages} of this file is damaged and may look empty. The rest can be read.} other{{pages} of this file are damaged and may look empty. The rest can be read.}}",
+  "@damageSomePages": {
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
+  "damagedTitle": "This file is damaged",
+  "@damagedTitle": {
+    "description": "Title of a question before the first change"
+  },
+  "damagedText": "What cannot be read will be missing from your copy too. The original file stays as it is.",
+  "@damagedText": {
+    "description": "Below a sentence such as damageSomePages"
+  },
   "passwordTitle": "This file has a password",
   "@passwordTitle": {
     "description": "Title. A field for the password is below"
@@ -211,14 +254,28 @@
   "@notAllowedTitle": {
     "description": "Title"
   },
-  "changeNotAllowed": "The author of {name} does not allow this change.",
-  "@changeNotAllowed": {
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
+  "changeNotAllowed": "The author of this file does not allow this change.",
+  "ownerCanLift": "Its owner has a password that lifts the limits.",
+  "@ownerCanLift": {
+    "description": "Below a sentence such as changeNotAllowed. The limits are what the author does not allow"
   },
+  "haveOwnerPassword": "I have the password",
+  "@haveOwnerPassword": {
+    "description": "Button, below ownerCanLift"
+  },
+  "ownerPassword": "Owner password",
+  "@ownerPassword": {
+    "description": "Title. A field for the password is below"
+  },
+  "ownerPasswordText": "It lifts the limits while the file is open. This app does not keep it.",
+  "@ownerPasswordText": {
+    "description": "Below ownerPassword"
+  },
+  "onlyOpensFile": "This password only opens the file. The owner has another one.",
+  "@onlyOpensFile": {
+    "description": "After the person has typed a password"
+  },
+  "limitsNotLifted": "That did not work. The file is as it was.",
   "alreadySignedTitle": "This file is already signed",
   "@alreadySignedTitle": {
     "description": "Title"
@@ -750,6 +807,10 @@
   "answersText": "What was filled in on the deleted pages stays hidden inside the form, where others could find it.",
   "answersLeaveOut": "Leaving it out also means that the copy can no longer be filled in, and has no contents list.",
   "answersLeaveOutPassword": "Leaving it out also means that the copy can no longer be filled in, and has no contents list or password.",
+  "answersLeaveOutLimits": "Leaving it out also means that the copy can no longer be filled in, and has no contents list, password or limits.",
+  "@answersLeaveOutLimits": {
+    "description": "The limits are what the author does not allow"
+  },
   "keepForm": "Keep the form",
   "@keepForm": {
     "description": "Button"
@@ -777,6 +838,28 @@
   },
   "newFileText": "The selected pages are copied into a file of their own. The pages here stay as they are.",
   "newFileNoPassword": "The new file will not be protected with a password.",
+  "newFileNoLimits": "The new file will have no password and no limits.",
+  "@newFileNoLimits": {
+    "description": "The limits are what the author does not allow"
+  },
+  "goOnWithoutTitle": "Go on without {name}?",
+  "@goOnWithoutTitle": {
+    "description": "Title. {name} is the name of a file with a password",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "goOnWithoutText": "You added its pages before. Without the password they are left out.",
+  "typePassword": "Type the password",
+  "@typePassword": {
+    "description": "Button"
+  },
+  "leaveThemOut": "Leave them out",
+  "@leaveThemOut": {
+    "description": "Button. About pages"
+  },
   "selectedCount": "{count} selected",
   "@selectedCount": {
     "description": "How many pages are chosen",
@@ -918,8 +1001,8 @@
   },
   "combineHint": "They are joined from top to bottom. Drag a file to move it.",
   "combineHintArrows": "They are joined from top to bottom. Drag a file, or use the arrows.",
-  "opensWithPassword": "The new file will open with the password of {name}.",
-  "@opensWithPassword": {
+  "lockedLike": "The new file will be locked in the same way as {name}.",
+  "@lockedLike": {
     "placeholders": {
       "name": {
         "type": "String"
@@ -1015,6 +1098,44 @@
   "fileIsSigned": "{name} is signed with a certificate. The new file will not count as signed.",
   "@fileIsSigned": {
     "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fileIncomplete": "Part of {name} is missing, so its pages may look empty or wrong.",
+  "@fileIncomplete": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "damagedFileLeftOut": "{count, plural, =1{{pages} of {name} is damaged, so the file was left out.} other{{pages} of {name} are damaged, so the file was left out.}}",
+  "@damagedFileLeftOut": {
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      },
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "damagedPagesLeftOut": "{count, plural, =1{{pages} of {name} is damaged and was left out.} other{{pages} of {name} are damaged and were left out.}}",
+  "@damagedPagesLeftOut": {
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      },
       "name": {
         "type": "String"
       }
@@ -1222,6 +1343,18 @@
   },
   "exportFailed": "That could not be saved. Check that there is enough space, or try another folder.",
   "exportNotAllowed": "The author of this file does not allow copying. Its pages cannot be saved as pictures or text.",
+  "unreadablePagesLeftOut": "{count, plural, =1{{pages} cannot be read and is left out.} other{{pages} cannot be read and are left out.}}",
+  "@unreadablePagesLeftOut": {
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "pages": {
+        "type": "String"
+      }
+    }
+  },
   "stopping": "Stopping…",
   "@stopping": {
     "description": "On the button, after it was pressed"
@@ -1299,6 +1432,11 @@
   "passwordsDiffer": "This is not the same password. Type it again.",
   "isLocked": "Locked with a password",
   "hasNoPassword": "No password yet",
+  "isLockedAndLimited": "Locked with a password, and limited",
+  "@isLockedAndLimited": {
+    "description": "The limits are what the author does not allow"
+  },
+  "isLimited": "Limited, but opens without a password",
   "saveLockedCopy": "Save a locked copy",
   "@saveLockedCopy": {
     "description": "Button"
@@ -1308,11 +1446,28 @@
     "description": "A choice"
   },
   "removePasswordHint": "Anyone who has the copy can open it",
+  "removePasswordAndLimits": "Remove the password and the limits",
+  "@removePasswordAndLimits": {
+    "description": "A choice"
+  },
+  "removeLimits": "Remove the limits",
+  "@removeLimits": {
+    "description": "A choice"
+  },
+  "removeLimitsHint": "Anyone who has the copy can open, print, copy and change it",
+  "addPassword": "Add a password",
+  "@addPassword": {
+    "description": "A choice"
+  },
   "changePassword": "Change the password",
   "@changePassword": {
     "description": "A choice"
   },
   "changePasswordHint": "Choose a new one for the copy",
+  "limitsStayHint": "A new one to open the copy. The limits and the owner password stay as they are",
+  "@limitsStayHint": {
+    "description": "Below addPassword or changePassword"
+  },
   "newPassword": "New password",
   "@newPassword": {
     "description": "On a field"
@@ -1322,6 +1477,10 @@
     "description": "On the field below New password"
   },
   "passwordNote": "Write this password down. Nobody can open the file without it, and this app cannot find it for you.",
+  "passwordNoteLimited": "Write this password down. Readers cannot open the file without it, and this app cannot find it for you.",
+  "@passwordNoteLimited": {
+    "description": "The same where the owner has another password"
+  },
   "lockedOriginalStays": "The locked original stays as it is. You get a copy.",
   "@_read_aloud": {
     "description": "Reading aloud"
@@ -1466,6 +1625,7 @@
   "scanCameraNotAllowed": "This app may not use the camera. Allow it in the settings of your device, then try again.",
   "scanNotStarted": "The scanner could not start. Google Play services gets it from the internet the first time, so connect and try again. It does not work on phones with little memory.",
   "scanFailed": "Scanning did not work. Try again.",
+  "lateScanLost": "The pages that you scanned last could not be kept. Scan them again.",
   "@_reader": {
     "description": "Reading a file"
   },
@@ -1602,6 +1762,7 @@
   "@copyingNotAllowedShort": {
     "description": "In a small menu"
   },
+  "canCopyNow": "You can copy now. Select the words again.",
   "undoLast": "Undo the last change",
   "@undoLast": {
     "description": "Button"
@@ -2132,5 +2293,66 @@
     "description": "Takes back darkPages"
   },
   "nextFile": "Next file",
-  "previousFile": "Previous file"
+  "previousFile": "Previous file",
+  "@_sign": {
+    "description": "Filling in and signing"
+  },
+  "moveToPage": "Move to another page",
+  "@moveToPage": {
+    "description": "Title, and a button in a menu. Moves a signature, a text or a mark"
+  },
+  "move": "Move",
+  "@move": {
+    "description": "Button, below moveToPage"
+  },
+  "movedToPage": "It is on page {page} now.",
+  "@movedToPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatOnPages": "Repeat on other pages",
+  "@repeatOnPages": {
+    "description": "Title, and a button in a menu. Puts the same signature, text or mark on more pages"
+  },
+  "repeatText": "It goes in the same place on each page. You can still move or delete every one of them.",
+  "@repeatText": {
+    "description": "Below repeatOnPages"
+  },
+  "repeat": "Repeat",
+  "@repeat": {
+    "description": "Button, grey until a page is chosen"
+  },
+  "repeatOn": "{count, plural, =1{Repeat on 1 page} other{Repeat on {count} pages}}",
+  "@repeatOn": {
+    "description": "Button",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatedOn": "{count, plural, =1{Added to 1 page.} other{Added to {count} pages.}}",
+  "@repeatedOn": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "othersHadIt": "{count, plural, =1{1 page had it there already.} other{{count} pages had it there already.}}",
+  "@othersHadIt": {
+    "description": "After repeatedOn",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatedAlready": "Those pages have it there already.",
+  "@repeatedAlready": {
+    "description": "Then nothing was added"
+  }
 }

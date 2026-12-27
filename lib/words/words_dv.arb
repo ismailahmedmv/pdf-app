@@ -211,6 +211,39 @@
     "source_text": "{name} could not be opened. It may be damaged or not a PDF.",
     "description": "{name} is the name of the file"
   },
+  "damageInBrowser": "{name} ގެ {pages} ނުކިޔޭނެއެވެ. އެފަދަ ފައިލެއް ބްރައުޒަރަކުން ނުހުޅުވޭނެއެވެ. ފޯނުގައި ނުވަތަ ކޮމްޕިއުޓަރުގައިވާ މި އެޕުން އެ ހުޅުވޭނެއެވެ.",
+  "@damageInBrowser": {
+    "source_text": "{pages} of {name} cannot be read, and a browser does not open such a file. This app on a phone or computer does.",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8"
+  },
+  "damageMissingPart": "މި ފައިލުގެ ބައެއް ގެއްލިފައިވެއެވެ. ބައެއް ޞަފްޙާތައް ހުސްކޮށް ނުވަތަ ރަނގަޅު ނޫން ގޮތަކަށް ފެނިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، މި ފައިލް އަލުން ހޯއްދަވާށެވެ.",
+  "@damageMissingPart": {
+    "source_text": "Part of this file is missing. Pages may look empty or wrong. If you can, get the file again."
+  },
+  "damageMissingPages": "މި ފައިލުގެ ބައެއް ގެއްލިފައިވެއެވެ. {pages} ނުކިޔޭނެއެވެ. އަދި އެހެން ޞަފްޙާތައް ވެސް ރަނގަޅު ނޫން ގޮތަކަށް ފެނިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، މި ފައިލް އަލުން ހޯއްދަވާށެވެ.",
+  "@damageMissingPages": {
+    "source_text": "Part of this file is missing. {pages} cannot be read, and others may look wrong. If you can, get the file again.",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8"
+  },
+  "damageAllPages": "މި ފައިލުގެ ޞަފްޙާތައް ވަނީ ހަލާކުވެފައެވެ. އެ ޞަފްޙާތައް ހުސްކޮށް ފެނިދާނެއެވެ.",
+  "@damageAllPages": {
+    "source_text": "The pages of this file are damaged and may look empty."
+  },
+  "damageSomePages": "{count, plural, =1{މި ފައިލުގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެ ޞަފްޙާ ހުސްކޮށް ފެނިދާނެއެވެ. ބާކީ ޞަފްޙާތައް ކިޔޭނެއެވެ.} other{މި ފައިލުގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެ ޞަފްޙާތައް ހުސްކޮށް ފެނިދާނެއެވެ. ބާކީ ޞަފްޙާތައް ކިޔޭނެއެވެ.}}",
+  "@damageSomePages": {
+    "source_text": "{count, plural, =1{{pages} of this file is damaged and may look empty. The rest can be read.} other{{pages} of this file are damaged and may look empty. The rest can be read.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
+  "damagedTitle": "މި ފައިލް ވަނީ ހަލާކުވެފައި",
+  "@damagedTitle": {
+    "source_text": "This file is damaged",
+    "description": "Title of a question before the first change"
+  },
+  "damagedText": "ނުކިޔޭ ބައިތައް ތިޔަބޭފުޅާގެ ކޮޕީއަކުން ވެސް ނުފެންނާނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@damagedText": {
+    "source_text": "What cannot be read will be missing from your copy too. The original file stays as it is.",
+    "description": "Below a sentence such as damageSomePages"
+  },
   "passwordTitle": "މި ފައިލަށް ޕާސްވޯޑެއް ޖަހާފައި އެބައޮތް",
   "@passwordTitle": {
     "source_text": "This file has a password",
@@ -249,9 +282,38 @@
     "source_text": "This is not allowed",
     "description": "Title"
   },
-  "changeNotAllowed": "{name} ގެ ވެރިފަރާތުން މި ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
+  "changeNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން މި ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
   "@changeNotAllowed": {
-    "source_text": "The author of {name} does not allow this change."
+    "source_text": "The author of this file does not allow this change."
+  },
+  "ownerCanLift": "އެ ހަދުތައް ނެގޭނެ ޕާސްވޯޑެއް މި ފައިލުގެ ވެރިފަރާތުގެ އަތުގައި އެބައޮތެވެ.",
+  "@ownerCanLift": {
+    "source_text": "Its owner has a password that lifts the limits.",
+    "description": "Below a sentence such as changeNotAllowed. The limits are what the author does not allow"
+  },
+  "haveOwnerPassword": "އެ ޕާސްވޯޑް އެބައޮތް",
+  "@haveOwnerPassword": {
+    "source_text": "I have the password",
+    "description": "Button, below ownerCanLift"
+  },
+  "ownerPassword": "ވެރިފަރާތުގެ ޕާސްވޯޑް",
+  "@ownerPassword": {
+    "source_text": "Owner password",
+    "description": "Title. A field for the password is below"
+  },
+  "ownerPasswordText": "މި ޕާސްވޯޑުން، ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހަދުތައް ނެގޭނެއެވެ. އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ.",
+  "@ownerPasswordText": {
+    "source_text": "It lifts the limits while the file is open. This app does not keep it.",
+    "description": "Below ownerPassword"
+  },
+  "onlyOpensFile": "މި ޕާސްވޯޑުން ކުރެވެނީ ހަމައެކަނި ފައިލް ހުޅުވުމެވެ. ވެރިފަރާތުގެ ޕާސްވޯޑަކީ އެހެން ޕާސްވޯޑެކެވެ.",
+  "@onlyOpensFile": {
+    "source_text": "This password only opens the file. The owner has another one.",
+    "description": "After the person has typed a password"
+  },
+  "limitsNotLifted": "އެކަމެއް ނުކުރެވުނެވެ. ފައިލް އެބައޮތީ ކުރިން އޮތް ގޮތަށެވެ.",
+  "@limitsNotLifted": {
+    "source_text": "That did not work. The file is as it was."
   },
   "alreadySignedTitle": "މި ފައިލުގައި މިހާރު ވެސް ސޮއިކޮށްފައި އެބައޮތް",
   "@alreadySignedTitle": {
@@ -906,6 +968,11 @@
   "@answersLeaveOutPassword": {
     "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list or password."
   },
+  "answersLeaveOutLimits": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ނުފުރޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް، ޕާސްވޯޑެއް ނުވަތަ ހަދެއް ނުވެސް އޮންނާނެއެވެ.",
+  "@answersLeaveOutLimits": {
+    "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list, password or limits.",
+    "description": "The limits are what the author does not allow"
+  },
   "keepForm": "ފޯމު ބަހައްޓާ",
   "@keepForm": {
     "source_text": "Keep the form",
@@ -932,6 +999,30 @@
   "newFileNoPassword": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުޖެހޭނެއެވެ.",
   "@newFileNoPassword": {
     "source_text": "The new file will not be protected with a password."
+  },
+  "newFileNoLimits": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުވަތަ އެއްވެސް ހަދެއް ނޯންނާނެއެވެ.",
+  "@newFileNoLimits": {
+    "source_text": "The new file will have no password and no limits.",
+    "description": "The limits are what the author does not allow"
+  },
+  "goOnWithoutTitle": "{name} އާ ނުލައި ކުރިއަށް ދަންވީތަ؟",
+  "@goOnWithoutTitle": {
+    "source_text": "Go on without {name}?",
+    "description": "Title. {name} is the name of a file with a password"
+  },
+  "goOnWithoutText": "އެ ފައިލުގެ ޞަފްޙާތައް ކުރިން އިތުރުކުރައްވާފައިވެއެވެ. ޕާސްވޯޑާ ނުލައި އެ ޞަފްޙާތަކެއް ނުހިމެނޭނެއެވެ.",
+  "@goOnWithoutText": {
+    "source_text": "You added its pages before. Without the password they are left out."
+  },
+  "typePassword": "ޕާސްވޯޑް ޖަހާ",
+  "@typePassword": {
+    "source_text": "Type the password",
+    "description": "Button"
+  },
+  "leaveThemOut": "ނުހިމަނާ",
+  "@leaveThemOut": {
+    "source_text": "Leave them out",
+    "description": "Button. About pages"
   },
   "selectedCount": "{count} އިޚްތިޔާރުކުރެވިއްޖެ",
   "@selectedCount": {
@@ -1099,9 +1190,9 @@
   "@combineHintArrows": {
     "source_text": "They are joined from top to bottom. Drag a file, or use the arrows."
   },
-  "opensWithPassword": "އާ ފައިލް ހުޅުވޭނީ {name} ގެ ޕާސްވޯޑުންނެވެ.",
-  "@opensWithPassword": {
-    "source_text": "The new file will open with the password of {name}."
+  "lockedLike": "އާ ފައިލް ތަޅުލެވޭނީ {name} ތަޅުލާފައިވާ ގޮތަކަށެވެ.",
+  "@lockedLike": {
+    "source_text": "The new file will be locked in the same way as {name}."
   },
   "oneFilePages": "އެއް ފައިލް، {count} ޞަފްޙާ",
   "@oneFilePages": {
@@ -1141,15 +1232,15 @@
     "source_text": "{count, plural, =1{{names} could not be added. It may be damaged or not a picture.} other{{names} could not be added. They may be damaged or not pictures.}}",
     "description": "{names} are the names of files"
   },
-  "fileNotPrepared": "{name} އަކަށް ބަދަލު ގެންނާކަށް ތައްޔާރެއް ނުކުރެވުނެވެ. އެހެންކަމުން އެ ފައިލެއް ނުހިމަނަމެވެ.",
+  "fileNotPrepared": "{name} އަކަށް ބަދަލު ގެންނާކަށް ތައްޔާރެއް ނުކުރެވުނެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileNotPrepared": {
     "source_text": "{name} could not be prepared for changes, so it was left out."
   },
-  "fileIsOldForm": "{name} އަކީ މި އެޕުން ބަދަލު ނުގެނެވޭނެ ބާވަތެއްގެ ބާ ފޯމެކެވެ (XFA). އެހެންކަމުން އެ ފައިލެއް ނުހިމަނަމެވެ.",
+  "fileIsOldForm": "{name} އަކީ މި އެޕުން ބަދަލު ނުގެނެވޭނެ ބާވަތެއްގެ ބާ ފޯމެކެވެ (XFA). އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileIsOldForm": {
     "source_text": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out."
   },
-  "fileNotArrangeable": "{name} ގެ ޞަފްޙާތައް ބަދަލުކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އެ ފައިލެއް ނުހިމަނަމެވެ.",
+  "fileNotArrangeable": "{name} ގެ ޞަފްޙާތައް ބަދަލުކުރުމުގެ ހުއްދައެއް އޭގެ ވެރިފަރާތުން ނުދެއެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
   "@fileNotArrangeable": {
     "source_text": "The author of {name} does not allow its pages to be changed, so it was left out."
   },
@@ -1160,6 +1251,20 @@
   "fileIsSigned": "{name} ގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. އާ ފައިލެއް ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ.",
   "@fileIsSigned": {
     "source_text": "{name} is signed with a certificate. The new file will not count as signed."
+  },
+  "fileIncomplete": "{name} ގެ ބައެއް ގެއްލިފައިވެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތައް ހުސްކޮށް ނުވަތަ ރަނގަޅު ނޫން ގޮތަކަށް ފެނިދާނެއެވެ.",
+  "@fileIncomplete": {
+    "source_text": "Part of {name} is missing, so its pages may look empty or wrong."
+  },
+  "damagedFileLeftOut": "{count, plural, =1{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.} other{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.}}",
+  "@damagedFileLeftOut": {
+    "source_text": "{count, plural, =1{{pages} of {name} is damaged, so the file was left out.} other{{pages} of {name} are damaged, so the file was left out.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
+  "damagedPagesLeftOut": "{count, plural, =1{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ޞަފްޙާއެއް ހިމަނާފައެއް ނުވެއެވެ.} other{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ޞަފްޙާތަކެއް ހިމަނާފައެއް ނުވެއެވެ.}}",
+  "@damagedPagesLeftOut": {
+    "source_text": "{count, plural, =1{{pages} of {name} is damaged and was left out.} other{{pages} of {name} are damaged and were left out.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
   },
   "passwordGetsLost": "{count, plural, =1{{names} ގައި ޕާސްވޯޑެއް އެބައޮތެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.} other{{names} ގައި ޕާސްވޯޑް ޖަހާފައި އެބަހުއްޓެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.}}",
   "@passwordGetsLost": {
@@ -1368,6 +1473,11 @@
   "@exportNotAllowed": {
     "source_text": "The author of this file does not allow copying. Its pages cannot be saved as pictures or text."
   },
+  "unreadablePagesLeftOut": "{count, plural, =1{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާއެއް ނުހިމެނެއެވެ.} other{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާތަކެއް ނުހިމެނެއެވެ.}}",
+  "@unreadablePagesLeftOut": {
+    "source_text": "{count, plural, =1{{pages} cannot be read and is left out.} other{{pages} cannot be read and are left out.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
   "stopping": "ހުއްޓަނީ…",
   "@stopping": {
     "source_text": "Stopping…",
@@ -1454,6 +1564,15 @@
   "@hasNoPassword": {
     "source_text": "No password yet"
   },
+  "isLockedAndLimited": "ޕާސްވޯޑަކުން ތަޅުލާ، ހަދުތަކެއް ކަނޑައަޅާފައި",
+  "@isLockedAndLimited": {
+    "source_text": "Locked with a password, and limited",
+    "description": "The limits are what the author does not allow"
+  },
+  "isLimited": "ހަދުތަކެއް ކަނޑައަޅާފައި، އެކަމަކު ޕާސްވޯޑާ ނުލައި ހުޅުވޭ",
+  "@isLimited": {
+    "source_text": "Limited, but opens without a password"
+  },
   "saveLockedCopy": "ތަޅުލެވިފައިވާ ކޮޕީއެއް ސޭވްކުރޭ",
   "@saveLockedCopy": {
     "source_text": "Save a locked copy",
@@ -1468,6 +1587,25 @@
   "@removePasswordHint": {
     "source_text": "Anyone who has the copy can open it"
   },
+  "removePasswordAndLimits": "ޕާސްވޯޑާއި ހަދުތައް ނައްޓާ",
+  "@removePasswordAndLimits": {
+    "source_text": "Remove the password and the limits",
+    "description": "A choice"
+  },
+  "removeLimits": "ހަދުތައް ނައްޓާ",
+  "@removeLimits": {
+    "source_text": "Remove the limits",
+    "description": "A choice"
+  },
+  "removeLimitsHint": "އެ ކޮޕީ ލިބޭ ކޮންމެ މީހަކަށް އެ ހުޅުވުމާއި، ޕްރިންޓްކުރުމާއި، ކޮޕީކުރުމާއި، ބަދަލުކުރުން ކުރެވޭނެ",
+  "@removeLimitsHint": {
+    "source_text": "Anyone who has the copy can open, print, copy and change it"
+  },
+  "addPassword": "ޕާސްވޯޑެއް ޖަހާ",
+  "@addPassword": {
+    "source_text": "Add a password",
+    "description": "A choice"
+  },
   "changePassword": "ޕާސްވޯޑް ބަދަލުކުރޭ",
   "@changePassword": {
     "source_text": "Change the password",
@@ -1476,6 +1614,11 @@
   "changePasswordHint": "ކޮޕީއަށް އާ ޕާސްވޯޑެއް ޖައްސަވާ",
   "@changePasswordHint": {
     "source_text": "Choose a new one for the copy"
+  },
+  "limitsStayHint": "ކޮޕީ ހުޅުވާނެ އާ ޕާސްވޯޑެއް. ހަދުތަކާއި ވެރިފަރާތުގެ ޕާސްވޯޑް ހުންނާނީ ހުރި ގޮތަކަށް",
+  "@limitsStayHint": {
+    "source_text": "A new one to open the copy. The limits and the owner password stay as they are",
+    "description": "Below addPassword or changePassword"
   },
   "newPassword": "އާ ޕާސްވޯޑް",
   "@newPassword": {
@@ -1490,6 +1633,11 @@
   "passwordNote": "މި ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. އެ ނެތި އެއްވެސް މީހަކަށް މި ފައިލެއް ނުހުޅުވޭނެއެވެ. އަދި މި އެޕަކަށް އެ ޕާސްވޯޑެއް ހޯދައެއް ނުދެވޭނެއެވެ.",
   "@passwordNote": {
     "source_text": "Write this password down. Nobody can open the file without it, and this app cannot find it for you."
+  },
+  "passwordNoteLimited": "މި ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. އެ ނެތި ފައިލް ކިޔާ ފަރާތްތަކަކަށް އެއެއް ނުހުޅުވޭނެއެވެ. އަދި މި އެޕަކަށް އެ ޕާސްވޯޑެއް ހޯދައެއް ނުދެވޭނެއެވެ.",
+  "@passwordNoteLimited": {
+    "source_text": "Write this password down. Readers cannot open the file without it, and this app cannot find it for you.",
+    "description": "The same where the owner has another password"
   },
   "lockedOriginalStays": "ތަޅުލެވިފައިވާ އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ލިބިވަޑައިގަންނަވާނީ ކޮޕީއެކެވެ.",
   "@lockedOriginalStays": {
@@ -1676,6 +1824,10 @@
   "@scanFailed": {
     "source_text": "Scanning did not work. Try again."
   },
+  "lateScanLost": "އެންމެ ފަހުން ސްކޭންކުރެއްވި ޞަފްޙާތައް ރައްކައެއް ނުކުރެވުނެވެ. އެ ޞަފްޙާތައް އަލުން ސްކޭންކުރައްވާށެވެ.",
+  "@lateScanLost": {
+    "source_text": "The pages that you scanned last could not be kept. Scan them again."
+  },
   "@_reader": {
     "description": "Reading a file"
   },
@@ -1828,6 +1980,10 @@
   "@copyingNotAllowedShort": {
     "source_text": "Copying is not allowed",
     "description": "In a small menu"
+  },
+  "canCopyNow": "މިހާރު ކޮޕީކުރެވޭނެއެވެ. ބަސްތައް އަލުން އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@canCopyNow": {
+    "source_text": "You can copy now. Select the words again."
   },
   "undoLast": "އެންމެ ފަހުގެ ބަދަލު އަނބުރާ ގެންދޭ",
   "@undoLast": {
@@ -2411,5 +2567,56 @@
   "previousFile": "ކުރީގެ ފައިލް",
   "@previousFile": {
     "source_text": "Previous file"
+  },
+  "@_sign": {
+    "description": "Filling in and signing"
+  },
+  "moveToPage": "އެހެން ޞަފްޙާއަކަށް ގެންދޭ",
+  "@moveToPage": {
+    "source_text": "Move to another page",
+    "description": "Title, and a button in a menu. Moves a signature, a text or a mark"
+  },
+  "move": "ގެންދޭ",
+  "@move": {
+    "source_text": "Move",
+    "description": "Button, below moveToPage"
+  },
+  "movedToPage": "މިހާރު އެ އޮތީ ޞަފްޙާ {page} ގައެވެ.",
+  "@movedToPage": {
+    "source_text": "It is on page {page} now."
+  },
+  "repeatOnPages": "އެހެން ޞަފްޙާތަކުގައި ވެސް ޖައްސާ",
+  "@repeatOnPages": {
+    "source_text": "Repeat on other pages",
+    "description": "Title, and a button in a menu. Puts the same signature, text or mark on more pages"
+  },
+  "repeatText": "ކޮންމެ ޞަފްޙާއެއްގައި ވެސް އެ ޖެހޭނީ އެއް ތަނެއްގައެވެ. އެއަށްފަހު ކޮންމެ އެއްޗެއް ވެސް ވަކިން އެހެން ތަނަކަށް ގެންދެވި، ފޮހެލެވޭނެއެވެ.",
+  "@repeatText": {
+    "source_text": "It goes in the same place on each page. You can still move or delete every one of them.",
+    "description": "Below repeatOnPages"
+  },
+  "repeat": "ޖައްސާ",
+  "@repeat": {
+    "source_text": "Repeat",
+    "description": "Button, grey until a page is chosen"
+  },
+  "repeatOn": "{count, plural, =1{1 ޞަފްޙާގައި ޖައްސާ} other{{count} ޞަފްޙާގައި ޖައްސާ}}",
+  "@repeatOn": {
+    "source_text": "{count, plural, =1{Repeat on 1 page} other{Repeat on {count} pages}}",
+    "description": "Button"
+  },
+  "repeatedOn": "{count, plural, =1{1 ޞަފްޙާގައި ޖެހިއްޖެއެވެ.} other{{count} ޞަފްޙާގައި ޖެހިއްޖެއެވެ.}}",
+  "@repeatedOn": {
+    "source_text": "{count, plural, =1{Added to 1 page.} other{Added to {count} pages.}}"
+  },
+  "othersHadIt": "{count, plural, =1{1 ޞަފްޙާގެ އެތަނުގައި ކުރިން ވެސް އެ އޮތެވެ.} other{{count} ޞަފްޙާގެ އެތަނުގައި ކުރިން ވެސް އެ އޮތެވެ.}}",
+  "@othersHadIt": {
+    "source_text": "{count, plural, =1{1 page had it there already.} other{{count} pages had it there already.}}",
+    "description": "After repeatedOn"
+  },
+  "repeatedAlready": "އެ ޞަފްޙާތަކުގެ އެތަނުގައި މިހާރު ވެސް އެ އެބައޮތެވެ.",
+  "@repeatedAlready": {
+    "source_text": "Those pages have it there already.",
+    "description": "Then nothing was added"
   }
 }

@@ -10,6 +10,7 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import '../engine/damaged_files.dart';
 
 void main() {
   setUpAll(AppTester.prepare);
@@ -103,6 +104,26 @@ void main() {
     expect([light(picture, 0.01, 0.01), light(picture, 0.9, 0.9)], everyElement(greaterThan(0.99)));
     // There is something on it.
     expect(picture.any((pixel) => pixel.luminanceNormalized < 0.2), isTrue);
+  });
+
+  testWidgets('leaves out pages that cannot be read, and says so', (tester) async {
+    final form = AppTester.read('test/fixtures/form.pdf');
+    final file = PdfFile(name: 'lease.pdf', bytes: withBrokenPage(form.bytes, 1));
+    const left = 'Page 2 cannot be read and is left out.';
+    final app = await start(tester, file: file);
+    await use(app, 'Save 3 pictures');
+    expect(app.files.done, [
+      for (final page in [1, 3]) 'save image/jpeg lease page $page.jpg',
+    ]);
+    expect(find.text('2 pictures are saved. $left'), findsOneWidget);
+
+    app.controller.open(exportTool).ignore();
+    await app.settle();
+    await choosePages(app, '2');
+    await use(app, 'Save the picture');
+    expect(app.files.done, hasLength(2));
+    expect(find.text(left), findsOneWidget);
+    expect(app.controller.tool, exportTool);
   });
 
   testWidgets('can be stopped, and says how many are there', (tester) async {

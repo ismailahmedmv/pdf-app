@@ -31,17 +31,22 @@ class FieldChange {
 class Stamp {
   const Stamp(this.page, this.rect, this.picture);
 
-  factory Stamp.fromRequest(Object? request) {
-    final [page, rect, picture] = request! as List;
-    return Stamp((page! as num).toInt(), [
-      for (final value in rect! as List) (value! as num).toDouble(),
-    ], Picture.fromRequest(picture));
+  static List<Stamp> fromRequests(List<Object?> stamps, List<Object?> pictures) {
+    final ready = [for (final picture in pictures) Picture.fromRequest(picture)];
+    return stamps.map((stamp) {
+      final [page, rect, picture] = stamp! as List;
+      return Stamp((page! as num).toInt(), [
+        for (final value in rect! as List) (value! as num).toDouble(),
+      ], ready[(picture! as num).toInt()]);
+    }).toList();
   }
 
   final int page;
 
   /// Displayed left, top, width and height.
   final List<double> rect;
+
+  /// The same one for all stamps that show it.
   final Picture picture;
 
   /// Whether the picture has anything to see in this part of the page.
@@ -286,6 +291,7 @@ List<Map<String, Object?>> readFields(PdfiumLibrary pdfium, PdfSource source) =>
       final fields = <Map<String, Object?>>[];
       if (!pdf.hasForm) return fields;
       for (var index = 0; index < pdf.pageCount; index++) {
+        if (!pdf.hasPage(index)) continue;
         _withFormPage(pdf, index, (page) {
           final geometry = readGeometry(pdfium, page);
           _forEachWidget(pdf, page, index, (widget) {
@@ -325,11 +331,21 @@ Uint8List fill(PdfiumLibrary pdfium, PdfSource source, List<FieldChange> changes
       pdf.endForm();
 
       final byPage = <int, List<Stamp>>{};
+      final seen = <Picture>{}, repeated = <Picture>{};
       for (final stamp in stamps) {
         pdf.checkPage(stamp.page);
         (byPage[stamp.page] ??= []).add(stamp);
+        if (!seen.add(stamp.picture)) repeated.add(stamp.picture);
       }
-      byPage.forEach((index, stamps) => _addStamps(pdf, index, stamps));
+      final drawings = <Picture, int>{};
+      try {
+        for (final picture in repeated) {
+          drawings[picture] = newDrawing(pdf, picture);
+        }
+        byPage.forEach((index, stamps) => _addStamps(pdf, index, stamps, drawings));
+      } finally {
+        drawings.values.forEach(pdfium.closeXObject);
+      }
       return pdf.save();
     });
 
@@ -362,7 +378,8 @@ void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
   if (unshown.isNotEmpty) throw unshown.values.first.at([...unshown.keys]);
 }
 
-void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps) {
+/// Pictures in [drawings] are on several pages, and in the file only once.
+void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps, Map<Picture, int> drawings) {
   final geometry = pdf.withPage(index, (page) => readGeometry(pdf.pdfium, page));
   for (final Stamp(:rect) in stamps) {
     if (!rect.every((value) => value.isFinite) || rect[2] <= 0 || rect[3] <= 0) {
@@ -373,9 +390,13 @@ void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps) {
     for (final Stamp(:rect, :picture) in stamps) {
       final [x, y, width, height] = rect;
       final matrix = geometry.pictureMatrix(x, y, width, height);
-      onTop || _annotationsUnder(pdf.pdfium, page, geometry, rect, widgets: false).isNotEmpty
-          ? insertPictureOnTop(pdf, page, picture, matrix)
-          : insertPicture(pdf, page, picture, matrix);
+      if (onTop || _annotationsUnder(pdf.pdfium, page, geometry, rect, widgets: false).isNotEmpty) {
+        insertPictureOnTop(pdf, page, picture, matrix);
+      } else if (drawings[picture] case final drawing?) {
+        insertDrawing(pdf, page, drawing, matrix);
+      } else {
+        insertPicture(pdf, page, picture, matrix);
+      }
     }
     writeContent(pdf.pdfium, page);
   });

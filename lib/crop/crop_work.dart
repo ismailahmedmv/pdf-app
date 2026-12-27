@@ -149,8 +149,39 @@ class CropWork extends ChangeNotifier implements ToolWork {
   }
 
   @override
-  ToolDraft? get draft => null;
+  ToolDraft? get draft => !hasChanges
+      ? null
+      : (
+          content: {
+            'scope': scope.name,
+            'somePages': [...somePages],
+            'last': _toJson(_now.last),
+            'parts': {for (final MapEntry(:key, :value) in _now.parts.entries) '$key': _toJson(value)},
+          },
+          files: const [],
+        );
 
   @override
-  Future<void> goOnWith(ToolDraft draft) async {}
+  Future<void> goOnWith(ToolDraft draft) async {
+    final {'scope': scope, 'somePages': somePages, 'last': last, 'parts': parts} = draft.content;
+    bool isPage(Object? page) => page is int && page > 0 && page <= pages.length;
+    _change((
+      scope: PageScope.values.asNameMap()[scope] ?? PageScope.all,
+      somePages: {...(somePages! as List<Object?>).where(isPage).cast<int>()},
+      last: _fromJson(last) ?? wholePage,
+      parts: {
+        for (final MapEntry(:key, :value) in (parts! as Map<String, Object?>).entries)
+          if (int.tryParse(key) case final page? when isPage(page)) page: ?_fromJson(value),
+      },
+    ), step: Object());
+  }
+
+  static List<double> _toJson(Rect part) => [part.left, part.top, part.right, part.bottom];
+
+  static Rect? _fromJson(Object? json) => switch (json) {
+    [final num left, final num top, final num right, final num bottom]
+        when 0 <= left && left < right && right <= 1 && 0 <= top && top < bottom && bottom <= 1 =>
+      Rect.fromLTRB(left.toDouble(), top.toDouble(), right.toDouble(), bottom.toDouble()),
+    _ => null,
+  };
 }

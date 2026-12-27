@@ -45,6 +45,8 @@ TextItem text(String text, {double? width}) => TextItem(
   width: width,
 );
 
+Future<PictureStamp> drawOne(PlacedItem item) async => (await drawStamps([item])).single;
+
 Future<Uint8List> pngOf(int width, int height) async {
   final recorder = ui.PictureRecorder();
   ui.Canvas(recorder).drawColor(const ui.Color(0xFF00FF00), ui.BlendMode.src);
@@ -58,7 +60,7 @@ void main() {
   test('text is drawn sharp, see-through, and in its place', () async {
     // The test font draws every letter as a full square.
     final item = text('ab');
-    final stamp = await drawStamp(item);
+    final stamp = await drawOne(item);
     expect(stamp.page, 2);
     expect(stamp.rect, item.rect);
     expect(stamp.picture.width, (item.rect.width * 4).ceil());
@@ -73,8 +75,8 @@ void main() {
   });
 
   test('right-to-left text starts at the right of its box', () async {
-    final ltr = inkBounds(await drawStamp(text('ab', width: 100)));
-    final rtl = inkBounds(await drawStamp(text('\u200Fab', width: 100)));
+    final ltr = inkBounds(await drawOne(text('ab', width: 100)));
+    final rtl = inkBounds(await drawOne(text('\u200Fab', width: 100)));
     expect(ltr.left, closeTo(32, 0.5));
     expect(rtl.right, closeTo(128, 0.5));
   });
@@ -101,7 +103,7 @@ void main() {
       ),
     ];
     for (final item in items) {
-      final bounds = inkBounds(await drawStamp(item));
+      final bounds = inkBounds(await drawOne(item));
       expect(bounds.width, greaterThan(item.rect.width * 0.5), reason: item.label);
       expect(item.rect.expandToInclude(bounds), item.rect, reason: item.label);
       expect(bounds.left, greaterThan(item.rect.left), reason: item.label);
@@ -124,7 +126,7 @@ void main() {
   });
 
   test('very large items are capped, not left out', () async {
-    final stamp = await drawStamp(
+    final stamp = await drawOne(
       const SignatureItem(
         id: 1,
         page: 0,
