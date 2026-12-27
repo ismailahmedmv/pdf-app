@@ -355,6 +355,10 @@ final class TryOutTests: XCTestCase {
 
     private func openTool(_ name: String) {
         tap("All tools")
+        // A tap can get lost just after a file opens. Without the list, the drags below would move something else.
+        let anyRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'tool-'")).firstMatch
+        if !anyRow.waitForExistence(timeout: 5) { tap("All tools") }
+        XCTAssertTrue(anyRow.waitForExistence(timeout: 5), "No list of tools")
         let row = app.buttons["tool-\(name)"].firstMatch
         Thread.sleep(forTimeInterval: 1)
         // Rows that are out of sight aren't made yet.
