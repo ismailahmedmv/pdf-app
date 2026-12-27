@@ -121,6 +121,12 @@ class Workspace extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows the file beside the one in sight. The home screen is before the first one, as in the tabs.
+  void showNext({bool back = false}) {
+    final places = [null, ..._tabs];
+    show(places[(places.indexOf(_active) + (back ? -1 : 1)) % places.length]);
+  }
+
   /// Asks about the changes in each of [tabs]. False when the person wants to keep one of them open.
   Future<bool> mayClose(List<WorkspaceTab> tabs) async {
     for (final tab in tabs) {

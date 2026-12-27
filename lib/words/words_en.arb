@@ -2106,5 +2106,31 @@
   "dropPictures": "Pictures can become a new PDF.",
   "@dropPictures": {
     "description": "Below dropHere"
-  }
+  },
+  "@_menu": {
+    "description": "The menu at the top of the screen of a Mac"
+  },
+  "menuFile": "File",
+  "menuRecent": "Open recent",
+  "@menuRecent": {
+    "description": "Opens a list of recent files"
+  },
+  "menuEdit": "Edit",
+  "@menuEdit": {
+    "description": "Undo, copy, paste and search"
+  },
+  "menuView": "View",
+  "@menuView": {
+    "description": "How the pages are shown"
+  },
+  "menuWindow": "Window",
+  "menuHelp": "Help",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "lightPages": "Light pages",
+  "@lightPages": {
+    "description": "Takes back darkPages"
+  },
+  "nextFile": "Next file",
+  "previousFile": "Previous file"
 }

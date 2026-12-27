@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -63,6 +62,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   final _lightPages = LightPages();
   final _searchFocus = FocusNode(debugLabel: 'Search');
   final _spokenMark = SpokenMark();
+  @override
+  final ValueNotifier<bool> hasSelection = ValueNotifier(false);
 
   late final PdfDocument _document = widget.file.document;
   late final _documentRef = PdfDocumentRefDirect(
@@ -126,6 +127,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _lightPages.dispose();
     pages.dispose();
     _searchFocus.dispose();
+    hasSelection.dispose();
     super.dispose();
   }
 
@@ -340,22 +342,17 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     return true;
   }
 
-  Map<ShortcutActivator, VoidCallback> get _shortcuts {
-    final apple =
-        defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
-    SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
-        SingleActivator(key, control: !apple, meta: apple, shift: shift);
-    return {
-      for (final key in [LogicalKeyboardKey.equal, LogicalKeyboardKey.add]) ...{
-        command(key): pages.zoomIn,
-        command(key, shift: true): pages.zoomIn,
-      },
-      command(LogicalKeyboardKey.numpadAdd): pages.zoomIn,
-      command(LogicalKeyboardKey.minus): pages.zoomOut,
-      command(LogicalKeyboardKey.numpadSubtract): pages.zoomOut,
-      command(LogicalKeyboardKey.digit0): fit,
-      command(LogicalKeyboardKey.numpad0): fit,
-    };
+  void _noteSelection(PdfTextSelection selection) => hasSelection.value = selection.hasSelectedText;
+
+  @override
+  void copySelection() {
+    if (!_allowsCopying) return _tell(context.words.copyingNotAllowed);
+    unawaited(_viewer.textSelectionDelegate.copyTextSelection());
+  }
+
+  @override
+  void selectAll() {
+    if (_ready) unawaited(_viewer.textSelectionDelegate.selectAllText());
   }
 
   // Layout
@@ -465,6 +462,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         },
       ),
       keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
+      textSelectionParams: PdfTextSelectionParams(onTextSelectionChange: _noteSelection),
       onKey: _onViewerKey,
       onGeneralTap: _onTap,
       customizeContextMenuItems: _customizeContextMenu,
@@ -524,50 +522,47 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final showsTools = showsBars && !_searching && !isReadingAloud;
     // In a low window with large letters, the pages need the room.
     final hasRoomForNote = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
-    return CallbackShortcuts(
-      bindings: _shortcuts,
-      child: Scaffold(
-        appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
-            ? null
-            : ReaderBar(reader: this),
-        body: SafeArea(
-          // Nothing is over the pages then.
-          top: !showsBars,
-          bottom: false,
-          child: Column(
-            children: [
-              if (_searching)
-                ReaderSearchBar(
-                  key: const ValueKey('search'),
-                  searcher: _searcher,
-                  focusNode: _searchFocus,
-                  currentPage: _page,
-                  onClose: _closeSearch,
-                ),
-              Expanded(
-                key: const ValueKey('body'),
-                child: PagesFrame(
-                  pages: pages,
-                  left: widget.left,
-                  lightPages: lightPages,
-                  hasQuickBar: showsBars,
-                  child: _buildViewer(),
-                ),
+    return Scaffold(
+      appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
+          ? null
+          : ReaderBar(reader: this),
+      body: SafeArea(
+        // Nothing is over the pages then.
+        top: !showsBars,
+        bottom: false,
+        child: Column(
+          children: [
+            if (_searching)
+              ReaderSearchBar(
+                key: const ValueKey('search'),
+                searcher: _searcher,
+                focusNode: _searchFocus,
+                currentPage: _page,
+                onClose: _closeSearch,
               ),
-              if (showsTools && hasRoomForNote) ?widget.note,
-              if (isReadingAloud)
-                ReadAloudBar(
-                  key: const ValueKey('read aloud'),
-                  document: _document,
-                  controller: _viewer,
-                  mark: _spokenMark,
-                  onClose: toggleReadAloud,
-                ),
-            ],
-          ),
+            Expanded(
+              key: const ValueKey('body'),
+              child: PagesFrame(
+                pages: pages,
+                left: widget.left,
+                lightPages: lightPages,
+                hasQuickBar: showsBars,
+                child: _buildViewer(),
+              ),
+            ),
+            if (showsTools && hasRoomForNote) ?widget.note,
+            if (isReadingAloud)
+              ReadAloudBar(
+                key: const ValueKey('read aloud'),
+                document: _document,
+                controller: _viewer,
+                mark: _spokenMark,
+                onClose: toggleReadAloud,
+              ),
+          ],
         ),
-        bottomNavigationBar: isPhone && showsTools ? const QuickBar() : null,
       ),
+      bottomNavigationBar: isPhone && showsTools ? const QuickBar() : null,
     );
   }
 }

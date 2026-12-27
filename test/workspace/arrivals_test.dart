@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/main.dart';
+import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import '../files/fake_incoming.dart';
@@ -13,8 +14,9 @@ Future<(AppTester, FakeIncoming)> _start(
   Size size = phone,
   double text = 1,
   bool isDark = false,
+  bool inDhivehi = false,
 }) async {
-  final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
+  final app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
   final incoming = FakeIncoming();
   await tester.pumpWidget(const SizedBox());
   await tester.pumpWidget(
@@ -171,4 +173,38 @@ void main() {
       await app.tapText('OK');
     });
   }
+
+  for (final (size, text) in [(smallPhone, 2.0), (computer, 1.0)]) {
+    testWidgets('fits in Dhivehi on ${size.width.round()} points', variant: onComputer, (tester) async {
+      final (app, incoming) = await _start(tester, size: size, text: text, inDhivehi: true);
+      final words = lookupWords(const Locale('dv'));
+      incoming.addTogether(
+        [],
+        refused: [for (final reason in Refusal.values) RefusedFile('2026 ${reason.name}.bin', reason)],
+      );
+      await app.settle();
+      expect(find.text(words.refusedTitle(6)), findsOneWidget);
+      await app.picture('refused Dhivehi ${size.width.round()}');
+      await app.tapText(words.ok);
+      final picture = AppTester.read('test/arrange/sideways.jpg');
+      incoming.addTogether([], pictures: [picture, picture]);
+      await app.settle();
+      await app.picture('pictures Dhivehi ${size.width.round()}');
+      await app.tapText(words.notNow);
+      incoming.isDragging.value = true;
+      await app.settle(4);
+      expect(find.text(words.dropHere), findsOneWidget);
+      await app.picture('drop Dhivehi ${size.width.round()}');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('asks in Dhivehi what to do with several files', (tester) async {
+    final (app, incoming) = await _start(tester, size: smallPhone, text: 2, inDhivehi: true);
+    incoming.addTogether([_pdf('beta'), _pdf('form')]);
+    await app.settle();
+    expect(find.text(lookupWords(const Locale('dv')).cameTogetherTitle(2)), findsOneWidget);
+    await app.picture('several Dhivehi');
+    expect(tester.takeException(), isNull);
+  });
 }

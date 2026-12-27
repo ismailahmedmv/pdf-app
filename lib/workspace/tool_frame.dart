@@ -57,13 +57,14 @@ class _ToolFrameState extends State<ToolFrame> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller != null) return;
-    _controller = FileController.of(context);
+    _controller = FileController.of(context)..toolPages = widget.pages;
     if (widget.work case final work?) _controller!.attach(work);
   }
 
   @override
   void didUpdateWidget(ToolFrame old) {
     super.didUpdateWidget(old);
+    if (old.pages != widget.pages) _controller!.toolPages = widget.pages;
     if (old.work == widget.work) return;
     if (old.work case final work?) _controller!.detach(work);
     if (widget.work case final work?) _controller!.attach(work);
@@ -72,6 +73,8 @@ class _ToolFrameState extends State<ToolFrame> {
   @override
   void dispose() {
     if (widget.work case final work?) _controller?.detach(work);
+    // Another tool may have taken its place.
+    if (_controller?.toolPages == widget.pages) _controller?.toolPages = null;
     super.dispose();
   }
 

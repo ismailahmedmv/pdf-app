@@ -105,12 +105,7 @@ class _SettingsViewState extends State<SettingsView> {
           if (widget.onClear case final onClear?)
             tile(Icons.delete_outline, words.clearRecent, words.clearRecentHint, onClear),
         ],
-        tile(
-          Icons.info_outline,
-          words.licences,
-          words.licencesHint,
-          () => Navigator.push<void>(context, MaterialPageRoute(builder: _buildLicences)),
-        ),
+        tile(Icons.info_outline, words.licences, words.licencesHint, () => showLicences(context)),
         const Divider(height: 32),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -129,6 +124,9 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 }
+
+Future<void> showLicences(BuildContext context) =>
+    Navigator.push<void>(context, MaterialPageRoute(builder: _buildLicences));
 
 /// The licences are in English, whatever language the app is in.
 Widget _buildLicences(BuildContext context) => Directionality(

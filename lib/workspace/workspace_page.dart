@@ -18,6 +18,7 @@ import 'arrivals.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
 import 'leave_page.dart';
+import 'mac_menu.dart';
 import 'window_title.dart';
 import 'workspace.dart';
 
@@ -113,13 +114,18 @@ class _WorkspacePageState extends State<WorkspacePage> {
     return mounted;
   }
 
-  Future<void> _open() async {
+  Future<void> _open([DocumentTool? tool]) async {
     try {
       final file = await fileService.pickPdf();
-      if (file != null && mounted) await _workspace.open(context, file);
+      if (file != null && mounted) await _workspace.open(context, file, tool: tool);
     } on Object {
       if (mounted) showMessage(context, 'That file could not be read.');
     }
+  }
+
+  void _showSettings() {
+    _homeView.value = HomeView.settings;
+    _workspace.show(null);
   }
 
   /// As dark as the file in sight.
@@ -173,6 +179,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyO, control: true): _open,
             const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _open,
+            const SingleActivator(LogicalKeyboardKey.comma, control: true): _showSettings,
+            const SingleActivator(LogicalKeyboardKey.comma, meta: true): _showSettings,
+            const SingleActivator(LogicalKeyboardKey.tab, control: true): _workspace.showNext,
+            const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () =>
+                _workspace.showNext(back: true),
           },
           child: Scaffold(
             // The screens inside make room for the keyboard themselves.
@@ -182,7 +193,12 @@ class _WorkspacePageState extends State<WorkspacePage> {
                 if (ScreenKind.hasWindows) _buildTabs(active),
                 Expanded(
                   key: const ValueKey('content'),
-                  child: WindowTitle(tab: active, child: content),
+                  child: MacMenu(
+                    workspace: _workspace,
+                    onOpen: _open,
+                    onSettings: _showSettings,
+                    child: WindowTitle(tab: active, child: content),
+                  ),
                 ),
               ],
             ),

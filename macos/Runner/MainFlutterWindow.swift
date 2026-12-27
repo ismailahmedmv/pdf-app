@@ -19,17 +19,22 @@ class MainFlutterWindow: NSWindow {
     RegisterGeneratedPlugins(registry: flutterViewController)
     IncomingFiles.shared.connect(to: flutterViewController.engine.binaryMessenger)
 
-    let titles = FlutterMethodChannel(name: "app_window", binaryMessenger: flutterViewController.engine.binaryMessenger)
-    titles.setMethodCallHandler { [weak self] call, result in
-      guard let self, call.method == "setTitle", let title = call.arguments as? [String: Any] else {
+    let channel = FlutterMethodChannel(name: "app_window", binaryMessenger: flutterViewController.engine.binaryMessenger)
+    channel.setMethodCallHandler { [weak self] call, result in
+      if call.method == "setTitle", let title = call.arguments as? [String: Any] {
+        self?.title = title["title"] as? String ?? ""
+        self?.isDocumentEdited = title["isEdited"] as? Bool ?? false
+        result(nil)
+      } else if call.method == "perform", let action = call.arguments as? String {
+        // The menu belongs to Flutter, also while a window of the system has the field to type in.
+        NSApp.sendAction(Selector(action), to: nil, from: nil)
+        result(nil)
+      } else {
         result(FlutterMethodNotImplemented)
-        return
       }
-      self.title = title["title"] as? String ?? ""
-      self.isDocumentEdited = title["isEdited"] as? Bool ?? false
-      result(nil)
     }
 
+    keeper.channel = channel
     self.delegate = keeper
     self.registerForDraggedTypes([.fileURL])
 
@@ -39,10 +44,21 @@ class MainFlutterWindow: NSWindow {
 
 /// Answers for the window. A window passes what is dragged over it on to its delegate, so this must be another object.
 private final class WindowKeeper: NSObject, NSWindowDelegate, NSDraggingDestination {
+  var channel: FlutterMethodChannel?
+
   /// Closing the window ends the app, which asks first when there is unsaved work. The window has to stay for that.
   func windowShouldClose(_ sender: NSWindow) -> Bool {
     NSApp.terminate(nil)
     return false
+  }
+
+  /// Tells the menu whether its commands are for this window, or for one of the system that is in front of it.
+  func windowDidBecomeKey(_ notification: Notification) {
+    channel?.invokeMethod("isInFront", arguments: true)
+  }
+
+  func windowDidResignKey(_ notification: Notification) {
+    channel?.invokeMethod("isInFront", arguments: false)
   }
 
   func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {

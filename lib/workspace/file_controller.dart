@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/pdf_file.dart';
@@ -90,6 +91,12 @@ abstract class FileController {
   /// The pages that are shown for reading. Null while a tool shows its own.
   ReaderActions? reader;
 
+  /// The pages in sight, of the reader or of a tool. Null when there are none to scroll and zoom.
+  PagesHandle? get pages;
+
+  /// Set by the open tool when it has pages of its own.
+  PagesHandle? toolPages;
+
   /// Set while the next reader should start with a search.
   bool startsWithSearch = false;
 
@@ -114,6 +121,11 @@ abstract interface class ReaderActions {
 
   /// Lets the keys scroll the pages.
   void takeFocus();
+
+  /// Whether words on the pages are selected.
+  ValueListenable<bool> get hasSelection;
+  void copySelection();
+  void selectAll();
 
   /// For small pictures of the pages. Null while the pages are not dark.
   LightPages? get lightPages;

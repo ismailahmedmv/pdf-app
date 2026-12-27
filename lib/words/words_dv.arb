@@ -2360,5 +2360,56 @@
   "@dropPictures": {
     "source_text": "Pictures can become a new PDF.",
     "description": "Below dropHere"
+  },
+  "@_menu": {
+    "description": "The menu at the top of the screen of a Mac"
+  },
+  "menuFile": "ފައިލް",
+  "@menuFile": {
+    "source_text": "File"
+  },
+  "menuRecent": "އެންމެ ފަހުގެ ފައިލް ހުޅުވާ",
+  "@menuRecent": {
+    "source_text": "Open recent",
+    "description": "Opens a list of recent files"
+  },
+  "menuEdit": "އެޑިޓް",
+  "@menuEdit": {
+    "source_text": "Edit",
+    "description": "Undo, copy, paste and search"
+  },
+  "menuView": "ފެންނަ ގޮތް",
+  "@menuView": {
+    "source_text": "View",
+    "description": "How the pages are shown"
+  },
+  "menuWindow": "ވިންޑޯ",
+  "@menuWindow": {
+    "source_text": "Window"
+  },
+  "menuHelp": "އެހީ",
+  "@menuHelp": {
+    "source_text": "Help"
+  },
+  "zoomIn": "ބޮޑުކޮށް ދައްކާ",
+  "@zoomIn": {
+    "source_text": "Zoom in"
+  },
+  "zoomOut": "ކުޑަކޮށް ދައްކާ",
+  "@zoomOut": {
+    "source_text": "Zoom out"
+  },
+  "lightPages": "އަލި ޞަފްޙާތައް",
+  "@lightPages": {
+    "source_text": "Light pages",
+    "description": "Takes back darkPages"
+  },
+  "nextFile": "ދެން އޮތް ފައިލް",
+  "@nextFile": {
+    "source_text": "Next file"
+  },
+  "previousFile": "ކުރީގެ ފައިލް",
+  "@previousFile": {
+    "source_text": "Previous file"
   }
 }

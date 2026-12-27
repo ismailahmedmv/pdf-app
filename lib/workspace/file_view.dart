@@ -23,6 +23,7 @@ import '../words/words.dart';
 import 'computer_bar.dart';
 import 'file_controller.dart';
 import 'page_order.dart';
+import 'pages_handle.dart';
 import 'side_panel.dart';
 import 'tool_work.dart';
 import 'working_file.dart';
@@ -73,6 +74,18 @@ class _FileViewState extends State<FileView> implements FileController {
     _reader = reader;
     _update();
   }
+
+  @override
+  PagesHandle? get toolPages => _toolPages;
+  PagesHandle? _toolPages;
+  @override
+  set toolPages(PagesHandle? pages) {
+    _toolPages = pages;
+    _update();
+  }
+
+  @override
+  PagesHandle? get pages => reader?.pages ?? toolPages;
 
   @override
   bool startsWithSearch = false;
@@ -636,7 +649,8 @@ class _FileViewState extends State<FileView> implements FileController {
   Map<ShortcutActivator, VoidCallback> get _shortcuts {
     final apple =
         defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
-    SingleActivator command(LogicalKeyboardKey key) => SingleActivator(key, control: !apple, meta: apple);
+    SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
+        SingleActivator(key, control: !apple, meta: apple, shift: shift);
     return {
       command(LogicalKeyboardKey.keyF): search,
       command(LogicalKeyboardKey.keyP): print,
@@ -651,6 +665,19 @@ class _FileViewState extends State<FileView> implements FileController {
       },
       _BesideText(LogicalKeyboardKey.keyY, control: !apple, meta: apple): () {
         if (canRedo) redo();
+      },
+      if (reader case final reader?)
+        _BesideText(LogicalKeyboardKey.keyA, control: !apple, meta: apple): reader.selectAll,
+      if (pages case final pages?) ...{
+        for (final key in [LogicalKeyboardKey.equal, LogicalKeyboardKey.add]) ...{
+          command(key): pages.zoomIn,
+          command(key, shift: true): pages.zoomIn,
+        },
+        command(LogicalKeyboardKey.numpadAdd): pages.zoomIn,
+        command(LogicalKeyboardKey.minus): pages.zoomOut,
+        command(LogicalKeyboardKey.numpadSubtract): pages.zoomOut,
+        command(LogicalKeyboardKey.digit0): pages.fit,
+        command(LogicalKeyboardKey.numpad0): pages.fit,
       },
     };
   }
