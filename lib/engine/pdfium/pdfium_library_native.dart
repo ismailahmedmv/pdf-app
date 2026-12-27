@@ -47,12 +47,13 @@ class NativePdfiumLibrary extends PdfiumLibrary {
 
   @override
   Uint8List? save(int document, {bool withoutSecurity = false}) {
-    final output = BytesBuilder();
+    // Its own way of growing would leave a buffer of up to four times the size.
+    final output = BytesBuilder(copy: false);
     final write =
         NativeCallable<
           Int Function(Pointer<bindings.FPDF_FILEWRITE>, Pointer<Void>, UnsignedLong)
         >.isolateLocal((Pointer<bindings.FPDF_FILEWRITE> _, Pointer<Void> data, int size) {
-          output.add(data.cast<Uint8>().asTypedList(size));
+          output.add(Uint8List.fromList(data.cast<Uint8>().asTypedList(size)));
           return 1;
         }, exceptionalReturn: 0);
     final writer = calloc<bindings.FPDF_FILEWRITE>();

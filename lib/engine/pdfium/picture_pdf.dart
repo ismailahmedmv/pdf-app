@@ -17,7 +17,7 @@ Uint8List pictureToPdf(Picture picture, {required double width, required double 
   final jpeg = encodeJpeg(picture, quality: 88, chroma: img.JpegChroma.yuv444);
   final page = '${width.toStringAsFixed(2)} 0 0 ${height.toStringAsFixed(2)} 0 0';
   final drawing = latin1.encode('q $page cm /P Do Q');
-  final file = BytesBuilder();
+  final file = BytesBuilder(copy: false);
   final offsets = <int>[];
 
   void write(String text) => file.add(latin1.encode(text));

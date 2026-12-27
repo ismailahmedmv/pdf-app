@@ -18,7 +18,7 @@ class _PdfRewriter {
 
   final Uint8List _file;
   final Protection? _protection;
-  final _output = BytesBuilder();
+  final _output = BytesBuilder(copy: false);
 
   /// Where each object starts in [_file], by number.
   final _places = <int, int>{};

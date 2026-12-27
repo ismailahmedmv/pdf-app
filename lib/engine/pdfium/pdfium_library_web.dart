@@ -64,9 +64,9 @@ class WebPdfiumLibrary extends PdfiumLibrary {
 
   @override
   Uint8List? save(int document, {bool withoutSecurity = false}) {
-    final output = BytesBuilder();
+    final output = BytesBuilder(copy: false);
     int write(int _, int data, int size) {
-      output.add(view(data, size));
+      output.add(Uint8List.fromList(view(data, size)));
       return 1;
     }
 
