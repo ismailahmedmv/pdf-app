@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart';
@@ -7,6 +8,7 @@ import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
+import '../drafts/draft_stay.dart';
 import '../drafts/draft_store.dart';
 import '../files/file_service.dart';
 import '../files/recent_files.dart';
@@ -141,6 +143,18 @@ class _HomePageState extends State<HomePage> {
 
   void _goOn(UnfinishedWork work) => _withDraft(() => widget.workspace.goOn(context, work));
 
+  /// The notice and its button go away with that, so this says what has happened.
+  Future<void> _keep(UnfinishedWork work) => _withDraft(() async {
+    await widget.workspace.drafts.keep(work);
+    if (!mounted) return;
+    final news = context.words.workKept(DraftStay.days);
+    showMessage(context, news);
+    // Only on Android a screen reader says what the message says.
+    if (SemanticsBinding.instance.semanticsEnabled && MediaQuery.supportsAnnounceOf(context)) {
+      unawaited(SemanticsService.sendAnnouncement(View.of(context), news, Directionality.of(context)));
+    }
+  });
+
   Future<void> _throwAway(UnfinishedWork work) async {
     final words = context.words;
     final name = switch (work.name) {
@@ -166,7 +180,7 @@ class _HomePageState extends State<HomePage> {
         child: UnfinishedCard(
           drafts: widget.workspace.drafts,
           onGoOn: _goOn,
-          onKeep: (work) => _withDraft(() => widget.workspace.drafts.keep(work)),
+          onKeep: _keep,
           onThrowAway: _throwAway,
           margin: margin,
         ),

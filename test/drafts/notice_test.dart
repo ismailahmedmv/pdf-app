@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
@@ -171,6 +172,7 @@ void main() {
     await device.app.until(() => find.textContaining('It will be deleted').evaluate().length == 1);
     expect(find.bySemanticsLabel(RegExp('^Keep ')).evaluate().length, 1);
     expect(find.bySemanticsLabel(RegExp('^Go on with ')), findsNWidgets(2));
+    expect(find.text('Kept for 30 more days.'), findsOneWidget);
     goTo(30);
     await device.stopAndStart();
     await untilToldLast(device);
@@ -185,6 +187,43 @@ void main() {
     expect(shown(tester), 'It will be deleted in 7 days.');
     await device.goOn('beta.pdf');
     expect(device.turns, [1, 0]);
+  });
+
+  testWidgets(
+    'says that it is kept, also to a screen reader',
+    variant: const TargetPlatformVariant({TargetPlatform.android, TargetPlatform.linux}),
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      final isAndroid = defaultTargetPlatform == TargetPlatform.android;
+      // What Flutter's code for Android says of itself.
+      tester.platformDispatcher.accessibilityFeaturesTestValue = FakeAccessibilityFeatures(
+        supportsAnnounce: !isAndroid,
+      );
+      final size = isAndroid ? phone : computer;
+      final device = await leaveWork(tester, size: size);
+      goTo(24);
+      final app = await device.stopAndStart(size: size);
+      await app.tapText('Keep it');
+      await app.until(() => find.textContaining('It will be deleted').evaluate().isEmpty);
+      const news = 'Kept for 30 more days.';
+      expect(tester.getSemantics(find.text(news)), isSemantics(label: news, isLiveRegion: true));
+      expect([for (final said in tester.takeAnnouncements()) said.message], [if (!isAndroid) news]);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets('says so when it could not be kept', (tester) async {
+    final device = await leaveWork(tester);
+    goTo(24);
+    final app = await device.stopAndStart();
+    await untilTold(device, 1);
+    final notes = device.files.singleWhere((file) => p.basename(file.path) == 'stay.json');
+    // Nothing can be written there.
+    Directory('${notes.path}.new').createSync();
+    await app.tapText('Keep it');
+    await app.until(() => find.textContaining('This did not work').evaluate().isNotEmpty);
+    expect(find.text('Kept for 30 more days.'), findsNothing);
+    expect(shown(tester), 'It will be deleted in 7 days.');
   });
 
   testWidgets('what the person cannot see does not count', (tester) async {
@@ -319,6 +358,14 @@ void main() {
           });
         }
       }
+      final app = device.app;
+      final work = find.text(app.words.keepIt);
+      await tester.ensureVisible(work.first);
+      await app.tap(work.first);
+      final news = find.text(app.words.workKept(30));
+      await app.until(() => news.evaluate().isNotEmpty);
+      await app.picture('Dhivehi $name notice kept');
+      expect(app.cutOff, isEmpty, reason: 'kept');
       expect(tester.takeException(), isNull);
     });
   }
