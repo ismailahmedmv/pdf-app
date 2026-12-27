@@ -91,6 +91,7 @@ class WorkingFile extends ChangeNotifier {
   static Future<WorkingFile?> goOn(BuildContext context, Draft draft, DraftFolder folder) async {
     final (:now, :changes, :saved, :made, :savedPages, :order, :page, :notes) = draft.file;
     final savedBytes = await saved?.contents.read();
+    if (savedBytes != null) await saved!.contents.workOutKey(savedBytes);
     final kept = await (draft.locked ?? now.contents).read();
     if (!context.mounted) return null;
     Future<OpenDocument?> open(Uint8List bytes) => openDocument(
@@ -178,9 +179,9 @@ class WorkingFile extends ChangeNotifier {
   /// Where older versions and unfinished work are kept. Null in a browser.
   final DraftFolder? folder;
 
-  /// What `contentKey` gives for a new file as this app has made it. The list of recent files knows it by that. Null for
-  /// other files, and when it is not in that list.
-  final String? made;
+  /// What `contentKey` gives for a new file as the list of recent files has it: as this app has made it, or as it was
+  /// when the person gave it a star later on. Null for other files, and when it is not in that list.
+  String? made;
 
   /// The page in view, bookmarks and how pages are shown.
   final ReadingSession reading;
@@ -233,10 +234,12 @@ class WorkingFile extends ChangeNotifier {
   _Version get _listed => _saved ?? _now;
 
   /// How the list of recent files knows this one. Changes that are not saved are not in that list.
-  FileMark get mark => (name: _listed.name, size: _listed.contents.size, content: _listed.contents.key);
+  FileMark get mark => (name: _listed.name, content: (isNew ? made : null) ?? _listed.contents.key);
 
-  /// The file with this [mark].
-  Future<PdfFile> readMarked() async =>
+  int get listedSize => _listed.contents.size;
+
+  /// What to put into that list when it is not there. Of a new file, that is the state in view.
+  Future<PdfFile> readListed() async =>
       PdfFile(name: _listed.name, bytes: await _listed.contents.read(), password: _listed.password);
 
   /// What the author allows, and more. Null when nobody knows, and the file is not locked.

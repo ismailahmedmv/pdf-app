@@ -47,6 +47,16 @@ class RecentFile {
   /// What `contentKey` gives for this file. Null in older lists, until the file is opened again or starred.
   final String? content;
 
+  RecentFile copyWith({bool? isStarred, String? content}) => RecentFile(
+    id: id,
+    name: name,
+    size: size,
+    openedAt: openedAt,
+    isStarred: isStarred ?? this.isStarred,
+    isLimited: isLimited,
+    content: content ?? this.content,
+  );
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
@@ -59,7 +69,7 @@ class RecentFile {
 }
 
 /// What to tell a file by. The [content] is what `contentKey` gives, or null when it is not known yet.
-typedef FileMark = ({String name, int size, String? content});
+typedef FileMark = ({String name, String? content});
 
 /// The files whose name has every word of [search], in any order.
 List<RecentFile> findByName(List<RecentFile> files, String search) {
@@ -180,51 +190,48 @@ class RecentFiles extends ChangeNotifier {
   }
 
   /// Without [isLimited], what the list knows about that stays. See [RecentFile.isLimited]. [older] is what `contentKey`
-  /// gives for the version of [file] whose place it takes.
+  /// gives for the version of [file] whose place and star it takes.
   Future<void> add(PdfFile file, {bool? isLimited, String? older}) => _change(() async {
     if (file.bytes.length > maxFileSize || !await keepsFiles()) return;
     final content = await contentKey(file.bytes);
-    final known = _files.where((f) => f.name == file.name && f.content == content).firstOrNull;
+    final files = [
+      for (final listed in _files)
+        // An older list does not say what is in its files. One whose copy is gone can only be this one again.
+        listed.content == null && listed.name == file.name && listed.size == file.bytes.length
+            ? listed.copyWith(content: await _contentOf(listed) ?? content)
+            : listed,
+    ];
+    bool isSame(RecentFile listed) => listed.name == file.name && listed.content == content;
+    bool goes(RecentFile listed) => isSame(listed) || older != null && listed.content == older;
+    final known = files.where(isSame).toList();
     final now = DateTime.now();
     final entry = RecentFile(
-      id: known?.id ?? now.microsecondsSinceEpoch.toString(),
+      id: known.firstOrNull?.id ?? now.microsecondsSinceEpoch.toString(),
       name: file.name,
       size: file.bytes.length,
       openedAt: now,
-      isStarred: known?.isStarred ?? false,
-      isLimited: isLimited ?? known?.isLimited ?? false,
+      isStarred: files.any((listed) => listed.isStarred && goes(listed)),
+      isLimited: isLimited ?? known.any((listed) => listed.isLimited),
       content: content,
     );
     final copy = await _copyOf(entry.id);
-    if (known == null || !await copy.exists()) await copy.writeAsBytes(file.bytes, flush: true);
+    if (known.isEmpty || !await copy.exists()) await copy.writeAsBytes(file.bytes, flush: true);
     var room = maxFiles, roomOfName = maxOfOneName;
-    bool hasRoom(RecentFile listed) {
-      if (listed.isStarred) return true;
-      if (listed.name == file.name) {
-        final isOlder = listed.id != entry.id && older != null && listed.content == older;
-        if (isOlder || roomOfName-- <= 0) return false;
-      }
-      return room-- > 0;
-    }
-
+    bool hasRoom(RecentFile listed) =>
+        listed.isStarred || (listed.name != file.name || roomOfName-- > 0) && room-- > 0;
     await _keep([
-      for (final listed in [entry, ..._files.where((f) => f.id != entry.id)])
+      for (final listed in [entry, ...files.where((listed) => !goes(listed))])
         if (hasRoom(listed)) listed,
     ]);
   });
 
-  /// The entry of [file]. Null when it is not in the list.
-  RecentFile? find(PdfFile file) =>
-      findMarked((name: file.name, size: file.bytes.length, content: knownContentKey(file.bytes)));
+  /// The entry of [file]. Null when it is not in the list, and until `contentKey` was worked out for these bytes.
+  RecentFile? find(PdfFile file) => findMarked((name: file.name, content: knownContentKey(file.bytes)));
 
   /// Like [find], for a file that is not in memory.
-  RecentFile? findMarked(FileMark file) {
-    final (:name, :size, :content) = file;
-    return _files
-        .where((listed) => listed.name == name && listed.size == size)
-        .where((listed) => content == null || listed.content == null || listed.content == content)
-        .firstOrNull;
-  }
+  RecentFile? findMarked(FileMark file) => file.content == null
+      ? null
+      : _files.where((listed) => listed.name == file.name && listed.content == file.content).firstOrNull;
 
   /// Null when the copy is no longer there; it is then removed from the list.
   Future<PdfFile?> open(RecentFile recent) async {
@@ -258,17 +265,7 @@ class RecentFiles extends ChangeNotifier {
       final content = await _contentOf(recent);
       await _keep([
         for (final file in _files)
-          file.id != recent.id
-              ? file
-              : RecentFile(
-                  id: file.id,
-                  name: file.name,
-                  size: file.size,
-                  openedAt: file.openedAt,
-                  isStarred: isStarred,
-                  isLimited: file.isLimited,
-                  content: content,
-                ),
+          file.id == recent.id ? file.copyWith(isStarred: isStarred, content: content) : file,
       ]);
     });
     return hasRoom;
