@@ -31,6 +31,8 @@ class PdfiumEditor implements PdfEditor {
       allowsCommenting: facts['allowsCommenting']! as bool,
       limitsReaders: facts['limitsReaders']! as bool,
       needsPassword: facts['needsPassword']! as bool,
+      damagedPages: [for (final page in facts['damagedPages']! as List) _int(page)],
+      isIncomplete: facts['isIncomplete']! as bool,
     );
   }
 

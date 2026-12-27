@@ -125,6 +125,10 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   void deletePage(int document, int index) => _call<num?>('FPDFPage_Delete', [document, index]);
 
   @override
+  int pageSize(int document, int index, int size) =>
+      _call('FPDF_GetPageSizeByIndexF', [document, index, size]);
+
+  @override
   int loadPage(int document, int index) => _call('FPDF_LoadPage', [document, index]);
 
   @override

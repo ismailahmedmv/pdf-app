@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
@@ -113,7 +114,16 @@ class _ExportPageState extends State<ExportPage> {
   /// Runs [action] and shows how far it is. Closes the tool when that returns what to tell the person.
   Future<void> _run(Future<String?> Function(_Job job) action, {required String failure}) async {
     if (_job != null) return;
-    final job = _Job(_pages);
+    final pages = _pages.toSet();
+    final damaged = [
+      for (final page in widget.file.facts?.damagedPages ?? const <int>[])
+        if (pages.remove(page + 1)) page,
+    ];
+    final gap = damaged.isEmpty
+        ? null
+        : '${namePages(damaged)} cannot be read and ${damaged.length == 1 ? 'is' : 'are'} left out.';
+    if (pages.isEmpty) return setState(() => _problem = gap);
+    final job = _Job(pages.toList());
     setState(() {
       _job = job;
       _problem = null;
@@ -129,12 +139,12 @@ class _ExportPageState extends State<ExportPage> {
     }
     if (!mounted) return;
     if (news != null) {
-      showMessage(context, news);
+      showMessage(context, [news, ?gap].join(' '));
       await _controller!.dropTool();
     } else {
       setState(() {
         _job = null;
-        _problem = problem;
+        _problem = problem ?? gap;
       });
     }
   }

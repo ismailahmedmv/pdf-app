@@ -110,6 +110,10 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   void deletePage(int document, int index) => _pdfium.FPDFPage_Delete(_p(document), index);
 
   @override
+  int pageSize(int document, int index, int size) =>
+      _pdfium.FPDF_GetPageSizeByIndexF(_p(document), index, _p(size));
+
+  @override
   int loadPage(int document, int index) => _pdfium.FPDF_LoadPage(_p(document), index).address;
 
   @override

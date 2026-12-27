@@ -35,6 +35,7 @@ abstract class PdfiumLibrary {
   int importPages(int target, int source, int indices, int count, int at);
   int movePages(int document, int indices, int count, int to);
   void deletePage(int document, int index);
+  int pageSize(int document, int index, int size);
   int loadPage(int document, int index);
   void closePage(int page);
   int pageBounds(int page, int rect);

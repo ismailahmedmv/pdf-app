@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
+import 'damage.dart';
 
 const changeNotAllowed = 'The author of this file does not allow this change.';
 
@@ -31,7 +32,20 @@ Future<bool> mayChange(
     return false;
   }
   if (!isAllowed && !await liftLimits()) return false;
-  if (facts.certificateSignatures == 0 || !isFirstChange || !context.mounted) return true;
+  if (!isFirstChange || !context.mounted) return true;
+  if (describeDamage(facts) case final damage?) {
+    final goesOn = await askYesOrNo(
+      context,
+      title: 'This file is damaged',
+      text:
+          '$damage\n\nWhat cannot be read will be missing from your copy too. '
+          'The original file stays as it is.',
+      no: 'Go back',
+      yes: 'Continue',
+    );
+    if (!goesOn || !context.mounted) return false;
+  }
+  if (facts.certificateSignatures == 0) return true;
   return askYesOrNo(
     context,
     title: 'This file is already signed',

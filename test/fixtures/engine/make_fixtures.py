@@ -676,6 +676,27 @@ def limits():
     os.remove(plain)
 
 
+
+def linear():
+    """What readers need first stands at the start of the file, so it still opens when its end is missing."""
+    page = io.BytesIO()
+    pdf = canvas.Canvas(page, pagesize=(300, 400), pageCompression=0)
+    for number in range(1, 7):
+        for line in range(40):
+            pdf.drawString(20, 380 - line * 9, f"Linear page {number}, line {line + 1}")
+        pdf.showPage()
+    pdf.save()
+    plain = os.path.join(OUT, "plain.pdf")
+    with open(plain, "wb") as file:
+        file.write(page.getvalue())
+    subprocess.run(
+        ["qpdf", "--linearize", "--object-streams=generate", "--stream-data=preserve", "--static-id", plain]
+        + [os.path.join(OUT, "linear.pdf")],
+        check=True,
+    )
+    os.remove(plain)
+
+
 turned()
 offset_box()
 nested()
@@ -698,3 +719,4 @@ locked_pictures()
 commented()
 comments_only()
 limits()
+linear()

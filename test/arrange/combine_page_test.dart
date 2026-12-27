@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
@@ -9,6 +11,7 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import '../engine/damaged_files.dart';
 import '../engine/engine_test_tools.dart' show titles;
 import 'arrange_tools.dart';
 
@@ -71,6 +74,36 @@ void main() {
     expect(app.files.done, isEmpty);
     await app.tapText('Save');
     expect(app.files.done, ['save Combined.pdf']);
+  });
+
+  testWidgets('leaves out damaged pages, and says so', (tester) async {
+    final app = await combine(tester, ['beta.pdf']);
+    PdfFile damaged(String name, Uint8List bytes) => PdfFile(name: name, bytes: bytes);
+    final form = AppTester.read('test/fixtures/form.pdf').bytes;
+    final linear = AppTester.read('test/fixtures/engine/linear.pdf').bytes;
+    app.files.chosen = [
+      damaged('lease.pdf', withBrokenPage(form, 1)),
+      damaged('report.pdf', cutOff(linear, 0.6)),
+    ];
+    await app.press('Add PDF');
+    await app.settle();
+    expect(find.text('Page 2 of lease.pdf is damaged and was left out.'), findsOneWidget);
+    expect(find.textContaining('Part of report.pdf is missing'), findsOneWidget);
+    expect(find.text('Pages 5 and 6 of report.pdf are damaged and were left out.'), findsOneWidget);
+    await app.picture('combine damaged');
+    await app.tapText('OK');
+    await app.press('Combine');
+    final file = app.controller.file;
+    expect((file.file.name, file.facts!.pageCount, file.facts!.isDamaged), ('Combined.pdf', 8, false));
+    expect(await tester.runAsync(() => titles(file.file)), [
+      'Beta page 1',
+      'Beta page 2',
+      'Alpha page 1',
+      'Alpha page 3',
+      for (var page = 1; page < 4; page++) 'Linear page $page, line 1',
+      // It was cut off here.
+      '',
+    ]);
   });
 
   testWidgets('opens the joined file with the arrange tool when asked to', (tester) async {

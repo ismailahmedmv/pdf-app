@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'damage_finder.dart';
 import 'page_geometry.dart';
 import 'pdfium_library.dart';
 
@@ -105,6 +106,9 @@ class OpenPdf {
     }
   }
 
+  /// Says the same as [canRead] without reading what is on the page, which can take long.
+  bool hasPage(int index) => pdfium.withMemory(8, (size) => pdfium.pageSize(document, index, size) != 0);
+
   bool canRead(int index) {
     final page = pdfium.loadPage(document, index);
     if (page == 0) return false;
@@ -167,24 +171,23 @@ bool _hideSecondForm(Uint8List bytes) {
 
 /// Where [text] starts at or after [from], or -1.
 int indexOfText(Uint8List bytes, String text, int from) {
-  final wanted = text.codeUnits, last = bytes.length - wanted.length;
-  for (var i = from; i <= last; i++) {
-    if (bytes[i] == wanted[0] && _isTextAt(bytes, wanted, i)) return i;
+  for (var i = from; i <= bytes.length - text.length; i++) {
+    if (isTextAt(bytes, text, i)) return i;
   }
   return -1;
 }
 
 int _lastIndexOfText(Uint8List bytes, String text, int before) {
-  final wanted = text.codeUnits;
-  for (var i = before - wanted.length; i >= 0; i--) {
-    if (bytes[i] == wanted[0] && _isTextAt(bytes, wanted, i)) return i;
+  for (var i = before - text.length; i >= 0; i--) {
+    if (isTextAt(bytes, text, i)) return i;
   }
   return -1;
 }
 
-bool _isTextAt(Uint8List bytes, List<int> wanted, int at) {
-  for (var i = 0; i < wanted.length; i++) {
-    if (bytes[at + i] != wanted[i]) return false;
+bool isTextAt(Uint8List bytes, String text, int at) {
+  if (at + text.length > bytes.length) return false;
+  for (var i = 0; i < text.length; i++) {
+    if (bytes[at + i] != text.codeUnitAt(i)) return false;
   }
   return true;
 }
@@ -254,5 +257,7 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsCommenting': allows(annotate),
         'limitsReaders': limitsReaders(pdf),
         'needsPassword': isEncrypted && source.password != null && _needsPassword(pdfium, source),
+        'damagedPages': findDamagedPages(pdf),
+        'isIncomplete': isIncomplete(source.bytes),
       };
     });

@@ -103,6 +103,8 @@ class PdfFacts {
     this.isDynamicForm = false,
     this.limitsReaders = false,
     this.needsPassword = false,
+    this.damagedPages = const [],
+    this.isIncomplete = false,
   });
 
   final int pageCount;
@@ -131,6 +133,14 @@ class PdfFacts {
   /// Whether this is an old kind of form (XFA) whose pages are only a stand-in.
   /// It cannot be arranged or filled in.
   final bool isDynamicForm;
+
+  /// The pages that cannot be read, by index. In a file with many thousands of pages, only the first ones are known.
+  final List<int> damagedPages;
+
+  /// Whether a part of the file is missing, so that any page may lack something.
+  final bool isIncomplete;
+
+  bool get isDamaged => isIncomplete || damagedPages.isNotEmpty;
 }
 
 /// One page of the result.

@@ -293,6 +293,7 @@ List<Map<String, Object?>> readFields(PdfiumLibrary pdfium, PdfSource source) =>
       final fields = <Map<String, Object?>>[];
       if (!pdf.hasForm) return fields;
       for (var index = 0; index < pdf.pageCount; index++) {
+        if (!pdf.hasPage(index)) continue;
         _withFormPage(pdf, index, (page) {
           final geometry = readGeometry(pdfium, page);
           _forEachWidget(pdf, page, index, (widget) {

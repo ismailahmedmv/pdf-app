@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../engine/editor_provider.dart';
+import 'damage.dart';
 import 'password_field.dart';
 import 'pdf_file.dart';
 import 'theme.dart';
@@ -44,12 +47,28 @@ Future<OpenDocument?> openDocument(
     }
     return (document: document, file: file.withPassword(attempts > 0 ? password : null));
   } on Object {
-    if (!cancelled && context.mounted) {
-      final message = '${file.name} could not be opened. It may be damaged or not a PDF.';
-      onFailure == null ? showMessage(context, message) : onFailure(message);
-    }
+    if (cancelled) return null;
+    final message = await _reasonFor(file);
+    if (!context.mounted) return null;
+    onFailure == null ? showMessage(context, message) : onFailure(message);
     return null;
   }
+}
+
+Future<String> _reasonFor(PdfFile file) async {
+  // In a browser, the viewer opens no file with a page that it cannot read.
+  if (kIsWeb) {
+    try {
+      final damaged = (await pdfEditor.inspect(file)).damagedPages;
+      if (damaged.isNotEmpty) {
+        return '${namePages(damaged)} of ${file.name} cannot be read, and a browser does not open such a file. '
+            'This app on a phone or computer does.';
+      }
+    } on Object {
+      // Nothing of it can be read.
+    }
+  }
+  return '${file.name} could not be opened. It may be damaged or not a PDF.';
 }
 
 /// Asks for the password that opens a file, or for the one of its owner when it [isOwner]. [problem] says what was wrong

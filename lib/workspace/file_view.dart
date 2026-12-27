@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../comment/open_comment.dart';
 import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
+import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
@@ -17,6 +18,7 @@ import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
 import '../reader/reader_dialogs.dart';
+import '../reader/reader_note.dart';
 import '../reader/reader_view.dart';
 import '../sign/form_note.dart';
 import '../tools/document_tools.dart';
@@ -97,6 +99,9 @@ class _FileViewState extends State<FileView> implements FileController {
 
   /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it.
   Object? _known;
+
+  /// Whether the person knows that the file is damaged.
+  bool _knowsDamage = false;
 
   void _setKnown() {
     if (mounted) setState(() => _known = file.file.bytes);
@@ -231,6 +236,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (!await _finishTool(goesOn: false) || !mounted || !await _mayUse(tool) || !mounted) return;
     setState(() {
       if (wasReading && !file.isNew) _known = file.file.bytes;
+      _knowsDamage = true;
       this.tool = tool;
       _start = start;
       _toolKey = GlobalKey();
@@ -727,6 +733,9 @@ class _FileViewState extends State<FileView> implements FileController {
     final hasRoom = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
     if (file.isChanged && !identical(_known, file.file.bytes)) {
       return SaveNote(controller: this, onClose: _setKnown, isShort: !hasRoom);
+    }
+    if (describeDamage(file.facts) case final damage? when !_knowsDamage) {
+      return ReaderNote(damage, onClose: () => setState(() => _knowsDamage = true));
     }
     if (!hasRoom) return null;
     return FormNote(
