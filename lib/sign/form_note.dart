@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
+import '../reader/reader_note.dart';
 import '../workspace/working_file.dart';
 import 'form_fields.dart';
 
@@ -39,49 +40,13 @@ class FormNote extends StatelessWidget {
     if (!canFill || (_isDone[file] ?? false)) return nothing;
     return FutureBuilder(
       future: formFieldsOf(file),
-      builder: (context, fields) => _hasRoom(fields.data ?? const []) ? _buildNote(context) : nothing,
-    );
-  }
-
-  Widget _buildNote(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    return Material(
-      color: colors.primaryContainer,
-      child: SafeArea(
-        top: false,
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 4, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  children: [
-                    Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        'This PDF has fields to fill in.',
-                        style: theme.textTheme.bodyLarge?.copyWith(color: colors.onPrimaryContainer),
-                      ),
-                    ),
-                    FilledButton(onPressed: () => _finish(onFillIn), child: const Text('Fill in')),
-                  ],
-                ),
-              ),
-              IconButton(
-                tooltip: 'Close this note',
-                color: colors.onPrimaryContainer,
-                icon: const Icon(Icons.close),
-                onPressed: () => _finish(onClose),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (context, fields) => _hasRoom(fields.data ?? const [])
+          ? ReaderNote(
+              'This PDF has fields to fill in.',
+              onClose: () => _finish(onClose),
+              actions: [FilledButton(onPressed: () => _finish(onFillIn), child: const Text('Fill in'))],
+            )
+          : nothing,
     );
   }
 }
