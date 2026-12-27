@@ -9,13 +9,20 @@ on:
     paths: [ios-native/**, .github/workflows/ios-native.yml]
   pull_request:
     paths: [ios-native/**, .github/workflows/ios-native.yml]
+  # A release runs all of this as one of its steps.
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ios-native-${{ github.head_ref || github.ref_name }}
+  # Apart from the others, so that a new change on main does not end the checks of a release.
+  group: ios-native-${{ inputs.release && 'release-' || '' }}${{ github.head_ref || github.ref_name }}
   # A build that has a Mac may finish: it is hard to get one.
   cancel-in-progress: false
 

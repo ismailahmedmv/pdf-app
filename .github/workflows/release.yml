@@ -1,0 +1,281 @@
+name: Release to testers
+
+# Checks, packs, signs and sends a version to the testers: TestFlight for iPhone, iPad and Mac, internal testing on
+# Google Play for Android, and downloads at the bottom of the run for Windows, Linux and the web.
+# Nothing goes to the public from here. stores.yml does that, after a yes of the owner.
+#
+# Start it with `python3 tool/release.py 1.0.0`, or with "Run workflow". RELEASING.md has the steps before and after it.
+#
+# The keys are in the environments testflight and play-testing. Only the two jobs that send can read them. Those run on
+# main only, after everything else has passed, and run no code of other people.
+# The condition at the start of every job is explained in build.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Both apps, only the shared app, or only the Swift app for iPhone and iPad
+        type: choice
+        options: [both, app, ios]
+        default: both
+      to:
+        description: A rehearsal does everything except signing and sending
+        type: choice
+        options: [rehearsal, testers]
+        default: rehearsal
+  # A change to the release itself is rehearsed. Its other checks run by themselves.
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - .github/workflows/stores.yml
+      - tool/app_store.py
+      - tool/archive_apple.sh
+      - tool/play_store.py
+      - tool/release.py
+      - tool/release_notes.py
+      - tool/release_test.py
+      - tool/send_to_testflight.sh
+      - tool/store_call.py
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  APP: ${{ inputs.app || 'both' }}
+  TO: ${{ inputs.to || 'rehearsal' }}
+  # Stores want a higher build number each time. It is this plus the number of the run. Raise it if a build was ever
+  # uploaded by hand, or if this file gets another name, because GitHub then counts from 1 again.
+  BUILD_BASE: 100
+
+jobs:
+  gate:
+    name: May this version go on?
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To see whether the environments are limited to main.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The check compares with older commits and tags.
+          fetch-depth: 0
+      - run: python3 tool/release_test.py
+      - run: python3 tool/release.py gate "$APP" "$TO"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  safety:
+    needs: gate
+    if: ${{ github.event_name != 'pull_request' }}
+    uses: ./.github/workflows/safety.yml
+
+  build:
+    needs: gate
+    if: ${{ github.event_name != 'pull_request' && inputs.app != 'ios' }}
+    uses: ./.github/workflows/build.yml
+
+  try-out:
+    needs: gate
+    if: ${{ github.event_name != 'pull_request' && inputs.app != 'ios' }}
+    uses: ./.github/workflows/try-out.yml
+
+  ios-tests:
+    needs: gate
+    if: ${{ github.event_name != 'pull_request' && inputs.app != 'app' }}
+    uses: ./.github/workflows/ios-native.yml
+
+  android:
+    name: Pack for Google Play
+    needs: gate
+    if: ${{ inputs.app != 'ios' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-flutter
+      # The servers sometimes refuse a build that downloads all of its parts again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/*.properties', 'pubspec.lock') }}
+          restore-keys: gradle-
+      - name: Build
+        run: >-
+          flutter build appbundle --release --android-project-arg=unsigned=true
+          --build-number="$((BUILD_BASE + GITHUB_RUN_NUMBER))"
+      - name: Rehearse the signing
+        run: python3 tool/play_store.py rehearse build/app/outputs/bundle/release/app-release.aab
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: play-unsigned
+          path: build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 5
+
+  # One job for all of Apple's systems, because GitHub has few free Macs.
+  apple:
+    name: Pack for TestFlight
+    needs: gate
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-flutter
+        if: ${{ inputs.app != 'ios' }}
+      - name: Make the archives and look into them
+        run: |
+          mkdir "$RUNNER_TEMP/archives"
+          case "$APP" in app) systems=mac ;; ios) systems=ios ;; *) systems='ios mac' ;; esac
+          for system in $systems; do
+            archive="$RUNNER_TEMP/archives/$system.xcarchive"
+            tool/archive_apple.sh "$system" "$archive" "$((BUILD_BASE + GITHUB_RUN_NUMBER))"
+            tool/send_to_testflight.sh --check "$system" "$archive"
+            # tar keeps the links and rights that an artifact would lose.
+            tar -czf "$RUNNER_TEMP/archives/$system.tar.gz" -C "$RUNNER_TEMP/archives" "$system.xcarchive"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apple-unsigned
+          path: ${{ runner.temp }}/archives/*.tar.gz
+          if-no-files-found: error
+          retention-days: 5
+
+  ready:
+    name: Has everything passed?
+    needs: [gate, safety, build, try-out, ios-tests, android, apple]
+    # Always, because GitHub would leave this out, and call it fine, when a job before it was left out.
+    if: ${{ always() && github.event_name != 'pull_request' && !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/release.py ready "$APP"
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+
+  send-android:
+    name: Send to Google Play's internal testers
+    needs: ready
+    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && inputs.app != 'ios' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: play-testing
+    permissions:
+      contents: read
+      # To prove to Google which job this is.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: play-unsigned
+          path: ${{ runner.temp }}/play
+      - run: python3 tool/play_store.py testers "$RUNNER_TEMP/play/app-release.aab"
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+
+  send-apple:
+    name: Send to TestFlight
+    needs: ready
+    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && github.ref == 'refs/heads/main' }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.app == 'app' && '["mac"]' || inputs.app == 'ios' && '["ios"]' || '["ios", "mac"]') }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    environment: testflight
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apple-unsigned
+          path: ${{ runner.temp }}/apple
+      - name: Sign and send
+        env:
+          SYSTEM: ${{ matrix.system }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          tar -xzf "$RUNNER_TEMP/apple/$SYSTEM.tar.gz" -C "$RUNNER_TEMP/apple"
+          tool/send_to_testflight.sh "$SYSTEM" "$RUNNER_TEMP/apple/$SYSTEM.xcarchive"
+
+  # Windows, Linux and the web have no store package yet, so their testers get the builds from the run.
+  downloads:
+    name: Keep the downloads for 30 days
+    needs: ready
+    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.app != 'ios' }}
+    strategy:
+      matrix:
+        system: [windows, linux, web]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ matrix.system }}
+          path: files
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: testers-${{ matrix.system }}
+          path: files
+          if-no-files-found: error
+          retention-days: 30
+
+  tag:
+    name: Set the tag
+    needs: [ready, send-android, send-apple]
+    if: >-
+      ${{ !cancelled() && inputs.to == 'testers' && needs.ready.result == 'success' && needs.send-apple.result == 'success'
+      && (inputs.app == 'ios' || needs.send-android.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for app in ${APP/both/app ios}; do
+            tag="$app-v$(python3 tool/release.py version "$app")"
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+            echo "- $tag went to the testers." >> "$GITHUB_STEP_SUMMARY"
+          done
+          {
+            echo "- 30-minute check: from $(date --utc --date '30 minutes' '+%d %B %H:%M') UTC."
+            echo "- 24-hour check: from $(date --utc --date '24 hours' '+%d %B %H:%M') UTC."
+            echo
+            echo "RELEASING.md says what to look at. The next release waits until both are in the record."
+          } >> "$GITHUB_STEP_SUMMARY"

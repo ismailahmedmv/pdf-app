@@ -9,6 +9,12 @@ on:
     paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
   # When the repository is made public.
   public:
+  # A release runs all of this as one of its steps.
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: true
   workflow_dispatch:
 
 # Every job starts with the same condition: nothing runs while the repository
@@ -19,7 +25,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # Apart from the others, so that a new change on main does not end the checks of a release.
+  group: build-${{ inputs.release && 'release-' || '' }}${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
