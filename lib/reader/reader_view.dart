@@ -212,7 +212,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _viewSize = size;
     // Only when needed, because this would stop a scroll to a search match.
     if (keepFit && (_viewer.currentZoom - _fitZoom).abs() >= 0.001) _fitWidth(keepTop: true);
-    if (_ready) widget.file.place = ViewPlace.of(_viewer);
+    // A file that nobody has moved yet has none, so that a tool starts at the top as well.
+    if (_ready && widget.file.place != null) widget.file.place = ViewPlace.of(_viewer);
   }
 
   @override

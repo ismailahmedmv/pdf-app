@@ -130,7 +130,7 @@ void main() {
       // For the texts to choose from.
       ...{'Dhivehi', 'Arabic'},
       // On the keys of a keyboard.
-      ...{'Enter', 'Tab', 'Delete', 'Shift', 'Ctrl', 'Option'},
+      ...{'Enter', 'Tab', 'Delete', 'Shift', 'Ctrl', 'Option', 'F1'},
     };
     final comment = RegExp(r'^\s*//');
     final unseen = RegExp(r'debugLabel|Exception\(|Error\(|Exception: ');
