@@ -156,8 +156,9 @@ final class TryOutTests: XCTestCase {
         start(open: "form.pdf")
         waitForReader()
         tap("Fill in and sign")
+        Thread.sleep(forTimeInterval: 1.5)
         let field = app.textFields.firstMatch.exists ? app.textFields.firstMatch : app.textViews.firstMatch
-        if field.waitForExistence(timeout: 3) { field.tap() } else { place(0.3, isPad ? 0.33 : 0.235).tap() }
+        if field.waitForExistence(timeout: 3) { field.tap() } else { place(0.3, isPad ? 0.456 : 0.235).tap() }
         Thread.sleep(forTimeInterval: 1)
         if app.keyboards.firstMatch.exists { app.typeText("Aishath") }
         shot("30-field")
@@ -241,8 +242,9 @@ final class TryOutTests: XCTestCase {
         start(open: "turned.pdf")
         waitForReader()
         tap("Text")
-        Thread.sleep(forTimeInterval: 1)
+        shot("59-turned-tool")
         place(0.5, 0.4).tap()
+        shot("59-turned-tapped")
         XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
         app.typeText("Upright text")
         tap("Place")

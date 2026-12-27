@@ -242,6 +242,23 @@ final class PDFWorkTests: XCTestCase {
         }
     }
 
+    /// Where the red is, in the points of a picture of 300 by 450.
+    private func redPlace(_ image: UIImage) -> CGPoint? {
+        var bytes = [UInt8](repeating: 0, count: 300 * 450 * 4)
+        bytes.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: 300, height: 450, bitsPerComponent: 8, bytesPerRow: 1200,
+                                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.draw(image.cgImage!, in: CGRect(x: 0, y: 0, width: 300, height: 450))
+        }
+        var x = 0.0, y = 0.0, count = 0.0
+        for index in 0..<(300 * 450) where bytes[index * 4] > 180 && bytes[index * 4 + 1] < 90 && bytes[index * 4 + 2] < 90 {
+            x += Double(index % 300) + 0.5
+            y += Double(index / 300) + 0.5
+            count += 1
+        }
+        return count > 0 ? CGPoint(x: x / count, y: y / count) : nil
+    }
+
     /// The same on the screen, where PDFKit draws in its own way.
     @MainActor func testItemsLandWhereThePersonTappedOnTheScreen() async throws {
         let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first)
@@ -254,20 +271,16 @@ final class PDFWorkTests: XCTestCase {
                 view.autoScales = true
                 window.addSubview(view)
                 defer { view.removeFromSuperview() }
-                func look() async throws -> UIImage {
-                    view.document = nil
-                    view.document = document
-                    try await Task.sleep(for: .seconds(1.5))
-                    return UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) }
-                }
-                let empty = try await look()
+                view.document = document
                 let item = dot(on: page)
+                item.ink = .red
                 page.addAnnotation(item)
-                let full = try await look()
+                try await Task.sleep(for: .seconds(1.5))
+                let full = UIGraphicsImageRenderer(bounds: view.bounds).image { _ in view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) }
                 let wanted = view.convert(CGPoint(x: item.bounds.midX, y: item.bounds.midY), from: page)
-                guard let found = inkPlace(empty, full) else { XCTFail("Not drawn: \(name) \(turn) screen"); continue }
-                XCTAssertEqual(found.x * 300, wanted.x, accuracy: 6, "\(name) \(turn) screen")
-                XCTAssertEqual(found.y * 450, wanted.y, accuracy: 6, "\(name) \(turn) screen")
+                guard let found = redPlace(full) else { XCTFail("Not drawn: \(name) \(turn) screen"); continue }
+                XCTAssertEqual(found.x, wanted.x, accuracy: 6, "\(name) \(turn) screen")
+                XCTAssertEqual(found.y, wanted.y, accuracy: 6, "\(name) \(turn) screen")
             }
         }
     }

@@ -46,7 +46,9 @@ struct CombineView: View {
                             ForEach(library.recents.prefix(15)) { file in
                                 Button(FileNames.base(file.name)) { if let url = library.url(for: file) { add([url]) } }
                             }
-                        } label: { Label("Add a recent file", systemImage: "clock") }
+                        } label: {
+                            Label("Add a recent file", systemImage: "clock").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
                     }
                 }
                 .buttonStyle(.borderless)

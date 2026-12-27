@@ -141,9 +141,11 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         guard !pdfView.isUsingPageViewController, let scroller else { return }
         pdfView.layoutDocumentView()
         let top = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page).minY
+        // The part that lies under the top bar.
+        let hidden = scroller.adjustedContentInset.top
         let lowest = scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height
-        let y = min(scroller.contentOffset.y + top, lowest)
-        scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: max(y, -scroller.adjustedContentInset.top)), animated: false)
+        let y = min(scroller.contentOffset.y + top - hidden, lowest)
+        scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: max(y, -hidden)), animated: false)
     }
 
     func redraw() {
