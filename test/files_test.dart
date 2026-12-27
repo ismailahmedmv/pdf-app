@@ -342,10 +342,8 @@ void main() {
     for (var i = 0; i < 12; i++) {
       copy = copyName(copy, 'signed');
     }
-    expect(
-      (size(copy), '…'.allMatches(copy).length, copy.startsWith('Letter about')),
-      (lessThanOrEqualTo(200), 1, true),
-    );
+    expect(size(copy), lessThanOrEqualTo(200));
+    expect(copy, allOf(startsWith('Letter about'), matches(RegExp(r'^[^…]+…[^…]+$'))));
     // One letter that is longer than a name may be.
     expect(shortName('a${'\u0301' * 300}.pdf'), 'Document.pdf');
     // Not every dot begins an extension.
