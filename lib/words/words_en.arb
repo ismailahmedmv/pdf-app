@@ -1543,9 +1543,14 @@
   "@play": {
     "description": "Button. The voice starts to read"
   },
-  "noVoice": "This device has no voice that works without the internet. Look for text-to-speech in its settings.",
+  "noVoice": "This device has no voice that works without the internet. {system, select, android{Look for text-to-speech in its settings.} other{Look in its settings, in the part about speech.}}",
   "@noVoice": {
-    "description": "Text-to-speech is what Android and other systems call it"
+    "description": "As in helpVoiceText",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
   },
   "voiceStopped": "The voice stopped. Press play to try again.",
   "noTextOnPage": "There is no text on page {page}. It may be a scan or a picture.",
@@ -3407,7 +3412,15 @@
   "@helpVoice": {
     "description": "Question"
   },
-  "helpVoiceText": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. You may find more voices in the settings of the device, under text-to-speech.",
+  "helpVoiceText": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. {system, select, android{You may find more voices in the settings of the device, under text-to-speech.} other{You may find more voices in the settings of the device, in the part about speech.}}",
+  "@helpVoiceText": {
+    "description": "{system} is android, or the name of another system. Text-to-speech is what Android calls it",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
   "helpScanning": "What happens when I scan a paper?",
   "@helpScanning": {
     "description": "Question, on Android"
