@@ -84,10 +84,12 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   double _lineWidth = 3;
   double get lineWidth => _lineWidth;
+
+  /// Is about the next lines, so the chosen comment is let go.
   set lineWidth(double width) {
     _lineWidth = width;
     _isRubbing = false;
-    notifyListeners();
+    choose(null);
   }
 
   /// Whether a drag takes lines away instead of drawing them.
@@ -95,7 +97,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
   bool _isRubbing = false;
   set isRubbing(bool isRubbing) {
     _isRubbing = isRubbing;
-    notifyListeners();
+    choose(null);
   }
 
   // The chosen one
@@ -173,6 +175,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   /// The drawing that the next line can join.
   String? _growing;
+  bool isGrowing(PdfComment comment) => comment.id == _growing;
 
   /// Lines this close to each other, in points, are one drawing.
   static const _together = 40.0;

@@ -620,7 +620,8 @@ void main() {
           child: ReaderView(
             file: file,
             note: const Text('Something to know'),
-            onTapPage: (page, point) {
+            onTapPage: (page, point, scale) {
+              expect(scale, moreOrLessEquals(phone.width / 595, epsilon: 0.05));
               taps.add((page, point));
               return uses;
             },
