@@ -444,6 +444,9 @@ void main() {
       final app = await start(tester);
       await app.pressButton('Settings and about');
       expect(find.text('Version $appVersion'), findsOneWidget);
+      expect(find.textContaining('this app does no tracking'), findsOneWidget);
+      expect(find.textContaining('Google may count how often it is used'), findsOneWidget);
+      expect(find.textContaining('keeps your unfinished work on this device until'), findsOneWidget);
       await app.picture('phone settings');
       await app.press('Saved signature');
       expect(find.bySemanticsLabel('Your signature'), findsWidgets);
@@ -494,8 +497,13 @@ void main() {
       await app.press(keep);
       await app.press('Empty the list');
       expect(recent.files, isEmpty);
-      expect(find.text('The app keeps no copies, pages or bookmarks of your files'), findsOneWidget);
+      expect(
+        find.textContaining('no copies, pages or bookmarks of your files, only unfinished work'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('keeps your unfinished work on this device until'), findsOneWidget);
       expect(find.text('Clear the list of recent files'), findsNothing);
+      await app.picture('phone settings without a list');
       await app.pressButton('Back');
       expect(find.text('The app keeps no list of recent files'), findsOneWidget);
       await app.picture('phone home without a list');
@@ -597,6 +605,8 @@ void main() {
       await app.press('Settings and about');
       expect(find.text('Version $appVersion'), findsOneWidget);
       await app.picture('computer settings');
+      // Only Android has the scanner of Google.
+      expect(find.textContaining('Google'), findsNothing);
       await app.press('Recent');
       expect(find.text('Tools you may want'), findsOneWidget);
     });

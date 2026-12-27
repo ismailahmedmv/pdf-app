@@ -862,9 +862,9 @@
     "source_text": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
     "description": "Below the switch while it is on"
   },
-  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ",
+  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތް",
   "@keepRecentOff": {
-    "source_text": "The app keeps no copies, pages or bookmarks of your files",
+    "source_text": "The app keeps no copies, pages or bookmarks of your files, only unfinished work",
     "description": "Below the switch while it is off"
   },
   "settingNotKept": "މި އިޚްތިޔާރެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
@@ -927,13 +927,21 @@
   "@version": {
     "source_text": "Version {version}"
   },
-  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އިޝްތިހާރެއް އަދި ޓްރެކްކުރުމެއް ނެތެވެ.",
+  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް ނުވަތަ އިޝްތިހާރެއް ނެތެވެ. އަދި މި އެޕަކުން ޓްރެކެއް ނުކުރެއެވެ.",
   "@aboutPrivacy": {
-    "source_text": "Your files stay on this device. There are no accounts, no adverts and no tracking."
+    "source_text": "Your files stay on this device. There are no accounts and no adverts, and this app does no tracking."
+  },
+  "aboutScanner": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ.",
+  "@aboutScanner": {
+    "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google may count how often it is used."
   },
   "aboutRecent": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓަށްޓަކައި، އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާ މި އެޕުގައި ރައްކާކުރެއެވެ. ލިސްޓު ސާފުކުރެއްވުމުން މި ދެބާވަތް ވެސް ފޮހެވޭނެއެވެ.",
   "@aboutRecent": {
     "source_text": "For the list of recent files, the app keeps private copies of them, and the page where you stopped. Clearing the list deletes both."
+  },
+  "aboutUnfinished": "ނުނިމި ހުރި މަސައްކަތް، ސޭވްކުރައްވަންދެން ނުވަތަ ދޫކޮށްލައްވަންދެން މި އެޕުގައި ރައްކާކުރެއެވެ.",
+  "@aboutUnfinished": {
+    "source_text": "The app keeps your unfinished work on this device until you save it or throw it away."
   },
   "@_arrange": {
     "description": "Arranging pages"

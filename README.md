@@ -17,7 +17,7 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 
 ## Privacy
 
-- Your PDFs stay on your device. There is no account, no upload, no advertising and no tracking.
+- Your PDFs stay on your device. There is no account, no upload and no advertising, and this app does no tracking.
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
 - Your original files are never changed. The app saves copies.

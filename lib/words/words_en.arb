@@ -747,7 +747,7 @@
   "@keepRecentOn": {
     "description": "Below the switch while it is on"
   },
-  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files",
+  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work",
   "@keepRecentOff": {
     "description": "Below the switch while it is off"
   },
@@ -784,8 +784,10 @@
       }
     }
   },
-  "aboutPrivacy": "Your files stay on this device. There are no accounts, no adverts and no tracking.",
+  "aboutPrivacy": "Your files stay on this device. There are no accounts and no adverts, and this app does no tracking.",
+  "aboutScanner": "Scanning opens the scanner of Google Play services. It works on this device, but Google may count how often it is used.",
   "aboutRecent": "For the list of recent files, the app keeps private copies of them, and the page where you stopped. Clearing the list deletes both.",
+  "aboutUnfinished": "The app keeps your unfinished work on this device until you save it or throw it away.",
   "@_arrange": {
     "description": "Arranging pages"
   },
