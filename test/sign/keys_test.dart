@@ -250,15 +250,8 @@ void main() {
         expect(here(), isNull);
         expect(keys.isOnPages, isFalse);
         // And it goes back the same way.
-        for (var i = 0; i < 60 && !keys.isOnPages; i++) {
-          await keys.press(_tab);
-        }
-        expect(keys.isOnPages, isTrue);
-
-        session.select(1);
-        await keys.app.settle(4);
-        final back = [here()];
-        for (var i = 0; i < 9; i++) {
+        final back = <String?>[];
+        for (var i = 0; i < 10; i++) {
           await keys.press(_tab, held: _shift);
           back.add(here());
         }
@@ -266,6 +259,13 @@ void main() {
         expect(keys.isOnPages, isTrue);
         await keys.press(_tab, held: _shift);
         expect(keys.isOnPages, isFalse);
+
+        // A tool that is chosen puts something on the page instead.
+        session.chooseTool(SignTool.tick);
+        await keys.press(LogicalKeyboardKey.f6);
+        await keys.press(_tab);
+        await keys.press(_tab, held: _shift);
+        expect((here(), session.tool), (null, SignTool.tick));
       });
 
       testWidgets('the keys reach the buttons, also to move to another page', variant: variant, (

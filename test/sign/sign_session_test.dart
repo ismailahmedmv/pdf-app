@@ -530,8 +530,11 @@ void main() {
       }
 
       expect([for (var i = 0; i < 9; i++) step(1)], ['name', 2, 1, 'left', 'right', 3, 4, 'last', null]);
-      expect(step(-1), isNull);
-      // From the page in sight on, also when nothing is on it.
+      expect(step(-1, page: 3), 'last');
+      expect(step(1), isNull);
+      // From the page in sight, also when nothing is on it.
+      expect(step(-1, page: 1), 3);
+      s.select(null);
       expect(step(1, page: 1), 4);
       expect([for (var i = 0; i < 7; i++) step(-1)], [3, 'right', 'left', 1, 2, 'name', null]);
     });

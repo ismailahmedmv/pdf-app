@@ -293,16 +293,19 @@ class SignSession extends ChangeNotifier {
   // Going from one thing to the next
 
   /// The field or item [step] places on from the one in use, in the order to read them. When none is in use, the first
-  /// from [page] on. Null past the ends.
+  /// from [page] on, or going back the last up to there. Null past the ends.
   Object? neighbour(int step, {required int page}) {
     final current = activeField ?? selected;
-    if (current == null && step < 0) return null;
     final from = switch (current) {
       PdfField(:final page) || PlacedItem(:final page) => page,
       _ => page,
     };
     final here = _thingsOn(from);
-    final index = current == null ? 0 : here.indexOf(current) + step;
+    final index = current != null
+        ? here.indexOf(current) + step
+        : step > 0
+        ? 0
+        : here.length - 1;
     if (index >= 0 && index < here.length) return here[index];
     final others = {
       for (final field in editableFields) field.page,
