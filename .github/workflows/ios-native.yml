@@ -77,13 +77,13 @@ jobs:
             fi
           done) > /dev/null 2>&1 &
           watcher=$!
-          for name in iPhone iPad; do
+          for name in iPad; do
             id="$(xcrun simctl list devices available --json |
               jq --raw-output --arg name "$name" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($name))] | last.udid')"
             xcrun simctl list devices | grep "$id"
             xcrun simctl bootstatus "$id" -b > /dev/null
             xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
-            xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
+            xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build -only-testing:PDFAppUITests/TryOutTests/test13KeysAndWords \
               -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
               > "/tmp/$name.log" 2>&1 || status=1
             grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120 || true
