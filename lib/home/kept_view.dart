@@ -339,49 +339,52 @@ class _KeptViewState extends State<KeptView> {
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 680),
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(vertical: 8),
-          children: [
-            _buildTotal(context),
-            const SizedBox(height: 8),
-            for (final part in _parts)
-              if (part != KeptPart.temporary || _has(part)) ...[
-                if (part != _parts.first) const Divider(height: 1, indent: 16, endIndent: 16),
-                _buildPart(context, part),
-                if (part == KeptPart.work && (_work?.open ?? 0) > 0) ...[
-                  const Divider(height: 1, indent: 16, endIndent: 16),
-                  _KeptTile(
-                    icon: Icons.file_open_outlined,
-                    title: words.keptOpen,
-                    text: words.keptOpenText(words.apart(fileSizeText(_work!.open))),
-                  ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildTotal(context),
+              const SizedBox(height: 8),
+              for (final part in _parts)
+                if (part != KeptPart.temporary || _has(part)) ...[
+                  if (part != _parts.first) const Divider(height: 1, indent: 16, endIndent: 16),
+                  _buildPart(context, part),
+                  if (part == KeptPart.work && (_work?.open ?? 0) > 0) ...[
+                    const Divider(height: 1, indent: 16, endIndent: 16),
+                    _KeptTile(
+                      icon: Icons.file_open_outlined,
+                      title: words.keptOpen,
+                      text: words.keptOpenText(words.apart(fileSizeText(_work!.open))),
+                    ),
+                  ],
                 ],
+              if (!widget.isBrowser) ...[
+                const Divider(height: 1, indent: 16, endIndent: 16),
+                SwitchListTile(
+                  title: Text(words.keepRecent),
+                  subtitle: Text(_keepsFiles ? words.keepRecentOn : words.keepRecentOff),
+                  value: _keepsFiles,
+                  onChanged: _keepFiles,
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: OutlinedButton.icon(
+                    onPressed: hasSomething ? _deleteEverything : null,
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(words.deleteEverything),
+                  ),
+                ),
               ],
-            if (!widget.isBrowser) ...[
-              const Divider(height: 1, indent: 16, endIndent: 16),
-              SwitchListTile(
-                title: Text(words.keepRecent),
-                subtitle: Text(_keepsFiles ? words.keepRecentOn : words.keepRecentOff),
-                value: _keepsFiles,
-                onChanged: _keepFiles,
-              ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: OutlinedButton.icon(
-                  onPressed: hasSomething ? _deleteEverything : null,
-                  icon: const Icon(Icons.delete_outline),
-                  label: Text(words.deleteEverything),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                child: Text(
+                  words.settingsKeptToo,
+                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
               ),
             ],
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: Text(
-                words.settingsKeptToo,
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

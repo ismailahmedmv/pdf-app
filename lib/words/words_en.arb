@@ -3356,7 +3356,7 @@
   "@helpStopped": {
     "description": "Question"
   },
-  "helpStoppedText": "The app keeps your unfinished work, and shows it on the home screen the next time. It goes when you leave it for {days} days. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
+  "helpStoppedText": "The app keeps your unfinished work for {days} days, and shows it on the home screen the next time. The last thing you did may be missing, and work on very large files is not kept. Save a copy when you are done.",
   "@helpStoppedText": {
     "description": "Home is homeTab",
     "placeholders": {

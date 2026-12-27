@@ -414,6 +414,9 @@ void main() {
       // Once the disk is well again, the same buttons work.
       signatureStore = const SignatureStore();
       device.storage.isBroken = false;
+      // The message lies over the button until it goes.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
       await device.app.tapText('Delete everything');
       await device.answer('Delete everything');
       expect(await device.message(), 'Everything was deleted.');
