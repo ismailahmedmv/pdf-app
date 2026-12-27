@@ -347,12 +347,13 @@ class _ArrangePageState extends State<ArrangePage> {
   List<PageAction> get _addActions => [
     PageAction(
       label: context.words.addPdfFiles,
-      shortLabel: context.words.addPdf,
+      shortLabel: context.words.addPdfShort,
       icon: Icons.note_add_outlined,
       onPressed: _addPdfs,
     ),
     PageAction(
       label: context.words.addPictures,
+      shortLabel: context.words.addPicturesShort,
       icon: Icons.add_photo_alternate_outlined,
       onPressed: _addPictures,
     ),
@@ -360,12 +361,14 @@ class _ArrangePageState extends State<ArrangePage> {
 
   PageAction get _selectAllAction => PageAction(
     label: context.words.selectAll,
+    shortLabel: context.words.selectAllShort,
     icon: Icons.select_all,
     onPressed: _model.isAllSelected ? null : _model.selectAll,
   );
 
   PageAction get _selectNoneAction => PageAction(
     label: context.words.selectNone,
+    shortLabel: context.words.selectNoneShort,
     icon: Icons.deselect,
     onPressed: _whenSelected(_model.clearSelection),
   );
@@ -385,11 +388,13 @@ class _ArrangePageState extends State<ArrangePage> {
     ),
     PageAction(
       label: context.words.turnLeft,
+      shortLabel: context.words.turnLeftShort,
       icon: Icons.rotate_left,
       onPressed: _whenSelected(() => _model.turnSelected(-1)),
     ),
     PageAction(
       label: context.words.turnRight,
+      shortLabel: context.words.turnRightShort,
       icon: Icons.rotate_right,
       onPressed: _whenSelected(() => _model.turnSelected(1)),
     ),

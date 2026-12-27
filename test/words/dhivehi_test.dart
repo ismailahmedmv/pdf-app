@@ -148,9 +148,14 @@ void main() {
     Future<AppTester> start(WidgetTester tester) =>
         AppTester.start(tester, size: size, text: text, inDhivehi: true);
 
+    Future<void> look(AppTester app, String part) async {
+      await app.picture('Dhivehi $name $part');
+      expect(app.cutOff, isEmpty, reason: part);
+    }
+
     testWidgets('the home screen fits on a $name', variant: variant, (tester) async {
       final app = await start(tester);
-      Future<void> picture(String part) => app.picture('Dhivehi $name $part');
+      Future<void> picture(String part) => look(app, part);
       await picture('first time');
       for (final file in ['reader/guide.pdf', 'fixtures/form.pdf', 'fixtures/engine/pictures.pdf']) {
         await app.openFile(AppTester.read('test/$file'));
@@ -202,7 +207,7 @@ void main() {
 
     testWidgets('the tools fit on a $name', variant: variant, (tester) async {
       final app = await start(tester);
-      Future<void> picture(String part) => app.picture('Dhivehi $name $part');
+      Future<void> picture(String part) => look(app, part);
       await app.openFile(AppTester.read('test/fixtures/engine/nested.pdf'));
       for (final (tool, part) in [
         (arrangeTool, 'arrange'),
@@ -216,6 +221,10 @@ void main() {
         app.controller.open(tool).ignore();
         await app.settle();
         await picture(part);
+        if (tool == arrangeTool) {
+          await app.tap(find.bySemanticsLabel(dhivehi.pageNumber(1)).last);
+          await picture('arrange with a page');
+        }
         if (tool == cropTool) {
           await app.tapText(dhivehi.useButtons);
           await picture('crop buttons');

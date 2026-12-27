@@ -416,7 +416,7 @@
   },
   "settingsAndAbout": "Settings and about",
   "@settingsAndAbout": {
-    "description": "Title. About is what there is to know about the app"
+    "description": "Title. About is what there is to know about the app. In Dhivehi it says only \"Settings\", because there is little room on a small phone"
   },
   "openPdf": "Open a PDF",
   "@openPdf": {
@@ -478,7 +478,7 @@
   "nameSearchNote": "This looks through the names of files you opened in this app. To find words inside a PDF, open it and use Search there.",
   "searchNames": "Search file names",
   "@searchNames": {
-    "description": "In an empty field"
+    "description": "In an empty field. In Dhivehi it says only \"File name\", because there is little room"
   },
   "clearSearch": "Clear the search",
   "@clearSearch": {
@@ -802,11 +802,19 @@
   },
   "addPdf": "Add PDF",
   "@addPdf": {
+    "description": "The same button above a list of files"
+  },
+  "addPdfShort": "Add PDF",
+  "@addPdfShort": {
     "description": "The same button where there is little room. It has a picture of a sheet with a plus sign"
   },
   "addPictures": "Add pictures",
   "@addPictures": {
     "description": "Button"
+  },
+  "addPicturesShort": "Add pictures",
+  "@addPicturesShort": {
+    "description": "The same button where there is little room. It has a picture of a photo with a plus sign"
   },
   "selectAll": "Select all",
   "@selectAll": {
@@ -815,6 +823,14 @@
   "selectNone": "Select none",
   "@selectNone": {
     "description": "Button. Then no page is chosen any more"
+  },
+  "selectAllShort": "Select all",
+  "@selectAllShort": {
+    "description": "The button Select all where there is little room. One short word"
+  },
+  "selectNoneShort": "Select none",
+  "@selectNoneShort": {
+    "description": "The button Select none where there is little room. One short word"
   },
   "moveEarlier": "Move earlier",
   "@moveEarlier": {
@@ -839,6 +855,14 @@
   "turnRight": "Turn right",
   "@turnRight": {
     "description": "Button. Turns a page"
+  },
+  "turnLeftShort": "Turn left",
+  "@turnLeftShort": {
+    "description": "The button Turn left where there is little room. One short word"
+  },
+  "turnRightShort": "Turn right",
+  "@turnRightShort": {
+    "description": "The button Turn right where there is little room. One short word"
   },
   "newFile": "New file",
   "@newFile": {

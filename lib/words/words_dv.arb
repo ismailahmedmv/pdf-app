@@ -479,10 +479,10 @@
     "source_text": "Tools",
     "description": "Tab at the bottom"
   },
-  "settingsAndAbout": "ސެޓިންގްސް އަދި މަޢުލޫމާތު",
+  "settingsAndAbout": "ސެޓިންގްސް",
   "@settingsAndAbout": {
     "source_text": "Settings and about",
-    "description": "Title. About is what there is to know about the app"
+    "description": "Title. About is what there is to know about the app. In Dhivehi it says only \"Settings\", because there is little room on a small phone"
   },
   "openPdf": "ޕީޑީއެފް އެއް ހުޅުވާ",
   "@openPdf": {
@@ -540,7 +540,7 @@
     "source_text": "By name",
     "description": "Button that shows how the files are sorted"
   },
-  "newestFirst": "އެންމެ އާ ފައިލު ފުރަތަމަ",
+  "newestFirst": "އެންމެ އާ ފައިލް ފުރަތަމަ",
   "@newestFirst": {
     "source_text": "Newest first",
     "description": "Button that shows how the files are sorted"
@@ -550,7 +550,7 @@
     "source_text": "Sorted by name. Change",
     "description": "The same button for screen readers"
   },
-  "newestFirstLabel": "މިހުރީ އެންމެ އާ ފައިލު ފުރަތަމައަށް. ބަދަލުކުރޭ",
+  "newestFirstLabel": "މިހުރީ އެންމެ އާ ފައިލް ފުރަތަމައަށް. ބަދަލުކުރޭ",
   "@newestFirstLabel": {
     "source_text": "Newest first. Change",
     "description": "The same button for screen readers"
@@ -564,10 +564,10 @@
   "@nameSearchNote": {
     "source_text": "This looks through the names of files you opened in this app. To find words inside a PDF, open it and use Search there."
   },
-  "searchNames": "ފައިލުގެ ނަމުން ހޯދާ",
+  "searchNames": "ފައިލުގެ ނަން",
   "@searchNames": {
     "source_text": "Search file names",
-    "description": "In an empty field"
+    "description": "In an empty field. In Dhivehi it says only \"File name\", because there is little room"
   },
   "clearSearch": "ހޯދަން ލިޔުނު އެއްޗެހި ފޮހެލާ",
   "@clearSearch": {
@@ -764,7 +764,7 @@
     "source_text": "The app keeps no list of recent files",
     "description": "Title, on the first screen when the person has turned the list off"
   },
-  "listIsOffText": "ތިޔަބޭފުޅަކު ވަނީ ލިސްޓު ނިއްވާލައްވާފައެވެ. އެހެންކަމުން މިތަނަކުން ފައިލެއް ނުފެންނާނެއެވެ. އަލުން ދިއްލެވޭނީ ސެޓިންގްސްއިންނެވެ.",
+  "listIsOffText": "މި ލިސްޓު ވަނީ އޯފްކުރައްވާފައެވެ. އެހެންކަމުން މިތަނަކުން ފައިލެއް ނުފެންނާނެއެވެ. އަލުން އޯންކުރެއްވޭނީ ސެޓިންގްސްއިންނެވެ.",
   "@listIsOffText": {
     "source_text": "You turned it off, so files are not listed here. You can turn it on again in the settings."
   },
@@ -773,7 +773,7 @@
     "source_text": "Open the settings",
     "description": "Button"
   },
-  "starNeedsList": "ތަރި ޖެހޭނީ އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ދިއްލާފައި އޮންނަނިކޮށެވެ. އެ ދިއްލަވާނީ އެޕުގެ ސެޓިންގްސްއިންނެވެ.",
+  "starNeedsList": "ތަރި ޖެހޭނީ އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯންކޮށްފައި އޮންނަނިކޮށެވެ. އެ އޯންކުރައްވާނީ އެޕުގެ ސެޓިންގްސްއިންނެވެ.",
   "@starNeedsList": {
     "source_text": "A star needs the list of recent files. Turn it on in the settings of the app."
   },
@@ -805,7 +805,7 @@
     "source_text": "The app keeps no copies, pages or bookmarks of your files",
     "description": "Below the switch while it is off"
   },
-  "settingNotKept": "މި އިޚްތިޔާރު ދެންއޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "settingNotKept": "މި އިޚްތިޔާރެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
   "@settingNotKept": {
     "source_text": "The app could not remember this choice for next time."
   },
@@ -857,15 +857,15 @@
     "source_text": "Licences",
     "description": "Button"
   },
-  "licencesHint": "މި އެޕު ހެދުމުގައި ބޭނުންކޮށްފައިވާ ހިލޭ ސޮފްޓްވެއަރ",
+  "licencesHint": "މި އެޕް ހެދުމުގައި ބޭނުންކޮށްފައިވާ ހިލޭ ސޮފްޓްވެއަރ",
   "@licencesHint": {
     "source_text": "The free software used to make this app"
   },
-  "version": "ވަރޝަން {version}",
+  "version": "ވާޝަން {version}",
   "@version": {
     "source_text": "Version {version}"
   },
-  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އިޝްތިހާރެއް އަދި ޓްރެކިންގއެއް ނެތެވެ.",
+  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އިޝްތިހާރެއް އަދި ޓްރެކްކުރުމެއް ނެތެވެ.",
   "@aboutPrivacy": {
     "source_text": "Your files stay on this device. There are no accounts, no adverts and no tracking."
   },
@@ -952,8 +952,13 @@
     "source_text": "Add PDF files",
     "description": "Button"
   },
-  "addPdf": "ޕީޑީއެފް",
+  "addPdf": "ޕީޑީއެފް އިތުރުކުރޭ",
   "@addPdf": {
+    "source_text": "Add PDF",
+    "description": "The same button above a list of files"
+  },
+  "addPdfShort": "ޕީޑީއެފް",
+  "@addPdfShort": {
     "source_text": "Add PDF",
     "description": "The same button where there is little room. It has a picture of a sheet with a plus sign"
   },
@@ -961,6 +966,11 @@
   "@addPictures": {
     "source_text": "Add pictures",
     "description": "Button"
+  },
+  "addPicturesShort": "ފޮޓޯ",
+  "@addPicturesShort": {
+    "source_text": "Add pictures",
+    "description": "The same button where there is little room. It has a picture of a photo with a plus sign"
   },
   "selectAll": "ހުރިހާ އެއްޗެއް ހޮވާ",
   "@selectAll": {
@@ -971,6 +981,16 @@
   "@selectNone": {
     "source_text": "Select none",
     "description": "Button. Then no page is chosen any more"
+  },
+  "selectAllShort": "ހުރިހާ",
+  "@selectAllShort": {
+    "source_text": "Select all",
+    "description": "The button Select all where there is little room. One short word"
+  },
+  "selectNoneShort": "ނުހޮވާ",
+  "@selectNoneShort": {
+    "source_text": "Select none",
+    "description": "The button Select none where there is little room. One short word"
   },
   "moveEarlier": "ކުރިއަށް ގެންދޭ",
   "@moveEarlier": {
@@ -1001,6 +1021,16 @@
   "@turnRight": {
     "source_text": "Turn right",
     "description": "Button. Turns a page"
+  },
+  "turnLeftShort": "ވާތަށް",
+  "@turnLeftShort": {
+    "source_text": "Turn left",
+    "description": "The button Turn left where there is little room. One short word"
+  },
+  "turnRightShort": "ކަނާތަށް",
+  "@turnRightShort": {
+    "source_text": "Turn right",
+    "description": "The button Turn right where there is little room. One short word"
   },
   "newFile": "އާ ފައިލެއް",
   "@newFile": {
@@ -1061,11 +1091,11 @@
     "source_text": "Leave",
     "description": "Button"
   },
-  "combineHint": "ފައިލްތައް ގުޅުވޭނީ މައްޗުން ތިރިއަށެވެ. ތަން ބަދަލުކުރުމަށް ފައިލް ދައްމަވާށެވެ.",
+  "combineHint": "ފައިލްތައް ގުޅުވޭނީ މަތިން ތިރިއަށެވެ. ތަން ބަދަލުކުރުމަށް ފައިލް ދައްމަވާށެވެ.",
   "@combineHint": {
     "source_text": "They are joined from top to bottom. Drag a file to move it."
   },
-  "combineHintArrows": "ފައިލްތައް ގުޅުވޭނީ މައްޗުން ތިރިއަށެވެ. ފައިލް ދައްމަވާށެވެ. ނުވަތަ އެރޯތައް ބޭނުންކުރައްވާށެވެ.",
+  "combineHintArrows": "ފައިލްތައް ގުޅުވޭނީ މަތިން ތިރިއަށެވެ. ފައިލް ދައްމަވާށެވެ. ނުވަތަ އެރޯތައް ބޭނުންކުރައްވާށެވެ.",
   "@combineHintArrows": {
     "source_text": "They are joined from top to bottom. Drag a file, or use the arrows."
   },
@@ -1131,7 +1161,7 @@
   "@fileIsSigned": {
     "source_text": "{name} is signed with a certificate. The new file will not count as signed."
   },
-  "passwordGetsLost": "{count, plural, =1{{names} ގައި ޕާސްވޯޑެއް އެބައޮތެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.} other{{names} ގައި ޕާސްވޯޑު އެބަހުއްޓެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.}}",
+  "passwordGetsLost": "{count, plural, =1{{names} ގައި ޕާސްވޯޑެއް އެބައޮތެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.} other{{names} ގައި ޕާސްވޯޑް ޖަހާފައި އެބަހުއްޓެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.}}",
   "@passwordGetsLost": {
     "source_text": "{count, plural, =1{{names} has a password, but the new file will not be protected.} other{{names} have a password, but the new file will not be protected.}}",
     "description": "{names} are the names of files"
@@ -1201,12 +1231,12 @@
     "source_text": "{edge, select, top{Top} bottom{Bottom} left{Left} other{Right}}",
     "description": "The edges of a page"
   },
-  "cutLess": "{edge, select, top{މަތިން މަދުން ކަނޑާ} bottom{ތިރިން މަދުން ކަނޑާ} left{ވާތުން މަދުން ކަނޑާ} other{ކަނާތުން މަދުން ކަނޑާ}}",
+  "cutLess": "{edge, select, top{މަތިން ކެނޑުން ކުޑަކުރޭ} bottom{ތިރިން ކެނޑުން ކުޑަކުރޭ} left{ވާތުން ކެނޑުން ކުޑަކުރޭ} other{ކަނާތުން ކެނޑުން ކުޑަކުރޭ}}",
   "@cutLess": {
     "source_text": "{edge, select, top{Cut less off at the top} bottom{Cut less off at the bottom} left{Cut less off at the left} other{Cut less off at the right}}",
     "description": "Button with a minus sign"
   },
-  "cutMore": "{edge, select, top{މަތިން އިތުރަށް ކަނޑާ} bottom{ތިރިން އިތުރަށް ކަނޑާ} left{ވާތުން އިތުރަށް ކަނޑާ} other{ކަނާތުން އިތުރަށް ކަނޑާ}}",
+  "cutMore": "{edge, select, top{މަތިން ކެނޑުން އިތުރުކުރޭ} bottom{ތިރިން ކެނޑުން އިތުރުކުރޭ} left{ވާތުން ކެނޑުން އިތުރުކުރޭ} other{ކަނާތުން ކެނޑުން އިތުރުކުރޭ}}",
   "@cutMore": {
     "source_text": "{edge, select, top{Cut more off at the top} bottom{Cut more off at the bottom} left{Cut more off at the left} other{Cut more off at the right}}",
     "description": "Button with a plus sign"
@@ -1549,7 +1579,7 @@
     "source_text": "This device has no voice that works without the internet. Look for text-to-speech in its settings.",
     "description": "Text-to-speech is what Android and other systems call it"
   },
-  "voiceStopped": "އަޑު ހުއްޓިއްޖެއެވެ. އަލުން މަސައްކަތްކުރެއްވުމަށް ކިޔާ ބަޓަނަށް ޖައްސަވާށެވެ.",
+  "voiceStopped": "އަޑު ހުއްޓިއްޖެއެވެ. އަލުން މަސައްކަތްކުރެއްވުމަށް \"ކިޔާ\" ބަޓަނަށް ޖައްސަވާށެވެ.",
   "@voiceStopped": {
     "source_text": "The voice stopped. Press play to try again."
   },
@@ -1625,7 +1655,7 @@
   "@scanNotPdf": {
     "source_text": "The scan could not be turned into a PDF. Try again with fewer pages."
   },
-  "scanNeedsPlay": "ސްކޭންކުރުމަށް ގޫގުލް ޕްލޭ ސަރވިސަސް ބޭނުންވެއެވެ. އެއެއް މި ޑިވައިހަކު ނެތެވެ.",
+  "scanNeedsPlay": "ސްކޭންކުރުމަށް ގޫގުލް ޕްލޭ ސާވިސަސް ބޭނުންވެއެވެ. އެއެއް މި ޑިވައިހަކު ނެތެވެ.",
   "@scanNeedsPlay": {
     "source_text": "Scanning needs Google Play services, which this device does not have.",
     "description": "Google Play services is a part of most Android phones"
@@ -1638,7 +1668,7 @@
   "@scanCameraNotAllowed": {
     "source_text": "This app may not use the camera. Allow it in the settings of your device, then try again."
   },
-  "scanNotStarted": "ސްކޭނަރެއް ނުފެށުނެވެ. ފުރަތަމަ ފަހަރު ގޫގުލް ޕްލޭ ސަރވިސަސްއިން އެ ގެންނަނީ އިންޓަނެޓުންނެވެ. އެހެންކަމުން އިންޓަނެޓާ ގުޅުއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. މެމޮރީ ކުޑަ ފޯނުތަކުގައި މިއެއް މަސައްކަތެއް ނުކުރާނެއެވެ.",
+  "scanNotStarted": "ސްކޭނަރެއް ނުފެށުނެވެ. ފުރަތަމަ ފަހަރު ގޫގުލް ޕްލޭ ސާވިސަސްއިން އެ ގެންނަނީ އިންޓަނެޓުންނެވެ. އެހެންކަމުން އިންޓަނެޓާ ގުޅުއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. މެމޮރީ ކުޑަ ފޯނުތަކުގައި މިއެއް މަސައްކަތެއް ނުކުރާނެއެވެ.",
   "@scanNotStarted": {
     "source_text": "The scanner could not start. Google Play services gets it from the internet the first time, so connect and try again. It does not work on phones with little memory."
   },
@@ -1677,7 +1707,7 @@
   "@bookmarksNoteBrowser": {
     "source_text": "Bookmarks are kept in this browser. They do not travel with the file."
   },
-  "bookmarksNoteOff": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު ނިއްވާލެވިފައި އޮތުމުން، ބުކްމާކުތައް ހުންނާނީ މި ފައިލް ބަންދުކުރައްވަންދެންނެވެ.",
+  "bookmarksNoteOff": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯފްކޮށްފައި އޮތުމުން، ބުކްމާކުތައް ހުންނާނީ މި ފައިލް ބަންދުކުރައްވަންދެންނެވެ.",
   "@bookmarksNoteOff": {
     "source_text": "The list of recent files is turned off, so bookmarks last only until you close the file."
   },
@@ -1888,7 +1918,7 @@
     "source_text": "No matches",
     "description": "The result of a search"
   },
-  "searchFailed": "ނުހޯދުނު",
+  "searchFailed": "ހޯދުމެއް ނުކުރެވުނު",
   "@searchFailed": {
     "source_text": "Search did not work"
   },
@@ -1967,7 +1997,7 @@
     "source_text": "A page has no size.",
     "description": "Something is wrong inside the file"
   },
-  "problemNotWritten": "ބަދަލުގެނެވުނު ޕީޑީއެފް އެއް ނުލިޔެވުނެވެ.",
+  "problemNotWritten": "ބަދަލުގެނެވުނު ޕީޑީއެފް އެއް ސޭވެއް ނުކުރެވުނެވެ.",
   "@problemNotWritten": {
     "source_text": "The changed PDF could not be written."
   },
@@ -1996,7 +2026,7 @@
   "@problemLetters": {
     "source_text": "The field \"{field}\" cannot show these letters. Put the text on the page instead."
   },
-  "problemTooManyLetters": "\"{field}\" މި ފީލްޑުގައި ޖާގައޮތީ ހަމައެކަނި {limit} އަކުރަށެވެ.",
+  "problemTooManyLetters": "\"{field}\" މި ފީލްޑުގައި ޖާގަ އޮތީ ހަމައެކަނި {limit} އަކުރަށެވެ.",
   "@problemTooManyLetters": {
     "source_text": "The field \"{field}\" has room for only {limit} characters."
   },
@@ -2020,11 +2050,11 @@
   "@problemNoCommentsInForm": {
     "source_text": "Comments cannot be kept in this kind of form."
   },
-  "problemCommentMissing": "ބަދަލުކުރަން އުޅުއްވި ކޮމެންޓެއް މި ޕީޑީއެފެއްގައި ނެތެވެ.",
+  "problemCommentMissing": "ބަދަލުކުރަން އުޅުއްވި ކޮމެންޓެއް މި ޕީޑީއެފްގައެއް ނެތެވެ.",
   "@problemCommentMissing": {
     "source_text": "A comment to change is not in this PDF."
   },
-  "problemCommentLocked": "މިއީ ތަޅުލެވިފައިވާ ކޮމެންޓެކެވެ. އެހެންކަމުން މި ނެއްޓޭކަށް ނެތެވެ.",
+  "problemCommentLocked": "މިއީ ތަޅުލެވިފައިވާ ކޮމެންޓެކެވެ. އެހެންކަމުން މި ކޮމެންޓެއް ނުނެއްޓޭނެއެވެ.",
   "@problemCommentLocked": {
     "source_text": "This comment is locked and cannot be removed."
   },
@@ -2048,7 +2078,7 @@
   "@problemNoPages": {
     "source_text": "A PDF needs at least one page."
   },
-  "problemPageNotCopied": "ހަލާކުވެފައިވާ ޞަފްޙާއަކަށްވުމުން، އެއް ޞަފްޙާ ކޮޕީއެއް ނުކުރެވުނެވެ.",
+  "problemPageNotCopied": "އެއް ޞަފްޙާއަކީ ހަލާކުވެފައިވާ ޞަފްޙާއަކަށްވުމުން، އެ ޞަފްޙާއެއް ކޮޕީއެއް ނުކުރެވުނެވެ.",
   "@problemPageNotCopied": {
     "source_text": "A page is damaged and could not be copied."
   },
@@ -2068,7 +2098,7 @@
   "@problemOrder": {
     "source_text": "The pages could not be put in this order."
   },
-  "problemLimits": "މި ޕީޑީއެފްގެ ވެރިފަރާތުން އެކަކުގެ މައްޗަށް ވަކި ހަދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހަދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
+  "problemLimits": "މި ޕީޑީއެފް ބޭނުންކުރެވޭނެ ގޮތްތަކަށް ވެރިފަރާތުން ވަކި ހަދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހަދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
   "@problemLimits": {
     "source_text": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits."
   },
@@ -2080,7 +2110,7 @@
   "@problemIsOwnerPassword": {
     "source_text": "This is the owner password. Choose another one, or everyone who can open the copy could lift its limits."
   },
-  "problemLimitsWouldGetLost": "މި ފައިލުގެ ވެރިފަރާތުގެ ޕާސްވޯޑު ބައެއް އެޕްތަކުން ގަބޫލެއް ނުކުރާނެއެވެ. އެހެންކަމުން، ކަނޑައަޅާފައިވާ ހަދުތައް ގެއްލުމަކާ ނުލައި މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "problemLimitsWouldGetLost": "މި ފައިލުގެ ވެރިފަރާތުގެ ޕާސްވޯޑެއް ބައެއް އެޕްތަކުން ޤަބޫލެއް ނުކުރާނެއެވެ. އެހެންކަމުން، ކަނޑައަޅާފައިވާ ހަދުތައް ގެއްލުމަކާ ނުލައި މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
   "@problemLimitsWouldGetLost": {
     "source_text": "Some PDF apps would no longer accept the owner password of this file, so its password cannot be changed without losing the limits."
   },
@@ -2088,11 +2118,11 @@
   "@problemPasswordMissing": {
     "source_text": "Type a password first."
   },
-  "problemPasswordLetters": "ބައެއް އެޕްތަކުން މި ޕާސްވޯޑެއް ގަބޫލެއް ނުކުރާނެއެވެ. އިނގިރޭސި އަކުރާއި ނަންބަރާއި އާންމު ނިޝާންތައް ބޭނުންކުރައްވާށެވެ.",
+  "problemPasswordLetters": "ބައެއް އެޕްތަކުން މި ޕާސްވޯޑެއް ޤަބޫލެއް ނުކުރާނެއެވެ. އިނގިރޭސި އަކުރާއި ނަންބަރާއި އާންމު ނިޝާންތައް ބޭނުންކުރައްވާށެވެ.",
   "@problemPasswordLetters": {
     "source_text": "Some PDF apps would not accept this password. Use letters from A to Z, numbers and common signs."
   },
-  "problemPasswordTooLong": "މި ޕާސްވޯޑު މާ ދިގެވެ. ގިނަވެގެން 60 އަކުރު ބޭނުންކުރައްވާށެވެ.",
+  "problemPasswordTooLong": "މި ޕާސްވޯޑް މާ ދިގެވެ. ގިނަވެގެން 60 އަކުރު ބޭނުންކުރައްވާށެވެ.",
   "@problemPasswordTooLong": {
     "source_text": "This password is too long. Use 60 characters or fewer."
   },

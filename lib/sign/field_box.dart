@@ -111,6 +111,8 @@ class _ListValue extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: fieldPadding * scale),
           child: Row(
+            // As on the page, whatever language the app is in.
+            textDirection: TextDirection.ltr,
             children: [
               Expanded(
                 child: Text(

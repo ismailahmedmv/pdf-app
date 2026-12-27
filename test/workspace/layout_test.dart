@@ -32,7 +32,11 @@ void main() {
     testWidgets('everything fits on a $name', variant: TargetPlatformVariant.only(system), (tester) async {
       final app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
       final words = app.words;
-      Future<void> picture(String part) => app.picture('$name $part');
+      Future<void> picture(String part) async {
+        await app.picture('$name $part');
+        expect(app.cutOff, isEmpty, reason: part);
+      }
+
       final isPhone = size.width < wideLayoutWidth;
       final isComputer = system != TargetPlatform.android;
       await picture('home');

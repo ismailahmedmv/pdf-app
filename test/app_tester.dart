@@ -222,6 +222,16 @@ class AppTester {
     WidgetsApp.debugAllowBannerOverride = true;
   }
 
+  /// The Dhivehi texts that end in dots because there is no room for them. Names of files may do that.
+  List<String> get cutOff => [
+    for (final paragraph in tester.renderObjectList<RenderParagraph>(find.byType(RichText)))
+      if (paragraph.text.toPlainText() case final text
+          when paragraph.didExceedMaxLines &&
+              text.contains(RegExp('[\u0780-\u07b1]')) &&
+              !text.contains('.pdf'))
+        text,
+  ];
+
   static bool _hasFonts = false;
 
   /// Tests draw every letter as a box, unless the letters are loaded.
