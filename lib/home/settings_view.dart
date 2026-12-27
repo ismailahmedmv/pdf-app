@@ -6,6 +6,7 @@ import '../files/reading_memory.dart';
 import '../words/words.dart';
 import 'home_page.dart';
 import 'language_question.dart';
+import 'open_with_tile.dart';
 import 'recent_dialogs.dart';
 
 /// The language, the pages behind the settings, and what the app is.
@@ -43,6 +44,7 @@ class _SettingsViewState extends State<SettingsView> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
         tile(Icons.language, words.language, language.label(words), () => _chooseLanguage(language)),
+        const OpenWithTile(),
         tile(
           Icons.inventory_2_outlined,
           words.whatAppKeeps,

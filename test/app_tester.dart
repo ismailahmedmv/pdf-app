@@ -285,9 +285,11 @@ class AppTester {
       final flutter = File(Platform.resolvedExecutable).parent.path.split('/bin/cache/').first;
       final material = '$flutter/bin/cache/artifacts/material_fonts';
       final fonts = {
-        'Roboto': [
-          for (final weight in ['Regular', 'Medium', 'Bold']) '$material/Roboto-$weight.ttf',
-        ],
+        // The second one is what Windows has.
+        for (final family in ['Roboto', 'Segoe UI'])
+          family: [
+            for (final weight in ['Regular', 'Medium', 'Bold']) '$material/Roboto-$weight.ttf',
+          ],
         'MaterialIcons': ['$material/MaterialIcons-Regular.otf'],
         'Noto Sans Thaana': ['assets/fonts/NotoSansThaana-Regular.ttf'],
         'Noto Sans Arabic': ['assets/fonts/NotoSansArabic-Regular.ttf'],

@@ -11,7 +11,8 @@
 
 // Gives Dart the files that are dropped on the window (see
 // lib/files/incoming_files.dart), and lets it set the title (see
-// lib/workspace/window_title.dart).
+// lib/workspace/window_title.dart) and offer the app for PDFs (see
+// lib/files/open_with.dart).
 class WindowChannels {
  public:
   // |view| is the view in |window|. Both must outlive this.
@@ -25,6 +26,7 @@ class WindowChannels {
   HWND view_;
   flutter::MethodChannel<flutter::EncodableValue> files_;
   flutter::MethodChannel<flutter::EncodableValue> title_;
+  flutter::MethodChannel<flutter::EncodableValue> open_with_;
 
   // Dropped files, until Dart asks for them.
   std::deque<flutter::EncodableValue> waiting_;

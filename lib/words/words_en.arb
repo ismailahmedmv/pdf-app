@@ -3411,8 +3411,95 @@
   "@_limits": {
     "description": "The lock sign on a file that its owner has limited"
   },
+  "limitedFile": "limited by its owner",
+  "@limitedFile": {
+    "description": "On a small lock beside the name of a file in a list, for screen readers too"
+  },
+  "limitsYouCan": "You can",
+  "@limitsYouCan": {
+    "description": "Below notAllowedTitle, above a list of uses such as print"
+  },
+  "needsOwnerPassword": "Needs the owner password",
+  "@needsOwnerPassword": {
+    "description": "Above a list of uses such as print. Also on a small lock beside a tool, for screen readers"
+  },
+  "useRead": "Read and search",
+  "@useRead": {
+    "description": "In the list of uses"
+  },
+  "useCopy": "Copy text, and save pages as pictures or text",
+  "@useCopy": {
+    "description": "In the list of uses"
+  },
+  "useChange": "Arrange and crop pages, and make the file smaller",
+  "@useChange": {
+    "description": "In the list of uses"
+  },
+  "whoHasPassword": "Whoever sent you the file may have it too.",
+  "@whoHasPassword": {
+    "description": "After ownerCanLift"
+  },
+  "notOpeningPassword": "It is not the password that opens the file.",
+  "@notOpeningPassword": {
+    "description": "After whoHasPassword, for a file that also has a password to open it"
+  },
+  "limitsLifted": "The limits are lifted",
+  "@limitsLifted": {
+    "description": "Title, and a button with an open lock beside the name of the file"
+  },
+  "limitsLiftedText": "This file is open with the password of its owner, so its limits do not count now. They are back when you open the file again, and the copies you save have them too.",
+  "limitsLiftedNews": "The limits are lifted while this file is open.",
+  "@limitsLiftedNews": {
+    "description": "After the person has typed the owner password"
+  },
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
+  },
+  "openWith": "Open PDFs from File Explorer",
+  "@openWith": {
+    "description": "Switch in the settings on Windows. File Explorer is the name that Windows has for its app for files"
+  },
+  "openWithOff": "Adds this app to the “Open with” list of Windows",
+  "@openWithOff": {
+    "description": "Under openWith when it is off. Open with is what Windows shows"
+  },
+  "openWithOn": "This app is in the “Open with” list of Windows",
+  "@openWithOn": {
+    "description": "Under openWith when it is on"
+  },
+  "openWithOther": "Another copy of this app is in the “Open with” list of Windows: {path}. Turn this on to use this copy instead.",
+  "@openWithOther": {
+    "description": "Under openWith. The path is that of a program",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "openWithRemoved": "This app is no longer in the list. If it was the default app for PDFs, Windows now uses another one or asks you.",
+  "@openWithRemoved": {
+    "description": "After openWith was turned off"
+  },
+  "openWithFailed": "Windows did not allow this change.",
+  "defaultApp": "Make this the default app for PDFs",
+  "@defaultApp": {
+    "description": "Opens a page of Windows. Beside defaultAppHint"
+  },
+  "defaultAppHint": "Only you can choose it. On the page of Windows that opens, look for {type} and choose {app}.",
+  "@defaultAppHint": {
+    "description": "The type is .pdf",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "defaultAppsFailed": "The settings of Windows did not open. Open them yourself, and look for “Default apps”.",
+  "@defaultAppsFailed": {
+    "description": "Default apps is what Windows shows"
   },
   "@_placing": {
     "description": "Placing things on a page with a keyboard or a screen reader"

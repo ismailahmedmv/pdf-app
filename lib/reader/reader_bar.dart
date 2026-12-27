@@ -6,6 +6,7 @@ import '../words/name_text.dart';
 import '../words/words.dart';
 import '../workspace/button_in_use.dart';
 import '../workspace/file_controller.dart';
+import '../workspace/file_limits.dart';
 import 'find_place.dart';
 import 'reader_menu.dart';
 
@@ -15,11 +16,14 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
   final ReaderActions reader;
 
   /// Whether there is room for more of the button to save than its icon, and for some of the name of the file.
-  static bool _hasRoomForSave(BuildContext context, {required bool isTablet}) {
+  static bool _hasRoomForSave(BuildContext context, {required bool isTablet, required bool isLimited}) {
     final forText = MediaQuery.textScalerOf(context).scale(1);
+    final width = MediaQuery.sizeOf(context).width - (isLimited ? _button : 0);
     // A tablet has more buttons, and one of them has text too.
-    return MediaQuery.sizeOf(context).width >= (isTablet ? 380 + 320 * forText : 360 * forText);
+    return width >= (isTablet ? 380 + 320 * forText : 360 * forText);
   }
+
+  static const _button = 48.0;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -32,6 +36,11 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
     final list = controller.sideList;
     final words = context.words;
     final save = controller.saveLabel(words);
+    final isLimited = LimitsButton.isFor(file);
+    final width = MediaQuery.sizeOf(context).width;
+    // On a narrow phone, a button goes into the menu, so that some of the name stays.
+    final hasLimits = isLimited && (!file.isChanged || width >= 360);
+    final hasComments = !file.isChanged && (!isLimited || width >= 380);
     Widget panelButton(String label, SideList opens, {required bool isOpen}) => IconButton(
       tooltip: label,
       icon: Icon(opens.icon),
@@ -46,7 +55,14 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
         onPressed: controller.closeFile,
       ),
       titleSpacing: 0,
-      title: NameText(file.file.nameWithoutExtension, style: Theme.of(context).textTheme.titleMedium),
+      title: Row(
+        children: [
+          Flexible(
+            child: NameText(file.file.nameWithoutExtension, style: Theme.of(context).textTheme.titleMedium),
+          ),
+          if (hasLimits) LimitsButton(file: file, onPressed: () => showLimits(reader.context, controller)),
+        ],
+      ),
       actions: [
         if (isTablet) ...[
           Semantics(
@@ -66,7 +82,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
             SideList.contents,
             isOpen: list != null && list != SideList.comments,
           ),
-        ] else if (!file.isChanged)
+        ] else if (hasComments)
           IconButton(
             tooltip: words.comments,
             icon: const Icon(Icons.forum_outlined),
@@ -82,7 +98,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         if (file.isChanged)
-          _hasRoomForSave(context, isTablet: isTablet)
+          _hasRoomForSave(context, isTablet: isTablet, isLimited: isLimited)
               ? FilledButton(
                   onPressed: controller.saveCopy,
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
@@ -95,7 +111,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
                   icon: const Icon(Icons.save_alt),
                   onPressed: controller.saveCopy,
                 ),
-        const MoreButton(),
+        MoreButton(hasComments: !hasComments, hasLimits: isLimited && !hasLimits),
       ],
     );
   }

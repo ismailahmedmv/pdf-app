@@ -20,6 +20,7 @@ class RecentFile {
     required this.size,
     required this.openedAt,
     this.isStarred = false,
+    this.isLimited = false,
     this.content,
   });
 
@@ -29,6 +30,7 @@ class RecentFile {
       size = json['size']! as int,
       openedAt = DateTime.fromMillisecondsSinceEpoch(json['openedAt']! as int),
       isStarred = json['starred'] == true,
+      isLimited = json['limited'] == true,
       content = json['content'] as String?;
 
   final String id;
@@ -39,6 +41,9 @@ class RecentFile {
   /// Newer files do not push a starred one out of the list.
   final bool isStarred;
 
+  /// Whether its author allows only some uses to people without the owner password. False when nobody has looked yet.
+  final bool isLimited;
+
   /// What `contentKey` gives for this file. Null in older lists, until the file is opened again or starred.
   final String? content;
 
@@ -48,6 +53,7 @@ class RecentFile {
     'size': size,
     'openedAt': openedAt.millisecondsSinceEpoch,
     if (isStarred) 'starred': true,
+    if (isLimited) 'limited': true,
     'content': ?content,
   };
 }
@@ -168,7 +174,8 @@ class RecentFiles extends ChangeNotifier {
     }
   }
 
-  Future<void> add(PdfFile file) => _change(() async {
+  /// Without [isLimited], what the list knows about that stays. See [RecentFile.isLimited].
+  Future<void> add(PdfFile file, {bool? isLimited}) => _change(() async {
     if (file.bytes.length > maxFileSize || !await keepsFiles()) return;
     final content = await contentKey(file.bytes);
     final known = _files.where((f) => f.name == file.name && f.content == content).firstOrNull;
@@ -179,6 +186,7 @@ class RecentFiles extends ChangeNotifier {
       size: file.bytes.length,
       openedAt: now,
       isStarred: known?.isStarred ?? false,
+      isLimited: isLimited ?? known?.isLimited ?? false,
       content: content,
     );
     final copy = await _copyOf(entry.id);
@@ -245,6 +253,7 @@ class RecentFiles extends ChangeNotifier {
                   size: file.size,
                   openedAt: file.openedAt,
                   isStarred: isStarred,
+                  isLimited: file.isLimited,
                   content: content,
                 ),
       ]);

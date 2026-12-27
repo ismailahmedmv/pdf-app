@@ -5,8 +5,11 @@ import 'document_tools.dart';
 
 /// All tools in their groups.
 class ToolList extends StatelessWidget {
-  const ToolList({super.key, required this.onChoose, this.showsDescriptions = true});
+  const ToolList({super.key, required this.onChoose, this.needsOwner, this.showsDescriptions = true});
   final ValueChanged<Tool> onChoose;
+
+  /// Whether a tool asks for the owner password of the open file. Null where no file is open.
+  final bool Function(Tool tool)? needsOwner;
   final bool showsDescriptions;
 
   @override
@@ -32,6 +35,7 @@ class ToolList extends StatelessWidget {
                 leading: Icon(tool.icon, color: theme.colorScheme.primary),
                 title: Text(tool.label(context.words)),
                 subtitle: showsDescriptions ? Text(tool.description(context.words)) : null,
+                trailing: needsOwner?.call(tool) ?? false ? const OwnerLock() : null,
                 onTap: () => onChoose(tool),
               ),
         ],
@@ -39,4 +43,13 @@ class ToolList extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A small sign on something that asks for the owner password.
+class OwnerLock extends StatelessWidget {
+  const OwnerLock({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.lock_outline, size: 18, semanticLabel: context.words.needsOwnerPassword);
 }

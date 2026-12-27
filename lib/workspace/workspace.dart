@@ -85,7 +85,7 @@ class Workspace extends ChangeNotifier {
       if (opened == null) return;
       if (!context.mounted) return opened.dispose();
       // Only files that can be opened go in the list.
-      unawaited(remember(file));
+      unawaited(remember(file, isLimited: opened.facts?.limitsReaders));
       _tabs.add(_active = WorkspaceTab(opened, firstTool: tool));
       others.forEach(_remove);
       notifyListeners();
@@ -136,10 +136,10 @@ class Workspace extends ChangeNotifier {
       if (tab.file.folder case final folder?) drafts.discard(folder),
   ]);
 
-  /// Reading matters more than the shortcut, for example when storage is full.
-  Future<void> remember(PdfFile file) async {
+  /// Reading matters more than the shortcut, for example when storage is full. See [RecentFile.isLimited].
+  Future<void> remember(PdfFile file, {bool? isLimited}) async {
     try {
-      await recentFiles.add(file);
+      await recentFiles.add(file, isLimited: isLimited);
     } on Object {
       // See above.
     }
@@ -149,9 +149,9 @@ class Workspace extends ChangeNotifier {
   bool canHaveStar(FileMark file) => !kIsWeb && file.size <= recentFiles.maxFileSize;
 
   /// False when too many files have a star already.
-  Future<bool> setStarred(PdfFile file, bool isStarred) async {
+  Future<bool> setStarred(PdfFile file, bool isStarred, {bool? isLimited}) async {
     // Newer files may have pushed it out of the list.
-    if (recentFiles.find(file) == null) await recentFiles.add(file);
+    if (recentFiles.find(file) == null) await recentFiles.add(file, isLimited: isLimited);
     return recentFiles.setStarred(recentFiles.find(file)!, isStarred);
   }
 
