@@ -63,8 +63,8 @@ void main() {
     Offset onPage(double x, double y) =>
         tester.getTopLeft(page.first) + Offset(x, y) * tester.widget<PageOverlay>(page.first).scale;
 
-    await tester.tapAt(onPage(200, 130));
-    // The field has a text box all along, which the tap puts to use.
+    await _tapAt(tester, onPage(200, 130));
+    // The field has a text box all along. The tap puts it to use, if the tool has not done so by itself.
     await _until(tester, 'typing starts', () async {
       return tester.widget<EditableText>(find.byType(EditableText).first).focusNode.hasFocus;
     });
@@ -79,7 +79,7 @@ void main() {
     await tester.pump();
     await _tap(tester, find.text('Add to the page'));
     await _until(tester, 'the page is back', () async => page.evaluate().isNotEmpty);
-    await tester.tapAt(onPage(200, 230));
+    await _tapAt(tester, onPage(200, 230));
     await _until(tester, 'the signature is placed', () async {
       return find.byKey(const ValueKey('item 1')).evaluate().isNotEmpty;
     });
@@ -192,8 +192,14 @@ Future<void> _tap(WidgetTester tester, Finder finder, {Finder? orElse}) async {
     ?orElse?.hitTestable(),
   ].where((finder) => finder.evaluate().isNotEmpty).firstOrNull;
   await _until(tester, '$finder can be tapped', () async => shown() != null);
-  await tester.tap(shown()!.first);
-  // Long enough for a page to slide in and for a tap not to count as a double tap.
+  await _tapAt(tester, tester.getCenter(shown()!.first));
+}
+
+/// Taps, and then waits as a person would: until a page has slid in, and until the tap cannot become a double tap.
+///
+/// A text box waits for a second tap before it takes the focus, and would undo what is pressed before that.
+Future<void> _tapAt(WidgetTester tester, Offset place) async {
+  await tester.tapAt(place);
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 100));
   }
