@@ -3469,6 +3469,14 @@
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
   },
+  "openWithFileType": "PDF document",
+  "@openWithFileType": {
+    "description": "The type of a PDF in File Explorer, once this app opens them"
+  },
+  "openWithDescription": "Reads, fills in and signs PDFs.",
+  "@openWithDescription": {
+    "description": "What this app does. Windows may show it beside the name of the app"
+  },
   "openWith": "Open PDFs from File Explorer",
   "@openWith": {
     "description": "Switch in the settings on Windows. File Explorer is the name that Windows has for its app for files"

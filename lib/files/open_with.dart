@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../core/app_info.dart';
+import '../words/words.dart';
 
 /// Whether this app is in the lists that Windows has for PDFs: "Open with" in File Explorer, and the apps that a person
 /// can choose as the default one. An installer would put it there, but the app comes without one.
@@ -24,8 +25,8 @@ class OpenWith {
 
   static Future<void> turn({required bool on}) => _ask(on ? 'turnOn' : 'turnOff');
 
-  /// Corrects the lists when they point to where the app was before its folder was moved. Leaves them alone when they
-  /// are turned off.
+  /// Corrects the lists when they point to where the app was before its folder was moved, or have texts in another
+  /// language. Leaves them alone when they are turned off.
   static Future<void> repair() async {
     try {
       await _ask('repair');
@@ -39,7 +40,11 @@ class OpenWith {
 
   static Future<OpenWith?> _ask(String method) async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return null;
-    final answer = await _channel.invokeMapMethod<String, String>(method, {'name': appName});
+    final answer = await _channel.invokeMapMethod<String, String>(method, {
+      'name': appName,
+      'fileType': currentWords.openWithFileType,
+      'description': currentWords.openWithDescription,
+    });
     if (answer == null) return null;
     return OpenWith._(
       isOn: answer['state'] == 'on',

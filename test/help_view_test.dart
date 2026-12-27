@@ -1,6 +1,7 @@
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/home/help_view.dart';
@@ -55,6 +56,7 @@ void main() {
   });
 
   const voice = 'Why is there no voice for reading aloud?', scan = 'What happens when I scan a paper?';
+  const doubleClick = 'How do I open PDFs with a double click?';
   for (final (system, extra) in [
     (TargetPlatform.android, [voice, scan]),
     (TargetPlatform.windows, [voice]),
@@ -69,9 +71,33 @@ void main() {
         final questions = texts(tester);
         expect(questions.length, inInclusiveRange(8, 12));
         expect([
-          for (final question in [voice, scan])
+          for (final question in [voice, scan, doubleClick])
             if (questions.contains(question)) question,
         ], extra);
+      },
+    );
+  }
+
+  // A package from the store has no switch for it, and Windows opens PDFs with it without one.
+  for (final isStorePackage in [false, true]) {
+    testWidgets(
+      'tells about the double click on Windows ${isStorePackage ? 'not in a package' : 'beside the switch'}',
+      variant: const TargetPlatformVariant({TargetPlatform.windows}),
+      (tester) async {
+        final messenger = tester.binding.defaultBinaryMessenger;
+        const channel = MethodChannel('open_with');
+        messenger.setMockMethodCallHandler(
+          channel,
+          (_) async => isStorePackage ? null : {'state': 'off', 'path': ''},
+        );
+        addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+        final app = await AppTester.start(tester, size: computer);
+        await open(app);
+        expect(texts(tester).contains(doubleClick), !isStorePackage);
+        if (isStorePackage) return;
+        await app.tapText(doubleClick);
+        expect(find.textContaining('turn on “Open PDFs from File Explorer”'), findsOneWidget);
+        await app.picture('help double click');
       },
     );
   }

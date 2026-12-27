@@ -3890,6 +3890,16 @@
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
   },
+  "openWithFileType": "ޕީޑީއެފް ފައިލް",
+  "@openWithFileType": {
+    "source_text": "PDF document",
+    "description": "The type of a PDF in File Explorer, once this app opens them"
+  },
+  "openWithDescription": "ޕީޑީއެފް ކިޔުމާއި، ފުރިހަމަކުރުމާއި، ސޮއިކުރުމަށް.",
+  "@openWithDescription": {
+    "source_text": "Reads, fills in and signs PDFs.",
+    "description": "What this app does. Windows may show it beside the name of the app"
+  },
   "openWith": "File Explorer އިން ޕީޑީއެފް ހުޅުވާ",
   "@openWith": {
     "source_text": "Open PDFs from File Explorer",

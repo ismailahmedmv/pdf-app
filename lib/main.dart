@@ -23,7 +23,6 @@ Future<void> main(List<String> arguments) async {
   await pdfrxFlutterInitialize();
   registerLicences();
   unawaited(ShareFolder().tidy());
-  unawaited(OpenWith.repair());
   try {
     // So that the first screen is in the language of the person.
     await readingMemory.settings();
@@ -36,6 +35,9 @@ Future<void> main(List<String> arguments) async {
       incomingFiles: IncomingFiles(arguments: arguments),
     ),
   );
+  // From the first frame on, [currentWords] are in the language of the person.
+  await WidgetsBinding.instance.endOfFrame;
+  unawaited(OpenWith.repair());
 }
 
 class PdfApp extends StatelessWidget {
