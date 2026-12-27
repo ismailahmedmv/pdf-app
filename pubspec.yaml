@@ -46,6 +46,11 @@ dependencies:
   crypto: ^3.0.7
   flutter_tts: ^4.2.5
 
+# A copy with a newer PDFium. Its README says when to go back to the normal package.
+dependency_overrides:
+  pdfium_dart:
+    path: third_party/pdfium_dart
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
