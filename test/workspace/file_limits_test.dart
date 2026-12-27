@@ -432,7 +432,17 @@ void main() {
       }.entries) {
         expect(saysLocked(read(name).bytes), isLocked, reason: name);
       }
-      expect(saysLocked(utf8.encode('/Encryp')), isFalse);
+      for (final MapEntry(key: text, value: isLocked) in {
+        '/Encryp': false,
+        'trailer<</Encrypt 5 0 R>>': true,
+        'trailer<</Encrypt<</Filter/Standard>>>>': true,
+        '/Encrypt\n5 0 R': true,
+        '<</Type/Catalog/EncryptMetadata false>>': false,
+        '<</AFRelationship/EncryptedPayload>>': false,
+        '/EncryptedPayload 4 0 R/Encrypt 5 0 R': true,
+      }.entries) {
+        expect(saysLocked(utf8.encode(text)), isLocked, reason: text);
+      }
     });
   });
 
