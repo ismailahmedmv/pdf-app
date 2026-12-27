@@ -5,6 +5,7 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import '../sign/drawing_test.dart' show pngOf;
@@ -38,11 +39,11 @@ void main() {
     for (final file in device.files.where((file) => file.path.endsWith('.pdf'))) {
       expect(file.lastModifiedSync(), before[file.path]);
     }
-    final items = [for (final item in session().items) (item.label, item.rect, item.page)];
+    final items = [for (final item in session().items) (item.label(englishWords), item.rect, item.page)];
     app = await device.stopAndStart();
     await device.goOn();
     expect(app.controller.tool, signTool);
-    expect([for (final item in session().items) (item.label, item.rect, item.page)], items);
+    expect([for (final item in session().items) (item.label(englishWords), item.rect, item.page)], items);
     expect(find.text('Aishath'), findsOneWidget);
     expect(find.text('What you did in this tool could not be read. The rest is here.'), findsNothing);
     await app.tapText('Done');
