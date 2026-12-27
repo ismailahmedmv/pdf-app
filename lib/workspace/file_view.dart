@@ -575,9 +575,11 @@ class _FileViewState extends State<FileView> implements FileController {
     if (!await _save(saved)) return false;
     if (!mounted) return true;
     final isNew = file.isNew;
+    // The list has a new file as the app made it. The person changed it before they saved it.
+    final older = isNew ? file.made : null;
     try {
       await file.markSaved(saved);
-      unawaited(widget.workspace.remember(saved, isLimited: file.facts?.limitsReaders));
+      unawaited(widget.workspace.remember(saved, isLimited: file.facts?.limitsReaders, older: older));
       _tell(
         (words) => kIsWeb
             ? words.downloaded(words.apart(saved.name))

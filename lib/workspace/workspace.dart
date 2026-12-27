@@ -136,10 +136,10 @@ class Workspace extends ChangeNotifier {
       if (tab.file.folder case final folder?) drafts.discard(folder),
   ]);
 
-  /// Reading matters more than the shortcut, for example when storage is full. See [RecentFile.isLimited].
-  Future<void> remember(PdfFile file, {bool? isLimited}) async {
+  /// Reading matters more than the shortcut, for example when storage is full. See [RecentFiles.add].
+  Future<void> remember(PdfFile file, {bool? isLimited, String? older}) async {
     try {
-      await recentFiles.add(file, isLimited: isLimited);
+      await recentFiles.add(file, isLimited: isLimited, older: older);
     } on Object {
       // See above.
     }

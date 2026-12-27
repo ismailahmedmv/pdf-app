@@ -439,6 +439,25 @@ void main() {
     });
   });
 
+  testWidgets('a new file that was changed and saved is only once in the list', (tester) async {
+    final app = await start(tester);
+    final made = AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'Combined.pdf');
+    await app.openFile(made, isNew: true);
+    await app.until(() => app.workspace.recentFiles.files.isNotEmpty);
+    final changed = AppTester.read('test/fixtures/form.pdf').bytes;
+    app.controller.keep(made.copyWith(bytes: changed), 'changed').ignore();
+    await app.until(() => identical(app.controller.file.file.bytes, changed));
+    await app.pressAt(find.text('Save').first);
+    expect(app.files.done, ['save Combined.pdf']);
+    await app.until(() => app.workspace.recentFiles.files.first.size == changed.length);
+    expect(app.workspace.recentFiles.files.single.size, changed.length);
+
+    // Another one with that name does not push it out.
+    await app.openFile(AppTester.read('test/fixtures/engine/nested.pdf').copyWith(name: 'Combined.pdf'));
+    await app.until(() => app.workspace.recentFiles.files.length > 1);
+    expect([for (final file in app.workspace.recentFiles.files) file.name], ['Combined.pdf', 'Combined.pdf']);
+  });
+
   group('settings', () {
     testWidgets('shows and deletes the saved signature', (tester) async {
       await tester.runAsync(() => signatureStore.save(const TypedSignature('Mariyam', InkColor.blue)));
