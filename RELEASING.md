@@ -37,7 +37,7 @@ Below them comes one list: what works, what was fixed, what is still broken, and
 
 | Scan | Looks at | Does not see |
 | --- | --- | --- |
-| Gitleaks | Every commit of the branch | Keys in a form it does not know |
+| Gitleaks | Every commit of every branch | Keys in a form it does not know |
 | OSV-Scanner | The Dart packages, the libraries in the Android app, and Swift packages if there ever are any | PDFium, Flutter itself, Apple's and Google's own system parts, and the tools that only build the app |
 
 **A leaked key.** Treat it as stolen: the owner makes it invalid first. Deleting it from the code is not enough, because the
@@ -46,6 +46,9 @@ old commits stay readable. A false alarm goes in `.gitleaksignore`, by the finge
 **A known hole.** Update the library. If there is no safe version, find out whether the app uses the faulty part. Only when
 it cannot do harm here, add it to `osv-scanner.toml` with the reason and a date, at most three months away, on which the scan
 will ask again. A hole can become known at any time, so this scan can fail on a change that did not cause it.
+
+Before each release, raise both scanners to their newest versions in `safety.yml`. The job also checks each time that
+OSV-Scanner still finds two known holes, so that a broken scan cannot pass.
 
 When the scans were set up on 27 December 2026, neither had anything to put on such a list of known findings.
 

@@ -75,6 +75,23 @@ jobs:
             -PlibraryList="$RUNNER_TEMP/android-libraries.json"
       - name: Install the scanner
         run: go install "$OSV_SCANNER"
+      - name: Check that the scanner still finds a known hole
+        # An old version of a Dart package and of an Android library. Without this, a scanner that
+        # finds nothing any more would look like good news.
+        run: |
+          for old in Pub:http:0.13.0 Maven:org.apache.commons:commons-text:1.9; do
+            name="${old#*:}"
+            jq --null-input --arg ecosystem "${old%%:*}" --arg name "${name%:*}" --arg version "${old##*:}" \
+              '{results: [{packages: [{package: {$name, $version, $ecosystem}}]}]}' > "$RUNNER_TEMP/old.json"
+            result=0
+            "$(go env GOPATH)/bin/osv-scanner" scan source --lockfile "osv-scanner:$RUNNER_TEMP/old.json" > "$RUNNER_TEMP/old.txt" 2>&1 || result=$?
+            # 1 means that it found a hole. Any other number is an error of the scanner.
+            if [ "$result" -ne 1 ]; then
+              cat "$RUNNER_TEMP/old.txt"
+              echo "::error::The scanner did not find the known hole in $old."
+              exit 1
+            fi
+          done
       - name: Look for known holes
         run: |
           "$(go env GOPATH)/bin/osv-scanner" scan source --config osv-scanner.toml \
