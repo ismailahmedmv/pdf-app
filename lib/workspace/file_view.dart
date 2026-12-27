@@ -512,6 +512,9 @@ class _FileViewState extends State<FileView> implements FileController {
     _returnFocus();
   }
 
+  /// The panel of a tool lies over the pages of a tablet.
+  bool get _arePagesCovered => (tool?.isPanel ?? false) && ScreenKind.of(context) == ScreenKind.tablet;
+
   bool _needsOwner(Tool tool) => needsOwner(file.facts, tool);
 
   void _choose(Tool tool) => switch (tool) {
@@ -564,9 +567,7 @@ class _FileViewState extends State<FileView> implements FileController {
 
   @override
   Future<void> search() async {
-    // The panel of a tool lies over the pages of a tablet.
-    final isCovered = tool != null && ScreenKind.of(context) == ScreenKind.tablet;
-    if (reader != null && !isCovered) return reader!.search();
+    if (reader != null && !_arePagesCovered) return reader!.search();
     startsWithSearch = reader == null;
     if (await _alone(_finishTool) ?? false) {
       reader?.search();
@@ -810,6 +811,13 @@ class _FileViewState extends State<FileView> implements FileController {
         command(LogicalKeyboardKey.numpadSubtract): pages.zoomOut,
         command(LogicalKeyboardKey.digit0): pages.fit,
         command(LogicalKeyboardKey.numpad0): pages.fit,
+        // The pages do this themselves while they have the focus.
+        if (!_arePagesCovered) ...{
+          const _BesideLists(LogicalKeyboardKey.pageUp): () => pages.goToPage(pages.page.value - 1),
+          const _BesideLists(LogicalKeyboardKey.pageDown): () => pages.goToPage(pages.page.value + 1),
+          const _BesideLists(LogicalKeyboardKey.home): () => pages.goToPage(1),
+          const _BesideLists(LogicalKeyboardKey.end): pages.goToEnd,
+        },
       },
     };
   }
@@ -931,4 +939,17 @@ class _BesideText extends SingleActivator {
   bool accepts(KeyEvent event, HardwareKeyboard state) =>
       super.accepts(event, state) &&
       primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() == null;
+}
+
+/// For what a list around the button in use does itself, as long as there is more of it to see.
+class _BesideLists extends _BesideText {
+  const _BesideLists(super.trigger);
+
+  @override
+  bool accepts(KeyEvent event, HardwareKeyboard state) {
+    if (!super.accepts(event, state)) return false;
+    final focused = primaryFocus?.context;
+    final list = focused == null ? null : Scrollable.maybeOf(focused, axis: Axis.vertical)?.position;
+    return list == null || list.maxScrollExtent <= list.minScrollExtent;
+  }
 }

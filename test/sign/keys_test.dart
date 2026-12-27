@@ -250,15 +250,8 @@ void main() {
         expect(here(), isNull);
         expect(keys.isOnPages, isFalse);
         // And it goes back the same way.
-        for (var i = 0; i < 60 && !keys.isOnPages; i++) {
-          await keys.press(_tab);
-        }
-        expect(keys.isOnPages, isTrue);
-
-        session.select(1);
-        await keys.app.settle(4);
-        final back = [here()];
-        for (var i = 0; i < 9; i++) {
+        final back = <String?>[];
+        for (var i = 0; i < 10; i++) {
           await keys.press(_tab, held: _shift);
           back.add(here());
         }
@@ -266,6 +259,13 @@ void main() {
         expect(keys.isOnPages, isTrue);
         await keys.press(_tab, held: _shift);
         expect(keys.isOnPages, isFalse);
+
+        // A tool that is chosen puts something on the page instead.
+        session.chooseTool(SignTool.tick);
+        await keys.press(LogicalKeyboardKey.f6);
+        await keys.press(_tab);
+        await keys.press(_tab, held: _shift);
+        expect((here(), session.tool), (null, SignTool.tick));
       });
 
       testWidgets('the keys reach the buttons, also to move to another page', variant: variant, (
@@ -555,14 +555,69 @@ void main() {
       }
     });
 
+    testWidgets('opens from a button where there is no room for it, and with F1', variant: onComputer, (
+      tester,
+    ) async {
+      await AppTester.loadFonts(tester);
+      final keys = await open(tester);
+      final list = find.text('Shift + arrows').hitTestable();
+      final button = find.byType(KeyListButton);
+      await keys.press(_escape);
+      expect(button, findsNothing);
+      await keys.choose(SignTool.text);
+      expect((list.evaluate().length, button.evaluate().length), (1, 0));
+      await keys.press(_enter);
+      await keys.type('Aishath');
+      await keys.press(_escape);
+      expect((list.evaluate().length, button.evaluate().length), (0, 1));
+      await keys.app.picture('keys button');
+
+      await keys.press(LogicalKeyboardKey.f6);
+      await keys.tabTo('Keys');
+      await keys.press(_enter);
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(list, findsOneWidget);
+      await keys.app.picture('keys dialog');
+      await keys.press(_escape);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(keys.isOn('Keys'), isTrue);
+
+      // And from the pages, also while typing, which goes on afterwards.
+      await keys.press(LogicalKeyboardKey.f6);
+      for (final isTyping in [false, true]) {
+        if (isTyping) await keys.press(_enter);
+        expect(keys.session.editing != null, isTyping);
+        await keys.press(LogicalKeyboardKey.f1);
+        expect(list, findsOneWidget);
+        await keys.press(_escape);
+        expect(list, findsNothing);
+        expect(keys.session.editing != null, isTyping);
+      }
+      await keys.type('Aishath Ali');
+      expect((keys.item as TextItem).text, 'Aishath Ali');
+    });
+
     for (final (inDhivehi, text) in [(false, 2.0), (true, 1.0), (true, 2.0)]) {
       testWidgets('fits at text size $text${inDhivehi ? ' in Dhivehi' : ''}', variant: onComputer, (
         tester,
       ) async {
+        // Or the English letters are wide boxes, until a test in Dhivehi has come first.
+        await AppTester.loadFonts(tester);
         final keys = await open(tester, size: const Size(1280, 1700), inDhivehi: inDhivehi, text: text);
         await keys.choose(SignTool.text);
         expect(find.text(keys.app.words.keys).hitTestable(), findsOneWidget);
         await keys.app.picture('keys $text $inDhivehi');
+        expect(tester.takeException(), isNull);
+        expect(keys.app.cutOff, isEmpty);
+
+        // The button and the window have to fit too.
+        tester.view.physicalSize = const Size(760, 600);
+        await keys.app.settle();
+        await tester.ensureVisible(find.byType(KeyListButton));
+        await keys.app.picture('keys button $text $inDhivehi');
+        await keys.app.tap(find.byType(KeyListButton));
+        expect(find.byType(AlertDialog), findsOneWidget);
+        await keys.app.picture('keys dialog $text $inDhivehi');
         expect(tester.takeException(), isNull);
         expect(keys.app.cutOff, isEmpty);
       });

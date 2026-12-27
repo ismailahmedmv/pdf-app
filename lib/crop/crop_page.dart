@@ -113,7 +113,12 @@ class _CropPageState extends State<CropPage> {
             onReady: _showWholePage,
             onViewSizeChanged: _showWholePage,
             layer: (context, index, _) => _following(
-              (context) => CropFrame(work: _work, page: index + 1, isCurrent: _pages.page.value == index + 1),
+              (context) => CropFrame(
+                work: _work,
+                page: index + 1,
+                isCurrent: _pages.page.value == index + 1,
+                viewer: _pages.viewer,
+              ),
             ),
           ),
         ),

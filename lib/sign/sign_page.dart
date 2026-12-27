@@ -343,8 +343,14 @@ class _SignPageState extends State<SignPage> {
         _escape();
       case LogicalKeyboardKey.f6:
         isOnPages ? _goToButtons() : _viewerFocus.requestFocus();
+      case LogicalKeyboardKey.f1:
+        unawaited(showKeyList(context));
       case LogicalKeyboardKey.tab when isOnPages:
         _step(keyboard.isShiftPressed ? -1 : 1);
+      case LogicalKeyboardKey.tab when keyboard.isShiftPressed:
+        // Where this goes is known only then.
+        WidgetsBinding.instance.addPostFrameCallback((_) => _comeBack());
+        return KeyEventResult.ignored;
       case _ when _isTyping || !isOnPages:
         return KeyEventResult.ignored;
       case LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter || LogicalKeyboardKey.space:
@@ -398,9 +404,36 @@ class _SignPageState extends State<SignPage> {
     (others.firstOrNull ?? _toolFocus[_lastTool]!).requestFocus();
   }
 
+  bool get _isInUse => _session.selected != null || _session.activeField != null;
+
   /// To the next field or item. After the last one and before the first one the focus leaves the pages.
   void _step(int step) {
-    final isUsed = _session.selected != null || _session.activeField != null;
+    final isUsed = _isInUse;
+    // Before the first one comes the page itself.
+    if ((isUsed || step > 0) && _goToNext(step)) return;
+    _session
+      ..select(null)
+      ..activateField(null);
+    _viewerFocus.requestFocus();
+    if (step < 0) {
+      if (!isUsed) _viewerFocus.previousFocus();
+    } else if (isUsed) {
+      // The buttons for what was in use are gone only then.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _viewerFocus.nextFocus();
+      });
+    } else {
+      _viewerFocus.nextFocus();
+    }
+  }
+
+  /// From a button after the pages, back to where Tab has left them.
+  void _comeBack() {
+    if (mounted && _viewerFocus.hasPrimaryFocus && !_isInUse) _goToNext(-1);
+  }
+
+  /// False when there is none.
+  bool _goToNext(int step) {
     final next = _session.tool == null ? _session.neighbour(step, page: _pages.page.value - 1) : null;
     switch (next) {
       case final PdfField field:
@@ -409,22 +442,8 @@ class _SignPageState extends State<SignPage> {
       case final PlacedItem item:
         _session.select(item.id);
         _showSelected();
-      default:
-        _session
-          ..select(null)
-          ..activateField(null);
-        _viewerFocus.requestFocus();
-        if (step < 0) {
-          if (!isUsed) _viewerFocus.previousFocus();
-        } else if (isUsed) {
-          // The buttons for what was in use are gone only then.
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _viewerFocus.nextFocus();
-          });
-        } else {
-          _viewerFocus.nextFocus();
-        }
     }
+    return next != null;
   }
 
   /// A key that is held down does this only once.
@@ -623,6 +642,7 @@ class _SignPageState extends State<SignPage> {
           bar: SignBar(session: _session, actions: _actions),
           panel: SignPanel(session: _session, actions: _actions),
           belowPanel: _session.shownTool == null || _session.editing != null ? null : const KeyList(),
+          insteadBelow: const KeyListButton(),
           child: Stack(
             children: [
               Semantics(container: true, label: context.words.pages, child: _view),
@@ -650,8 +670,7 @@ class _SignPageState extends State<SignPage> {
     focusNode: _viewerFocus,
     // Null scrolls the pages. False leaves the key to the field or item in use, or to what is placed next.
     onKey: (_, key, _) {
-      final isInUse = _session.selected != null || _session.activeField != null;
-      if (isInUse && (_isTyping || !_scrollKeys.contains(key))) return false;
+      if (_isInUse && (_isTyping || !_scrollKeys.contains(key))) return false;
       return _session.tool != null && key == LogicalKeyboardKey.space ? false : null;
     },
     onTapOutside: () => _session
@@ -673,8 +692,7 @@ class _SignPageState extends State<SignPage> {
       ListenableBuilder(
         listenable: Listenable.merge([_keys, _viewerFocus, _session]),
         builder: (context, _) {
-          final isInUse = _session.selected != null || _session.activeField != null;
-          if (!_keys.value || !_viewerFocus.hasFocus || isInUse) return const SizedBox.shrink();
+          if (!_keys.value || !_viewerFocus.hasFocus || _isInUse) return const SizedBox.shrink();
           final page = _pages.page.value - 1;
           return KeyMark(
             target: _session.tool == null
@@ -694,7 +712,7 @@ class _SignPageState extends State<SignPage> {
             item: item,
             places: _places,
             viewSize: size,
-            onScroll: _viewer.handlePointerSignalEvent,
+            viewer: _viewer,
           );
         },
       ),

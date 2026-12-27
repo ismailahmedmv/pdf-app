@@ -74,6 +74,10 @@ class PagesHandle {
     viewer.goToPage(pageNumber: page, anchor: PdfPageAnchor.top);
   }
 
+  void goToEnd() {
+    if (_canMove) viewer.goToPage(pageNumber: pageCount, anchor: viewer.params.pageAnchorEnd);
+  }
+
   /// Follows a contents entry or link, keeping the zoom the person chose.
   void goToDest(PdfDest dest) {
     if (!_canMove || dest.pageNumber < 1 || dest.pageNumber > pageCount) return;

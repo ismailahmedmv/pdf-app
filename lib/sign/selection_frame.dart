@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
 
+import '../workspace/page_gestures.dart';
 import 'item_box.dart';
 import 'page_places.dart';
 import 'placed_item.dart';
@@ -20,14 +22,14 @@ class SelectionFrame extends StatefulWidget {
     required this.item,
     required this.places,
     required this.viewSize,
-    required this.onScroll,
+    required this.viewer,
   });
 
   final SignSession session;
   final PlacedItem item;
   final PagePlaces places;
   final Size viewSize;
-  final void Function(PointerSignalEvent event) onScroll;
+  final PdfViewerController viewer;
 
   @override
   State<SelectionFrame> createState() => _SelectionFrameState();
@@ -45,7 +47,7 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
 
   // Moving
 
-  /// The item while it is dragged, as it would be on the page below it.
+  /// The item while it is dragged, where it would be on the page below it.
   PlacedItem? _carried;
 
   /// Where the finger is, and from there the way to the middle of the item.
@@ -77,19 +79,29 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
   }
 
   void _follow() {
-    final (page, _) = widget.places.at(_finger + _hold);
-    setState(() => _carried = _asOn(page));
+    final (page, middle) = widget.places.at(_finger + _hold);
+    final last = _carried!;
+    final item = page == last.page ? last : widget.session.onPage(widget.item, page);
+    setState(() => _carried = item.movedTo(middle - item.size.center(Offset.zero)));
   }
-
-  PlacedItem _asOn(int page) => page == _carried!.page ? _carried! : widget.session.onPage(widget.item, page);
 
   void _putDown([_]) {
     _scroller.stop();
-    if (_carried == null) return;
-    final (page, middle) = widget.places.at(_finger + _hold);
-    final item = _asOn(page);
+    final item = _carried;
     _carried = null;
-    widget.session.putDown(item.movedTo(middle - item.size.center(Offset.zero)));
+    if (item != null) widget.session.putDown(item);
+  }
+
+  /// Turning the phone puts the finger on another place, so that ends what it does. The keyboard only changes the height.
+  @override
+  void didUpdateWidget(SelectionFrame old) {
+    super.didUpdateWidget(old);
+    if (widget.viewSize.width == old.viewSize.width) return;
+    _scroller.stop();
+    _sizeStart = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _putDown();
+    });
   }
 
   // Scrolling, while the finger is near an edge
@@ -135,7 +147,7 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
   // Resizing
 
   Offset _dragStart = Offset.zero;
-  Size _sizeStart = Size.zero;
+  Size? _sizeStart;
 
   void _startResizing(DragStartDetails details) {
     _dragStart = details.globalPosition;
@@ -143,8 +155,10 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
   }
 
   void _resize(DragUpdateDetails details) {
+    final start = _sizeStart;
+    if (start == null) return;
     final moved = (details.globalPosition - _dragStart) / widget.places.scaleOf(widget.item.page);
-    widget.session.resizeSelectedTo(Size(_sizeStart.width + moved.dx, _sizeStart.height + moved.dy));
+    widget.session.resizeSelectedTo(start + moved);
   }
 
   void _endResizing([_]) => widget.session.endGesture();
@@ -196,8 +210,8 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
       ),
     );
     final isText = item is TextItem;
-    return Listener(
-      onPointerSignal: widget.onScroll,
+    return ScrollThrough(
+      viewer: widget.viewer,
       child: Stack(
         children: [
           Positioned.fromRect(
@@ -208,6 +222,7 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
                 key: const Key('move'),
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
+                supportedDevices: ScrollThrough.otherDevices,
                 dragStartBehavior: DragStartBehavior.down,
                 onTapUp: (details) => _tap(body.topLeft + details.localPosition),
                 onPanStart: _pickUp,
@@ -239,6 +254,7 @@ class _SelectionFrameState extends State<SelectionFrame> with SingleTickerProvid
                 key: const Key('resize'),
                 behavior: HitTestBehavior.opaque,
                 excludeFromSemantics: true,
+                supportedDevices: ScrollThrough.otherDevices,
                 dragStartBehavior: DragStartBehavior.down,
                 onPanStart: _startResizing,
                 onPanUpdate: _resize,

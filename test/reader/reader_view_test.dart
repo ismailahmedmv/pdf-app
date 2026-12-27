@@ -575,6 +575,48 @@ void main() {
     expect(app.workspace.tabs, hasLength(1));
   });
 
+  for (final (name, size) in [('phone', phone), ('tablet', tablet), ('phone on its side', phone.flipped)]) {
+    testWidgets('the page stays where it is when the bars come and go on a $name', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 30, bottom: 20);
+      final app = await AppTester.start(tester, size: size);
+      // The note above the bar of a form goes with it, and beta.pdf is shorter than some screens.
+      for (final file in ['test/reader/guide.pdf', 'test/fixtures/form.pdf', 'test/fixtures/beta.pdf']) {
+        await app.openFile(AppTester.read(file));
+        final viewer = app.viewer;
+        for (final (page, anchor, x) in [
+          (1, PdfPageAnchor.top, 0.8),
+          (2, PdfPageAnchor.center, 0.8),
+          (app.pages.pageCount, PdfPageAnchor.bottom, 0.8),
+          // With the page larger, on its right side.
+          (1, PdfPageAnchor.top, 1.6),
+        ]) {
+          if (x > 1) await viewer.setZoom(Offset.zero, viewer.currentZoom * 2, duration: Duration.zero);
+          viewer.goToPage(pageNumber: page, anchor: anchor, duration: Duration.zero).ignore();
+          await app.settle(4);
+          // Beside the words, where no link is.
+          final finger = tester.getRect(find.byType(PdfViewer)).topLeft + Offset(size.width * 0.87, 150);
+          final place = viewer.globalToDocument(finger)!;
+          for (final isShown in [false, true]) {
+            await tester.tapAt(finger);
+            final bar = find.byType(AppBar);
+            for (var i = 0; i < 20; i++) {
+              await tester.pump(const Duration(milliseconds: 50));
+              final now = viewer.documentToGlobal(place)!;
+              final reason = '$file, page $page, $x, ${bar.evaluate().length} bars';
+              expect((now - finger).distance, lessThan(0.5), reason: reason);
+            }
+            expect(bar.evaluate().isNotEmpty, isShown);
+            // Nothing moves later either.
+            await app.settle(2);
+            expect((viewer.documentToGlobal(place)! - finger).distance, lessThan(0.5));
+          }
+          expect(viewer.visibleRect.top, greaterThanOrEqualTo(-0.01));
+        }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('the bars stay for a screen reader', (tester) async {
     final app = await AppTester.start(tester, size: tablet);
     await app.openGuide();

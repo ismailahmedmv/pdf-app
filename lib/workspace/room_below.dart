@@ -1,14 +1,44 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// Puts something under [child] when both fit into [height]. Otherwise there is only [child].
-class RoomBelow extends MultiChildRenderObjectWidget {
-  RoomBelow({super.key, required this.height, required Widget child, Widget? below})
-    : super(children: [child, ?below]);
+/// Puts [below] under [child] when both fit into [height], and [instead] otherwise.
+class RoomBelow extends StatefulWidget {
+  const RoomBelow({super.key, required this.height, required this.child, this.below, this.instead});
   final double height;
+  final Widget child;
+  final Widget? below;
+  final Widget? instead;
 
   @override
-  RenderObject createRenderObject(BuildContext context) => _RenderRoomBelow(height);
+  State<RoomBelow> createState() => _RoomBelowState();
+}
+
+class _RoomBelowState extends State<RoomBelow> {
+  bool _hasRoom = true;
+
+  /// It is known only once everything is laid out.
+  void _noteRoom(bool hasRoom) => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && hasRoom != _hasRoom) setState(() => _hasRoom = hasRoom);
+  });
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      _RoomBelow(height: widget.height, onRoom: _noteRoom, below: widget.below, child: widget.child),
+      if (!_hasRoom && widget.below != null) ?widget.instead,
+    ],
+  );
+}
+
+class _RoomBelow extends MultiChildRenderObjectWidget {
+  _RoomBelow({required this.height, required this.onRoom, required Widget? below, required Widget child})
+    : super(children: [child, ?below]);
+  final double height;
+  final ValueChanged<bool> onRoom;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderRoomBelow(height, onRoom);
 
   @override
   void updateRenderObject(BuildContext context, covariant RenderObject renderObject) =>
@@ -19,8 +49,10 @@ class _Place extends ContainerBoxParentData<RenderBox> {}
 
 class _RenderRoomBelow extends RenderBox
     with ContainerRenderObjectMixin<RenderBox, _Place>, RenderBoxContainerDefaultsMixin<RenderBox, _Place> {
-  _RenderRoomBelow(this._height);
+  _RenderRoomBelow(this._height, this._onRoom);
 
+  /// Told whenever [_hasRoom] is different.
+  final ValueChanged<bool> _onRoom;
   double _height;
   set height(double height) {
     if (height == _height) return;
@@ -46,7 +78,8 @@ class _RenderRoomBelow extends RenderBox
     below.layout(loose, parentUsesSize: true);
     (below.parentData! as _Place).offset = Offset(0, child.size.height);
     final height = child.size.height + below.size.height;
-    _hasRoom = height <= _height;
+    final hasRoom = height <= _height;
+    if (hasRoom != _hasRoom) _onRoom(_hasRoom = hasRoom);
     if (_hasRoom) size = constraints.constrain(Size(child.size.width, height));
   }
 

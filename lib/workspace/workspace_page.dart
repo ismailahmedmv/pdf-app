@@ -195,10 +195,13 @@ class _WorkspacePageState extends State<WorkspacePage> {
             _Page(
               key: ObjectKey(tab),
               isShown: tab == active,
-              child: FileView(
-                tab: tab,
-                workspace: _workspace,
-                onFileTool: (tool, file) => startFileTool(context, _workspace, tool, first: file),
+              // The keys that scroll are for one list. The home screen has that, and a file has its pages.
+              child: PrimaryScrollController.none(
+                child: FileView(
+                  tab: tab,
+                  workspace: _workspace,
+                  onFileTool: (tool, file) => startFileTool(context, _workspace, tool, first: file),
+                ),
               ),
             ),
         ],

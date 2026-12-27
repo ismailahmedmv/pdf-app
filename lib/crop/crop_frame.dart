@@ -1,18 +1,27 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../words/words.dart';
+import '../workspace/page_gestures.dart';
 import 'crop_work.dart';
 
 /// Lies over one page and shows which part of it stays. The page [isCurrent] has corners to drag it by.
 class CropFrame extends StatelessWidget {
-  const CropFrame({super.key, required this.work, required this.page, required this.isCurrent});
+  const CropFrame({
+    super.key,
+    required this.work,
+    required this.page,
+    required this.isCurrent,
+    required this.viewer,
+  });
   final CropWork work;
 
   /// Counted from 1.
   final int page;
   final bool isCurrent;
+  final PdfViewerController viewer;
 
   /// Pages are white whatever theme the app is in.
   static const _line = Color(0xFF0B6E69);
@@ -40,6 +49,7 @@ class CropFrame extends StatelessWidget {
                 work: work,
                 page: page,
                 size: constraints.biggest,
+                viewer: viewer,
               ),
         ],
       ),
@@ -122,6 +132,7 @@ class _CornerHandle extends StatefulWidget {
     required this.work,
     required this.page,
     required this.size,
+    required this.viewer,
   });
   final _Corner corner;
   final CropWork work;
@@ -129,6 +140,7 @@ class _CornerHandle extends StatefulWidget {
 
   /// Of the page on the screen.
   final Size size;
+  final PdfViewerController viewer;
 
   @override
   State<_CornerHandle> createState() => _CornerHandleState();
@@ -143,6 +155,7 @@ class _CornerHandleState extends State<_CornerHandle> {
 
   Offset _grabbedAt = Offset.zero;
   Offset _placeThen = Offset.zero;
+  Size _sizeThen = Size.zero;
   Object _drag = Object();
   bool _hasFocus = false;
 
@@ -152,10 +165,13 @@ class _CornerHandleState extends State<_CornerHandle> {
   void _start(DragStartDetails details) {
     _grabbedAt = details.globalPosition;
     _placeThen = _place;
+    _sizeThen = widget.size;
     _drag = Object();
   }
 
   void _update(DragUpdateDetails details) {
+    // The phone was turned, or the page zoomed. The finger is on another place of the page now.
+    if ((widget.size.width - _sizeThen.width).abs() > 1) return;
     final moved = details.globalPosition - _grabbedAt;
     _corner.move(
       widget.work,
@@ -209,19 +225,22 @@ class _CornerHandleState extends State<_CornerHandle> {
           hint: context.words.cornerHint,
           child: MouseRegion(
             cursor: _corner.cursor,
-            child: RawGestureDetector(
-              behavior: HitTestBehavior.opaque,
-              excludeFromSemantics: true,
-              gestures: {
-                _Grab: GestureRecognizerFactoryWithHandlers<_Grab>(
-                  _Grab.new,
-                  (grab) => grab
-                    ..dragStartBehavior = DragStartBehavior.down
-                    ..onStart = _start
-                    ..onUpdate = _update,
-                ),
-              },
-              child: CustomPaint(painter: _DotPainter(dot - target.topLeft, hasFocus: _hasFocus)),
+            child: ScrollThrough(
+              viewer: widget.viewer,
+              child: RawGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                gestures: {
+                  _Grab: GestureRecognizerFactoryWithHandlers<_Grab>(
+                    _Grab.new,
+                    (grab) => grab
+                      ..dragStartBehavior = DragStartBehavior.down
+                      ..onStart = _start
+                      ..onUpdate = _update,
+                  ),
+                },
+                child: CustomPaint(painter: _DotPainter(dot - target.topLeft, hasFocus: _hasFocus)),
+              ),
             ),
           ),
         ),
@@ -232,6 +251,8 @@ class _CornerHandleState extends State<_CornerHandle> {
 
 /// Takes the finger at once, before the pages below move with it.
 class _Grab extends PanGestureRecognizer {
+  _Grab() : super(supportedDevices: ScrollThrough.otherDevices);
+
   @override
   void addAllowedPointer(PointerDownEvent event) {
     super.addAllowedPointer(event);
