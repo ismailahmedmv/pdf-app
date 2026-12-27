@@ -65,7 +65,7 @@ struct SmallerView: View {
     private func helps(_ level: SmallerLevel) -> Bool { results[level].map { $0.count < before * 98 / 100 } ?? false }
 
     private func work(_ level: SmallerLevel) async {
-        guard results[level] == nil else { return }
+        guard results[level] == nil, !Task.isCancelled else { return }
         do {
             let data = try model.currentData()
             before = data.count
@@ -93,6 +93,7 @@ struct PasswordView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var first = ""
     @State private var second = ""
+    @State private var busy = false
     @State private var message: String?
 
     private var hasPassword: Bool { model.document.isEncrypted }
@@ -110,7 +111,7 @@ struct PasswordView: View {
                     SecureField("The same password again", text: $second).accessibilityIdentifier("password-2")
                 }
                 Section {
-                    Button { make("locked") { try PDFWork.locked($0, password: first) } } label: { Label("Save a locked copy", systemImage: "lock") }
+                    Button { make("locked") { [first] in try PDFWork.locked($0, password: first) } } label: { Label("Save a locked copy", systemImage: "lock") }
                         .disabled(first.isEmpty || first != second)
                 } footer: {
                     if !second.isEmpty, first != second { Text("The two passwords are not the same.").foregroundStyle(.red) } else {
@@ -118,21 +119,30 @@ struct PasswordView: View {
                     }
                 }
             }
+            .disabled(busy)
+            .overlay { if busy { ProgressView().controlSize(.large) } }
             .navigationTitle("Password")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(busy) } }
             .problem($message)
         }
+        .interactiveDismissDisabled(busy)
         .presentationDetents([.large])
     }
 
-    private func make(_ word: String, _ work: (PDFDocument) throws -> Data) {
-        do {
-            let data = try work(model.workingCopy())
-            let url = try model.library.save(data, name: FileNames.base(model.name) + " " + word)
-            dismiss()
-            model.toast = String(localized: "Saved as \(url.lastPathComponent)")
-        } catch { message = error.localizedDescription }
+    private func make(_ word: String, _ work: @escaping (PDFDocument) throws -> Data) {
+        busy = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            defer { busy = false }
+            do {
+                let copy = try model.workingCopy()
+                let data = try await Task.detached { Result { try work(copy) } }.value.get()
+                let url = try model.library.save(data, name: FileNames.base(model.name) + " " + word)
+                dismiss()
+                model.toast = String(localized: "Saved as \(url.lastPathComponent)")
+            } catch { message = error.localizedDescription }
+        }
     }
 }
 
@@ -170,7 +180,7 @@ struct ExportView: View {
             .overlay { if busy { ProgressView().controlSize(.large) } }
             .navigationTitle("Save as pictures or text")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(busy) } }
             .problem($message)
         }
         .interactiveDismissDisabled(busy)
@@ -210,12 +220,18 @@ struct ExportView: View {
     }
 
     private func saveText() {
-        do {
-            let text = try PDFWork.text(of: model.workingCopy())
-            let url = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(FileNames.base(model.name), extension: "txt"))
-            try Data(text.utf8).write(to: url)
-            next(.elsewhere([url], savesDocument: false))
-        } catch { message = error.localizedDescription }
+        busy = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(60))
+            defer { busy = false }
+            do {
+                let copy = try model.workingCopy()
+                let text = try await Task.detached { Result { try PDFWork.text(of: copy) } }.value.get()
+                let url = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(FileNames.base(model.name), extension: "txt"))
+                try Data(text.utf8).write(to: url)
+                next(.elsewhere([url], savesDocument: false))
+            } catch { message = error.localizedDescription }
+        }
     }
 
     private func next(_ sheet: ReaderSheet) {

@@ -96,7 +96,8 @@ struct CombineView: View {
                     let copy = try await FileReading.workingCopy(of: url)
                     guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
                     if document.isLocked { throw PDFProblem.locked(url.lastPathComponent) }
-                    guard document.allowsDocumentAssembly else { throw PDFProblem.restricted }
+                    // Its limits would be lost in another file.
+                    guard document.allowsDocumentAssembly, PDFWork.mayChangeProtection(document) else { throw PDFProblem.restricted }
                     parts.append(Part(name: url.lastPathComponent, document: document))
                 } catch { message = error.localizedDescription }
             }

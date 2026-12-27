@@ -165,6 +165,16 @@ final class AppState: ObservableObject {
 
     // MARK: Opening
 
+    /// A file that is still in iCloud can take long, so the person may give up.
+    @Published private(set) var isOpening = false
+
+    func stopOpening() {
+        opening?.cancel()
+        openings += 1
+        isOpening = false
+        busy = false
+    }
+
     func open(_ url: URL, with tool: Tool? = nil) {
         if let reader {
             if reader.cover != nil {
@@ -188,7 +198,13 @@ final class AppState: ObservableObject {
         let number = openings
         opening = Task {
             busy = true
-            defer { if number == openings { busy = false } }
+            isOpening = true
+            defer {
+                if number == openings {
+                    busy = false
+                    isOpening = false
+                }
+            }
             do {
                 if hadSheet { try await Task.sleep(for: .milliseconds(600)) }
                 let copy = try await FileReading.workingCopy(of: url)
@@ -225,7 +241,7 @@ final class AppState: ObservableObject {
 
     /// Returns false when the password is wrong.
     func unlock(_ file: LockedFile, password: String) -> Bool {
-        guard file.document.unlock(withPassword: password) else { return false }
+        guard file.document.open(with: password) else { return false }
         locked = nil
         do {
             try show(file.document, copy: file.copy, original: file.original, password: password, tool: file.tool, wait: 0.6)
@@ -249,7 +265,7 @@ final class AppState: ObservableObject {
         model.leave = { [weak self] in self?.closeReader() }
         Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         reader = model
-        if let tool { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { model.start(tool) } }
+        if let tool { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if model.isInFront { model.start(tool) } } }
     }
 
     private func placeFor(_ url: URL) -> RecentFile.Place? {
@@ -282,23 +298,32 @@ final class AppState: ObservableObject {
         guard let reader else { return }
         reader.rememberPlace()
         // A few seconds more than iOS gives by itself, for a long file.
-        let time = UIApplication.shared.beginBackgroundTask()
-        reader.keepDraft()
-        UIApplication.shared.endBackgroundTask(time)
+        var time = UIBackgroundTaskIdentifier.invalid
+        let end = {
+            UIApplication.shared.endBackgroundTask(time)
+            time = .invalid
+        }
+        time = UIApplication.shared.beginBackgroundTask(expirationHandler: end)
+        reader.keepDraft(leaving: true, done: end)
+    }
+
+    /// Unsaved work may still be being written, and a form must not change meanwhile.
+    func cameBack() {
+        if let reader, reader.hasForm { reader.waitForDraft() }
     }
 
     /// At the start: work that was left behind when the app was ended.
     func recoverUnsavedWork() {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-clean") { Drafts.clear() }
+        if ProcessInfo.processInfo.arguments.contains("-clean") { Drafts.clearAll() }
         #endif
         // Later, a file here belongs to the PDF that is open.
         guard !lookedForWork else { return }
         lookedForWork = true
-        // Without room to save it, it stays for the next start.
-        guard let file = Drafts.files.first, let data = try? Data(contentsOf: file),
-              let saved = try? library.save(data, name: file.lastPathComponent) else { return }
-        Drafts.clear()
+        // What can't be moved stays for the next start.
+        let moved = Drafts.leftBehind.compactMap { try? library.move($0) }
+        Drafts.removeEmptyFolders()
+        guard let saved = moved.last else { return }
         message = String(localized: "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”.")
     }
 

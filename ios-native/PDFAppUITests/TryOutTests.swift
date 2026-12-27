@@ -421,6 +421,30 @@ final class TryOutTests: XCTestCase {
         shot("99e-keys-home")
     }
 
+    func test14LinksAskFirstAndTheToolsKeepTheirTaps() {
+        start(open: "guide.pdf")
+        waitForReader()
+        let link = isPad ? place(0.27, 0.285) : place(0.28, 0.176), jump = isPad ? place(0.25, 0.336) : place(0.26, 0.192)
+        link.tap()
+        XCTAssertTrue(app.alerts["Open this link?"].waitForExistence(timeout: 5), "A link asks first")
+        XCTAssertTrue(app.staticTexts["https://example.com/a/long/path?with=words"].exists, "The address is shown")
+        shot("99f-link")
+        app.alerts.buttons["Cancel"].tap()
+        Thread.sleep(forTimeInterval: 1)
+        tap("Comment")
+        for spot in [link, jump] {
+            spot.tap()
+            XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5), "A note can go on a link")
+            XCTAssertFalse(app.alerts.firstMatch.exists)
+            tap("Cancel")
+            Thread.sleep(forTimeInterval: 1)
+            XCTAssertTrue(app.buttons["Page 1 of 12"].exists, "The link was not followed")
+        }
+        tap("Done")
+        jump.tap()
+        XCTAssertTrue(app.buttons["Page 3 of 12"].waitForExistence(timeout: 5), "While reading, it is followed")
+    }
+
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
     private func typeOnKeys(_ words: String) {
         for letter in words {

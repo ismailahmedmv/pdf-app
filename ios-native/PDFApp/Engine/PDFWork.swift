@@ -45,17 +45,45 @@ enum PDFWork {
     static func open(_ data: Data, password: String? = nil) throws -> PDFDocument {
         guard let document = PDFDocument(data: data) else { throw PDFProblem.unreadable }
         if document.isLocked {
-            guard let password, document.unlock(withPassword: password) else { throw PDFProblem.wrongPassword }
+            guard let password, document.open(with: password) else { throw PDFProblem.wrongPassword }
         } else if let password, document.isEncrypted {
             // Opens without a password, but the owner's password lifts its limits.
-            document.unlock(withPassword: password)
+            _ = document.open(with: password)
         }
         return document
     }
 
     static func write(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
-        let data = PlacedItem.saving { options.isEmpty ? document.dataRepresentation() : document.dataRepresentation(options: options) }
-        guard let data, !data.isEmpty else { throw PDFProblem.cannotWrite }
+        let options = options.merging(keepingProtection(of: document)) { given, _ in given }
+        return try onDisk { file in PlacedItem.saving { options.isEmpty ? document.write(to: file) : document.write(to: file, withOptions: options) } }
+    }
+
+    /// PDFKit forgets the limits of a file when it writes a changed copy, and may forget its password. So both are set
+    /// again. Nobody can know the owner's own password, so the copy gets one that nobody has. A file that was opened with
+    /// the owner's password opens with that one afterwards.
+    private static func keepingProtection(of document: PDFDocument) -> [PDFDocumentWriteOption: Any] {
+        guard document.isEncrypted else { return [:] }
+        var options: [PDFDocumentWriteOption: Any] = [:]
+        if let password = document.openedWith { options[.userPasswordOption] = password }
+        if !mayChangeProtection(document) {
+            options[.ownerPasswordOption] = UUID().uuidString
+            var allowed = document.accessPermissions.rawValue
+            // PDFKit takes "may change the document" to include comments and answers. Where the author forbids one of
+            // those, the copy forbids other changes too: a copy may be stricter, but never freer.
+            if !document.allowsCommenting || !document.allowsFormFieldEntry { allowed &= ~(1 << 2) }
+            options[.accessPermissionsOption] = NSNumber(value: allowed)
+        } else if let password = document.openedWith {
+            options[.ownerPasswordOption] = password
+        }
+        return options
+    }
+
+    /// Whole copies of a long PDF would fill the memory, so what is made stays on the disk and is read from there
+    /// when it is needed. The file has no name any more, and is gone as soon as nothing uses the data.
+    private static func onDisk(_ write: (URL) throws -> Bool) throws -> Data {
+        let file = AppFolders.working.appendingPathComponent(UUID().uuidString).appendingPathExtension("pdf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        guard try write(file), let data = try? Data(contentsOf: file, options: .alwaysMapped), !data.isEmpty else { throw PDFProblem.cannotWrite }
         return data
     }
 
@@ -71,11 +99,12 @@ enum PDFWork {
         return options.merging([.userPasswordOption: password, .ownerPasswordOption: password]) { old, _ in old }
     }
 
-    /// Some files have an owner's password but no limits. Those are free to change. A copy made with
-    /// `protecting` has no limits, so a file with limits can't become one.
+    /// Some files have an owner's password but no limits at all. Those are free to change. A copy made with
+    /// `protecting`, or pages in another file, have no limits, so a file with any limit can't become one.
     static func mayChangeProtection(_ document: PDFDocument) -> Bool {
         !document.isEncrypted || document.permissionsStatus == .owner
-            || (document.allowsDocumentChanges && document.allowsDocumentAssembly && document.allowsCopying && document.allowsPrinting)
+            || (document.allowsDocumentChanges && document.allowsDocumentAssembly && document.allowsCopying && document.allowsPrinting
+                && document.allowsCommenting && document.allowsFormFieldEntry && document.allowsContentAccessibility)
     }
 
     /// A signature made with a certificate. Any change to the file breaks it.
@@ -87,10 +116,12 @@ enum PDFWork {
     // MARK: Pages
 
     /// Builds a PDF from pages of one or more files, in the order given. The first
-    /// file keeps its contents list and its form.
+    /// file keeps its contents list, its form and its limits. The others must have no limits, which would be lost.
     static func arrange(_ files: [PDFDocument], pages: [PageSource]) throws -> Data {
         guard !pages.isEmpty, let base = files.first else { throw PDFProblem.noPagesLeft }
-        guard files.allSatisfy({ !$0.isLocked && $0.allowsDocumentAssembly }) else { throw PDFProblem.restricted }
+        guard files.allSatisfy({ !$0.isLocked && $0.allowsDocumentAssembly }), files.dropFirst().allSatisfy(mayChangeProtection) else {
+            throw PDFProblem.restricted
+        }
 
         // Hold on to every page first: the numbers change as soon as one is moved.
         let originals = files.map { file in (0..<file.pageCount).map { file.page(at: $0) } }
@@ -146,20 +177,22 @@ enum PDFWork {
         guard !pictures.isEmpty else { throw PDFProblem.noPagesLeft }
         let a4 = CGSize(width: 595.28, height: 841.89)
         let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: a4))
-        return renderer.pdfData { context in
-            for picture in pictures {
-                autoreleasepool {
-                    let wide = picture.size.width > picture.size.height
-                    let paper = CGRect(origin: .zero, size: wide ? CGSize(width: a4.height, height: a4.width) : a4)
-                    context.beginPage(withBounds: paper, pageInfo: [:])
-                    let room = paper
-                    let small = packed ? picture : lighter(picture, longestSide: 2900, quality: 0.8)
-                    let scale = min(room.width / small.size.width, room.height / small.size.height)
-                    let size = CGSize(width: small.size.width * scale, height: small.size.height * scale)
-                    small.draw(in: CGRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2,
-                                          width: size.width, height: size.height))
+        return try onDisk { file in
+            try renderer.writePDF(to: file) { context in
+                for picture in pictures {
+                    autoreleasepool {
+                        let wide = picture.size.width > picture.size.height
+                        let room = CGRect(origin: .zero, size: wide ? CGSize(width: a4.height, height: a4.width) : a4)
+                        context.beginPage(withBounds: room, pageInfo: [:])
+                        let small = packed ? picture : lighter(picture, longestSide: 2900, quality: 0.8)
+                        let scale = min(room.width / small.size.width, room.height / small.size.height)
+                        let size = CGSize(width: small.size.width * scale, height: small.size.height * scale)
+                        small.draw(in: CGRect(x: room.midX - size.width / 2, y: room.midY - size.height / 2,
+                                              width: size.width, height: size.height))
+                    }
                 }
             }
+            return true
         }
     }
 
@@ -234,13 +267,14 @@ enum PDFWork {
             result.insert(copy, at: index)
         }
         if let outline = document.outlineRoot {
-            result.outlineRoot = copyOutline(outline, places: places, into: result)
+            var room = 5000
+            result.outlineRoot = copyOutline(outline, places: places, into: result, depth: 0, room: &room)
         }
         result.documentAttributes = document.documentAttributes
         return try write(result)
     }
 
-    private static func copyOutline(_ outline: PDFOutline, places: [PDFPage: Int], into document: PDFDocument) -> PDFOutline {
+    private static func copyOutline(_ outline: PDFOutline, places: [PDFPage: Int], into document: PDFDocument, depth: Int, room: inout Int) -> PDFOutline {
         let copy = PDFOutline()
         copy.label = outline.label
         copy.isOpen = outline.isOpen
@@ -249,8 +283,10 @@ enum PDFWork {
             copy.destination = PDFDestination(page: newPage, at: target.point)
         }
         for index in 0..<outline.numberOfChildren {
-            guard let child = outline.child(at: index) else { continue }
-            copy.insertChild(copyOutline(child, places: places, into: document), at: copy.numberOfChildren)
+            // Some damaged files have lists that never end.
+            guard depth < 30, room > 0, let child = outline.child(at: index) else { break }
+            room -= 1
+            copy.insertChild(copyOutline(child, places: places, into: document, depth: depth + 1, room: &room), at: copy.numberOfChildren)
         }
         return copy
     }
@@ -285,6 +321,20 @@ enum PDFWork {
         let text = pages.joined(separator: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { throw PDFProblem.nothingToRead }
         return text + "\n"
+    }
+}
+
+extension PDFDocument {
+    private static var passwordKey: UInt8 = 0
+
+    /// The password that opened the document, in memory only, so that changed copies can keep it.
+    var openedWith: String? { objc_getAssociatedObject(self, &Self.passwordKey) as? String }
+
+    /// Use this in place of `unlock`.
+    func open(with password: String) -> Bool {
+        guard unlock(withPassword: password) else { return false }
+        objc_setAssociatedObject(self, &Self.passwordKey, password, .OBJC_ASSOCIATION_COPY_NONATOMIC)
+        return true
     }
 }
 

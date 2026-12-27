@@ -69,6 +69,9 @@
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>The camera is used only when you scan paper. The pictures stay on this device.</string>
+	<!-- "Save Image" in the share window. The app never reads the photos this way. -->
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Pages that you share as pictures can be saved in your photos.</string>
 	<!-- Only the encryption built into iOS is used, for PDF passwords. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>

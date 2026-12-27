@@ -93,6 +93,14 @@ final class Library: ObservableObject {
         return url
     }
 
+    /// Puts a file of the app's own in the app's folder. Needs no extra room.
+    func move(_ url: URL) throws -> URL {
+        let target = FileNames.free(FileNames.clean(url.lastPathComponent), in: AppFolders.documents)
+        try FileManager.default.moveItem(at: url, to: target)
+        refresh()
+        return target
+    }
+
     /// For files that another app only lends for a moment.
     func adopt(_ url: URL) throws -> URL {
         let target = FileNames.free(FileNames.clean(url.lastPathComponent), in: AppFolders.documents)
@@ -167,6 +175,7 @@ final class Library: ObservableObject {
         recents = recents.filter { recent in
             if recent.starred { return true }
             plain += 1
+            if plain > limit { Thumbnails.shared.forget(recent.id) }
             return plain <= limit
         }
         write()
