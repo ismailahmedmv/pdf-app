@@ -158,7 +158,8 @@ class AppTester {
       ..localesTestValue = inDhivehi ? const [Locale('dv', 'MV'), Locale('en')] : const [Locale('en', 'US')];
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    if (inDhivehi) await loadFonts(tester);
+    // Before anything is laid out: the height of a row is not measured again for letters that come later.
+    if (inDhivehi || _takesPictures) await loadFonts(tester);
     final workspace = Workspace(recentFiles: RecentFiles(memory: readingMemory));
     await tester.pumpWidget(
       RepaintBoundary(
@@ -239,11 +240,12 @@ class AppTester {
     return tap(text.evaluate().isEmpty ? find.byTooltip('Save a copy') : text.first);
   }
 
+  static const _takesPictures = bool.fromEnvironment('screens');
+
   /// Saves what is on the screen as `build/screens/<name>.png`, to look at. Does nothing unless the test runs with
   /// `--dart-define=screens=true`, because the letters of another system look different.
   Future<void> picture(String name) async {
-    if (!const bool.fromEnvironment('screens')) return;
-    await loadFonts(tester);
+    if (!_takesPictures) return;
     // Tests draw shadows as thick lines, and a ribbon over the corner.
     debugDisableShadows = false;
     WidgetsApp.debugAllowBannerOverride = false;

@@ -33,7 +33,7 @@ void main() {
       final app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
       final words = app.words;
       Future<void> picture(String part) async {
-        await app.picture('$name $part');
+        await app.picture('layout $name $part');
         expect(app.cutOff, isEmpty, reason: part);
       }
 

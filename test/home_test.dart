@@ -451,7 +451,7 @@ void main() {
       await app.press('What this app keeps');
       await app.press('Show');
       expect(find.bySemanticsLabel('Your signature'), findsWidgets);
-      await app.picture('phone signature');
+      await app.picture('phone settings signature');
       await app.press('Close');
       await app.press('Show');
       await app.press('Delete from this device');
