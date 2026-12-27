@@ -78,7 +78,7 @@ struct CombineView: View {
                     defer { busy = false }
                     let pictures = await chosen.loadPictures()
                     do {
-                        parts.append(Part(name: pictures.count == 1 ? "1 picture" : "\(pictures.count) pictures", document: try PDFWork.open(PDFWork.fromPictures(pictures, packed: true))))
+                        parts.append(Part(name: pictures.count == 1 ? String(localized: "1 picture") : String(localized: "\(pictures.count) pictures"), document: try PDFWork.open(PDFWork.fromPictures(pictures, packed: true))))
                     } catch { message = error.localizedDescription }
                 }
             }

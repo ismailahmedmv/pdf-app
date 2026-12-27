@@ -4,6 +4,15 @@ import SwiftUI
 struct SignatureView: View {
     private enum Way: String, CaseIterable, Identifiable {
         case draw = "Draw", type = "Type", photo = "Photo"
+
+        var name: String {
+            switch self {
+            case .draw: return String(localized: "Draw")
+            case .type: return String(localized: "Type")
+            case .photo: return String(localized: "Photo")
+            }
+        }
+
         var id: String { rawValue }
     }
 
@@ -63,7 +72,7 @@ struct SignatureView: View {
 
     private var maker: some View {
         VStack(spacing: 16) {
-            Picker("How to sign", selection: $way) { ForEach(Way.allCases) { Text($0.rawValue).tag($0) } }.pickerStyle(.segmented)
+            Picker("How to sign", selection: $way) { ForEach(Way.allCases) { Text($0.name).tag($0) } }.pickerStyle(.segmented)
             ZStack {
                 RoundedRectangle(cornerRadius: 12).fill(.white)
                 switch way {
@@ -111,9 +120,9 @@ struct SignatureView: View {
 
     private var tip: String {
         switch way {
-        case .draw: return "Sign with a finger or a pencil. This is a picture of your signature, not a certificate."
-        case .type: return "This is a picture of your name, not a certificate."
-        case .photo: return photoFailed ? "No signature was found. Use dark ink on plain white paper." : "Sign on white paper with a dark pen, and take a photo in good light."
+        case .draw: return String(localized: "Sign with a finger or a pencil. This is a picture of your signature, not a certificate.")
+        case .type: return String(localized: "This is a picture of your name, not a certificate.")
+        case .photo: return photoFailed ? String(localized: "No signature was found. Use dark ink on plain white paper.") : String(localized: "Sign on white paper with a dark pen, and take a photo in good light.")
         }
     }
 
@@ -148,7 +157,7 @@ struct SignatureView: View {
         if let remember { model.keep(signature: picture, remember: remember) }
         model.fillTool = .signature
         dismiss()
-        if let spot { model.place(.picture(picture), at: spot) } else { model.toast = "Tap the page where you want to sign" }
+        if let spot { model.place(.picture(picture), at: spot) } else { model.toast = String(localized: "Tap the page where you want to sign") }
     }
 }
 
@@ -168,6 +177,8 @@ private struct DrawingPad: View {
             }
         }
         .contentShape(Rectangle())
+        // A signature is not turned round in Dhivehi.
+        .environment(\.layoutDirection, .leftToRight)
         .gesture(
             DragGesture(minimumDistance: 0)
                 .onChanged { drag in

@@ -173,6 +173,87 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(model.selected).bounds.minX, 300, accuracy: 1)
     }
 
+    func testLongTextGoesOnBelow() throws {
+        let words = "These are many words that do not fit on one line of a page, so they go on below it."
+        for (name, turn) in [("beta", 0), ("beta", 90), ("offset", 0), ("offset", 270)] {
+            let model = try open(name), page = model.document.page(at: 0)!
+            page.rotation = turn
+            let box = page.bounds(for: .cropBox)
+            for text in [words, String(repeating: "ދިވެހި ބަސް ", count: 12)] {
+                model.place(.text(text), at: Spot(page: page, point: CGPoint(x: box.midX, y: box.midY)))
+                let item = try XCTUnwrap(model.selected)
+                let shown = PlacedItem.upright(item.bounds.size, turn: turn)
+                XCTAssertGreaterThan(shown.height, 30, "\(name) \(turn)")
+                XCTAssertTrue(box.insetBy(dx: -1, dy: -1).contains(item.bounds), "\(name) \(turn) \(item.bounds) in \(box)")
+            }
+        }
+    }
+
+    func testPlacedItemsCanBeChangedAfterArranging() throws {
+        for name in ["guide", "offset"] {
+            let model = try open(name), page = model.document.page(at: 0)!, box = page.bounds(for: .cropBox)
+            model.place(.text("Hello"), at: Spot(page: page, point: CGPoint(x: box.midX, y: box.midY)))
+            let item = try XCTUnwrap(model.selected)
+            let there = CGPoint(x: item.bounds.minX - page.bounds(for: .mediaBox).minX, y: item.bounds.minY - page.bounds(for: .mediaBox).minY)
+            let data = try PDFWork.arrange([model.workingCopy(placedItems: false)], pages: [PageSource(file: 0, page: 0, turn: 90)])
+            XCTAssertTrue(try PDFWork.open(data).page(at: 0)!.annotations.filter { $0.type == "Stamp" }.isEmpty, "Not in the file twice")
+            model.replace(with: data, origins: [0])
+            let moved = model.document.page(at: 0)!, corner = moved.bounds(for: .mediaBox).origin
+            let twin = try XCTUnwrap(moved.annotations.compactMap { $0 as? PlacedItem }.first)
+            XCTAssertEqual(moved.rotation, 90)
+            XCTAssertEqual(twin.turn, 0, "It turns along with the page")
+            XCTAssertEqual(twin.bounds.minX - corner.x, there.x, accuracy: 0.5, name)
+            XCTAssertEqual(twin.bounds.minY - corner.y, there.y, accuracy: 0.5, name)
+            model.select(twin)
+            model.setText("Hello again", on: twin)
+            XCTAssertEqual(twin.content, .text("Hello again"))
+            model.undo()
+            model.undo()
+            XCTAssertTrue(model.document.page(at: 0)!.annotations.contains { $0 === item })
+        }
+    }
+
+    func testArrowKeysMoveTheChosenItem() throws {
+        let model = try open("beta"), page = model.document.page(at: 0)!
+        page.rotation = 90
+        model.place(.tick, at: Spot(page: page, point: CGPoint(x: 200, y: 300)))
+        let item = try XCTUnwrap(model.selected), before = page.shownPlace(item)
+        model.nudgeSelected(right: 10, up: 0)
+        XCTAssertNotEqual(page.shownPlace(item), before)
+        XCTAssertEqual(abs(item.bounds.midY - 300), 10, accuracy: 0.5)
+        XCTAssertEqual(item.bounds.midX, 200, accuracy: 0.5)
+    }
+
+    func testUnsavedWorkIsKeptUntilItIsSaved() throws {
+        Drafts.clear()
+        let model = try open("beta")
+        model.keepDraft()
+        XCTAssertTrue(Drafts.files.isEmpty, "Nothing changed yet")
+        model.place(.text("Not saved"), at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        XCTAssertEqual(Drafts.files.count, 1)
+        let draft = try PDFWork.open(Data(contentsOf: Drafts.files[0]))
+        XCTAssertGreaterThan(draft.page(at: 0)!.annotations.count, 0)
+        model.save(as: "beta", final: false, replacing: false)
+        XCTAssertTrue(Drafts.files.isEmpty)
+    }
+
+    func testUnsavedWorkInALockedFileStaysLocked() throws {
+        Drafts.clear()
+        defer { Drafts.clear() }
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        let plain = try PDFWork.open(Data(contentsOf: source))
+        let url = try library.save(PDFWork.locked(plain, password: "secret"), name: "locked draft")
+        let document = try PDFWork.open(Data(contentsOf: url), password: "secret")
+        let recent = library.opened(url, place: try XCTUnwrap(library.place(for: url)), pageCount: 1, size: 1)
+        let model = ReaderModel(document: document, file: url, recent: recent, password: "secret", library: library)
+        model.place(.tick, at: Spot(page: document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        let draft = try XCTUnwrap(PDFDocument(url: XCTUnwrap(Drafts.files.first)))
+        XCTAssertTrue(draft.isLocked)
+        XCTAssertTrue(draft.unlock(withPassword: "secret"))
+    }
+
     func testAnOldListStillOpens() throws {
         let old = Data(#"[{"name":"a.pdf","place":{"own":{"_0":"a.pdf"}}}]"#.utf8)
         let files = try JSONDecoder().decode([RecentFile].self, from: old)

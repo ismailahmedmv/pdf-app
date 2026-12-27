@@ -323,6 +323,104 @@ final class TryOutTests: XCTestCase {
         shot("94-turned-reader")
     }
 
+    func test11WorkIsKeptWhenTheAppStops() {
+        start(open: "guide.pdf")
+        waitForReader()
+        tap("Draw")
+        place(0.4, 0.55).press(forDuration: 0.05, thenDragTo: place(0.7, 0.65))
+        XCTAssertTrue(app.buttons["Undo"].isEnabled, "The line was drawn")
+        // Nothing is saved or closed, and the app does not hear that it ends.
+        Thread.sleep(forTimeInterval: 9)
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'before you saved'")).firstMatch.waitForExistence(timeout: 15))
+        shot("95-recovered")
+        tap("OK")
+        tap("tab-Files")
+        XCTAssertTrue(app.staticTexts["guide recovered"].waitForExistence(timeout: 5))
+    }
+
+    func test12Dhivehi() {
+        start(open: "guide.pdf", extra: ["-AppleLanguages", "(dv)"])
+        XCTAssertTrue(app.buttons["ފަހަތަށް"].waitForExistence(timeout: 15), "The app is in Dhivehi")
+        Thread.sleep(forTimeInterval: 1)
+        shot("96-dhivehi-reader")
+        tap("ފުރިހަމަކޮށް ސޮއިކުރޭ")
+        place(0.5, 0.6).tap()
+        XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
+        app.typeText("Text")
+        shot("97-dhivehi-text")
+        app.buttons["words-done"].firstMatch.tap()
+        shot("98-dhivehi-placed")
+        tap("ނިމުނީ")
+        app.terminate()
+        start(extra: ["-AppleLanguages", "(dv)"])
+        XCTAssertTrue(app.buttons["tab-Tools"].waitForExistence(timeout: 10))
+        shot("99-dhivehi-home")
+        tap("tab-Tools")
+        shot("99a-dhivehi-tools")
+        tap("tab-Home")
+        app.buttons["ސެޓިންގްސް"].firstMatch.tap()
+        shot("99b-dhivehi-settings")
+    }
+
+    func test13KeysAndWords() throws {
+        start(open: "guide.pdf")
+        waitForReader()
+        openTool("words")
+        XCTAssertTrue(app.buttons["recognise"].waitForExistence(timeout: 5))
+        shot("99c-words")
+        tap("Close")
+        try XCTSkipUnless(isPad, "The keys are for the iPad")
+        // Every key is tried, so that one run shows all that don't work.
+        continueAfterFailure = true
+        Thread.sleep(forTimeInterval: 1.5)
+        app.typeKey("f", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["find-words"].waitForExistence(timeout: 5), "Command F searches")
+        app.typeKey(".", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.textFields["find-words"].exists, "Command full stop closes the search")
+        app.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Rubber"].waitForExistence(timeout: 5), "Command 3 draws")
+        app.typeKey(".", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons["Rubber"].exists, "Command full stop closes the tool")
+        app.typeKey("5", modifierFlags: .command)
+        tap("Tick")
+        place(0.6, 0.7).tap()
+        let item = app.descendants(matching: .any)["chosen-item"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        let before = item.frame.midX
+        for _ in 0..<10 { app.typeKey(.rightArrow, modifierFlags: []) }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(item.frame.midX, before + 5, "An arrow moves the tick")
+        app.typeKey("z", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(item.exists, "Command Z takes a step back, and lets go of the tick")
+        tap("Done")
+        app.typeKey("p", modifierFlags: [.command, .option])
+        XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
+        app.typeKey("s", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5), "Command S saves")
+        shot("99d-keys")
+        if app.buttons["Cancel"].exists { tap("Cancel") } else if app.buttons["Close"].exists { tap("Close") }
+        Thread.sleep(forTimeInterval: 1.5)
+        app.typeKey("w", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1.5)
+        // The tick is not saved.
+        XCTAssertTrue(app.buttons["Leave without saving"].waitForExistence(timeout: 5), "Command W closes, and asks first")
+        app.typeKey("3", modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(app.buttons["Rubber"].exists, "No tool opens behind the question")
+        tap("Leave without saving")
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertFalse(app.buttons["Back"].exists, "The PDF is closed")
+        app.typeKey("3", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["tool-comment"].firstMatch.waitForExistence(timeout: 5), "Command 3 shows the tools")
+        shot("99e-keys-home")
+    }
+
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
     private func typeOnKeys(_ words: String) {
         for letter in words {

@@ -42,7 +42,7 @@ struct FilesView: View {
                 }
             }
         }
-        .placeTitle("Files")
+        .placeTitle(String(localized: "Files"))
         .refreshable { library.refresh() }
         .onAppear { library.refresh() }
         .fileImporter(isPresented: $browsing, allowedContentTypes: [.pdf]) { result in
@@ -51,14 +51,14 @@ struct FilesView: View {
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { file in
             TextField("Name", text: $newName)
             Button("Rename") {
-                do { try library.rename(file, to: newName) } catch { app.message = "This file can't be renamed." }
+                do { try library.rename(file, to: newName) } catch { app.message = String(localized: "This file can't be renamed.") }
             }
             Button("Cancel", role: .cancel) {}
         }
         .confirmationDialog("Delete “\(deleting?.name ?? "")”?", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible, presenting: deleting) { file in
             Button("Delete", role: .destructive) {
-                do { try library.delete(file) } catch { app.message = "This file can't be deleted." }
+                do { try library.delete(file) } catch { app.message = String(localized: "This file can't be deleted.") }
             }
         } message: { _ in Text("It is deleted from this device. This can't be undone.") }
     }
@@ -92,7 +92,7 @@ struct ToolsView: View {
                 }
             }
         }
-        .placeTitle("Tools")
+        .placeTitle(String(localized: "Tools"))
     }
 }
 
@@ -155,10 +155,10 @@ struct SearchView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                EmptyNote(symbol: "magnifyingglass", title: "Find a file or a tool", detail: "To search inside a PDF, open it first.")
+                EmptyNote(symbol: "magnifyingglass", title: String(localized: "Find a file or a tool"), detail: String(localized: "To search inside a PDF, open it first."))
                     .frame(maxHeight: .infinity)
             } else if recents.isEmpty, own.isEmpty, tools.isEmpty {
-                EmptyNote(symbol: "magnifyingglass", title: "Nothing found", detail: "Check the spelling, or look for the file in Files.")
+                EmptyNote(symbol: "magnifyingglass", title: String(localized: "Nothing found"), detail: String(localized: "Check the spelling, or look for the file in Files."))
                     .frame(maxHeight: .infinity)
             } else {
                 List {
@@ -176,6 +176,6 @@ struct SearchView: View {
                 }
             }
         }
-        .placeTitle("Search")
+        .placeTitle(String(localized: "Search"))
     }
 }
