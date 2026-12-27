@@ -1931,6 +1931,11 @@
     "source_text": "Page {page} of {count}. Go to a page",
     "description": "The same button for screen readers"
   },
+  "ofPages": "/ {count}",
+  "@ofPages": {
+    "source_text": "of {count}",
+    "description": "Below the number of the page in a narrow strip, so that both together say 3 of 8. Dhivehi has only room for a sign"
+  },
   "goToPage": "ޞަފްޙާއަކަށް ދޭ",
   "@goToPage": {
     "source_text": "Go to page",

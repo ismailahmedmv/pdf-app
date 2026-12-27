@@ -76,7 +76,7 @@ class SideStrip extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        ExcludeSemantics(child: _fit(Text('of ${pages.pageCount}', style: text))),
+        ExcludeSemantics(child: _fit(Text(words.ofPages(pages.pageCount), style: text))),
         IconButton(
           tooltip: words.previousPage,
           icon: const Icon(Icons.keyboard_arrow_up),

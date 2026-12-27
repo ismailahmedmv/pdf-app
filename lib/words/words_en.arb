@@ -1721,6 +1721,15 @@
       }
     }
   },
+  "ofPages": "of {count}",
+  "@ofPages": {
+    "description": "Below the number of the page in a narrow strip, so that both together say 3 of 8. Dhivehi has only room for a sign",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "goToPage": "Go to page",
   "@goToPage": {
     "description": "Title. A field for the number is below"

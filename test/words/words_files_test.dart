@@ -75,8 +75,8 @@ void main() {
 
   test('Dhivehi is written in its own letters, English in Latin ones', () {
     final thaana = RegExp('[\u0780-\u07bf]');
-    // Only a comma, and a date or a time without words.
-    const withoutLetters = {'listGap', 'dateShort', 'dateLong', 'dayAndTime'};
+    // Only signs and numbers.
+    const withoutLetters = {'listGap', 'dateShort', 'dateLong', 'dayAndTime', 'ofPages'};
     for (final key in _keys(english)) {
       expect(english[key], isNot(contains(thaana)), reason: key);
       if (!withoutLetters.contains(key)) expect(dhivehi[key], contains(thaana), reason: key);
@@ -135,6 +135,7 @@ void main() {
     final literal = RegExp(r'''(['"])((?:\\.|(?!\1).)*)\1''');
     // Such as 'Close', 'Close the file' and '$count files'.
     final english = RegExp(r'^(?:[A-Z][a-z]|\$(?:\w+|\{[^}]*\}) [a-z]{2})');
+    final text = RegExp(r'\bText\($');
     final found = [
       for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
         // The engine speaks to the app, not to people.
@@ -142,8 +143,10 @@ void main() {
           for (final (index, line) in file.readAsLinesSync().indexed)
             if (!comment.hasMatch(line) && !unseen.hasMatch(line))
               for (final match in literal.allMatches(line))
-                if (match[2] case final text? when english.hasMatch(text) && !others.contains(text))
-                  '${file.path}:${index + 1}: $text',
+                if (match[2] case final words? when !others.contains(words))
+                  if (english.hasMatch(words) ||
+                      text.hasMatch(line.substring(0, match.start)) && words.startsWith(RegExp('[A-Za-z]')))
+                    '${file.path}:${index + 1}: $words',
     ];
     // Move it to words_en.arb and words_dv.arb. If nobody ever sees it, add it to the others above.
     expect(found, isEmpty);
