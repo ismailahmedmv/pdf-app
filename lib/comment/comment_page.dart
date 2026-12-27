@@ -6,6 +6,7 @@ import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/side_panel.dart';
@@ -112,7 +113,7 @@ class _CommentPageState extends State<CommentPage> {
       _inFile = await commentsOf(widget.file);
       if (mounted) _session.addFromFile(_inFile);
     } on PdfEditException {
-      _tell('The comments in this file could not be read. You can still add new ones.');
+      if (mounted) _tell(context.words.commentsNotReadStill);
     }
   }
 
@@ -151,20 +152,21 @@ class _CommentPageState extends State<CommentPage> {
   }
 
   String get _hint {
+    final words = context.words;
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
     return switch (_session.kind) {
-      CommentKind.drawing when _session.isRubbing => 'Go over the lines that you want to take away.',
-      CommentKind.drawing when isComputer => 'Hold the mouse button to draw.',
-      CommentKind.drawing => 'Draw with one finger. Move the page with two.',
-      _ when isComputer => 'Drag over the text.',
-      _ => 'Hold your finger on a word, then drag over the text.',
+      CommentKind.drawing when _session.isRubbing => words.rubHint,
+      CommentKind.drawing when isComputer => words.drawHintMouse,
+      CommentKind.drawing => words.drawHint,
+      _ when isComputer => words.markHintMouse,
+      _ => words.markHint,
     };
   }
 
   @override
   Widget build(BuildContext context) {
     final kind = ScreenKind.of(context);
-    final words = _session.writing ?? _session.open;
+    final comment = _session.writing ?? _session.open;
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.escape): _goBack,
@@ -176,8 +178,8 @@ class _CommentPageState extends State<CommentPage> {
       },
       child: ToolFrame(
         title: kind == ScreenKind.computer || _session.kind == CommentKind.note
-            ? 'Comment'
-            : modeLabel(_session.kind),
+            ? context.words.toolComment
+            : modeLabel(context.words, _session.kind),
         work: _session,
         pages: _pages,
         bar: CommentBar(session: _session),
@@ -185,13 +187,17 @@ class _CommentPageState extends State<CommentPage> {
         comments: CommentRows(
           file: widget.file,
           comments: _session.comments,
-          chosen: words ?? _session.chosen,
+          chosen: comment ?? _session.chosen,
           onOpen: _openFromList,
         ),
         right:
-            kind == ScreenKind.tablet && words != null && !(_session.writing != null && isLowScreen(context))
+            kind == ScreenKind.tablet &&
+                comment != null &&
+                !(_session.writing != null && isLowScreen(context))
             ? SidePanel(
-                title: _session.writing == null ? titleOf(words) : CommentWriter.titleFor(words),
+                title: _session.writing == null
+                    ? titleOf(context.words, comment)
+                    : CommentWriter.titleFor(context.words, comment),
                 onClose: _goBack,
                 child: Align(
                   alignment: Alignment.topCenter,
@@ -214,8 +220,7 @@ class _CommentPageState extends State<CommentPage> {
                   page: widget.file.document.pages[page],
                   scale: scale,
                   cleanPages: _cleanPages,
-                  onNoText: () =>
-                      _tell('There is no text on this page that can be marked. You can draw on it instead.'),
+                  onNoText: () => _tell(context.words.noTextToMark),
                 ),
               ),
             ),

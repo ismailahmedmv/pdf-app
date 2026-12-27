@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
 import '../reader/reader_note.dart';
+import '../words/words.dart';
 import '../workspace/working_file.dart';
 import 'form_fields.dart';
 
@@ -42,9 +43,11 @@ class FormNote extends StatelessWidget {
       future: formFieldsOf(file),
       builder: (context, fields) => _hasRoom(fields.data ?? const [])
           ? ReaderNote(
-              'This PDF has fields to fill in.',
+              context.words.formHasFields,
               onClose: () => _finish(onClose),
-              actions: [FilledButton(onPressed: () => _finish(onFillIn), child: const Text('Fill in'))],
+              actions: [
+                FilledButton(onPressed: () => _finish(onFillIn), child: Text(context.words.quickFill)),
+              ],
             )
           : nothing,
     );

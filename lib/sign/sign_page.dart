@@ -143,7 +143,7 @@ class _SignPageState extends State<SignPage> {
       fields = await formFieldsOf(widget.file);
     } on Object {
       if (!mounted) return;
-      return showMessage(context, 'The form fields could not be read. You can still add text and marks.');
+      return showMessage(context, context.words.fieldsNotRead);
     }
     if (!mounted) return;
     _session.fields = fields;
@@ -253,7 +253,7 @@ class _SignPageState extends State<SignPage> {
   void _showTooLong(TextItem item) {
     _session.select(item.id);
     _show(item.page, item.rect, item.fontSize);
-    showMessage(context, 'Too long for its field. Move it or make it shorter.');
+    showMessage(context, context.words.tooLongForField);
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
@@ -385,7 +385,7 @@ class _SignPageState extends State<SignPage> {
     } on PdfEditException catch (error) {
       problem = error;
     } on Object {
-      if (mounted) showMessage(context, 'Your changes could not be put into the file. They are still here.');
+      if (mounted) showMessage(context, context.words.changesNotPutIn);
       return null;
     } finally {
       _isFinishing = false;
@@ -411,13 +411,10 @@ class _SignPageState extends State<SignPage> {
 
   Future<bool> _askToMoveText() => askYesOrNo(
     context,
-    title: 'Put the text on the page?',
-    text:
-        'Form fields can only show the letters of Western Europe, so some of what you typed would not be seen. '
-        'The app can put it on the page instead, in the same place, and leave those fields empty. '
-        'Go back if you want to move it or change its size first.',
-    no: 'Go back',
-    yes: 'Put it on the page',
+    title: context.words.putOnPageTitle,
+    text: context.words.putOnPageText,
+    no: context.words.goBack,
+    yes: context.words.putOnPage,
   );
 
   // Layout
@@ -440,7 +437,8 @@ class _SignPageState extends State<SignPage> {
           child: Stack(
             children: [
               _view,
-              if (_session.tool case final tool?) _Hint(text: tool.hint, hasQuickBar: isComputer),
+              if (_session.tool case final tool?)
+                _Hint(text: tool.hint(context.words), hasQuickBar: isComputer),
             ],
           ),
         ),
@@ -535,13 +533,13 @@ class _OptionsDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SimpleDialog(
-    title: Text(fieldLabel(field).isEmpty ? 'Choose one' : fieldLabel(field)),
+    title: Text(fieldLabel(field).isEmpty ? context.words.chooseOne : context.words.apart(fieldLabel(field))),
     children: [
       for (final option in field.options)
         ListTile(
           contentPadding: const EdgeInsets.symmetric(horizontal: 24),
           selected: option == current,
-          title: Text(option.isEmpty ? 'None' : option),
+          title: Text(option.isEmpty ? context.words.noChoice : context.words.apart(option)),
           trailing: option == current ? const Icon(Icons.check) : null,
           onTap: () => Navigator.pop(context, option),
         ),

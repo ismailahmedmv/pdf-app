@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../words/words.dart';
 import 'file_controller.dart';
 import 'pages_frame.dart';
 import 'pages_handle.dart';
@@ -90,7 +91,7 @@ class _ToolFrameState extends State<ToolFrame> {
           ? null
           : AppBar(
               leading: IconButton(
-                tooltip: 'Close without keeping',
+                tooltip: context.words.closeWithoutKeeping,
                 icon: const Icon(Icons.close),
                 onPressed: controller.dropTool,
               ),
@@ -99,19 +100,19 @@ class _ToolFrameState extends State<ToolFrame> {
               bottom: hasRoom ? null : _TitleLine(title: title),
               actions: [
                 IconButton(
-                  tooltip: 'Undo',
+                  tooltip: context.words.undo,
                   icon: const Icon(Icons.undo),
                   onPressed: controller.canUndo ? controller.undo : null,
                 ),
                 IconButton(
-                  tooltip: 'Redo',
+                  tooltip: context.words.redo,
                   icon: const Icon(Icons.redo),
                   onPressed: controller.canRedo ? controller.redo : null,
                 ),
                 const SizedBox(width: 4),
                 FilledButton(
                   onPressed: widget.work == null ? null : controller.finishTool,
-                  child: const Text('Done'),
+                  child: Text(context.words.done),
                 ),
                 const SizedBox(width: 12),
               ],
@@ -211,7 +212,7 @@ class PanelTool extends StatelessWidget {
     if (kind == ScreenKind.phone) {
       return Scaffold(
         appBar: AppBar(
-          leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: close),
+          leading: IconButton(tooltip: context.words.close, icon: const Icon(Icons.close), onPressed: close),
           title: _FittingTitle(title),
         ),
         body: body,
@@ -231,7 +232,11 @@ class PanelTool extends StatelessWidget {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          ModalBarrier(color: Colors.black54, onDismiss: close, semanticsLabel: 'Close $title'),
+          ModalBarrier(
+            color: Colors.black54,
+            onDismiss: close,
+            semanticsLabel: context.words.closeNamed(title),
+          ),
           SafeArea(
             child: Center(
               child: Padding(
@@ -256,7 +261,11 @@ class PanelTool extends StatelessWidget {
                                   child: Text(title, style: Theme.of(context).textTheme.titleLarge),
                                 ),
                               ),
-                              IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: close),
+                              IconButton(
+                                tooltip: context.words.close,
+                                icon: const Icon(Icons.close),
+                                onPressed: close,
+                              ),
                             ],
                           ),
                         ),

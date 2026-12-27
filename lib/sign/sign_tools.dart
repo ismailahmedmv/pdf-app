@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'field_text.dart';
 import 'ink_color.dart';
 import 'placed_item.dart';
@@ -30,12 +31,12 @@ class SignActions {
 }
 
 extension SignToolLook on SignTool {
-  String get label => switch (this) {
-    SignTool.text => 'Text',
-    SignTool.tick => 'Tick',
-    SignTool.cross => 'Cross',
-    SignTool.date => 'Date',
-    SignTool.signature => 'Sign',
+  String label(Words words) => switch (this) {
+    SignTool.text => words.quickText,
+    SignTool.tick => words.signTick,
+    SignTool.cross => words.signCross,
+    SignTool.date => words.signDate,
+    SignTool.signature => words.signSignature,
   };
 
   IconData get icon => switch (this) {
@@ -46,20 +47,20 @@ extension SignToolLook on SignTool {
     SignTool.signature => Icons.draw_outlined,
   };
 
-  String get tooltip => switch (this) {
-    SignTool.text => 'Add text',
-    SignTool.tick => 'Add ticks',
-    SignTool.cross => 'Add crosses',
-    SignTool.date => 'Add the date',
-    SignTool.signature => 'Add a signature',
+  String tooltip(Words words) => switch (this) {
+    SignTool.text => words.addText,
+    SignTool.tick => words.addTicks,
+    SignTool.cross => words.addCrosses,
+    SignTool.date => words.addDate,
+    SignTool.signature => words.addSignature,
   };
 
-  String get hint => switch (this) {
-    SignTool.text => 'Tap the page where the text goes',
-    SignTool.tick => 'Tap the page to add ticks',
-    SignTool.cross => 'Tap the page to add crosses',
-    SignTool.date => 'Tap the page where the date goes',
-    SignTool.signature => 'Tap the page where the signature goes',
+  String hint(Words words) => switch (this) {
+    SignTool.text => words.textHint,
+    SignTool.tick => words.ticksHint,
+    SignTool.cross => words.crossesHint,
+    SignTool.date => words.dateHint,
+    SignTool.signature => words.signatureHint,
   };
 }
 
@@ -149,11 +150,11 @@ class _ToolButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isChosen,
-      label: tool.tooltip,
+      label: tool.tooltip(context.words),
       excludeSemantics: true,
       onTap: onPressed,
       child: Tooltip(
-        message: tool.tooltip,
+        message: tool.tooltip(context.words),
         child: InkWell(
           onTap: onPressed,
           child: Padding(
@@ -173,7 +174,7 @@ class _ToolButton extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    tool.label,
+                    tool.label(context.words),
                     maxLines: 1,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
                   ),
@@ -200,7 +201,7 @@ class _WideToolButton extends StatelessWidget {
     return Semantics(
       selected: isChosen,
       child: Tooltip(
-        message: tool.tooltip,
+        message: tool.tooltip(context.words),
         child: TextButton.icon(
           onPressed: onPressed,
           style: TextButton.styleFrom(
@@ -208,7 +209,7 @@ class _WideToolButton extends StatelessWidget {
             backgroundColor: isChosen ? colors.secondaryContainer : null,
           ),
           icon: Icon(tool.icon),
-          label: Text(tool.label),
+          label: Text(tool.label(context.words)),
         ),
       ),
     );
@@ -244,7 +245,7 @@ class SignPanel extends StatelessWidget {
                 selectedTileColor: colors.secondaryContainer,
                 selectedColor: colors.onSecondaryContainer,
                 leading: Icon(tool.icon),
-                title: Text(tool.label),
+                title: Text(tool.label(context.words)),
                 onTap: () => actions.chooseTool(tool),
               ),
             ),
@@ -270,9 +271,6 @@ class SignPanel extends StatelessWidget {
   }
 }
 
-String _scriptTitle(String script) =>
-    script.isEmpty ? 'This text goes on top of the field' : '$script goes on top of this field';
-
 /// Says that a field cannot show what is typed in it, with a way to put it on the page.
 class _ScriptNote extends StatelessWidget {
   const _ScriptNote({required this.script, required this.onPlace, this.isInBar = false});
@@ -287,29 +285,27 @@ class _ScriptNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final letters = script.isEmpty ? 'these' : script;
-    final words = Column(
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_scriptTitle(script), style: theme.textTheme.titleSmall),
+        Text(context.words.overFieldTitle(script), style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
         Text(
-          'This form field cannot show $letters letters, so your words are placed over it. '
-          'The field under them stays empty.',
+          context.words.overFieldText(script),
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
       ],
     );
-    final button = FilledButton(onPressed: onPlace, child: const Text('Place it'));
+    final button = FilledButton(onPressed: onPlace, child: Text(context.words.placeIt));
     if (!isInBar) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [words, const SizedBox(height: 12), button],
+        children: [text, const SizedBox(height: 12), button],
       );
     }
     final short = ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.3),
-      child: SingleChildScrollView(child: words),
+      child: SingleChildScrollView(child: text),
     );
     return ScreenKind.of(context) != ScreenKind.phone
         ? Row(
@@ -344,6 +340,7 @@ class FieldSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final words = context.words;
     final field = session.activeField;
     final number = session.activeFieldNumber;
     final count = session.editableFields.length;
@@ -357,12 +354,12 @@ class FieldSteps extends StatelessWidget {
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Previous field',
+                tooltip: words.previousField,
                 onPressed: number != null && number > 1 ? () => actions.stepField(-1) : null,
                 icon: const Icon(Icons.keyboard_arrow_up),
               ),
               IconButton(
-                tooltip: 'Next field',
+                tooltip: words.nextField,
                 onPressed: number == null || number < count ? () => actions.stepField(1) : null,
                 icon: const Icon(Icons.keyboard_arrow_down),
               ),
@@ -370,12 +367,14 @@ class FieldSteps extends StatelessWidget {
               if (script == null)
                 Expanded(
                   child: _FieldPlace(
-                    label: field == null ? '' : fieldLabel(field),
-                    place: number == null ? '$count to fill in' : '$number of $count',
+                    label: field == null ? '' : words.apart(fieldLabel(field)),
+                    place: number == null ? words.fieldsToFill(count) : words.fieldOf(number, count),
                   ),
                 )
               else if (hasRoom)
-                Expanded(child: Text(_scriptTitle(script), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(words.overFieldTitle(script), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
               if (script != null)
                 Flexible(
                   flex: hasRoom ? 0 : 1,
@@ -383,13 +382,13 @@ class FieldSteps extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FilledButton(
                       onPressed: () => actions.placeText(field!),
-                      child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Place it')),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(words.placeIt)),
                     ),
                   ),
                 )
               else if (isInBar && field?.kind == PdfFieldKind.text)
                 IconButton(
-                  tooltip: 'Hide the keyboard',
+                  tooltip: words.hideKeyboard,
                   onPressed: () => session.activateField(null),
                   icon: const Icon(Icons.keyboard_hide_outlined),
                 ),
@@ -415,7 +414,11 @@ class _FieldPlace extends StatelessWidget {
           if (label.isNotEmpty) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-            child: Text(label.isEmpty ? place : ', $place', maxLines: 1, overflow: TextOverflow.ellipsis),
+            child: Text(
+              label.isEmpty ? place : '${context.words.listGap}$place',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -433,21 +436,21 @@ class _FieldPlace extends StatelessWidget {
   );
 }
 
-List<Widget> _sizeButtons(SignSession session) => [
+List<Widget> _sizeButtons(Words words, SignSession session) => [
   IconButton(
-    tooltip: 'Smaller text',
+    tooltip: words.smallerText,
     onPressed: session.fontSize > TextItem.minFontSize
         ? () => session.setFontSize(session.fontSize - 1)
         : null,
     icon: const Icon(Icons.text_decrease),
   ),
   Semantics(
-    label: 'Text size ${session.fontSize.round()}',
+    label: words.textSizeOf(session.fontSize.round()),
     excludeSemantics: true,
     child: Text('${session.fontSize.round()}'),
   ),
   IconButton(
-    tooltip: 'Larger text',
+    tooltip: words.largerText,
     onPressed: session.fontSize < TextItem.maxFontSize
         ? () => session.setFontSize(session.fontSize + 1)
         : null,
@@ -457,42 +460,47 @@ List<Widget> _sizeButtons(SignSession session) => [
 
 /// What can be done with the selected item on other pages.
 List<({IconData icon, String label, VoidCallback action})> _pageActions(
+  Words words,
   SignSession session,
   SignActions actions,
 ) => [
   if (session.selected != null && session.editing == null) ...[
     if (actions.moveToPage case final move?)
-      (icon: Icons.drive_file_move_outlined, label: 'Move to another page…', action: move),
+      (icon: Icons.drive_file_move_outlined, label: '${words.moveToPage}…', action: move),
     if (actions.repeat case final repeat?)
-      (icon: Icons.copy_all_outlined, label: 'Repeat on other pages…', action: repeat),
+      (icon: Icons.copy_all_outlined, label: '${words.repeatOnPages}…', action: repeat),
   ],
 ];
 
 /// What can be done with the selected item, or the way to stop adding more.
 ///
 /// Another tap on a text also edits it, so [canEditText] is off where there is too little room.
-List<Widget> _itemButtons(SignSession session, SignActions actions, {bool canEditText = true}) {
+List<Widget> _itemButtons(Words words, SignSession session, SignActions actions, {bool canEditText = true}) {
   final item = session.selected;
   return [
     if (item is TextItem && session.editing != null)
-      IconButton(tooltip: 'Finish typing', onPressed: session.finishEditing, icon: const Icon(Icons.check))
+      IconButton(tooltip: words.finishTyping, onPressed: session.finishEditing, icon: const Icon(Icons.check))
     else if (item is TextItem && canEditText)
       IconButton(
-        tooltip: 'Edit text',
+        tooltip: words.editText,
         onPressed: () => session.startEditing(item.id),
         icon: const Icon(Icons.edit_outlined),
       ),
     if (item is SignatureItem)
       IconButton(
-        tooltip: 'Change the signature',
+        tooltip: words.changeSignature,
         onPressed: actions.changeSignature,
         icon: const Icon(Icons.edit_outlined),
       ),
     if (item != null)
-      IconButton(tooltip: 'Delete', onPressed: session.deleteSelected, icon: const Icon(Icons.delete_outline))
+      IconButton(
+        tooltip: words.delete,
+        onPressed: session.deleteSelected,
+        icon: const Icon(Icons.delete_outline),
+      )
     else
       IconButton(
-        tooltip: 'Stop adding',
+        tooltip: words.stopAdding,
         onPressed: () => session.chooseTool(null),
         icon: const Icon(Icons.check),
       ),
@@ -509,9 +517,9 @@ class _StyleRow extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final (:ink, :size) = _stylesOf(session);
-      final buttons = _itemButtons(session, actions);
+      final buttons = _itemButtons(context.words, session, actions);
       final number = MediaQuery.textScalerOf(context).scale(28);
-      final others = _pageActions(session, actions);
+      final others = _pageActions(context.words, session, actions);
       bool fits({required int colors}) {
         final count = (ink ? colors : 0) + (size ? 2 : 0) + buttons.length + (others.isEmpty ? 0 : 1);
         return 48 * count + (size ? number : 0) + 8 <= constraints.maxWidth;
@@ -527,18 +535,18 @@ class _StyleRow extends StatelessWidget {
                   ? InkRow(chosen: session.ink, onChosen: session.setInk)
                   : _InkMenu(session: session),
             const Spacer(),
-            if (size) ..._sizeButtons(session),
-            ...canEditText ? buttons : _itemButtons(session, actions, canEditText: false),
+            if (size) ..._sizeButtons(context.words, session),
+            ...canEditText ? buttons : _itemButtons(context.words, session, actions, canEditText: false),
             if (others.isNotEmpty)
               PopupMenuButton<VoidCallback>(
-                tooltip: 'More for this item',
+                tooltip: context.words.itemMore,
                 onSelected: (action) => action(),
                 itemBuilder: (context) => [
                   for (final (:icon, :label, :action) in [
                     if (!canEditText)
                       (
                         icon: Icons.edit_outlined,
-                        label: 'Edit text',
+                        label: context.words.editText,
                         action: () => session.startEditing(session.selected!.id),
                       ),
                     ...others,
@@ -580,17 +588,17 @@ class _StyleSection extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             children: [
               if (ink) InkRow(chosen: session.ink, onChosen: session.setInk),
-              Row(mainAxisSize: MainAxisSize.min, children: _itemButtons(session, actions)),
+              Row(mainAxisSize: MainAxisSize.min, children: _itemButtons(context.words, session, actions)),
             ],
           ),
           if (size)
             Row(
               children: [
-                const Expanded(child: Text('Text size')),
-                ..._sizeButtons(session),
+                Expanded(child: Text(context.words.textSize)),
+                ..._sizeButtons(context.words, session),
               ],
             ),
-          for (final (:icon, :label, :action) in _pageActions(session, actions))
+          for (final (:icon, :label, :action) in _pageActions(context.words, session, actions))
             Padding(
               padding: const EdgeInsetsDirectional.only(top: 8, end: 8),
               child: SizedBox(
@@ -643,7 +651,7 @@ class InkRow extends StatelessWidget {
     children: [
       for (final ink in InkColor.values)
         IconButton(
-          tooltip: '${ink.label} ink',
+          tooltip: context.words.inkNamed(ink.name),
           padding: EdgeInsets.zero,
           isSelected: ink == chosen,
           onPressed: () => onChosen(ink),
@@ -659,7 +667,7 @@ class _InkMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<InkColor>(
-    tooltip: 'Ink colour',
+    tooltip: context.words.inkColour,
     padding: EdgeInsets.zero,
     icon: InkDot(ink: session.ink),
     // Keeps the keyboard up while typing.
@@ -673,7 +681,7 @@ class _InkMenu extends StatelessWidget {
             children: [
               InkDot(ink: ink, isChosen: ink == session.ink),
               const SizedBox(width: 12),
-              Text(ink.label),
+              Text(context.words.colourName(ink.name)),
             ],
           ),
         ),

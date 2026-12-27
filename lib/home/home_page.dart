@@ -117,25 +117,28 @@ class _HomePageState extends State<HomePage> {
     try {
       await action();
     } on DraftException catch (error) {
-      if (mounted) showMessage(context, error.message);
+      if (mounted) showMessage(context, error.message(context.words));
     }
   });
 
   void _goOn(UnfinishedWork work) => _withDraft(() => widget.workspace.goOn(context, work));
 
   Future<void> _throwAway(UnfinishedWork work) async {
-    final name = work.name;
+    final words = context.words;
+    final name = switch (work.name) {
+      null => null,
+      final name => words.apart(name),
+    };
     final keeps = await askWhich(
       context,
-      title: 'Throw away unfinished work?',
+      title: words.throwWorkTitle,
       text: switch (name) {
-        null => 'It cannot be brought back.',
-        _ when work.isNew => '$name was never saved. It will be gone and cannot be brought back.',
-        _ =>
-          'What you did in $name will be gone and cannot be brought back. The file you opened stays as it is.',
+        null => words.throwWorkText,
+        _ when work.isNew => words.throwNewWorkText(name),
+        _ => words.throwChangedWorkText(name),
       },
-      no: 'Throw away',
-      yes: 'Keep it',
+      no: words.throwAway,
+      yes: words.keepIt,
     );
     if (keeps == false) await _withDraft(() => widget.workspace.throwAway(work));
   }

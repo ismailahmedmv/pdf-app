@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
+
 /// Something to know about the open file, in a strip below its pages. A screen reader reads it out.
 class ReaderNote extends StatelessWidget {
   const ReaderNote(this.text, {super.key, this.actions = const [], required this.onClose});
@@ -43,7 +45,7 @@ class ReaderNote extends StatelessWidget {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close this note',
+                  tooltip: context.words.closeNote,
                   color: colors.onPrimaryContainer,
                   icon: const Icon(Icons.close),
                   onPressed: onClose,

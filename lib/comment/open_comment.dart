@@ -197,7 +197,7 @@ class _CommentSheetState extends State<_CommentSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_isWorking) const LinearProgressIndicator(semanticsLabel: 'Making your changes'),
+            if (_isWorking) LinearProgressIndicator(semanticsLabel: context.words.makingChangesLabel),
             Flexible(
               child: _isWriting
                   ? CommentWriter(

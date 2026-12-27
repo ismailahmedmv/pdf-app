@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/painting.dart';
 
 import '../core/theme.dart';
+import '../words/words.dart';
 import 'ink_color.dart';
 import 'signature_art.dart';
 import 'text_direction.dart';
@@ -20,7 +21,7 @@ sealed class PlacedItem {
   Rect get rect => position & size;
 
   /// What it is, for screen readers.
-  String get label;
+  String label(Words words);
 
   /// Null when its colour cannot be chosen.
   InkColor? get ink;
@@ -109,7 +110,7 @@ class TextItem extends PlacedItem {
   bool get splitsWords => _layout.minIntrinsicWidth > _layout.width;
 
   @override
-  String get label => '${isDate ? 'Date' : 'Text'}: $text';
+  String label(Words words) => isDate ? words.itemDate(text) : words.itemText(text);
 
   @override
   void paint(Canvas canvas) => _layout.paint(canvas, const Offset(padding, padding));
@@ -197,7 +198,7 @@ class MarkItem extends PlacedItem {
   @override
   Size get size => Size.square(side);
   @override
-  String get label => mark == Mark.tick ? 'Tick' : 'Cross';
+  String label(Words words) => mark == Mark.tick ? words.itemTick : words.signCross;
 
   @override
   void paint(Canvas canvas) => paintMark(canvas, mark, side, ink.color);
@@ -268,7 +269,7 @@ class SignatureItem extends PlacedItem {
   @override
   Size get size => Size(width, width / _proportion);
   @override
-  String get label => 'Signature';
+  String label(Words words) => words.itemSignature;
   @override
   InkColor? get ink => art.ink;
 

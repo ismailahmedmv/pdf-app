@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import '../workspace/page_gestures.dart';
 import 'clean_pages.dart';
 import 'comment_look.dart';
@@ -284,8 +285,8 @@ class _CommentLayerState extends State<CommentLayer> {
                   excludeFromSemantics: true,
                   gestures: _gestures,
                   child: Semantics(
-                    label: kind == CommentKind.note ? 'Page ${_page + 1}' : null,
-                    onTapHint: kind == CommentKind.note ? 'add a note' : null,
+                    label: kind == CommentKind.note ? context.words.pageNumber(_page + 1) : null,
+                    onTapHint: kind == CommentKind.note ? context.words.addNoteTapHint : null,
                     onTap: kind == CommentKind.note
                         ? () => _session.startNote(_page, _placeForNote(_size.center(Offset.zero)))
                         : null,
@@ -318,7 +319,10 @@ class _CommentLayerState extends State<CommentLayer> {
                     comment.bounds.bottomRight * widget.scale,
                   ),
                   child: Semantics(
-                    label: [comment.kind.label, if (comment.text.isNotEmpty) comment.text].join(': '),
+                    label: [
+                      context.words.commentKind(comment.kind.name),
+                      if (comment.text.isNotEmpty) comment.text,
+                    ].join(': '),
                     button: true,
                     selected: comment.id == chosen?.id,
                     onTap: () => _session.choose(comment, opens: true),

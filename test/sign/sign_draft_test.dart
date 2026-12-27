@@ -12,6 +12,7 @@ import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdf_app/workspace/tool_work.dart';
 
 import '../app_tester.dart';
@@ -33,7 +34,7 @@ ToolDraft _onDisk(ToolDraft draft) =>
     (content: jsonDecode(jsonEncode(draft.content)) as Map<String, Object?>, files: draft.files);
 
 String _describe(PlacedItem item) => [
-  item.label,
+  item.label(englishWords),
   item.page,
   item.rect,
   item.ink?.name,
@@ -203,7 +204,7 @@ void main() {
         files: const [],
       )),
     );
-    expect([for (final item in after.items) item.label], ['Signature', 'Tick', 'Tick']);
+    expect([for (final item in after.items) item.label(englishWords)], ['Signature', 'Tick', 'Tick']);
     for (final item in after.items) {
       final page = Offset.zero & _pages[item.page];
       expect(page.expandToInclude(item.rect), page);

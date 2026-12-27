@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdf_app/drafts/draft.dart';
 import 'package:pdf_app/drafts/draft_folder.dart';
 import 'package:pdf_app/drafts/draft_store.dart';
+import 'package:pdf_app/words/words.dart';
 
 import 'draft_tester.dart';
 
@@ -237,7 +238,13 @@ void main() {
       for (final action in [store.take, store.throwAway]) {
         await expectLater(
           action(work),
-          throwsA(isA<DraftException>().having((e) => e.message, 'message', contains('Another window'))),
+          throwsA(
+            isA<DraftException>().having(
+              (e) => e.message(englishWords),
+              'message',
+              contains('Another window'),
+            ),
+          ),
         );
         expect(store.unfinished, isEmpty);
       }

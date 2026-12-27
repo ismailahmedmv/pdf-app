@@ -128,12 +128,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
       return route.isFirst || holdsWork;
     });
     if (holdsWork) {
+      final words = context.words;
       final opens = await askYesOrNo(
         context,
-        title: files.length == 1 ? 'Open ${files.first.name}?' : 'Open ${files.length} files?',
-        text: 'What is open over your files now will be closed.',
-        no: 'Not now',
-        yes: 'Open',
+        title: files.length == 1
+            ? words.openNameTitle(words.apart(files.first.name))
+            : words.openFilesTitle(files.length),
+        text: words.openClosesOthers,
+        no: words.notNow,
+        yes: words.open,
       );
       if (!opens || !mounted) return false;
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -147,7 +150,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
       final file = await fileService.pickPdf();
       if (file != null && mounted) await _workspace.open(context, file, tool: tool);
     } on Object {
-      if (mounted) showMessage(context, 'That file could not be read.');
+      if (mounted) showMessage(context, context.words.fileNotRead);
     }
   }
 

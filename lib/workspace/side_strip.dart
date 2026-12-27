@@ -59,10 +59,11 @@ class SideStrip extends StatelessWidget {
   Widget _buildPlace(BuildContext context) {
     final text = Theme.of(context).textTheme.labelMedium;
     final page = pages.page.value;
+    final words = context.words;
     return Column(
       children: [
         Tooltip(
-          message: 'Go to a page',
+          message: words.goToAPage,
           excludeFromSemantics: true,
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -71,27 +72,27 @@ class SideStrip extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: onAskForPage,
-            child: _fit(Text('$page', semanticsLabel: 'Page $page of ${pages.pageCount}. Go to a page')),
+            child: _fit(Text('$page', semanticsLabel: words.pageOfGoTo(page, pages.pageCount))),
           ),
         ),
         const SizedBox(height: 4),
         ExcludeSemantics(child: _fit(Text('of ${pages.pageCount}', style: text))),
         IconButton(
-          tooltip: 'Previous page',
+          tooltip: words.previousPage,
           icon: const Icon(Icons.keyboard_arrow_up),
           onPressed: page > 1 ? () => pages.goToPage(page - 1) : null,
         ),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: words.nextPage,
           icon: const Icon(Icons.keyboard_arrow_down),
           onPressed: page < pages.pageCount ? () => pages.goToPage(page + 1) : null,
         ),
         const Divider(indent: 12, endIndent: 12, height: 8),
-        IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: pages.zoomIn),
+        IconButton(tooltip: words.zoomIn, icon: const Icon(Icons.add), onPressed: pages.zoomIn),
         if (pages.percent case final percent?) _fit(Text('$percent%', style: text)),
-        IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: pages.zoomOut),
+        IconButton(tooltip: words.zoomOut, icon: const Icon(Icons.remove), onPressed: pages.zoomOut),
         IconButton(
-          tooltip: 'Fit to width',
+          tooltip: words.fitWidth,
           icon: const Icon(Icons.fit_screen_outlined),
           onPressed: pages.fit,
         ),

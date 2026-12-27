@@ -275,7 +275,7 @@
   "@onlyOpensFile": {
     "description": "After the person has typed a password"
   },
-  "limitsNotLifted": "That did not work. The file is as it was.",
+  "didNotWork": "That did not work. The file is as it was.",
   "alreadySignedTitle": "This file is already signed",
   "@alreadySignedTitle": {
     "description": "Title"
@@ -2354,5 +2354,698 @@
   "repeatedAlready": "Those pages have it there already.",
   "@repeatedAlready": {
     "description": "Then nothing was added"
-  }
+  },
+  "signTick": "Tick",
+  "@signTick": {
+    "description": "Button with a tick mark, where there is little room"
+  },
+  "signCross": "Cross",
+  "@signCross": {
+    "description": "Button with an X"
+  },
+  "signDate": "Date",
+  "@signDate": {
+    "description": "Button. Puts the date of today on the page"
+  },
+  "signSignature": "Sign",
+  "@signSignature": {
+    "description": "Button. Puts a signature on the page"
+  },
+  "addText": "Add text",
+  "@addText": {
+    "description": "The full name of the button quickText"
+  },
+  "addTicks": "Add ticks",
+  "@addTicks": {
+    "description": "The full name of the button signTick"
+  },
+  "addCrosses": "Add crosses",
+  "@addCrosses": {
+    "description": "The full name of the button signCross"
+  },
+  "addDate": "Add the date",
+  "@addDate": {
+    "description": "The full name of the button signDate"
+  },
+  "addSignature": "Add a signature",
+  "@addSignature": {
+    "description": "The full name of the button signSignature, and a title"
+  },
+  "textHint": "Tap the page where the text goes",
+  "ticksHint": "Tap the page to add ticks",
+  "crossesHint": "Tap the page to add crosses",
+  "dateHint": "Tap the page where the date goes",
+  "signatureHint": "Tap the page where the signature goes",
+  "stopAdding": "Stop adding",
+  "@stopAdding": {
+    "description": "Button. The next tap on the page adds nothing then"
+  },
+  "itemMore": "More for this item",
+  "@itemMore": {
+    "description": "Button with three dots. The item is a signature, a text or a mark on the page"
+  },
+  "editText": "Edit text",
+  "@editText": {
+    "description": "Button"
+  },
+  "finishTyping": "Finish typing",
+  "@finishTyping": {
+    "description": "Button"
+  },
+  "textSize": "Text size",
+  "textSizeOf": "Text size {size}",
+  "@textSizeOf": {
+    "description": "For screen readers",
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  },
+  "smallerText": "Smaller text",
+  "@smallerText": {
+    "description": "Button"
+  },
+  "largerText": "Larger text",
+  "@largerText": {
+    "description": "Button"
+  },
+  "inkColour": "Ink colour",
+  "@inkColour": {
+    "description": "Button. Opens a list of colours"
+  },
+  "inkNamed": "{color, select, black{Black ink} blue{Blue ink} other{Red ink}}",
+  "@inkNamed": {
+    "description": "Buttons, each with a colour",
+    "placeholders": {
+      "color": {
+        "type": "String"
+      }
+    }
+  },
+  "textOnPage": "Text on the page",
+  "@textOnPage": {
+    "description": "For screen readers"
+  },
+  "itemText": "Text: {text}",
+  "@itemText": {
+    "description": "For screen readers. {text} is what the person has typed",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "itemDate": "Date: {text}",
+  "@itemDate": {
+    "description": "For screen readers",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "itemTick": "Tick",
+  "@itemTick": {
+    "description": "For screen readers, on a tick mark on the page"
+  },
+  "itemSignature": "Signature",
+  "@itemSignature": {
+    "description": "For screen readers, on a signature on the page"
+  },
+  "formHasFields": "This PDF has fields to fill in.",
+  "@formHasFields": {
+    "description": "Below the pages, beside a button that says Fill in"
+  },
+  "field": "Field",
+  "@field": {
+    "description": "For screen readers, on a field of a form that has no name"
+  },
+  "fieldFixed": "{name}, cannot be changed",
+  "@fieldFixed": {
+    "description": "For screen readers. {name} is the name of the field",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "fieldsNotRead": "The form fields could not be read. You can still add text and marks.",
+  "previousField": "Previous field",
+  "@previousField": {
+    "description": "Button"
+  },
+  "nextField": "Next field",
+  "@nextField": {
+    "description": "Button"
+  },
+  "fieldsToFill": "{count} to fill in",
+  "@fieldsToFill": {
+    "description": "How many fields there are",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "fieldOf": "{index} of {count}",
+  "@fieldOf": {
+    "description": "Which field of the form is in use",
+    "placeholders": {
+      "index": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hideKeyboard": "Hide the keyboard",
+  "@hideKeyboard": {
+    "description": "Button"
+  },
+  "overFieldTitle": "{script, select, Dhivehi{Dhivehi goes on top of this field} Arabic{Arabic goes on top of this field} other{This text goes on top of the field}}",
+  "@overFieldTitle": {
+    "description": "Title",
+    "placeholders": {
+      "script": {
+        "type": "String"
+      }
+    }
+  },
+  "overFieldText": "{script, select, Dhivehi{This form field cannot show Dhivehi letters, so your words are placed over it. The field under them stays empty.} Arabic{This form field cannot show Arabic letters, so your words are placed over it. The field under them stays empty.} other{This form field cannot show these letters, so your words are placed over it. The field under them stays empty.}}",
+  "@overFieldText": {
+    "placeholders": {
+      "script": {
+        "type": "String"
+      }
+    }
+  },
+  "placeIt": "Place it",
+  "@placeIt": {
+    "description": "Button, below overFieldText"
+  },
+  "tooLongForField": "Too long for its field. Move it or make it shorter.",
+  "putOnPageTitle": "Put the text on the page?",
+  "@putOnPageTitle": {
+    "description": "Title"
+  },
+  "putOnPageText": "Form fields can only show the letters of Western Europe, so some of what you typed would not be seen. The app can put it on the page instead, in the same place, and leave those fields empty. Go back if you want to move it or change its size first.",
+  "putOnPage": "Put it on the page",
+  "@putOnPage": {
+    "description": "Button"
+  },
+  "chooseOne": "Choose one",
+  "@chooseOne": {
+    "description": "Title above the choices of a field"
+  },
+  "noChoice": "None",
+  "@noChoice": {
+    "description": "One of the choices of a field"
+  },
+  "changeSignature": "Change the signature",
+  "@changeSignature": {
+    "description": "Button"
+  },
+  "wayType": "Type",
+  "@wayType": {
+    "description": "A way to make a signature, beside quickDraw"
+  },
+  "wayPicture": "Picture",
+  "@wayPicture": {
+    "description": "A way to make a signature"
+  },
+  "drawSignatureHere": "Draw your signature here",
+  "undoStroke": "Undo stroke",
+  "@undoStroke": {
+    "description": "Button. Takes back the last line of a drawn signature"
+  },
+  "yourName": "Your name",
+  "@yourName": {
+    "description": "On a field"
+  },
+  "signatureShowsHere": "Your signature shows here",
+  "@signatureShowsHere": {
+    "description": "Before the name was typed"
+  },
+  "noPictureChosen": "No picture chosen",
+  "choosePicture": "Choose a picture",
+  "@choosePicture": {
+    "description": "Button"
+  },
+  "chooseOtherPicture": "Choose another picture",
+  "@chooseOtherPicture": {
+    "description": "Button"
+  },
+  "pictureNotOpened": "That picture could not be opened. Try another one.",
+  "rememberSignature": "Remember on this device",
+  "@rememberSignature": {
+    "description": "A switch, for the signature"
+  },
+  "rememberSignatureHint": "Kept only inside this app. You can delete it later.",
+  "aboutSignature": "This adds a picture of your signature. It is not a certificate signature.",
+  "addToPage": "Add to the page",
+  "@addToPage": {
+    "description": "Button"
+  },
+  "useSignatureAgain": "Use it again",
+  "@useSignatureAgain": {
+    "description": "Button"
+  },
+  "usedJustNow": "Used just now. It is not kept.",
+  "@usedJustNow": {
+    "description": "Below a signature"
+  },
+  "makeNewSignature": "Or make a new one",
+  "@makeNewSignature": {
+    "description": "Button"
+  },
+  "signatureNotKept": "Your signature could not be remembered this time.",
+  "throwSignatureTitle": "Throw this signature away?",
+  "@throwSignatureTitle": {
+    "description": "Title"
+  },
+  "throwSignatureText": "It is not on the page yet.",
+  "backToSignature": "Go back to it",
+  "@backToSignature": {
+    "description": "Button"
+  },
+  "@_comment": {
+    "description": "Notes, marks and drawings"
+  },
+  "underline": "Underline",
+  "@underline": {
+    "description": "Button. Marks words"
+  },
+  "strikeOut": "Strike out",
+  "@strikeOut": {
+    "description": "Button. Marks words"
+  },
+  "note": "Note",
+  "@note": {
+    "description": "Button. Puts a note on the page"
+  },
+  "commentKind": "{kind, select, highlight{Highlight} underline{Underline} strikeThrough{Strike out} drawing{Drawing} note{Note} other{Comment}}",
+  "@commentKind": {
+    "description": "What is on the page. For screen readers",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "commentTitle": "{kind, select, highlight{Highlight, page {page}} underline{Underline, page {page}} strikeThrough{Strike out, page {page}} drawing{Drawing, page {page}} note{Note, page {page}} other{Comment, page {page}}}",
+  "@commentTitle": {
+    "description": "Title of a comment, and in the list of comments",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteComment": "{kind, select, highlight{Delete highlight} underline{Delete underline} strikeThrough{Delete strike out} drawing{Delete drawing} note{Delete note} other{Delete comment}}",
+  "@deleteComment": {
+    "description": "Button",
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "newNoteOn": "New note on page {page}",
+  "@newNoteOn": {
+    "description": "Title",
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "yourNote": "Your note",
+  "@yourNote": {
+    "description": "On a field"
+  },
+  "addNote": "Add a note",
+  "@addNote": {
+    "description": "Button"
+  },
+  "addThisNote": "Add note",
+  "@addThisNote": {
+    "description": "Button below what was written"
+  },
+  "changeNote": "Change note",
+  "@changeNote": {
+    "description": "Button"
+  },
+  "readNote": "Read the note",
+  "@readNote": {
+    "description": "Button"
+  },
+  "edit": "Edit",
+  "@edit": {
+    "description": "Button below a note"
+  },
+  "addNoteTapHint": "add a note",
+  "@addNoteTapHint": {
+    "description": "For screen readers, which say before it: double tap to"
+  },
+  "answer": "Answer",
+  "@answer": {
+    "description": "Title above an answer to a comment"
+  },
+  "answers": "{count, plural, =1{1 answer} other{{count} answers}}",
+  "@answers": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "markWithoutNote": "It has no note.",
+  "commentEmpty": "It says nothing.",
+  "commentIsLocked": "This comment is locked.",
+  "changesNotAllowed": "The author of this file does not allow changes.",
+  "commentCount": "{count, plural, =1{1 comment} other{{count} comments}}",
+  "@commentCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentCountTap": "{count, plural, =1{1 comment. Tap one to go to it.} other{{count} comments. Tap one to go to it.}}",
+  "@commentCountTap": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "commentsAreSaved": "Choose one to go to it. Comments are saved in your copy.",
+  "noComments": "There are no comments in this file. Choose Comment, Highlight or Draw to add one.",
+  "@noComments": {
+    "description": "The names of three buttons: toolComment, quickHighlight and quickDraw"
+  },
+  "commentsNotRead": "The comments in this file could not be read.",
+  "commentsNotReadStill": "The comments in this file could not be read. You can still add new ones.",
+  "commentsLoading": "Looking for comments",
+  "@commentsLoading": {
+    "description": "For screen readers"
+  },
+  "commentsStillHere": "{problem} Your comments are still here.",
+  "@commentsStillHere": {
+    "description": "{problem} is a sentence that says what went wrong",
+    "placeholders": {
+      "problem": {
+        "type": "String"
+      }
+    }
+  },
+  "noteHint": "Tap the page to place a note.",
+  "noteHintFirst": "Tap the page where your note should go.",
+  "noteHintMore": "Tap the page to add another, or a note to change it.",
+  "noteHintMouse": "Click the page where your note should go, or a note to change it.",
+  "markHint": "Hold your finger on a word, then drag over the text.",
+  "markHintMouse": "Drag over the text.",
+  "noTextToMark": "There is no text on this page that can be marked. You can draw on it instead.",
+  "drawHint": "Draw with one finger. Move the page with two.",
+  "drawHintMouse": "Hold the mouse button to draw.",
+  "rubHint": "Go over the lines that you want to take away.",
+  "rubOut": "Rub out",
+  "@rubOut": {
+    "description": "Button. Takes away lines that were drawn"
+  },
+  "colour": "Colour",
+  "@colour": {
+    "description": "Title above colours"
+  },
+  "colourName": "{color, select, yellow{Yellow} green{Green} blue{Blue} pink{Pink} red{Red} other{Black}}",
+  "@colourName": {
+    "description": "Buttons, each with a colour",
+    "placeholders": {
+      "color": {
+        "type": "String"
+      }
+    }
+  },
+  "colouredLine": "{color, select, yellow{Yellow line} green{Green line} blue{Blue line} pink{Pink line} red{Red line} other{Black line}}",
+  "@colouredLine": {
+    "description": "What a drawing is, in the list of comments",
+    "placeholders": {
+      "color": {
+        "type": "String"
+      }
+    }
+  },
+  "line": "Line",
+  "@line": {
+    "description": "Title above lines of different thickness"
+  },
+  "lineThin": "Thin line",
+  "@lineThin": {
+    "description": "Button"
+  },
+  "lineMedium": "Medium line",
+  "@lineMedium": {
+    "description": "Button"
+  },
+  "lineThick": "Thick line",
+  "@lineThick": {
+    "description": "Button"
+  },
+  "@_workspace": {
+    "description": "Around the open file"
+  },
+  "done": "Done",
+  "@done": {
+    "description": "Button. Puts the work of the tool into the file"
+  },
+  "closeWithoutKeeping": "Close without keeping",
+  "@closeWithoutKeeping": {
+    "description": "Button with a cross. Closes the tool"
+  },
+  "readAndSelect": "Read and select text",
+  "@readAndSelect": {
+    "description": "Button with a hand. No tool is in use then"
+  },
+  "notSaved": "Not saved",
+  "@notSaved": {
+    "description": "For screen readers, on a dot beside the name of a file"
+  },
+  "makingChanges": "Making your changes…",
+  "@makingChanges": {
+    "description": "While the app is busy"
+  },
+  "makingChangesLabel": "Making your changes",
+  "@makingChangesLabel": {
+    "description": "The same for screen readers"
+  },
+  "changesNotMade": "Your changes could not be made. They are still here.",
+  "changesNotPutIn": "Your changes could not be put into the file. They are still here.",
+  "changesNotKept": "The changes could not be put into the file. They are still here.",
+  "throwAway": "Throw away",
+  "@throwAway": {
+    "description": "Button. The work is gone then"
+  },
+  "keepWorking": "Keep working",
+  "@keepWorking": {
+    "description": "Button"
+  },
+  "throwChangesTitle": "Throw away your changes?",
+  "@throwChangesTitle": {
+    "description": "Title"
+  },
+  "throwChangesText": "What you did since you opened this tool will be lost. The PDF itself stays as it was.",
+  "saveNewTitle": "Save this file?",
+  "@saveNewTitle": {
+    "description": "Title"
+  },
+  "saveChangesTitle": "Save your changes?",
+  "@saveChangesTitle": {
+    "description": "Title"
+  },
+  "saveNewText": "{name} is new and not saved yet.",
+  "@saveNewText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "saveChangesText": "{name} has changes that are not saved. The original is not changed either way.",
+  "@saveChangesText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "noteNotSaved": "Not saved yet.",
+  "@noteNotSaved": {
+    "description": "Below the pages, where there is little room"
+  },
+  "noteNewNotSaved": "This new file is not saved yet.",
+  "@noteNewNotSaved": {
+    "description": "Below the pages"
+  },
+  "noteChangesNotSaved": "Your changes are in the file, but not saved yet.",
+  "@noteChangesNotSaved": {
+    "description": "Below the pages"
+  },
+  "saveFile": "Save the file",
+  "@saveFile": {
+    "description": "Button"
+  },
+  "closeNote": "Close this note",
+  "@closeNote": {
+    "description": "Button with a cross, on something to know below the pages"
+  },
+  "fileSaved": "Your file is saved and open.",
+  "copySaved": "Your copy is saved and open. The original is not changed.",
+  "newFileSaved": "Your new file is saved. This one is still open.",
+  "downloaded": "{name} was downloaded.",
+  "@downloaded": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "copyNotSaved": "The copy could not be saved. Check that there is enough space, or try another folder.",
+  "useThePanel": "Use the buttons in the panel, so that the copy gets its password.",
+  "@useThePanel": {
+    "description": "When somebody saves with the keyboard while the tool for passwords is open"
+  },
+  "chooseFolder": "Choose a folder",
+  "@chooseFolder": {
+    "description": "Title of a window of the system"
+  },
+  "sharingFailedSave": "Sharing did not work. You can save a copy instead.",
+  "printingFailed": "This file could not be printed.",
+  "preparingPrint": "Getting ready to print…",
+  "@preparingPrint": {
+    "description": "While the app is busy"
+  },
+  "starNotChanged": "The star could not be changed.",
+  "bookmarkNotKept": "This change to your bookmarks could not be kept for next time.",
+  "openNameTitle": "Open {name}?",
+  "@openNameTitle": {
+    "description": "Title, when another app sends a file",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "openFilesTitle": "Open {count} files?",
+  "@openFilesTitle": {
+    "description": "The same for several files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "openClosesOthers": "What is open over your files now will be closed.",
+  "@openClosesOthers": {
+    "description": "Below openNameTitle. It may be a list of files to combine"
+  },
+  "@_drafts": {
+    "description": "Unfinished work, which the app keeps when it is stopped"
+  },
+  "unfinishedWork": "Unfinished work",
+  "@unfinishedWork": {
+    "description": "Title on the first screen"
+  },
+  "goOnWithIt": "Go on",
+  "@goOnWithIt": {
+    "description": "Button. Opens the unfinished work"
+  },
+  "goOnWithName": "Go on with {name}",
+  "@goOnWithName": {
+    "description": "The same button for screen readers",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "throwAwayName": "Throw away {name}",
+  "@throwAwayName": {
+    "description": "Button, for screen readers",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unreadableWork": "A file that cannot be read",
+  "@unreadableWork": {
+    "description": "In place of the name of the file"
+  },
+  "unreadableWorkText": "It may be damaged. You can only throw it away.",
+  "throwAwayUnreadable": "Throw away the work that cannot be read",
+  "@throwAwayUnreadable": {
+    "description": "Button, for screen readers"
+  },
+  "dayAndTime": "{day}, {time}",
+  "@dayAndTime": {
+    "description": "Such as: Today, 14:05",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "throwWorkTitle": "Throw away unfinished work?",
+  "@throwWorkTitle": {
+    "description": "Title"
+  },
+  "throwWorkText": "It cannot be brought back.",
+  "throwNewWorkText": "{name} was never saved. It will be gone and cannot be brought back.",
+  "@throwNewWorkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "throwChangedWorkText": "What you did in {name} will be gone and cannot be brought back. The file you opened stays as it is.",
+  "@throwChangedWorkText": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "keepIt": "Keep it",
+  "@keepIt": {
+    "description": "Button"
+  },
+  "bringingBack": "Bringing back your work…",
+  "@bringingBack": {
+    "description": "While the app is busy"
+  },
+  "workNotRead": "This work could not be read. It stays here until you throw it away.",
+  "@workNotRead": {
+    "description": "On the first screen"
+  },
+  "workNotReadAtHome": "This work could not be read. It stays on the home screen until you throw it away.",
+  "@workNotReadAtHome": {
+    "description": "Home is homeTab"
+  },
+  "workNotOpened": "This work could not be opened. It stays here until you throw it away.",
+  "@workNotOpened": {
+    "description": "On the first screen"
+  },
+  "workIsElsewhere": "Another window of the app has opened this work, or thrown it away.",
+  "toolWorkNotRead": "What you did in this tool could not be read. The rest is here.",
+  "tooBigToKeep": "This file is too big for the app to keep your unfinished work. Save a copy now and then.",
+  "noRoomToKeep": "The app has no room to keep your unfinished work. Save a copy soon."
 }

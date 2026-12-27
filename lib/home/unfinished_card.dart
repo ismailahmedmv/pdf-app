@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../drafts/draft_store.dart';
+import '../words/words.dart';
 import 'file_list.dart';
 
 /// The work that was left when the app was stopped, on the home screen. Takes no room when there is none.
@@ -37,7 +38,7 @@ class UnfinishedCard extends StatelessWidget {
                 Semantics(
                   header: true,
                   child: Text(
-                    'Unfinished work',
+                    context.words.unfinishedWork,
                     style: theme.textTheme.titleMedium?.copyWith(color: colors.onSecondaryContainer),
                   ),
                 ),
@@ -54,21 +55,22 @@ class UnfinishedCard extends StatelessWidget {
   );
 
   Widget _buildWork(BuildContext context, UnfinishedWork work) {
-    final name = work.name;
-    final about = name ?? 'the work that cannot be read';
+    final words = context.words;
+    final name = switch (work.name) {
+      null => null,
+      final name => words.apart(name),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 4),
         Text(
-          name ?? 'A file that cannot be read',
+          name ?? words.unreadableWork,
           style: const TextStyle(fontWeight: FontWeight.w500),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
-        Text(
-          work.at == null ? 'It may be damaged. You can only throw it away.' : _timeText(context, work.at!),
-        ),
+        Text(work.at == null ? words.unreadableWorkText : _timeText(context, work.at!)),
         OverflowBar(
           alignment: MainAxisAlignment.end,
           overflowAlignment: OverflowBarAlignment.end,
@@ -76,12 +78,15 @@ class UnfinishedCard extends StatelessWidget {
           children: [
             TextButton(
               onPressed: () => onThrowAway(work),
-              child: Text('Throw away', semanticsLabel: 'Throw away $about'),
+              child: Text(
+                words.throwAway,
+                semanticsLabel: name == null ? words.throwAwayUnreadable : words.throwAwayName(name),
+              ),
             ),
             if (name != null)
               FilledButton(
                 onPressed: () => onGoOn(work),
-                child: Text('Go on', semanticsLabel: 'Go on with $name'),
+                child: Text(words.goOnWithIt, semanticsLabel: words.goOnWithName(name)),
               ),
           ],
         ),
@@ -95,6 +100,6 @@ class UnfinishedCard extends StatelessWidget {
       TimeOfDay.fromDateTime(time),
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
-    return '${openedText(context, time)}, $clock';
+    return context.words.dayAndTime(openedText(context, time), clock);
   }
 }

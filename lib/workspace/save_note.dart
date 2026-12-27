@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../files/file_service.dart';
 import '../reader/reader_note.dart';
+import '../words/words.dart';
 import 'file_controller.dart';
 
 /// Says that what the last tool has done is not saved yet, and offers to save or share it.
@@ -16,13 +17,14 @@ class SaveNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isNew = controller.file.isNew;
+    final words = context.words;
     final colors = Theme.of(context).colorScheme;
     return ReaderNote(
       isShort
-          ? 'Not saved yet.'
+          ? words.noteNotSaved
           : isNew
-          ? 'This new file is not saved yet.'
-          : 'Your changes are in the file, but not saved yet.',
+          ? words.noteNewNotSaved
+          : words.noteChangesNotSaved,
       onClose: onClose,
       actions: [
         if (fileService.canShare)
@@ -33,10 +35,10 @@ class SaveNote extends StatelessWidget {
                 side: BorderSide(color: colors.onPrimaryContainer),
               ),
               onPressed: () => controller.share(button),
-              child: const Text('Share'),
+              child: Text(words.share),
             ),
           ),
-        FilledButton(onPressed: controller.saveCopy, child: Text(isNew ? 'Save the file' : 'Save a copy')),
+        FilledButton(onPressed: controller.saveCopy, child: Text(isNew ? words.saveFile : words.saveCopy)),
       ],
     );
   }

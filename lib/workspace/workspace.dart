@@ -109,7 +109,7 @@ class Workspace extends ChangeNotifier {
     try {
       if (context.mounted) opened = await WorkingFile.goOn(context, draft, folder);
     } on Object {
-      throw const DraftException('This work could not be opened. It stays here until you throw it away.');
+      throw DraftException((words) => words.workNotOpened);
     } finally {
       if (opened == null) await drafts.giveBack(folder);
     }

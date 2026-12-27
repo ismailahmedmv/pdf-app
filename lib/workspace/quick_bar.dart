@@ -21,7 +21,11 @@ class QuickBar extends StatelessWidget {
           label: quick.shortLabel(context.words),
           onPressed: () => controller.open(quick.tool, start: quick),
         ),
-      ToolButton(icon: Icons.handyman_outlined, label: 'All tools', onPressed: controller.toggleAllTools),
+      ToolButton(
+        icon: Icons.handyman_outlined,
+        label: context.words.allTools,
+        onPressed: controller.toggleAllTools,
+      ),
     ];
     // Large letters need two rows.
     final isOneRow = MediaQuery.sizeOf(context).width >= MediaQuery.textScalerOf(context).scale(270);
@@ -71,7 +75,7 @@ class FloatingQuickBar extends StatelessWidget {
                   context,
                   // The arrow of a mouse, which points the other way.
                   Transform.flip(flipX: true, child: const Icon(Icons.near_me_outlined)),
-                  'Read and select text',
+                  context.words.readAndSelect,
                   isSelected: controller.tool?.isPanel ?? true,
                   onPressed: controller.finishTool,
                 ),

@@ -75,8 +75,8 @@ void main() {
 
   test('Dhivehi is written in its own letters, English in Latin ones', () {
     final thaana = RegExp('[\u0780-\u07bf]');
-    // Only a comma, and a date without the name of its month.
-    const withoutLetters = {'listGap', 'dateShort', 'dateLong'};
+    // Only a comma, and a date or a time without words.
+    const withoutLetters = {'listGap', 'dateShort', 'dateLong', 'dayAndTime'};
     for (final key in _keys(english)) {
       expect(english[key], isNot(contains(thaana)), reason: key);
       if (!withoutLetters.contains(key)) expect(dhivehi[key], contains(thaana), reason: key);
@@ -120,5 +120,32 @@ void main() {
     expect(words.apart('2024 lease.pdf'), '\u20682024 lease.pdf\u2069');
     expect(englishWords.apart('2024 lease.pdf'), '2024 lease.pdf');
     expect(englishWords.apart('ކުލި 2024.pdf'), '\u2068ކުލި 2024.pdf\u2069');
+  });
+
+  test('no English text is left in the code', () {
+    // Names of files, fonts and parts of a system, and those that are the same in every language.
+    const others = {
+      ...{'Combined.pdf', 'Document.pdf', 'Pictures', 'Scan', r'$_name page $number.${_type.extension}'},
+      ...{'Noto Sans Thaana', 'Noto Sans Arabic', 'Dancing Script', 'Files', 'English'},
+      // For the texts to choose from.
+      ...{'Dhivehi', 'Arabic'},
+    };
+    final comment = RegExp(r'^\s*//');
+    final unseen = RegExp(r'debugLabel|Exception\(|Error\(|Exception: ');
+    final literal = RegExp(r'''(['"])((?:\\.|(?!\1).)*)\1''');
+    // Such as 'Close', 'Close the file' and '$count files'.
+    final english = RegExp(r'^(?:[A-Z][a-z]|\$(?:\w+|\{[^}]*\}) [a-z]{2})');
+    final found = [
+      for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
+        // The engine speaks to the app, not to people.
+        if (!RegExp(r'[/\\](?:engine|generated)[/\\]').hasMatch(file.path) && file.path.endsWith('.dart'))
+          for (final (index, line) in file.readAsLinesSync().indexed)
+            if (!comment.hasMatch(line) && !unseen.hasMatch(line))
+              for (final match in literal.allMatches(line))
+                if (match[2] case final text? when english.hasMatch(text) && !others.contains(text))
+                  '${file.path}:${index + 1}: $text',
+    ];
+    // Move it to words_en.arb and words_dv.arb. If nobody ever sees it, add it to the others above.
+    expect(found, isEmpty);
   });
 }

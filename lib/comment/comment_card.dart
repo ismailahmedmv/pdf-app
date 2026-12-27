@@ -3,17 +3,20 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/date_text.dart';
 import '../sign/text_direction.dart';
+import '../words/words.dart';
 import 'comment_look.dart';
 import 'file_comments.dart';
 
-String titleOf(PdfComment comment) => '${comment.kind.label}, page ${comment.page + 1}';
+String titleOf(Words words, PdfComment comment) => words.commentTitle(comment.kind.name, comment.page + 1);
 
 /// Who wrote [comment], and when.
-String? _writerOf(PdfComment comment) {
+String? _writerOf(Words words, PdfComment comment) {
   if (comment.author.isEmpty) return null;
   final date = comment.changedAt;
-  if (date == null) return comment.author;
-  return '${comment.author}, ${dateText(date, WidgetsBinding.instance.platformDispatcher.locale)}';
+  final author = words.apart(comment.author);
+  if (date == null) return author;
+  final day = dateText(date, WidgetsBinding.instance.platformDispatcher.locale);
+  return [author, words.apart(day)].join(words.listGap);
 }
 
 /// What a comment and the answers to it say, with buttons to change or delete it.
@@ -42,38 +45,39 @@ class CommentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final words = context.words;
     final theme = Theme.of(context);
     final canEdit = canChange && comment.canChangeText;
     final canDelete = canChange && comment.canRemove;
     return _CardFrame(
-      title: onClose == null ? null : titleOf(comment),
+      title: onClose == null ? null : titleOf(words, comment),
       onClose: onClose,
       buttons: [
         if (canDelete)
           OutlinedButton.icon(
             onPressed: onDelete,
             icon: const Icon(Icons.delete_outline),
-            label: const Text('Delete'),
+            label: Text(words.delete),
           ),
         if (canEdit)
           FilledButton.icon(
             onPressed: onEdit,
             icon: const Icon(Icons.edit_outlined),
-            label: Text(comment.text.isEmpty ? 'Add a note' : 'Edit'),
+            label: Text(comment.text.isEmpty ? words.addNote : words.edit),
           ),
       ],
       children: [
-        ..._buildText(theme, comment),
+        ..._buildText(words, theme, comment),
         for (final answer in answersTo(comment, comments)) ...[
           const Divider(),
-          Text('Answer', style: theme.textTheme.labelLarge),
-          ..._buildText(theme, answer),
+          Text(words.answer, style: theme.textTheme.labelLarge),
+          ..._buildText(words, theme, answer),
         ],
         if (!canEdit && !canDelete)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              canChange ? 'This comment is locked.' : 'The author of this file does not allow changes.',
+              canChange ? words.commentIsLocked : words.changesNotAllowed,
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -81,12 +85,12 @@ class CommentCard extends StatelessWidget {
     );
   }
 
-  List<Widget> _buildText(ThemeData theme, PdfComment comment) => [
-    if (_writerOf(comment) case final writer?)
+  List<Widget> _buildText(Words words, ThemeData theme, PdfComment comment) => [
+    if (_writerOf(words, comment) case final writer?)
       Text(writer, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
     comment.text.isEmpty
         ? Text(
-            comment.kind.isMark ? 'It has no note.' : 'It says nothing.',
+            comment.kind.isMark ? words.markWithoutNote : words.commentEmpty,
             style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           )
         : SelectableText(
@@ -121,8 +125,8 @@ class CommentWriter extends StatefulWidget {
   /// Off where what is around it has one already.
   final bool hasTitle;
 
-  static String titleFor(PdfComment comment) =>
-      comment.id.isEmpty ? 'New note on page ${comment.page + 1}' : titleOf(comment);
+  static String titleFor(Words words, PdfComment comment) =>
+      comment.id.isEmpty ? words.newNoteOn(comment.page + 1) : titleOf(words, comment);
 
   @override
   State<CommentWriter> createState() => _CommentWriterState();
@@ -139,16 +143,17 @@ class _CommentWriterState extends State<CommentWriter> {
 
   @override
   Widget build(BuildContext context) {
+    final words = context.words;
     final isNew = widget.comment.id.isEmpty;
     // Marks and drawings may have words, but a note without any would say nothing.
     final canKeep = _controller.text.trim().isNotEmpty || widget.comment.kind != CommentKind.note;
     return _CardFrame(
-      title: widget.hasTitle ? CommentWriter.titleFor(widget.comment) : null,
+      title: widget.hasTitle ? CommentWriter.titleFor(words, widget.comment) : null,
       buttons: [
-        TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
+        TextButton(onPressed: widget.onCancel, child: Text(words.cancel)),
         FilledButton(
           onPressed: canKeep ? widget.onDone : null,
-          child: Text(isNew ? 'Add note' : 'Change note'),
+          child: Text(isNew ? words.addThisNote : words.changeNote),
         ),
       ],
       children: [
@@ -162,10 +167,10 @@ class _CommentWriterState extends State<CommentWriter> {
             keyboardType: TextInputType.multiline,
             textCapitalization: TextCapitalization.sentences,
             textDirection: directionOf(_controller.text),
-            decoration: const InputDecoration(
-              labelText: 'Your note',
+            decoration: InputDecoration(
+              labelText: words.yourNote,
               alignLabelWithHint: true,
-              border: OutlineInputBorder(),
+              border: const OutlineInputBorder(),
             ),
             onChanged: (text) {
               setState(() {});
@@ -203,7 +208,7 @@ class _CardFrame extends StatelessWidget {
                 ),
               ),
               if (onClose != null)
-                IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: onClose),
+                IconButton(tooltip: context.words.close, icon: const Icon(Icons.close), onPressed: onClose),
             ],
           ),
         ),

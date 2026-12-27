@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
+
 /// A panel beside the pages, with a title and a button to close it.
 class SidePanel extends StatelessWidget {
   const SidePanel({
@@ -39,14 +41,22 @@ class SidePanel extends StatelessWidget {
             child: Row(
               children: [
                 if (onBack != null)
-                  IconButton(tooltip: 'All tools', icon: const Icon(Icons.arrow_back), onPressed: onBack),
+                  IconButton(
+                    tooltip: context.words.allTools,
+                    icon: const Icon(Icons.arrow_back),
+                    onPressed: onBack,
+                  ),
                 Expanded(
                   child: Semantics(
                     header: true,
                     child: Text(title, style: Theme.of(context).textTheme.titleMedium),
                   ),
                 ),
-                IconButton(tooltip: 'Close $title', icon: const Icon(Icons.close), onPressed: onClose),
+                IconButton(
+                  tooltip: context.words.closeNamed(title),
+                  icon: const Icon(Icons.close),
+                  onPressed: onClose,
+                ),
               ],
             ),
           ),

@@ -11,6 +11,7 @@ import 'package:pdf_app/sign/placed_item.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/sign/stamp_drawing.dart';
+import 'package:pdf_app/words/words.dart';
 
 /// The box around everything drawn, in points from the top left of the page.
 ui.Rect inkBounds(PictureStamp stamp) {
@@ -104,9 +105,9 @@ void main() {
     ];
     for (final item in items) {
       final bounds = inkBounds(await drawOne(item));
-      expect(bounds.width, greaterThan(item.rect.width * 0.5), reason: item.label);
-      expect(item.rect.expandToInclude(bounds), item.rect, reason: item.label);
-      expect(bounds.left, greaterThan(item.rect.left), reason: item.label);
+      expect(bounds.width, greaterThan(item.rect.width * 0.5), reason: item.label(englishWords));
+      expect(item.rect.expandToInclude(bounds), item.rect, reason: item.label(englishWords));
+      expect(bounds.left, greaterThan(item.rect.left), reason: item.label(englishWords));
     }
   });
 

@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/pdf_file.dart';
+import '../words/words.dart';
 import 'share_folder.dart';
 
 /// Moves files between the app and the rest of the device.
@@ -48,7 +49,7 @@ class FileService {
   Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
     final extension = p.extension(name).substring(1).toLowerCase();
     final saved = await FilePicker.saveFile(
-      dialogTitle: 'Save a copy',
+      dialogTitle: currentWords.saveCopy,
       fileName: name,
       bytes: bytes,
       mimeType: mimeType,
@@ -72,7 +73,7 @@ class FileService {
       }
       return true;
     }
-    final folder = await FilePicker.pickDirectory(dialogTitle: 'Choose a folder');
+    final folder = await FilePicker.pickDirectory(dialogTitle: currentWords.chooseFolder);
     if (folder == null) return false;
     await for (final file in files) {
       await (await _freeFile(folder.toFilePath(), file.name)).writeAsBytes(file.bytes);

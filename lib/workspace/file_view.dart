@@ -109,7 +109,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<void>? _action;
 
   /// What is being made, shown over everything. Null when nothing is.
-  String? _busy;
+  Wording? _busy;
   int _news = 0;
 
   /// The state of the file about which [SaveNote] has nothing to say, because the person knows, or goes on with it.
@@ -191,8 +191,8 @@ class _FileViewState extends State<FileView> implements FileController {
     }
   }
 
-  void _tell(String message) {
-    if (mounted) showMessage(_context, message);
+  void _tell(Wording message) {
+    if (mounted) showMessage(_context, message(context.words));
   }
 
   /// Runs [action], or does nothing and gives null while another one is going on. Two of them would work on the
@@ -210,7 +210,7 @@ class _FileViewState extends State<FileView> implements FileController {
   }
 
   /// Runs [action] with a cover over the screen.
-  Future<T> _during<T>(String what, Future<T> Function() action) async {
+  Future<T> _during<T>(Wording what, Future<T> Function() action) async {
     setState(() => _busy = what);
     FocusManager.instance.addEarlyKeyEventHandler(_ignoreKey);
     try {
@@ -256,7 +256,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (!mounted) return;
     final work = this.work;
     try {
-      await _during('Bringing back your work…', () async {
+      await _during((words) => words.bringingBack, () async {
         final files = [
           for (final (:name, :contents) in draftWork.files) PdfFile(name: name, bytes: await contents.read()),
         ];
@@ -267,13 +267,10 @@ class _FileViewState extends State<FileView> implements FileController {
     }
     if (!mounted) return;
     if (!_hasUnsavedWork()) {
-      showMessage(
-        context,
-        'This work could not be read. It stays on the home screen until you throw it away.',
-      );
+      showMessage(context, context.words.workNotReadAtHome);
       return widget.workspace.giveBack(widget.tab);
     }
-    if (!(work?.hasChanges ?? false)) _tell('What you did in this tool could not be read. The rest is here.');
+    if (!(work?.hasChanges ?? false)) _tell((words) => words.toolWorkNotRead);
     _keeper
       ..isPaused = false
       ..changed();
@@ -362,10 +359,10 @@ class _FileViewState extends State<FileView> implements FileController {
     if (password == null || !mounted) return false;
     try {
       await file.openAsOwner(password);
-      if (news != null) _tell(news);
+      if (news != null) _tell((_) => news);
       return true;
     } on Object {
-      _tell('That did not work. The file is as it was.');
+      _tell((words) => words.didNotWork);
       return false;
     }
   }
@@ -394,7 +391,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (mounted && _focus.focusedChild == null) reader?.takeFocus();
   });
 
-  static const _makingChanges = 'Making your changes…';
+  static String _makingChanges(Words words) => words.makingChanges;
 
   @override
   Future<bool> finishTool() async => await _alone(() => _finishTool(goesOn: false)) ?? false;
@@ -408,7 +405,7 @@ class _FileViewState extends State<FileView> implements FileController {
         try {
           changed = await work.finish();
         } on Object {
-          _tell('Your changes could not be made. They are still here.');
+          _tell((words) => words.changesNotMade);
           return false;
         }
         final order = work is PageWork ? work.order : null;
@@ -428,13 +425,11 @@ class _FileViewState extends State<FileView> implements FileController {
         context: _context,
         builder: (context) => AlertDialog(
           scrollable: true,
-          title: const Text('Throw away your changes?'),
-          content: const Text(
-            'What you did since you opened this tool will be lost. The PDF itself stays as it was.',
-          ),
+          title: Text(context.words.throwChangesTitle),
+          content: Text(context.words.throwChangesText),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Throw away')),
-            FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Keep working')),
+            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.throwAway)),
+            FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.keepWorking)),
           ],
         ),
       );
@@ -452,7 +447,7 @@ class _FileViewState extends State<FileView> implements FileController {
       await file.keep(changed, change, order: order);
       return true;
     } on Object {
-      _tell('The changes could not be put into the file. They are still here.');
+      _tell((words) => words.changesNotKept);
       return false;
     }
   }
@@ -462,10 +457,10 @@ class _FileViewState extends State<FileView> implements FileController {
       await _alone(() async {
         if (!identical(file.file.bytes, changed.bytes) || !file.canUndo) return false;
         try {
-          await _during('One moment…', file.undo);
+          await _during((words) => words.oneMoment, file.undo);
           return true;
         } on Object {
-          _tell('That did not work. The file is as it was.');
+          _tell((words) => words.didNotWork);
           return false;
         }
       }) ??
@@ -486,10 +481,10 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<void> _step(Future<void> Function() step) => _alone(() async {
     if (tool != null) return;
     try {
-      await _during('One moment…', step);
+      await _during((words) => words.oneMoment, step);
       _setKnown();
     } on Object {
-      _tell('That did not work. The file is as it was.');
+      _tell((words) => words.didNotWork);
     }
   });
 
@@ -536,11 +531,11 @@ class _FileViewState extends State<FileView> implements FileController {
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: Text('All tools', style: Theme.of(context).textTheme.titleMedium),
+                      child: Text(context.words.allTools, style: Theme.of(context).textTheme.titleMedium),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: context.words.close,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -581,18 +576,22 @@ class _FileViewState extends State<FileView> implements FileController {
 
   Future<bool> _saveCopy([PdfFile? copy]) async {
     if (copy == null && (_refusesToSave() || !await _finishTool())) return false;
-    copy ??= file.copy;
-    if (!await _save(copy)) return false;
+    final saved = copy ?? file.copy;
+    if (!await _save(saved)) return false;
     if (!mounted) return true;
-    final message = file.isNew
-        ? 'Your file is saved and open.'
-        : 'Your copy is saved and open. The original is not changed.';
+    final isNew = file.isNew;
     try {
-      await file.markSaved(copy);
-      unawaited(widget.workspace.remember(copy));
-      _tell(kIsWeb ? '${copy.name} was downloaded.' : message);
+      await file.markSaved(saved);
+      unawaited(widget.workspace.remember(saved));
+      _tell(
+        (words) => kIsWeb
+            ? words.downloaded(words.apart(saved.name))
+            : isNew
+            ? words.fileSaved
+            : words.copySaved,
+      );
     } on Object {
-      _tell('Saved ${copy.name}.');
+      _tell((words) => words.savedName(words.apart(saved.name)));
     }
     _closeTool();
     return true;
@@ -602,7 +601,7 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> saveNewFile(PdfFile made) async =>
       await _alone(() async {
         if (!await _save(made)) return false;
-        _tell(kIsWeb ? '${made.name} was downloaded.' : 'Your new file is saved. This one is still open.');
+        _tell((words) => kIsWeb ? words.downloaded(words.apart(made.name)) : words.newFileSaved);
         return true;
       }) ??
       false;
@@ -611,7 +610,7 @@ class _FileViewState extends State<FileView> implements FileController {
   bool get savesInPanel => tool == protectTool;
 
   bool _refusesToSave() {
-    if (savesInPanel) _tell('Use the buttons in the panel, so that the copy gets its password.');
+    if (savesInPanel) _tell((words) => words.useThePanel);
     return savesInPanel;
   }
 
@@ -619,7 +618,7 @@ class _FileViewState extends State<FileView> implements FileController {
     try {
       return await fileService.saveCopy(copy);
     } on Object {
-      _tell('The copy could not be saved. Check that there is enough space, or try another folder.');
+      _tell((words) => words.copyNotSaved);
       return false;
     }
   }
@@ -632,7 +631,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (copy == null || identical(copy.bytes, file.file.bytes)) _setKnown();
     await _handOver(
       () => fileService.share(copy ?? file.copy, origin: origin),
-      'Sharing did not work. You can save a copy instead.',
+      (words) => words.sharingFailedSave,
     );
   });
 
@@ -641,7 +640,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final isAllowed = file.facts?.allowsPrinting ?? true;
     if (!await _finishTool(goesOn: isAllowed) || !mounted) return;
     if (!isAllowed && !await _liftLimits(problem: context.words.printingNotAllowed)) return;
-    const failure = 'This file could not be printed.';
+    String failure(Words words) => words.printingFailed;
     final PdfFile open;
     try {
       open = await _withoutPassword();
@@ -652,7 +651,7 @@ class _FileViewState extends State<FileView> implements FileController {
   });
 
   /// Leaves the rest to a window of the system. Some systems never say that it was closed, so this ends soon.
-  Future<void> _handOver(Future<void> Function() action, String failure) async {
+  Future<void> _handOver(Future<void> Function() action, Wording failure) async {
     final done = Future.sync(action).catchError((Object _) => _tell(failure));
     await done.timeout(const Duration(seconds: 1), onTimeout: () {});
   }
@@ -662,7 +661,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (!(file.facts?.isEncrypted ?? false)) return file.file;
     final pageCount = file.document.pages.length;
     final bytes = await _during(
-      'Getting ready to print…',
+      (words) => words.preparingPrint,
       () => pdfEditor.arrange(
         sources: [file.file],
         pages: [for (var page = 0; page < pageCount; page++) PagePick(source: 0, page: page)],
@@ -687,10 +686,10 @@ class _FileViewState extends State<FileView> implements FileController {
       isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;
-        _tell('$most files have a star, which is the most. Take one off first.');
+        _tell((words) => words.mostStars(most));
       }
     } on Object {
-      _tell('The star could not be changed.');
+      _tell((words) => words.starNotChanged);
     }
     return isDone;
   }
@@ -716,24 +715,23 @@ class _FileViewState extends State<FileView> implements FileController {
     widget.workspace.show(widget.tab);
     final answer = await showDialog<_Leave>(
       context: _context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(file.isNew ? 'Save this file?' : 'Save your changes?'),
-        content: Text(
-          file.isNew
-              ? '${file.file.nameWithoutExtension} is new and not saved yet.'
-              : '${file.file.nameWithoutExtension} has changes that are not saved. '
-                    'The original is not changed either way.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, _Leave.drop), child: const Text('Throw away')),
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, _Leave.save),
-            child: Text(file.isNew ? 'Save' : 'Save a copy'),
-          ),
-        ],
-      ),
+      builder: (context) {
+        final words = context.words;
+        final name = words.apart(file.file.nameWithoutExtension);
+        return AlertDialog(
+          scrollable: true,
+          title: Text(file.isNew ? words.saveNewTitle : words.saveChangesTitle),
+          content: Text(file.isNew ? words.saveNewText(name) : words.saveChangesText(name)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(context, _Leave.drop), child: Text(words.throwAway)),
+            TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, _Leave.save),
+              child: Text(file.isNew ? words.save : words.saveCopy),
+            ),
+          ],
+        );
+      },
     );
     return switch (answer) {
       null => false,
@@ -823,7 +821,7 @@ class _FileViewState extends State<FileView> implements FileController {
                 key: _inside,
                 children: [
                   Builder(builder: _buildFile),
-                  if (_busy case final busy?) WorkingCover(label: busy),
+                  if (_busy case final busy?) WorkingCover(label: busy(context.words)),
                 ],
               ),
             ),
@@ -880,7 +878,7 @@ class _FileViewState extends State<FileView> implements FileController {
               ? toolView
               : showsAllTools && kind != ScreenKind.phone
               ? SidePanel(
-                  title: 'All tools',
+                  title: context.words.allTools,
                   onClose: () => _showAllTools(false),
                   child: PanelScroll(child: ToolList(onChoose: _choose, showsDescriptions: false)),
                 )

@@ -5,15 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/signature_art.dart';
 
-/// Names for colours, so that nobody has to see them.
-const colorNames = {
-  0xFFFFD400: 'Yellow',
-  0xFF7FD6A4: 'Green',
-  0xFF8CC4FF: 'Blue',
-  0xFFFF9EB5: 'Pink',
-  0xFFC3261F: 'Red',
-  0xFF1B45B8: 'Blue',
-  0xFF141414: 'Black',
+/// Names for colours, so that nobody has to see them. The files with the words know them too.
+const _colorNames = {
+  0xFFFFD400: 'yellow',
+  0xFF7FD6A4: 'green',
+  0xFF8CC4FF: 'blue',
+  0xFFFF9EB5: 'pink',
+  0xFFC3261F: 'red',
+  0xFF1B45B8: 'blue',
+  0xFF141414: 'black',
 };
 
 /// For highlights and notes.
@@ -27,19 +27,10 @@ String nameOfColor(int color) {
   num away(int other) => [
     for (final shift in const [16, 8, 0]) pow((color >> shift & 255) - (other >> shift & 255), 2),
   ].reduce((sum, part) => sum + part);
-  return colorNames[colorNames.keys.reduce((a, b) => away(a) <= away(b) ? a : b)]!;
+  return _colorNames[_colorNames.keys.reduce((a, b) => away(a) <= away(b) ? a : b)]!;
 }
 
 extension CommentLook on CommentKind {
-  String get label => switch (this) {
-    CommentKind.highlight => 'Highlight',
-    CommentKind.underline => 'Underline',
-    CommentKind.strikeThrough => 'Strike out',
-    CommentKind.drawing => 'Drawing',
-    CommentKind.note => 'Note',
-    CommentKind.other => 'Comment',
-  };
-
   IconData get icon => switch (this) {
     CommentKind.highlight => Icons.border_color_outlined,
     CommentKind.underline => Icons.format_underlined,

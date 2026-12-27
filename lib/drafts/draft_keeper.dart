@@ -10,6 +10,7 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../scan/scan_review.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import '../workspace/tool_work.dart';
 import '../workspace/working_file.dart';
 import 'draft.dart';
@@ -35,7 +36,7 @@ class DraftKeeper {
   final ToolState Function() _toolState;
 
   /// Shows a message to the person.
-  final void Function(String message) _tell;
+  final void Function(Wording message) _tell;
 
   /// Writes when the person rests for a moment, but does not wait for ever.
   static const _pause = Duration(seconds: 2), _longest = Duration(seconds: 10);
@@ -103,9 +104,7 @@ class DraftKeeper {
         await folder.deleteIndex();
       } else {
         if (_wanted.fold(0, (sum, contents) => sum + contents.size) > maxSize) {
-          return _tellOnce(
-            'This file is too big for the app to keep your unfinished work. Save a copy now and then.',
-          );
+          return _tellOnce((words) => words.tooBigToKeep);
         }
         for (final contents in draft.contents) {
           await folder.put(contents);
@@ -122,7 +121,7 @@ class DraftKeeper {
       // The app has no folder of its own here.
     } on Object {
       if (!isLast() || folder.isClosed) return;
-      _tellOnce('The app has no room to keep your unfinished work. Save a copy soon.');
+      _tellOnce((words) => words.noRoomToKeep);
     }
   }
 
@@ -164,7 +163,7 @@ class DraftKeeper {
   static bool get _isTyping => primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
 
   /// Only where the system stops apps, and only once, because the person can do little about it.
-  void _tellOnce(String message) {
+  void _tellOnce(Wording message) {
     if (_hasTold || ScreenKind.hasWindows) return;
     _hasTold = true;
     _tell(message);

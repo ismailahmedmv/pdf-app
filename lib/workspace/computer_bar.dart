@@ -32,7 +32,8 @@ class ComputerBar extends StatelessWidget {
       );
     }
 
-    final save = hasLabels ? const Text('Save a copy') : const Text('Save');
+    final words = context.words;
+    final save = Text(hasLabels ? words.saveCopy : words.save);
     return Material(
       color: colors.surface,
       child: Container(
@@ -43,31 +44,35 @@ class ComputerBar extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Row(
           children: [
-            tool(Icons.handyman_outlined, 'All tools', controller.showsAllTools, controller.toggleAllTools),
+            tool(
+              Icons.handyman_outlined,
+              words.allTools,
+              controller.showsAllTools,
+              controller.toggleAllTools,
+            ),
             for (final shown in [arrangeTool, signTool])
-              tool(
-                shown.icon,
-                shown.label(context.words),
-                controller.tool == shown,
-                () => controller.open(shown),
-              ),
+              tool(shown.icon, shown.label(words), controller.tool == shown, () => controller.open(shown)),
             const Spacer(),
             IconButton(
-              tooltip: 'Undo',
+              tooltip: words.undo,
               icon: const Icon(Icons.undo),
               onPressed: controller.canUndo ? controller.undo : null,
             ),
             IconButton(
-              tooltip: 'Redo',
+              tooltip: words.redo,
               icon: const Icon(Icons.redo),
               onPressed: controller.canRedo ? controller.redo : null,
             ),
-            IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: controller.search),
-            IconButton(tooltip: 'Print', icon: const Icon(Icons.print_outlined), onPressed: controller.print),
+            IconButton(tooltip: words.search, icon: const Icon(Icons.search), onPressed: controller.search),
+            IconButton(
+              tooltip: words.print,
+              icon: const Icon(Icons.print_outlined),
+              onPressed: controller.print,
+            ),
             if (fileService.canShare)
               Builder(
                 builder: (context) => IconButton(
-                  tooltip: 'Share',
+                  tooltip: words.share,
                   icon: const Icon(Icons.share_outlined),
                   onPressed: controller.savesInPanel ? null : () => controller.share(context),
                 ),

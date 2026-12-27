@@ -311,8 +311,8 @@
     "source_text": "This password only opens the file. The owner has another one.",
     "description": "After the person has typed a password"
   },
-  "limitsNotLifted": "އެކަމެއް ނުކުރެވުނެވެ. ފައިލް އެބައޮތީ ކުރިން އޮތް ގޮތަށެވެ.",
-  "@limitsNotLifted": {
+  "didNotWork": "އެކަމެއް ނުކުރެވުނެވެ. ފައިލް އެބައޮތީ ކުރިން އޮތް ގޮތަށެވެ.",
+  "@didNotWork": {
     "source_text": "That did not work. The file is as it was."
   },
   "alreadySignedTitle": "މި ފައިލުގައި މިހާރު ވެސް ސޮއިކޮށްފައި އެބައޮތް",
@@ -2618,5 +2618,819 @@
   "@repeatedAlready": {
     "source_text": "Those pages have it there already.",
     "description": "Then nothing was added"
+  },
+  "signTick": "ފާހަގަ",
+  "@signTick": {
+    "source_text": "Tick",
+    "description": "Button with a tick mark, where there is little room"
+  },
+  "signCross": "ކްރޮސް",
+  "@signCross": {
+    "source_text": "Cross",
+    "description": "Button with an X"
+  },
+  "signDate": "ތާރީޚު",
+  "@signDate": {
+    "source_text": "Date",
+    "description": "Button. Puts the date of today on the page"
+  },
+  "signSignature": "ސޮއި",
+  "@signSignature": {
+    "source_text": "Sign",
+    "description": "Button. Puts a signature on the page"
+  },
+  "addText": "ލިޔުން އިތުރުކުރޭ",
+  "@addText": {
+    "source_text": "Add text",
+    "description": "The full name of the button quickText"
+  },
+  "addTicks": "ރަނގަޅު ފާހަގަ ޖަހާ",
+  "@addTicks": {
+    "source_text": "Add ticks",
+    "description": "The full name of the button signTick"
+  },
+  "addCrosses": "ކްރޮސް ޖަހާ",
+  "@addCrosses": {
+    "source_text": "Add crosses",
+    "description": "The full name of the button signCross"
+  },
+  "addDate": "ތާރީޚު ޖަހާ",
+  "@addDate": {
+    "source_text": "Add the date",
+    "description": "The full name of the button signDate"
+  },
+  "addSignature": "ސޮއި ޖައްސާ",
+  "@addSignature": {
+    "source_text": "Add a signature",
+    "description": "The full name of the button signSignature, and a title"
+  },
+  "textHint": "ލިޔަންވީ ތަނަށް ޖައްސަވާ",
+  "@textHint": {
+    "source_text": "Tap the page where the text goes"
+  },
+  "ticksHint": "ރަނގަޅު ފާހަގަ ޖެހުމަށް ޞަފްޙާގައި ޖައްސަވާ",
+  "@ticksHint": {
+    "source_text": "Tap the page to add ticks"
+  },
+  "crossesHint": "ކްރޮސް ޖެހުމަށް ޞަފްޙާގައި ޖައްސަވާ",
+  "@crossesHint": {
+    "source_text": "Tap the page to add crosses"
+  },
+  "dateHint": "ތާރީޚު ޖަހަންވީ ތަނަށް ޖައްސަވާ",
+  "@dateHint": {
+    "source_text": "Tap the page where the date goes"
+  },
+  "signatureHint": "ސޮއި ޖައްސަންވީ ތަނަށް ޖައްސަވާ",
+  "@signatureHint": {
+    "source_text": "Tap the page where the signature goes"
+  },
+  "stopAdding": "ޖެއްސުން ނިންމާ",
+  "@stopAdding": {
+    "source_text": "Stop adding",
+    "description": "Button. The next tap on the page adds nothing then"
+  },
+  "itemMore": "މި އެއްޗަކާ ބެހޭ އިތުރު ކަންތައްތައް",
+  "@itemMore": {
+    "source_text": "More for this item",
+    "description": "Button with three dots. The item is a signature, a text or a mark on the page"
+  },
+  "editText": "ލިޔުން ބަދަލުކުރޭ",
+  "@editText": {
+    "source_text": "Edit text",
+    "description": "Button"
+  },
+  "finishTyping": "ލިޔުން ނިންމާ",
+  "@finishTyping": {
+    "source_text": "Finish typing",
+    "description": "Button"
+  },
+  "textSize": "އަކުރުގެ ސައިޒު",
+  "@textSize": {
+    "source_text": "Text size"
+  },
+  "textSizeOf": "އަކުރުގެ ސައިޒު {size}",
+  "@textSizeOf": {
+    "source_text": "Text size {size}",
+    "description": "For screen readers"
+  },
+  "smallerText": "އަކުރު ކުޑަކުރޭ",
+  "@smallerText": {
+    "source_text": "Smaller text",
+    "description": "Button"
+  },
+  "largerText": "އަކުރު ބޮޑުކުރޭ",
+  "@largerText": {
+    "source_text": "Larger text",
+    "description": "Button"
+  },
+  "inkColour": "ދެލީގެ ކުލަ",
+  "@inkColour": {
+    "source_text": "Ink colour",
+    "description": "Button. Opens a list of colours"
+  },
+  "inkNamed": "{color, select, black{ކަޅު ދެލި} blue{ނޫ ދެލި} other{ރަތް ދެލި}}",
+  "@inkNamed": {
+    "source_text": "{color, select, black{Black ink} blue{Blue ink} other{Red ink}}",
+    "description": "Buttons, each with a colour"
+  },
+  "textOnPage": "ޞަފްޙާގައިވާ ލިޔުން",
+  "@textOnPage": {
+    "source_text": "Text on the page",
+    "description": "For screen readers"
+  },
+  "itemText": "ލިޔުން: {text}",
+  "@itemText": {
+    "source_text": "Text: {text}",
+    "description": "For screen readers. {text} is what the person has typed"
+  },
+  "itemDate": "ތާރީޚު: {text}",
+  "@itemDate": {
+    "source_text": "Date: {text}",
+    "description": "For screen readers"
+  },
+  "itemTick": "ރަނގަޅު ފާހަގަ",
+  "@itemTick": {
+    "source_text": "Tick",
+    "description": "For screen readers, on a tick mark on the page"
+  },
+  "itemSignature": "ސޮއި",
+  "@itemSignature": {
+    "source_text": "Signature",
+    "description": "For screen readers, on a signature on the page"
+  },
+  "formHasFields": "މި ޕީޑީއެފްގައި ފުރަންވީ ފީލްޑްތަކެއް އެބަހުއްޓެވެ.",
+  "@formHasFields": {
+    "source_text": "This PDF has fields to fill in.",
+    "description": "Below the pages, beside a button that says Fill in"
+  },
+  "field": "ފީލްޑް",
+  "@field": {
+    "source_text": "Field",
+    "description": "For screen readers, on a field of a form that has no name"
+  },
+  "fieldFixed": "{name}، ބަދަލެއް ނުކުރެވޭނެ",
+  "@fieldFixed": {
+    "source_text": "{name}, cannot be changed",
+    "description": "For screen readers. {name} is the name of the field"
+  },
+  "fieldsNotRead": "ފޯމުގެ ފީލްޑްތަކެއް ނުކިޔުނެވެ. އެކަމަކު ޞަފްޙާގެ މައްޗަށް ލިޔުމާއި ފާހަގަތައް އިތުރުކުރެވޭނެއެވެ.",
+  "@fieldsNotRead": {
+    "source_text": "The form fields could not be read. You can still add text and marks."
+  },
+  "previousField": "ކުރީގެ ފީލްޑް",
+  "@previousField": {
+    "source_text": "Previous field",
+    "description": "Button"
+  },
+  "nextField": "ދެން އޮތް ފީލްޑް",
+  "@nextField": {
+    "source_text": "Next field",
+    "description": "Button"
+  },
+  "fieldsToFill": "ފުރަންވީ {count} ފީލްޑް",
+  "@fieldsToFill": {
+    "source_text": "{count} to fill in",
+    "description": "How many fields there are"
+  },
+  "fieldOf": "{count} ގެ ތެރެއިން {index}",
+  "@fieldOf": {
+    "source_text": "{index} of {count}",
+    "description": "Which field of the form is in use"
+  },
+  "hideKeyboard": "ކީބޯޑު ފޮރުވާ",
+  "@hideKeyboard": {
+    "source_text": "Hide the keyboard",
+    "description": "Button"
+  },
+  "overFieldTitle": "{script, select, Dhivehi{ދިވެހި ލިޔުން ޖެހޭނީ މި ފީލްޑުގެ މައްޗަށް} Arabic{ޢަރަބި ލިޔުން ޖެހޭނީ މި ފީލްޑުގެ މައްޗަށް} other{މި ލިޔުން ޖެހޭނީ ފީލްޑުގެ މައްޗަށް}}",
+  "@overFieldTitle": {
+    "source_text": "{script, select, Dhivehi{Dhivehi goes on top of this field} Arabic{Arabic goes on top of this field} other{This text goes on top of the field}}",
+    "description": "Title"
+  },
+  "overFieldText": "{script, select, Dhivehi{މި ފީލްޑަކު ދިވެހި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ލިޔުއްވި އެއްޗެއް ޖެހޭނީ އޭގެ މައްޗަށެވެ. ދަށުގައިވާ ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.} Arabic{މި ފީލްޑަކު ޢަރަބި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ލިޔުއްވި އެއްޗެއް ޖެހޭނީ އޭގެ މައްޗަށެވެ. ދަށުގައިވާ ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.} other{މި ފީލްޑަކު މި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ލިޔުއްވި އެއްޗެއް ޖެހޭނީ އޭގެ މައްޗަށެވެ. ދަށުގައިވާ ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.}}",
+  "@overFieldText": {
+    "source_text": "{script, select, Dhivehi{This form field cannot show Dhivehi letters, so your words are placed over it. The field under them stays empty.} Arabic{This form field cannot show Arabic letters, so your words are placed over it. The field under them stays empty.} other{This form field cannot show these letters, so your words are placed over it. The field under them stays empty.}}"
+  },
+  "placeIt": "ޖައްސާ",
+  "@placeIt": {
+    "source_text": "Place it",
+    "description": "Button, below overFieldText"
+  },
+  "tooLongForField": "މި ލިޔުން އޭގެ ފީލްޑަށްވުރެ ދިގެވެ. އެހެން ތަނަކަށް ގެންގޮސްލައްވާށެވެ. ނުވަތަ ކުރުކުރައްވާށެވެ.",
+  "@tooLongForField": {
+    "source_text": "Too long for its field. Move it or make it shorter."
+  },
+  "putOnPageTitle": "ލިޔުން ޞަފްޙާގެ މައްޗަށް ޖައްސަންވީތަ؟",
+  "@putOnPageTitle": {
+    "source_text": "Put the text on the page?",
+    "description": "Title"
+  },
+  "putOnPageText": "ފޯމުގެ ފީލްޑްތަކުން ފެންނާނީ ހަމައެކަނި ހުޅަނގު ޔޫރަޕުގެ އަކުރުތަކެވެ. އެހެންކަމުން ލިޔުއްވި ބައެއް އެއްޗެއް ނުފެންނާނެއެވެ. އޭގެ ބަދަލުގައި އެ ފީލްޑްތައް ހުސްކޮށް ބަހައްޓާފައި، އެ ލިޔުން ޞަފްޙާގެ އެތަނުގެ މައްޗަށް މި އެޕުން ޖެއްސިދާނެއެވެ. ފުރަތަމަ އޭގެ ތަން ނުވަތަ ސައިޒު ބަދަލުކުރައްވަން ބޭނުންފުޅުނަމަ، ފަހަތަށް ވަޑައިގަންނަވާށެވެ.",
+  "@putOnPageText": {
+    "source_text": "Form fields can only show the letters of Western Europe, so some of what you typed would not be seen. The app can put it on the page instead, in the same place, and leave those fields empty. Go back if you want to move it or change its size first."
+  },
+  "putOnPage": "ޞަފްޙާގެ މައްޗަށް ޖައްސާ",
+  "@putOnPage": {
+    "source_text": "Put it on the page",
+    "description": "Button"
+  },
+  "chooseOne": "އެއްޗެއް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseOne": {
+    "source_text": "Choose one",
+    "description": "Title above the choices of a field"
+  },
+  "noChoice": "ނެތް",
+  "@noChoice": {
+    "source_text": "None",
+    "description": "One of the choices of a field"
+  },
+  "changeSignature": "ސޮއި ބަދަލުކުރޭ",
+  "@changeSignature": {
+    "source_text": "Change the signature",
+    "description": "Button"
+  },
+  "wayType": "ލިޔޭ",
+  "@wayType": {
+    "source_text": "Type",
+    "description": "A way to make a signature, beside quickDraw"
+  },
+  "wayPicture": "ފޮޓޯ",
+  "@wayPicture": {
+    "source_text": "Picture",
+    "description": "A way to make a signature"
+  },
+  "drawSignatureHere": "މިތަނުގައި ސޮއިކުރައްވާ",
+  "@drawSignatureHere": {
+    "source_text": "Draw your signature here"
+  },
+  "undoStroke": "އެންމެ ފަހުގެ ރޮނގު ނައްޓާ",
+  "@undoStroke": {
+    "source_text": "Undo stroke",
+    "description": "Button. Takes back the last line of a drawn signature"
+  },
+  "yourName": "ނަން",
+  "@yourName": {
+    "source_text": "Your name",
+    "description": "On a field"
+  },
+  "signatureShowsHere": "ސޮއި މިތަނުން ފެންނާނެ",
+  "@signatureShowsHere": {
+    "source_text": "Your signature shows here",
+    "description": "Before the name was typed"
+  },
+  "noPictureChosen": "ފޮޓޯއެއް އިޚްތިޔާރުކޮށްފައެއް ނެތް",
+  "@noPictureChosen": {
+    "source_text": "No picture chosen"
+  },
+  "choosePicture": "ފޮޓޯއެއް އިޚްތިޔާރުކުރޭ",
+  "@choosePicture": {
+    "source_text": "Choose a picture",
+    "description": "Button"
+  },
+  "chooseOtherPicture": "އެހެން ފޮޓޯއެއް އިޚްތިޔާރުކުރޭ",
+  "@chooseOtherPicture": {
+    "source_text": "Choose another picture",
+    "description": "Button"
+  },
+  "pictureNotOpened": "އެ ފޮޓޯއެއް ނުހުޅުވުނެވެ. އެހެން ފޮޓޯއަކުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@pictureNotOpened": {
+    "source_text": "That picture could not be opened. Try another one."
+  },
+  "rememberSignature": "މި ޑިވައިސްގައި ރައްކާކުރޭ",
+  "@rememberSignature": {
+    "source_text": "Remember on this device",
+    "description": "A switch, for the signature"
+  },
+  "rememberSignatureHint": "ރައްކާކުރެވޭނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ. ފަހުން އެ ފޮހެލެވޭނެއެވެ.",
+  "@rememberSignatureHint": {
+    "source_text": "Kept only inside this app. You can delete it later."
+  },
+  "aboutSignature": "މިއިން ޖެހެނީ ސޮއީގެ ފޮޓޯއެކެވެ. އެއީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ކުރާ ސޮއެއް ނޫނެވެ.",
+  "@aboutSignature": {
+    "source_text": "This adds a picture of your signature. It is not a certificate signature."
+  },
+  "addToPage": "ޞަފްޙާގައި ޖައްސާ",
+  "@addToPage": {
+    "source_text": "Add to the page",
+    "description": "Button"
+  },
+  "useSignatureAgain": "މި ސޮއި އަލުން ބޭނުންކުރޭ",
+  "@useSignatureAgain": {
+    "source_text": "Use it again",
+    "description": "Button"
+  },
+  "usedJustNow": "މިއީ ދެންމެ ބޭނުންކުރެއްވި ސޮއެވެ. މި ރައްކާކޮށްފައެއް ނުވެއެވެ.",
+  "@usedJustNow": {
+    "source_text": "Used just now. It is not kept.",
+    "description": "Below a signature"
+  },
+  "makeNewSignature": "ނުވަތަ އާ ސޮއެއް ހަދާ",
+  "@makeNewSignature": {
+    "source_text": "Or make a new one",
+    "description": "Button"
+  },
+  "signatureNotKept": "މިފަހަރު ސޮއެއް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "@signatureNotKept": {
+    "source_text": "Your signature could not be remembered this time."
+  },
+  "throwSignatureTitle": "މި ސޮއި ދޫކޮށްލަންވީތަ؟",
+  "@throwSignatureTitle": {
+    "source_text": "Throw this signature away?",
+    "description": "Title"
+  },
+  "throwSignatureText": "އެ ސޮއެއް އަދި ޞަފްޙާގައި ޖައްސާފައެއް ނުވެއެވެ.",
+  "@throwSignatureText": {
+    "source_text": "It is not on the page yet."
+  },
+  "backToSignature": "ސޮއިއަށް އެނބުރި ދޭ",
+  "@backToSignature": {
+    "source_text": "Go back to it",
+    "description": "Button"
+  },
+  "@_comment": {
+    "description": "Notes, marks and drawings"
+  },
+  "underline": "ދަށުން ރޮނގު ދަމާ",
+  "@underline": {
+    "source_text": "Underline",
+    "description": "Button. Marks words"
+  },
+  "strikeOut": "މެދުން ރޮނގު ދަމާ",
+  "@strikeOut": {
+    "source_text": "Strike out",
+    "description": "Button. Marks words"
+  },
+  "note": "ނޯޓު",
+  "@note": {
+    "source_text": "Note",
+    "description": "Button. Puts a note on the page"
+  },
+  "commentKind": "{kind, select, highlight{ހައިލައިޓް} underline{ދަށުން ދެމި ރޮނގު} strikeThrough{މެދުން ދެމި ރޮނގު} drawing{ކުރެހުން} note{ނޯޓު} other{ކޮމެންޓް}}",
+  "@commentKind": {
+    "source_text": "{kind, select, highlight{Highlight} underline{Underline} strikeThrough{Strike out} drawing{Drawing} note{Note} other{Comment}}",
+    "description": "What is on the page. For screen readers"
+  },
+  "commentTitle": "{kind, select, highlight{ހައިލައިޓް، ޞަފްޙާ {page}} underline{ދަށުން ދެމި ރޮނގު، ޞަފްޙާ {page}} strikeThrough{މެދުން ދެމި ރޮނގު، ޞަފްޙާ {page}} drawing{ކުރެހުން، ޞަފްޙާ {page}} note{ނޯޓު، ޞަފްޙާ {page}} other{ކޮމެންޓް، ޞަފްޙާ {page}}}",
+  "@commentTitle": {
+    "source_text": "{kind, select, highlight{Highlight, page {page}} underline{Underline, page {page}} strikeThrough{Strike out, page {page}} drawing{Drawing, page {page}} note{Note, page {page}} other{Comment, page {page}}}",
+    "description": "Title of a comment, and in the list of comments"
+  },
+  "deleteComment": "{kind, select, highlight{ހައިލައިޓް ފޮހެލާ} underline{ދަށުން ދެމި ރޮނގު ފޮހެލާ} strikeThrough{މެދުން ދެމި ރޮނގު ފޮހެލާ} drawing{ކުރެހުން ފޮހެލާ} note{ނޯޓު ފޮހެލާ} other{ކޮމެންޓް ފޮހެލާ}}",
+  "@deleteComment": {
+    "source_text": "{kind, select, highlight{Delete highlight} underline{Delete underline} strikeThrough{Delete strike out} drawing{Delete drawing} note{Delete note} other{Delete comment}}",
+    "description": "Button"
+  },
+  "newNoteOn": "ޞަފްޙާ {page} ގައި އާ ނޯޓެއް",
+  "@newNoteOn": {
+    "source_text": "New note on page {page}",
+    "description": "Title"
+  },
+  "yourNote": "ތިޔަބޭފުޅާގެ ނޯޓު",
+  "@yourNote": {
+    "source_text": "Your note",
+    "description": "On a field"
+  },
+  "addNote": "ނޯޓެއް އިތުރުކުރޭ",
+  "@addNote": {
+    "source_text": "Add a note",
+    "description": "Button"
+  },
+  "addThisNote": "ނޯޓު އިތުރުކުރޭ",
+  "@addThisNote": {
+    "source_text": "Add note",
+    "description": "Button below what was written"
+  },
+  "changeNote": "ނޯޓު ބަދަލުކުރޭ",
+  "@changeNote": {
+    "source_text": "Change note",
+    "description": "Button"
+  },
+  "readNote": "ނޯޓު ކިޔާ",
+  "@readNote": {
+    "source_text": "Read the note",
+    "description": "Button"
+  },
+  "edit": "ބަދަލުކުރޭ",
+  "@edit": {
+    "source_text": "Edit",
+    "description": "Button below a note"
+  },
+  "addNoteTapHint": "ނޯޓެއް އިތުރުކުރުން",
+  "@addNoteTapHint": {
+    "source_text": "add a note",
+    "description": "For screen readers, which say before it: double tap to"
+  },
+  "answer": "ޖަވާބު",
+  "@answer": {
+    "source_text": "Answer",
+    "description": "Title above an answer to a comment"
+  },
+  "answers": "{count, plural, =1{1 ޖަވާބު} other{{count} ޖަވާބު}}",
+  "@answers": {
+    "source_text": "{count, plural, =1{1 answer} other{{count} answers}}"
+  },
+  "markWithoutNote": "މީގައި ނޯޓެއް ނެތެވެ.",
+  "@markWithoutNote": {
+    "source_text": "It has no note."
+  },
+  "commentEmpty": "މީގައި އެއްޗެއް ލިޔެފައެއް ނެތެވެ.",
+  "@commentEmpty": {
+    "source_text": "It says nothing."
+  },
+  "commentIsLocked": "މިއީ ތަޅުލެވިފައިވާ ކޮމެންޓެކެވެ.",
+  "@commentIsLocked": {
+    "source_text": "This comment is locked."
+  },
+  "changesNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
+  "@changesNotAllowed": {
+    "source_text": "The author of this file does not allow changes."
+  },
+  "commentCount": "{count, plural, =1{1 ކޮމެންޓް} other{{count} ކޮމެންޓް}}",
+  "@commentCount": {
+    "source_text": "{count, plural, =1{1 comment} other{{count} comments}}"
+  },
+  "commentCountTap": "{count, plural, =1{1 ކޮމެންޓް. އެއަށް ދިއުމަށް އޭގައި ޖައްސަވާ.} other{{count} ކޮމެންޓް. ކޮމެންޓަކަށް ދިއުމަށް އޭގައި ޖައްސަވާ.}}",
+  "@commentCountTap": {
+    "source_text": "{count, plural, =1{1 comment. Tap one to go to it.} other{{count} comments. Tap one to go to it.}}"
+  },
+  "commentsAreSaved": "ކޮމެންޓަކަށް ދިއުމަށް އެ އިޚްތިޔާރުކުރައްވާ. ކޮމެންޓްތައް ސޭވްކުރެވޭނީ ތިޔަބޭފުޅާގެ ކޮޕީގައެވެ.",
+  "@commentsAreSaved": {
+    "source_text": "Choose one to go to it. Comments are saved in your copy."
+  },
+  "noComments": "މި ފައިލުގައި ކޮމެންޓެއް ނެތެވެ. އިތުރުކުރެއްވުމަށް \"ކޮމެންޓް\"، \"ހައިލައިޓް\" ނުވަތަ \"ކުރަހާ\" އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@noComments": {
+    "source_text": "There are no comments in this file. Choose Comment, Highlight or Draw to add one.",
+    "description": "The names of three buttons: toolComment, quickHighlight and quickDraw"
+  },
+  "commentsNotRead": "މި ފައިލުގެ ކޮމެންޓްތަކެއް ނުކިޔުނެވެ.",
+  "@commentsNotRead": {
+    "source_text": "The comments in this file could not be read."
+  },
+  "commentsNotReadStill": "މި ފައިލުގެ ކޮމެންޓްތަކެއް ނުކިޔުނެވެ. އެކަމަކު އާ ކޮމެންޓްތައް އިތުރުކުރެވޭނެއެވެ.",
+  "@commentsNotReadStill": {
+    "source_text": "The comments in this file could not be read. You can still add new ones."
+  },
+  "commentsLoading": "ކޮމެންޓްތައް ހޯދަނީ",
+  "@commentsLoading": {
+    "source_text": "Looking for comments",
+    "description": "For screen readers"
+  },
+  "commentsStillHere": "{problem} ކޮމެންޓްތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@commentsStillHere": {
+    "source_text": "{problem} Your comments are still here.",
+    "description": "{problem} is a sentence that says what went wrong"
+  },
+  "noteHint": "ނޯޓެއް ޖެއްސުމަށް ޞަފްޙާގައި ޖައްސަވާ.",
+  "@noteHint": {
+    "source_text": "Tap the page to place a note."
+  },
+  "noteHintFirst": "ނޯޓު ޖައްސަންވީ ތަނަށް ޖައްސަވާ.",
+  "@noteHintFirst": {
+    "source_text": "Tap the page where your note should go."
+  },
+  "noteHintMore": "އިތުރު ނޯޓެއް ޖެއްސުމަށް ޞަފްޙާގައި ޖައްސަވާ. ނޯޓެއް ބަދަލުކުރުމަށް އެ ނޯޓުގައި ޖައްސަވާ.",
+  "@noteHintMore": {
+    "source_text": "Tap the page to add another, or a note to change it."
+  },
+  "noteHintMouse": "ނޯޓު ޖައްސަންވީ ތަނަށް ކްލިކްކުރައްވާ. ނޯޓެއް ބަދަލުކުރުމަށް އެ ނޯޓަށް ކްލިކްކުރައްވާ.",
+  "@noteHintMouse": {
+    "source_text": "Click the page where your note should go, or a note to change it."
+  },
+  "markHint": "ބަހެއްގެ މަތީގައި އިނގިލި ޖައްސާ ހިފަހައްޓަވައިގެން، ލިޔުމުގެ މަތިން ދައްމަވާށެވެ.",
+  "@markHint": {
+    "source_text": "Hold your finger on a word, then drag over the text."
+  },
+  "markHintMouse": "ލިޔުމުގެ މަތިން ދައްމަވާށެވެ.",
+  "@markHintMouse": {
+    "source_text": "Drag over the text."
+  },
+  "noTextToMark": "މި ޞަފްޙާގައި ފާހަގަކުރެވޭނެ ލިޔުމެއް ނެތެވެ. އޭގެ ބަދަލުގައި ޞަފްޙާގައި ކުރެހިދާނެއެވެ.",
+  "@noTextToMark": {
+    "source_text": "There is no text on this page that can be marked. You can draw on it instead."
+  },
+  "drawHint": "އެއް އިނގިލިން ކުރަހުއްވާށެވެ. ޞަފްޙާ ދައްމަވާނީ ދެ އިނގިލިންނެވެ.",
+  "@drawHint": {
+    "source_text": "Draw with one finger. Move the page with two."
+  },
+  "drawHintMouse": "ކުރެހުމަށް މައުސްގެ ބަޓަން ފިއްތާ ހިފަހައްޓަވާށެވެ.",
+  "@drawHintMouse": {
+    "source_text": "Hold the mouse button to draw."
+  },
+  "rubHint": "ފުހެލަންވީ ރޮނގުތަކުގެ މަތިން ދައްމަވާށެވެ.",
+  "@rubHint": {
+    "source_text": "Go over the lines that you want to take away."
+  },
+  "rubOut": "ރަބަރު",
+  "@rubOut": {
+    "source_text": "Rub out",
+    "description": "Button. Takes away lines that were drawn"
+  },
+  "colour": "ކުލަ",
+  "@colour": {
+    "source_text": "Colour",
+    "description": "Title above colours"
+  },
+  "colourName": "{color, select, yellow{ރީނދޫ} green{ފެހި} blue{ނޫ} pink{ފިޔާތޮށި} red{ރަތް} other{ކަޅު}}",
+  "@colourName": {
+    "source_text": "{color, select, yellow{Yellow} green{Green} blue{Blue} pink{Pink} red{Red} other{Black}}",
+    "description": "Buttons, each with a colour"
+  },
+  "colouredLine": "{color, select, yellow{ރީނދޫ ރޮނގު} green{ފެހި ރޮނގު} blue{ނޫ ރޮނގު} pink{ފިޔާތޮށި ރޮނގު} red{ރަތް ރޮނގު} other{ކަޅު ރޮނގު}}",
+  "@colouredLine": {
+    "source_text": "{color, select, yellow{Yellow line} green{Green line} blue{Blue line} pink{Pink line} red{Red line} other{Black line}}",
+    "description": "What a drawing is, in the list of comments"
+  },
+  "line": "ރޮނގު",
+  "@line": {
+    "source_text": "Line",
+    "description": "Title above lines of different thickness"
+  },
+  "lineThin": "ހިމަ ރޮނގު",
+  "@lineThin": {
+    "source_text": "Thin line",
+    "description": "Button"
+  },
+  "lineMedium": "މެދުމިން ރޮނގު",
+  "@lineMedium": {
+    "source_text": "Medium line",
+    "description": "Button"
+  },
+  "lineThick": "ފަލަ ރޮނގު",
+  "@lineThick": {
+    "source_text": "Thick line",
+    "description": "Button"
+  },
+  "@_workspace": {
+    "description": "Around the open file"
+  },
+  "done": "ނިމުނީ",
+  "@done": {
+    "source_text": "Done",
+    "description": "Button. Puts the work of the tool into the file"
+  },
+  "closeWithoutKeeping": "ރައްކާނުކޮށް ބަންދުކުރޭ",
+  "@closeWithoutKeeping": {
+    "source_text": "Close without keeping",
+    "description": "Button with a cross. Closes the tool"
+  },
+  "readAndSelect": "ކިޔުމާއި ލިޔުން އިޚްތިޔާރުކުރުން",
+  "@readAndSelect": {
+    "source_text": "Read and select text",
+    "description": "Button with a hand. No tool is in use then"
+  },
+  "notSaved": "ސޭވްކޮށްފައެއް ނެތް",
+  "@notSaved": {
+    "source_text": "Not saved",
+    "description": "For screen readers, on a dot beside the name of a file"
+  },
+  "makingChanges": "ބަދަލުތައް ގެންނަނީ…",
+  "@makingChanges": {
+    "source_text": "Making your changes…",
+    "description": "While the app is busy"
+  },
+  "makingChangesLabel": "ބަދަލުތައް ގެންނަނީ",
+  "@makingChangesLabel": {
+    "source_text": "Making your changes",
+    "description": "The same for screen readers"
+  },
+  "changesNotMade": "ބަދަލުތަކެއް ނުގެނެވުނެވެ. އެ ބަދަލުތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@changesNotMade": {
+    "source_text": "Your changes could not be made. They are still here."
+  },
+  "changesNotPutIn": "ގެންނެވި ބަދަލުތަކެއް ފައިލަކަށް ނުލެވުނެވެ. އެ ބަދަލުތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@changesNotPutIn": {
+    "source_text": "Your changes could not be put into the file. They are still here."
+  },
+  "changesNotKept": "ބަދަލުތަކެއް ފައިލަކަށް ނުލެވުނެވެ. އެ ބަދަލުތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@changesNotKept": {
+    "source_text": "The changes could not be put into the file. They are still here."
+  },
+  "throwAway": "ދޫކޮށްލާ",
+  "@throwAway": {
+    "source_text": "Throw away",
+    "description": "Button. The work is gone then"
+  },
+  "keepWorking": "މަސައްކަތް ކުރިއަށް ގެންދޭ",
+  "@keepWorking": {
+    "source_text": "Keep working",
+    "description": "Button"
+  },
+  "throwChangesTitle": "ގެންނެވި ބަދަލުތައް ދޫކޮށްލަންވީތަ؟",
+  "@throwChangesTitle": {
+    "source_text": "Throw away your changes?",
+    "description": "Title"
+  },
+  "throwChangesText": "މި ޓޫލް ހުޅުއްވުމަށްފަހު ކުރެއްވި ކަންތައްތައް ގެއްލޭނެއެވެ. ޕީޑީއެފް ހުންނާނީ ކުރިން ހުރި ގޮތަކަށެވެ.",
+  "@throwChangesText": {
+    "source_text": "What you did since you opened this tool will be lost. The PDF itself stays as it was."
+  },
+  "saveNewTitle": "މި ފައިލް ސޭވްކުރަންވީތަ؟",
+  "@saveNewTitle": {
+    "source_text": "Save this file?",
+    "description": "Title"
+  },
+  "saveChangesTitle": "ގެންނެވި ބަދަލުތައް ސޭވްކުރަންވީތަ؟",
+  "@saveChangesTitle": {
+    "source_text": "Save your changes?",
+    "description": "Title"
+  },
+  "saveNewText": "{name} އަކީ އަދި ސޭވްކޮށްފައި ނެތް އާ ފައިލެކެވެ.",
+  "@saveNewText": {
+    "source_text": "{name} is new and not saved yet."
+  },
+  "saveChangesText": "{name} އަށް ގެންނެވި ބަދަލުތަކެއް އަދި ސޭވްކޮށްފައެއް ނެތެވެ. ކޮންމެ ގޮތެއް އިޚްތިޔާރުކުރެއްވިޔަސް، އަސްލު ފައިލަކަށް ބަދަލެއް ނާންނާނެއެވެ.",
+  "@saveChangesText": {
+    "source_text": "{name} has changes that are not saved. The original is not changed either way."
+  },
+  "noteNotSaved": "އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "@noteNotSaved": {
+    "source_text": "Not saved yet.",
+    "description": "Below the pages, where there is little room"
+  },
+  "noteNewNotSaved": "މި އާ ފައިލެއް އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "@noteNewNotSaved": {
+    "source_text": "This new file is not saved yet.",
+    "description": "Below the pages"
+  },
+  "noteChangesNotSaved": "ގެންނެވި ބަދަލުތައް މި ފައިލަށް ގެނެވިއްޖެއެވެ. އެކަމަކު އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "@noteChangesNotSaved": {
+    "source_text": "Your changes are in the file, but not saved yet.",
+    "description": "Below the pages"
+  },
+  "saveFile": "ފައިލް ސޭވްކުރޭ",
+  "@saveFile": {
+    "source_text": "Save the file",
+    "description": "Button"
+  },
+  "closeNote": "މި މެސެޖު ބަންދުކުރޭ",
+  "@closeNote": {
+    "source_text": "Close this note",
+    "description": "Button with a cross, on something to know below the pages"
+  },
+  "fileSaved": "ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މިހާރު މި އޮތީ އެ ފައިލެވެ.",
+  "@fileSaved": {
+    "source_text": "Your file is saved and open."
+  },
+  "copySaved": "ކޮޕީ ސޭވްކުރެވިއްޖެއެވެ. މިހާރު މި އޮތީ އެ ކޮޕީއެވެ. އަސްލު ފައިލަކަށް ބަދަލެއް ނާދެއެވެ.",
+  "@copySaved": {
+    "source_text": "Your copy is saved and open. The original is not changed."
+  },
+  "newFileSaved": "އާ ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މި ފައިލް އަދިވެސް މި އޮތީ ހުޅުވާފައެވެ.",
+  "@newFileSaved": {
+    "source_text": "Your new file is saved. This one is still open."
+  },
+  "downloaded": "{name} ޑައުންލޯޑުކުރެވިއްޖެއެވެ.",
+  "@downloaded": {
+    "source_text": "{name} was downloaded."
+  },
+  "copyNotSaved": "ކޮޕީއެއް ސޭވެއް ނުކުރެވުނެވެ. އެކަށީގެންވާ ވަރަށް ހުސްޖާގަ ހުރިތޯ ބައްލަވާށެވެ. ނުވަތަ އެހެން ފޯލްޑަރެއްގައި ސޭވްކުރައްވާށެވެ.",
+  "@copyNotSaved": {
+    "source_text": "The copy could not be saved. Check that there is enough space, or try another folder."
+  },
+  "useThePanel": "ކޮޕީގައި ޕާސްވޯޑް ޖެހުމަށް، މި ޓޫލުގެ ބަޓަންތައް ބޭނުންކުރައްވާށެވެ.",
+  "@useThePanel": {
+    "source_text": "Use the buttons in the panel, so that the copy gets its password.",
+    "description": "When somebody saves with the keyboard while the tool for passwords is open"
+  },
+  "chooseFolder": "ފޯލްޑަރެއް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseFolder": {
+    "source_text": "Choose a folder",
+    "description": "Title of a window of the system"
+  },
+  "sharingFailedSave": "ޝެއަރެއް ނުކުރެވުނެވެ. އޭގެ ބަދަލުގައި ކޮޕީއެއް ސޭވްކުރެއްވިދާނެއެވެ.",
+  "@sharingFailedSave": {
+    "source_text": "Sharing did not work. You can save a copy instead."
+  },
+  "printingFailed": "މި ފައިލެއް ޕްރިންޓެއް ނުކުރެވުނެވެ.",
+  "@printingFailed": {
+    "source_text": "This file could not be printed."
+  },
+  "preparingPrint": "ޕްރިންޓްކުރުމަށް ތައްޔާރުވަނީ…",
+  "@preparingPrint": {
+    "source_text": "Getting ready to print…",
+    "description": "While the app is busy"
+  },
+  "starNotChanged": "ތަރިއަކަށް ބަދަލެއް ނުގެނެވުނެވެ.",
+  "@starNotChanged": {
+    "source_text": "The star could not be changed."
+  },
+  "bookmarkNotKept": "ބުކްމާކުތަކަށް ގެންނެވި މި ބަދަލެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "@bookmarkNotKept": {
+    "source_text": "This change to your bookmarks could not be kept for next time."
+  },
+  "openNameTitle": "{name} ހުޅުވަންވީތަ؟",
+  "@openNameTitle": {
+    "source_text": "Open {name}?",
+    "description": "Title, when another app sends a file"
+  },
+  "openFilesTitle": "{count} ފައިލް ހުޅުވަންވީތަ؟",
+  "@openFilesTitle": {
+    "source_text": "Open {count} files?",
+    "description": "The same for several files"
+  },
+  "openClosesOthers": "މިހާރު ފައިލްތަކުގެ މަތީގައި ހުޅުވާފައިވާ އެއްޗެއް ބަންދުވާނެއެވެ.",
+  "@openClosesOthers": {
+    "source_text": "What is open over your files now will be closed.",
+    "description": "Below openNameTitle. It may be a list of files to combine"
+  },
+  "@_drafts": {
+    "description": "Unfinished work, which the app keeps when it is stopped"
+  },
+  "unfinishedWork": "ނުނިމި ހުރި މަސައްކަތް",
+  "@unfinishedWork": {
+    "source_text": "Unfinished work",
+    "description": "Title on the first screen"
+  },
+  "goOnWithIt": "ކުރިއަށް ގެންދޭ",
+  "@goOnWithIt": {
+    "source_text": "Go on",
+    "description": "Button. Opens the unfinished work"
+  },
+  "goOnWithName": "{name} ގެ މަސައްކަތް ކުރިއަށް ގެންދޭ",
+  "@goOnWithName": {
+    "source_text": "Go on with {name}",
+    "description": "The same button for screen readers"
+  },
+  "throwAwayName": "{name} ދޫކޮށްލާ",
+  "@throwAwayName": {
+    "source_text": "Throw away {name}",
+    "description": "Button, for screen readers"
+  },
+  "unreadableWork": "ނުކިޔޭ ފައިލެއް",
+  "@unreadableWork": {
+    "source_text": "A file that cannot be read",
+    "description": "In place of the name of the file"
+  },
+  "unreadableWorkText": "އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ވެދާނެއެވެ. އެއާއި މެދު ކުރެވޭނީ ހަމައެކަނި ދޫކޮށްލުމެވެ.",
+  "@unreadableWorkText": {
+    "source_text": "It may be damaged. You can only throw it away."
+  },
+  "throwAwayUnreadable": "ނުކިޔޭ މަސައްކަތް ދޫކޮށްލާ",
+  "@throwAwayUnreadable": {
+    "source_text": "Throw away the work that cannot be read",
+    "description": "Button, for screen readers"
+  },
+  "dayAndTime": "{day}، {time}",
+  "@dayAndTime": {
+    "source_text": "{day}, {time}",
+    "description": "Such as: Today, 14:05"
+  },
+  "throwWorkTitle": "ނުނިމި ހުރި މަސައްކަތް ދޫކޮށްލަންވީތަ؟",
+  "@throwWorkTitle": {
+    "source_text": "Throw away unfinished work?",
+    "description": "Title"
+  },
+  "throwWorkText": "އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ.",
+  "@throwWorkText": {
+    "source_text": "It cannot be brought back."
+  },
+  "throwNewWorkText": "{name} އެއްފަހަރު ވެސް ސޭވްކޮށްފައެއް ނެތެވެ. އެ ފައިލް ގެއްލޭނެއެވެ. އަދި އަނބުރާ ނުގެނެވޭނެއެވެ.",
+  "@throwNewWorkText": {
+    "source_text": "{name} was never saved. It will be gone and cannot be brought back."
+  },
+  "throwChangedWorkText": "{name} ގައި ކުރެއްވި ކަންތައްތައް ގެއްލޭނެއެވެ. އަދި އަނބުރާ ނުގެނެވޭނެއެވެ. ހުޅުއްވި ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@throwChangedWorkText": {
+    "source_text": "What you did in {name} will be gone and cannot be brought back. The file you opened stays as it is."
+  },
+  "keepIt": "ބަހައްޓާ",
+  "@keepIt": {
+    "source_text": "Keep it",
+    "description": "Button"
+  },
+  "bringingBack": "މަސައްކަތް އަނބުރާ ގެންނަނީ…",
+  "@bringingBack": {
+    "source_text": "Bringing back your work…",
+    "description": "While the app is busy"
+  },
+  "workNotRead": "މި މަސައްކަތެއް ނުކިޔުނެވެ. ދޫކޮށްލައްވަންދެން އެ މިތަނުގައި އޮންނާނެއެވެ.",
+  "@workNotRead": {
+    "source_text": "This work could not be read. It stays here until you throw it away.",
+    "description": "On the first screen"
+  },
+  "workNotReadAtHome": "މި މަސައްކަތެއް ނުކިޔުނެވެ. ދޫކޮށްލައްވަންދެން އެ އޮންނާނީ \"ހޯމް\" ގައެވެ.",
+  "@workNotReadAtHome": {
+    "source_text": "This work could not be read. It stays on the home screen until you throw it away.",
+    "description": "Home is homeTab"
+  },
+  "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. ދޫކޮށްލައްވަންދެން އެ މިތަނުގައި އޮންނާނެއެވެ.",
+  "@workNotOpened": {
+    "source_text": "This work could not be opened. It stays here until you throw it away.",
+    "description": "On the first screen"
+  },
+  "workIsElsewhere": "މި މަސައްކަތް އެޕުގެ އެހެން ވިންޑޯއަކުން ހުޅުވައިފި ނުވަތަ ދޫކޮށްލައިފިއެވެ.",
+  "@workIsElsewhere": {
+    "source_text": "Another window of the app has opened this work, or thrown it away."
+  },
+  "toolWorkNotRead": "މި ޓޫލުން ކުރެއްވި ކަންތަކެއް ނުކިޔުނެވެ. އެހެން ހުރިހާ އެއްޗެއް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@toolWorkNotRead": {
+    "source_text": "What you did in this tool could not be read. The rest is here."
+  },
+  "tooBigToKeep": "މި ފައިލް މާ ބޮޑުކަމުން، ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވޭނެއެވެ. މެދުމެދުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@tooBigToKeep": {
+    "source_text": "This file is too big for the app to keep your unfinished work. Save a copy now and then."
+  },
+  "noRoomToKeep": "ނުނިމި ހުރި މަސައްކަތް ރައްކާކުރެވޭނެ ޖާގައެއް މި އެޕަކަށް ނެތެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@noRoomToKeep": {
+    "source_text": "The app has no room to keep your unfinished work. Save a copy soon."
   }
 }

@@ -11,6 +11,7 @@ import 'package:pdf_app/sign/same_place.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
@@ -155,7 +156,11 @@ void main() {
         ..moveSelectedToPage(2);
       for (final item in s.items) {
         final page = Offset.zero & [a4, a4Sideways, letter, a6][item.page];
-        expect(page.inflate(0.02).expandToInclude(item.rect), page.inflate(0.02), reason: item.label);
+        expect(
+          page.inflate(0.02).expandToInclude(item.rect),
+          page.inflate(0.02),
+          reason: item.label(englishWords),
+        );
       }
       expect((s.selected!.page, (s.selected! as TextItem).fontSize), (2, 12));
     });
@@ -328,7 +333,7 @@ void main() {
       expect(moved.page, greaterThan(0));
       expect((onScreen(moved.page, moved.rect.center) - view.center).distance, lessThan(2));
       session().undo();
-      expect((session().items.single.page, session().items.single.label), (0, 'Text: ދިވެހި'));
+      expect((session().items.single.page, session().items.single.label(englishWords)), (0, 'Text: ދިވެހި'));
       // The page is kept a moment after the scrolling.
       await tester.pump(const Duration(seconds: 1));
     });

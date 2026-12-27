@@ -50,7 +50,11 @@ class _FileTabsState extends State<FileTabs> {
                 context,
                 isActive: workspace.active == null,
                 onPressed: () => workspace.show(null),
-                children: const [Icon(Icons.home_outlined, size: 20), SizedBox(width: 8), Text('Home')],
+                children: [
+                  const Icon(Icons.home_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Text(context.words.homeTab),
+                ],
               ),
               for (final tab in workspace.tabs)
                 ListenableBuilder(
@@ -61,7 +65,7 @@ class _FileTabsState extends State<FileTabs> {
                     isActive: workspace.active == tab,
                     onPressed: () => workspace.show(tab),
                     onClose: () => workspace.close(tab),
-                    closeLabel: 'Close ${tab.file.file.name}',
+                    closeLabel: context.words.closeNamed(context.words.apart(tab.file.file.name)),
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 220),
@@ -74,13 +78,17 @@ class _FileTabsState extends State<FileTabs> {
                             Icons.circle,
                             size: 8,
                             color: colors.primary,
-                            semanticLabel: 'Not saved',
+                            semanticLabel: context.words.notSaved,
                           ),
                         ),
                     ],
                   ),
                 ),
-              IconButton(tooltip: 'Open a PDF', icon: const Icon(Icons.add), onPressed: widget.onOpen),
+              IconButton(
+                tooltip: context.words.openPdf,
+                icon: const Icon(Icons.add),
+                onPressed: widget.onOpen,
+              ),
             ],
           ),
         ),

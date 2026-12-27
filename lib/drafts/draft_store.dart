@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import '../core/pdf_file.dart';
 import '../files/app_storage.dart';
+import '../words/words.dart';
 import 'draft.dart';
 import 'draft_folder.dart';
 
@@ -30,10 +31,10 @@ class DraftException implements Exception {
   const DraftException(this.message);
 
   /// Fit to show to the person.
-  final String message;
+  final Wording message;
 
   @override
-  String toString() => message;
+  String toString() => message(englishWords);
 }
 
 /// The unfinished work of all open files, in the app's own private folder. It is still there after the app was stopped.
@@ -151,7 +152,7 @@ class DraftStore extends ChangeNotifier {
         final folder = DraftFolder(_path, work.id);
         if (!await Directory(path).exists() || !await folder.lock()) {
           _show([..._unfinished.where((other) => other.id != work.id)]);
-          throw const DraftException('Another window of the app has opened this work, or thrown it away.');
+          throw DraftException((words) => words.workIsElsewhere);
         }
         final result = await action(folder, path);
         _show([..._unfinished.where((other) => other.id != work.id)]);
@@ -166,7 +167,7 @@ class DraftStore extends ChangeNotifier {
       return (draft: draft, folder: folder);
     } on Object {
       await folder.unlock();
-      throw const DraftException('This work could not be read. It stays here until you throw it away.');
+      throw DraftException((words) => words.workNotRead);
     }
   });
 

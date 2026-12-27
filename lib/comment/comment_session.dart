@@ -393,7 +393,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
       );
       return _file.copyWith(bytes: bytes);
     } on PdfEditException catch (problem) {
-      onProblem('${currentWords.problem(problem)} Your comments are still here.');
+      onProblem(currentWords.commentsStillHere(currentWords.problem(problem)));
       return null;
     }
   }

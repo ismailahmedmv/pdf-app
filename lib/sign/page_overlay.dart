@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'field_box.dart';
 import '../workspace/page_gestures.dart';
 import 'placed_item.dart';
@@ -123,7 +124,7 @@ class PageOverlay extends StatelessWidget {
                     item.rect,
                     key: ValueKey('item ${item.id}'),
                     child: Semantics(
-                      label: item.label,
+                      label: item.label(context.words),
                       selected: session.selected?.id == item.id,
                       button: true,
                       onTap: () => session.select(item.id),
@@ -210,7 +211,7 @@ class _TextBoxState extends State<TextBox> {
           border: Border.all(color: const Color(0xFF1B5FAA), strokeAlign: BorderSide.strokeAlignOutside),
         ),
         child: Semantics(
-          label: 'Text on the page',
+          label: context.words.textOnPage,
           // Laid out in points and enlarged, so lines sit just where they will be drawn.
           child: FittedBox(
             fit: BoxFit.fitWidth,
