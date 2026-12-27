@@ -109,6 +109,12 @@ flutter:
   # see https://flutter.dev/to/font-from-package
   assets:
     - assets/fonts/OFL.txt
+    - assets/licences/android/
+    - assets/licences/flutter_tts/
+    - assets/licences/material_icons/
+    - assets/licences/pdfium/
+    - assets/licences/printing/
+    - assets/licences/roboto/
   fonts:
     - family: Noto Sans Thaana
       fonts:
