@@ -44,8 +44,20 @@ jobs:
           fi
           (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
       - name: Try it on an iPhone and an iPad
+        # Leaves time to show the pictures.
+        timeout-minutes: 48
         run: |
           status=0
+          mkdir -p /tmp/made
+          # Notes what the app is doing whenever it keeps the processor busy for long.
+          (for number in $(seq 1 180); do
+            sleep 15
+            read -r cpu pid <<< "$(ps -Ao pcpu,pid,comm | awk '/PDFApp.app\/PDFApp$/ { print int($1), $2; exit }')" || true
+            if [ "${cpu:-0}" -gt 70 ] && [ "$(ls /tmp/made/busy-*.txt 2> /dev/null | wc -l)" -lt 8 ]; then
+              sample "$pid" 2 -mayDie -file "/tmp/made/busy-$number.txt" > /dev/null 2>&1 || true
+            fi
+          done) > /dev/null 2>&1 &
+          watcher=$!
           for name in iPhone iPad; do
             id="$(xcrun simctl list devices available --json |
               jq --raw-output --arg name "$name" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($name))] | last.udid')"
@@ -53,15 +65,17 @@ jobs:
             xcrun simctl bootstatus "$id" -b > /dev/null
             xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
             xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
               > "/tmp/$name.log" 2>&1 || status=1
             grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120 || true
             xcrun simctl shutdown "$id"
           done
+          kill "$watcher" 2> /dev/null || true
           exit $status
       # Pictures of the screens and the made files, as text, because people and
       # agents without access to GitHub's storage can still read the log.
       - name: Show the pictures and files
-        if: ${{ !cancelled() }}
+        if: always()
         run: |
           mkdir -p /tmp/shots /tmp/made
           tar -cz -C /tmp shots made | base64 -b 4000 | sed 's/^/PACK:/'

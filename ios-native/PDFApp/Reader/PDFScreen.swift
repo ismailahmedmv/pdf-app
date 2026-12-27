@@ -98,7 +98,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
 
     /// One page at a time needs a page turner, which has no room for tools. So tools always scroll.
     func applyLayout() {
-        let page = pdfView.currentPage
+        let page = model.document.page(at: model.pageIndex)
         let layout = model.mode == .reading ? model.layout : .continuous
         // A tool that opens or closes must not move or zoom the page.
         guard layout != shownLayout else { return setScrollTouches() }
@@ -136,11 +136,13 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
 
     /// Shows a page from its top. PDFKit's own way can stop half a page away when the pages differ in size.
     func show(_ page: PDFPage) {
-        guard !pdfView.isUsingPageViewController, let scroller else { return pdfView.go(to: page) }
+        pdfView.go(to: page)
+        model.pageChanged(to: model.document.index(for: page))
+        guard !pdfView.isUsingPageViewController, let scroller else { return }
         pdfView.layoutDocumentView()
         let top = pdfView.convert(page.bounds(for: pdfView.displayBox), from: page).minY
         let lowest = scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height
-        let y = min(scroller.contentOffset.y + top - 6, lowest)
+        let y = min(scroller.contentOffset.y + top, lowest)
         scroller.setContentOffset(CGPoint(x: scroller.contentOffset.x, y: max(y, -scroller.adjustedContentInset.top)), animated: false)
     }
 

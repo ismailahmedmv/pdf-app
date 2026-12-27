@@ -249,7 +249,7 @@ final class PDFWorkTests: XCTestCase {
             for turn in [0, 90, 180, 270] {
                 let document = try sample(name), page = document.page(at: 0)!
                 page.rotation = turn
-                let view = PDFView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+                let view = PDFView(frame: CGRect(x: 0, y: 0, width: 300, height: 450))
                 view.displayMode = .singlePage
                 view.autoScales = true
                 window.addSubview(view)
@@ -267,7 +267,7 @@ final class PDFWorkTests: XCTestCase {
                 let wanted = view.convert(CGPoint(x: item.bounds.midX, y: item.bounds.midY), from: page)
                 guard let found = inkPlace(empty, full) else { XCTFail("Not drawn: \(name) \(turn) screen"); continue }
                 XCTAssertEqual(found.x * 300, wanted.x, accuracy: 6, "\(name) \(turn) screen")
-                XCTAssertEqual(found.y * 300, wanted.y, accuracy: 6, "\(name) \(turn) screen")
+                XCTAssertEqual(found.y * 450, wanted.y, accuracy: 6, "\(name) \(turn) screen")
             }
         }
     }
