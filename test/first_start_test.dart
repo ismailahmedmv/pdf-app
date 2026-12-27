@@ -27,6 +27,21 @@ class _FullStorage extends MemoryStorage {
   Future<void> write(String name, String text) async => throw StateError('full');
 }
 
+/// The largest letters of Android 14 and later: small ones get twice as large, and those of 100 stay as they are.
+class _NewerAndroid extends TextScaler {
+  const _NewerAndroid();
+
+  @override
+  double scale(double fontSize) => switch (fontSize) {
+    <= 14 => fontSize * 2,
+    < 100 => 28 + (fontSize - 14) * 72 / 86,
+    _ => fontSize,
+  };
+
+  @override
+  double get textScaleFactor => 2;
+}
+
 const _settings = 'reading_settings.json';
 const _cards = ['Sign a form', 'Scan a paper', 'Make a file smaller', 'Join files'];
 
@@ -84,15 +99,20 @@ void main() {
       }
     });
 
-    for (final (system, scans, voice) in [
-      (TargetPlatform.android, true, 'Only scanning needs the internet, the first time'),
-      (TargetPlatform.windows, false, null),
-    ]) {
+    for (final (system, scans) in [(TargetPlatform.android, true), (TargetPlatform.windows, false)]) {
       testWidgets('is true on ${system.name}', variant: TargetPlatformVariant.only(system), (tester) async {
         await AppTester.start(tester, size: tablet);
         expect(find.text('Scan a paper'), scans ? findsOneWidget : findsNothing);
-        expect(find.textContaining('scanning'), voice == null ? findsNothing : findsOneWidget);
-        expect(find.textContaining('Your files stay on this device'), findsOneWidget);
+        final note = find.text('Scanning needs the internet the first time');
+        expect(note, scans ? findsOneWidget : findsNothing);
+        // Not among the promises.
+        if (scans) {
+          expect(
+            tester.getTopLeft(note).dy,
+            greaterThan(tester.getBottomLeft(find.widgetWithText(ToolCard, 'Scan a paper')).dy),
+          );
+        }
+        expect(find.text('Your files stay on this device'), findsOneWidget);
       });
     }
 
@@ -159,15 +179,63 @@ void main() {
 
     for (final inDhivehi in [false, true]) {
       final words = inDhivehi ? dhivehi : englishWords;
-      testWidgets('shows how to open a file without scrolling, ${words.localeName}', (tester) async {
-        await AppTester.loadFonts(tester);
-        final app = await AppTester.start(tester, size: const Size(360, 640), inDhivehi: inDhivehi);
-        final button = find.text(words.openPdf).hitTestable();
-        expect(button, findsOneWidget);
-        expect(tester.getBottomLeft(button).dy, lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy));
-        await app.picture('small screen first time ${words.localeName}');
-      });
+      for (final (name, size, text, isDrawn) in [
+        ('phone', phone, 1.0, true),
+        ('phone', phone, 1.3, true),
+        ('phone', phone, 2.0, false),
+        ('low phone', const Size(360, 640), 1.0, true),
+        ('low phone', const Size(360, 640), 1.5, false),
+        ('low phone', const Size(360, 640), 2.0, false),
+        ('small phone', smallPhone, 1.0, true),
+        ('small phone', smallPhone, 1.3, false),
+        ('small phone', smallPhone, 2.0, false),
+        ('turned phone', smallPhone.flipped, 1.0, false),
+      ]) {
+        testWidgets('shows how to open a file at once on a $name, ${words.localeName}, letters $text', (
+          tester,
+        ) async {
+          await AppTester.loadFonts(tester);
+          final app = await AppTester.start(tester, size: size, text: text, inDhivehi: inDhivehi);
+          final button = tester.getRect(find.widgetWithText(FilledButton, words.openPdf));
+          expect(button.bottom, lessThan(tester.getTopLeft(find.byType(NavigationBar)).dy));
+          expect(button.top < tester.getTopLeft(find.text(words.freeTitle)).dy, !isDrawn);
+          expect(tester.getTopLeft(find.text(words.firstTitle)).dy, lessThan(button.top));
+          await app.picture('first $name $text ${words.localeName}');
+          expect(tester.takeException(), isNull);
+        });
+      }
     }
+
+    testWidgets('has one card in a row for the large letters of a newer Android', (tester) async {
+      await AppTester.loadFonts(tester);
+      Future<void> show(TextScaler scaler) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: MediaQuery(
+              data: MediaQueryData(size: phone, textScaler: scaler),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: FirstScreen(onOpen: () {}, onUse: (_) {}),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      tester.view.physicalSize = phone;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      double top(String card) => tester.getTopLeft(find.widgetWithText(ToolCard, card)).dy;
+      await show(TextScaler.noScaling);
+      expect(top(_cards[1]), top(_cards[0]));
+      await show(const _NewerAndroid());
+      expect(top(_cards[1]), greaterThan(top(_cards[0])));
+      expect(
+        tester.getTopLeft(find.text('Open a PDF')).dy,
+        lessThan(tester.getTopLeft(find.text('Free, with no adverts')).dy),
+      );
+    });
 
     testWidgets('scrolls to its last card with very large letters', (tester) async {
       final app = await AppTester.start(tester, size: smallPhone, text: 2);
@@ -265,6 +333,28 @@ void main() {
         expect(app.words.localeName, 'dv');
       });
     }
+
+    testWidgets('a later choice stays until the app is closed, also when it cannot be written', (
+      tester,
+    ) async {
+      final storage = _FullStorage()..texts[_settings] = '{"language":"english"}';
+      var app = await AppTester.start(tester, storage: storage);
+      await app.tapButton('Settings and about');
+      await app.tapText('Language');
+      await app.tapText('ދިވެހި');
+      expect(app.words.localeName, 'dv');
+      expect(find.text(dhivehi.settingNotKept), findsOneWidget);
+      await app.tapButton(dhivehi.back);
+      // Opening a file reads the settings again.
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf'));
+      expect(app.words.localeName, 'dv');
+      await app.tapButton(dhivehi.back);
+      expect(find.text(dhivehi.homeTab), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      app = await AppTester.start(tester, storage: storage);
+      expect(app.words.localeName, 'en');
+    });
 
     for (final (tabs, language) in [(1, AppLanguage.dhivehi), (2, AppLanguage.english)]) {
       testWidgets('the keyboard can choose ${language.name}', variant: onComputer, (tester) async {

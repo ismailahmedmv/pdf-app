@@ -67,13 +67,20 @@ void main() {
       'shows on ${system.name} only what is true there',
       variant: TargetPlatformVariant.only(system),
       (tester) async {
-        await open(await AppTester.start(tester, size: computer));
+        final app = await AppTester.start(tester, size: computer);
+        await open(app);
         final questions = texts(tester);
         expect(questions.length, inInclusiveRange(8, 12));
         expect([
           for (final question in [voice, scan, doubleClick])
             if (questions.contains(question)) question,
         ], extra);
+        if (!extra.contains(voice)) return;
+        await app.tapText(voice);
+        final isAndroid = system == TargetPlatform.android;
+        // What the settings of Android call it, and no other system.
+        expect(find.textContaining('text-to-speech'), isAndroid ? findsOneWidget : findsNothing);
+        expect(find.textContaining('in the part about speech'), isAndroid ? findsNothing : findsOneWidget);
       },
     );
   }

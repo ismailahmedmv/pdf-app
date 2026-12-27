@@ -74,7 +74,7 @@ class ReadAloudSession extends ChangeNotifier {
     }
     if (turn != _turn) return;
     if (_voices.isEmpty) {
-      _notice = (words) => words.noVoice;
+      _notice = (words) => words.noVoice(defaultTargetPlatform.name);
       return _change(ReadAloudState.paused);
     }
     final first = await _load(page);

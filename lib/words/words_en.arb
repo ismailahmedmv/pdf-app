@@ -1532,9 +1532,14 @@
   "@play": {
     "description": "Button. The voice starts to read"
   },
-  "noVoice": "This device has no voice that works without the internet. Look for text-to-speech in its settings.",
+  "noVoice": "This device has no voice that works without the internet. {system, select, android{Look for text-to-speech in its settings.} other{Look in its settings, in the part about speech.}}",
   "@noVoice": {
-    "description": "Text-to-speech is what Android and other systems call it"
+    "description": "As in helpVoiceText",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
   },
   "voiceStopped": "The voice stopped. Press play to try again.",
   "noTextOnPage": "There is no text on page {page}. It may be a scan or a picture.",
@@ -3068,6 +3073,10 @@
   "@_first": {
     "description": "The first screen, and the question for the language"
   },
+  "scanNeedsInternet": "Scanning needs the internet the first time",
+  "@scanNeedsInternet": {
+    "description": "Below the names of the four tools, on Android, which gets its scanner from Google"
+  },
   "firstTitle": "Read, fill in and sign your PDFs",
   "@firstTitle": {
     "description": "Title of the home screen until a file was opened"
@@ -3081,10 +3090,6 @@
   "filesStayHere": "Your files stay on this device",
   "@filesStayHere": {
     "description": "Below offlineTitle. In a browser it is a title itself"
-  },
-  "filesStayScanner": "Your files stay on this device. Only scanning needs the internet, the first time",
-  "@filesStayScanner": {
-    "description": "Below offlineTitle on Android, which gets its scanner from Google"
   },
   "nothingUploaded": "The app runs in this browser and uploads nothing",
   "@nothingUploaded": {
@@ -3396,7 +3401,15 @@
   "@helpVoice": {
     "description": "Question"
   },
-  "helpVoiceText": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. You may find more voices in the settings of the device, under text-to-speech.",
+  "helpVoiceText": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. {system, select, android{You may find more voices in the settings of the device, under text-to-speech.} other{You may find more voices in the settings of the device, in the part about speech.}}",
+  "@helpVoiceText": {
+    "description": "{system} is android, or the name of another system. Text-to-speech is what Android calls it",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
+  },
   "helpScanning": "What happens when I scan a paper?",
   "@helpScanning": {
     "description": "Question, on Android"

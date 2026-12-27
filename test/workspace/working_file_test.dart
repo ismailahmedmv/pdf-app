@@ -19,10 +19,10 @@ void main() {
   WorkingFile file() => app.controller.file;
 
   Future<T> run<T>(Future<T> action) async {
-    T? result;
-    action.then((value) => result = value).ignore();
-    await app.settle();
-    return result as T;
+    var isDone = false;
+    action.whenComplete(() => isDone = true).ignore();
+    await app.until(() => isDone);
+    return action;
   }
 
   /// The file with its first page turned.
@@ -137,7 +137,7 @@ void main() {
         .keep(PdfFile(name: 'x.pdf', bytes: Uint8List.fromList([1, 2, 3])), 'broken')
         .catchError((Object e) => error = e)
         .ignore();
-    await app.settle();
+    await app.until(() => error != null);
     expect(error, isNotNull);
     expect(file().document, same(document));
     expect((file().canUndo, file().isChanged), (false, false));
