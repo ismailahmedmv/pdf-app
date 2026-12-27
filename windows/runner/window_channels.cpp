@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "open_with.h"
 #include "utils.h"
 
 namespace {
@@ -34,6 +35,30 @@ const std::string* TextIn(const EncodableValue* arguments, const char* name) {
   const auto found = map->find(EncodableValue(name));
   return found == map->end() ? nullptr
                              : std::get_if<std::string>(&found->second);
+}
+
+// What Dart shows about the lists of Windows. Null when the app has nothing to
+// do with them.
+EncodableValue OpenWithAnswer() {
+  if (IsStorePackage()) {
+    return EncodableValue();
+  }
+  const char* state = "off";
+  switch (GetOpenWithState()) {
+    case OpenWithState::kOff:
+      break;
+    case OpenWithState::kOn:
+      state = "on";
+      break;
+    case OpenWithState::kOtherCopy:
+      state = "otherCopy";
+      break;
+  }
+  return EncodableValue(EncodableMap{
+      {EncodableValue("state"), EncodableValue(state)},
+      {EncodableValue("path"),
+       EncodableValue(Utf8FromUtf16(OpenWithPath().c_str()))},
+  });
 }
 
 // The full paths in |data|, however long they are.
@@ -128,7 +153,9 @@ WindowChannels::WindowChannels(HWND window, HWND view,
       files_(messenger, "incoming_files",
              &flutter::StandardMethodCodec::GetInstance()),
       title_(messenger, "app_window",
-             &flutter::StandardMethodCodec::GetInstance()) {
+             &flutter::StandardMethodCodec::GetInstance()),
+      open_with_(messenger, "open_with",
+                 &flutter::StandardMethodCodec::GetInstance()) {
   files_.SetMethodCallHandler([this](const auto& call, auto result) {
     if (call.method_name() != "next") {
       result->NotImplemented();
@@ -151,6 +178,30 @@ WindowChannels::WindowChannels(HWND window, HWND view,
     }
     ::SetWindowTextW(window, Utf16FromUtf8(*title).c_str());
     result->Success();
+  });
+  open_with_.SetMethodCallHandler([](const auto& call, auto result) {
+    const std::string& method = call.method_name();
+    const std::string* name = TextIn(call.arguments(), "name");
+    bool is_done = true;
+    if (method == "turnOn" && name) {
+      is_done = TurnOpenWithOn(Utf16FromUtf8(*name));
+    } else if (method == "turnOff") {
+      is_done = TurnOpenWithOff();
+    } else if (method == "repair" && name) {
+      if (!IsStorePackage()) {
+        RepairOpenWith(Utf16FromUtf8(*name));
+      }
+    } else if (method == "showDefaultApps") {
+      is_done = ShowDefaultApps();
+    } else if (method != "state") {
+      result->NotImplemented();
+      return;
+    }
+    if (is_done) {
+      result->Success(OpenWithAnswer());
+    } else {
+      result->Error("not done");
+    }
   });
 
   DropTarget* target = new DropTarget(
@@ -179,4 +230,5 @@ WindowChannels::~WindowChannels() {
   ::RevokeDragDrop(view_);
   files_.SetMethodCallHandler(nullptr);
   title_.SetMethodCallHandler(nullptr);
+  open_with_.SetMethodCallHandler(nullptr);
 }
