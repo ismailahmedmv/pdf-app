@@ -683,6 +683,11 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> toggleStar() async {
     var isDone = false;
     try {
+      // Another window of the app may have turned the list off.
+      if (!await widget.workspace.recentFiles.keepsFiles()) {
+        _tell((words) => words.starNeedsList);
+        return false;
+      }
       isDone = await widget.workspace.setStarred(await file.readMarked(), !isStarred);
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;

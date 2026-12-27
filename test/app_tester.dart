@@ -132,17 +132,19 @@ class AppTester {
   }
 
   /// Starts the app on its home screen. [text] is how large the person has set the letters. A device [inDhivehi] has
-  /// its own letters, because the boxes that tests draw instead are much wider.
+  /// its own letters, because the boxes that tests draw instead are much wider. Another window of the app would have the
+  /// same [storage].
   static Future<AppTester> start(
     WidgetTester tester, {
     Size size = phone,
     double text = 1,
     bool isDark = false,
     bool inDhivehi = false,
+    MemoryStorage? storage,
   }) async {
     final files = fileService = FakeFileService();
     addTearDown(() => fileService = const FileService());
-    readingMemory = ReadingMemory(storage: MemoryStorage());
+    readingMemory = ReadingMemory(storage: storage ?? MemoryStorage());
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher
