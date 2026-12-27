@@ -2,6 +2,7 @@
 """Signs the Android bundle and brings it to Google Play. Used by release.yml and stores.yml.
 
   play_store.py rehearse app.aab    look inside and sign a copy with a key made for the moment. Sends nothing
+  play_store.py check               try the key and the way in, without changing anything
   play_store.py testers app.aab     sign with the real key and give it to the internal testers
   play_store.py start 1.0.0         give the version that the testers have to 10% of the people
   play_store.py everyone 1.0.0      give it to everybody
@@ -252,6 +253,27 @@ def release_of(releases, version):
     return max(found, key=lambda release: max(map(int, release["versionCodes"])), default=None)
 
 
+def check():
+    """Tries the key and the way into Google Play. Changes nothing there."""
+    with tempfile.TemporaryDirectory() as folder:
+        trial = Path(folder, "trial.zip")
+        with zipfile.ZipFile(trial, "w") as archive:
+            archive.writestr("trial", "trial")
+        sign_with_the_real_key(str(trial), folder)
+    token = sign_in()
+    print("Google let this job in.")
+    try:
+        edit = Edit(token)
+    except Stop as problem:
+        # Google also says this about an app that never had a bundle.
+        if "(404: " not in str(problem):
+            raise
+        print(f"::warning::{problem}. If no bundle was ever uploaded, this can be normal.")
+        return
+    edit.ask("DELETE", edit.path)
+    print("Google Play opened the app. Nothing was changed.")
+
+
 def testers(bundle):
     code, version = look_inside(bundle)
     with tempfile.TemporaryDirectory() as folder:
@@ -328,6 +350,9 @@ def main(arguments):
         "everyone": lambda version: change_rollout(version, "everyone"),
         "halt": lambda version: change_rollout(version, "halt"),
     }
+    if arguments == ["check"]:
+        check()
+        return
     if len(arguments) != 2 or arguments[0] not in steps:
         sys.exit(__doc__)
     steps[arguments[0]](arguments[1])

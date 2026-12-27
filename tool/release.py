@@ -138,14 +138,14 @@ def tester_environments(choice):
 
 
 def gate(choice, step):
-    """gate CHOICE STEP: whether this may go on. A step is rehearsal, testers, start, everyone or halt."""
+    """gate CHOICE STEP: whether this may go on. A step is keys, rehearsal, testers, start, everyone or halt."""
     found = []
-    for app in APPS[choice]:
+    for app in APPS[choice] if step != "keys" else ():
         found += tester_problems(ROOT, app) if step in ("rehearsal", "testers") else store_problems(ROOT, app, step)
     if step != "rehearsal":
         if os.environ.get("GITHUB_REF") != "refs/heads/main":
             found.append("Releases are made from the branch main only")
-        if step == "testers":
+        if step in ("keys", "testers"):
             found += [problem for name in tester_environments(choice) for problem in environment_problems(name)]
         else:
             found += environment_problems("stores")
@@ -157,16 +157,16 @@ def gate(choice, step):
     print("Only a rehearsal, so it goes on anyway." if found else "Everything that must come first is done.")
 
 
-def not_ready(choice, needs):
+def not_ready(choice, step, needs):
     """Which jobs did not succeed. A job that was left out counts, because `needs` alone lets it pass."""
-    wanted = ["gate", "safety", "checks"]
+    wanted = ["gate", "safety", "checks"] + (["keys"] if step == "testers" else [])
     wanted += (["apple"] if choice != "android" else []) + (["android"] if "app" in APPS[choice] else [])
     return [f"{job}: {needs.get(job, {}).get('result', 'missing')}" for job in wanted if needs.get(job, {}).get("result") != "success"]
 
 
-def ready(choice):
-    """ready CHOICE: whether every check and every package succeeded. NEEDS holds the results of the jobs."""
-    found = not_ready(choice, json.loads(os.environ["NEEDS"]))
+def ready(choice, step):
+    """ready CHOICE STEP: whether every check and every package succeeded. NEEDS holds the results of the jobs."""
+    found = not_ready(choice, step, json.loads(os.environ["NEEDS"]))
     for problem in found:
         print(f"::error::Not finished: {problem}")
     if found:
@@ -224,12 +224,12 @@ def main(arguments):
         print(release_check.version_of(ROOT, arguments[1]))
         return
     if arguments[:1] == ["gate"] and len(arguments) == 3 and arguments[1] in APPS:
-        if arguments[2] not in ("rehearsal", "testers", "start", "everyone", "halt"):
+        if arguments[2] not in ("keys", "rehearsal", "testers", "start", "everyone", "halt"):
             sys.exit(__doc__)
         gate(arguments[1], arguments[2])
         return
-    if arguments[:1] == ["ready"] and len(arguments) == 2 and arguments[1] in APPS:
-        ready(arguments[1])
+    if arguments[:1] == ["ready"] and len(arguments) == 3 and arguments[1] in APPS and arguments[2] in ("rehearsal", "testers"):
+        ready(arguments[1], arguments[2])
         return
     to = "testers"
     if "--to" in arguments[:-1]:

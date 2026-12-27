@@ -4,6 +4,7 @@
   app_store.py start ios 1.0.0    the Swift app for iPhone and iPad
   app_store.py start mac 1.0.0    the shared app for the Mac
   app_store.py halt ios 1.0.0     pause the release in parts
+  app_store.py check              try the key, without changing anything
 
 After Apple's yes the version comes out by itself: an update over 7 days, the first version for everybody at once.
 The page in the store (texts, pictures, price, privacy, age) must exist already. Needs ASC_KEY_ID, ASC_ISSUER_ID and
@@ -172,8 +173,17 @@ def halt(system, version):
     print("Paused. People can still update by hand.")
 
 
+def check():
+    setting("APPLE_TEAM_ID", r"[A-Z0-9]{10}")
+    find_app(Store(sign_in()))
+    print("Apple let the key in, and it sees the app. Only signing a build shows whether its role is Admin.")
+
+
 def main(arguments):
     steps = {"start": start, "halt": halt}
+    if arguments == ["check"]:
+        check()
+        return
     if len(arguments) != 3 or arguments[0] not in steps or arguments[1] not in SYSTEMS:
         sys.exit(__doc__)
     steps[arguments[0]](*arguments[1:])

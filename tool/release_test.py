@@ -139,16 +139,18 @@ class GateTest(Repository):
     def test_a_job_that_was_left_out_is_not_a_job_that_passed(self):
         jobs = ["gate", "safety", "checks", "apple", "android"]
         needs = {job: {"result": "success"} for job in jobs}
-        self.assertEqual(release.not_ready("both", needs), [])
-        self.assertEqual(release.not_ready("ios", {**needs, "android": {"result": "skipped"}}), [])
+        self.assertEqual(release.not_ready("both", "rehearsal", needs), [])
+        self.assertEqual(release.not_ready("ios", "rehearsal", {**needs, "android": {"result": "skipped"}}), [])
+        self.assertEqual(release.not_ready("both", "testers", needs), ["keys: missing"])
+        self.assertEqual(release.not_ready("both", "testers", {**needs, "keys": {"result": "success"}}), [])
         without_apple = {**needs, "apple": {"result": "skipped"}}
-        self.assertEqual(release.not_ready("android", without_apple), [])
-        self.assertEqual(release.not_ready("app", without_apple), ["apple: skipped"])
-        self.assertEqual(release.not_ready("android", {**needs, "android": {"result": "skipped"}}), ["android: skipped"])
+        self.assertEqual(release.not_ready("android", "rehearsal", without_apple), [])
+        self.assertEqual(release.not_ready("app", "rehearsal", without_apple), ["apple: skipped"])
+        self.assertEqual(release.not_ready("android", "rehearsal", {**needs, "android": {"result": "skipped"}}), ["android: skipped"])
         for result in ("skipped", "cancelled", "failure"):
-            self.assertEqual(release.not_ready("app", {**needs, "safety": {"result": result}}), [f"safety: {result}"])
+            self.assertEqual(release.not_ready("app", "rehearsal", {**needs, "safety": {"result": result}}), [f"safety: {result}"])
         del needs["checks"]
-        self.assertEqual(release.not_ready("app", needs), ["checks: missing"])
+        self.assertEqual(release.not_ready("app", "rehearsal", needs), ["checks: missing"])
 
     def test_only_the_stores_that_get_something_need_an_environment(self):
         both = ["testflight", "play-testing"]
@@ -194,7 +196,7 @@ class StoreTest(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(json.dumps(answer).encode())
 
-            do_GET = do_POST = do_PUT = do_PATCH = handle_any
+            do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = handle_any
 
             def log_message(self, *_):
                 pass
@@ -346,6 +348,24 @@ class PlayTest(StoreTest):
         self.assertIn("by hand", str(stop.exception))
         self.assertEqual(output.read_text(), "signed=yes\n")
 
+    def test_trying_the_key_changes_nothing(self):
+        play_store.main(["check"])
+        edits = [name for name, _ in self.calls if "/edits" in name]
+        self.assertEqual(edits, [f"POST {self.API}", f"DELETE {self.API}/7"])
+        self.answers[f"POST {self.API}"] = (404, {"error": {"message": "Package not found"}})
+        play_store.main(["check"])
+        self.assertIn("::warning::", self.log.getvalue())
+        self.answers[f"POST {self.API}"] = (403, {"error": {"message": "The caller does not have permission"}})
+        with self.assertRaises(Stop):
+            play_store.main(["check"])
+        self.answers["POST /v1/token"] = (400, {"error_description": "The given credential is rejected by the attribute condition."})
+        with self.assertRaises(Stop) as stop:
+            play_store.main(["check"])
+        self.assertIn("did not let this job in (400: The given credential is rejected", str(stop.exception))
+        with mock.patch.dict(os.environ, {"ANDROID_KEYSTORE_PASSWORD": "very wrong"}), self.assertRaises(Stop) as stop:
+            play_store.main(["check"])
+        self.assertIn("ANDROID_KEYSTORE_PASSWORD", str(stop.exception))
+
     def test_a_rehearsal_leaves_the_bundle_alone_and_calls_nobody(self):
         bundle = self.bundle()
         before = Path(bundle).read_bytes()
@@ -451,6 +471,16 @@ class AppStoreTest(StoreTest):
         app_store.start("ios", "1.0.1")
         self.assertFalse(self.sent("POST /v1/appStoreVersions"))
         self.assertEqual(self.sent("PATCH /v1/appStoreVersions/new")[0]["data"]["attributes"]["versionString"], "1.0.1")
+
+    def test_trying_the_key_only_looks(self):
+        with self.assertRaises(Stop):
+            app_store.main(["check"])
+        with mock.patch.dict(os.environ, {"APPLE_TEAM_ID": "ABCDE12345"}):
+            app_store.main(["check"])
+            self.assertEqual([name for name, _ in self.calls], ["GET /v1/apps"])
+            self.answers["GET /v1/apps"] = {"data": []}
+            with self.assertRaises(Stop):
+                app_store.main(["check"])
 
     def test_nothing_is_submitted_when_something_is_wrong(self):
         wrong = {

@@ -89,6 +89,10 @@ Only the owner can do this. Do it in this order: an environment that every branc
 | `ANDROID_KEYSTORE_PASSWORD` | Its password | `play-testing` |
 | `PLAY_WORKLOAD_PROVIDER`, `PLAY_SERVICE_ACCOUNT` | From `tool/setup_play.sh`, different for each environment | `play-testing`, `stores` |
 
+   Then start "Try the keys" under Actions. It says within two minutes what does not work, and sends nothing. Every release
+   does the same first. If you set up the way into Google without the script, the condition there may look at
+   `assertion.ref` (it is `refs/heads/main`), but not for a branch in `assertion.sub`: for these jobs that ends with
+   `:environment:play-testing`.
 6. **Answers to give once,** in the stores: privacy, age, price, countries, texts and pictures, and what Apple asks about
    encryption. The Swift app already answers that last one in its `Info.plist`. The Mac app does not, because it has code of
    its own for passwords, so the owner decides. The answer then goes in `macos/Runner/Info.plist` as
