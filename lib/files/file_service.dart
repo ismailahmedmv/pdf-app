@@ -100,27 +100,35 @@ class FileService {
       shareFiles(Stream.value(file), mimeType: 'application/pdf', origin: origin);
 
   /// Like [share], for files that need not be PDFs. Each goes to the disk as soon as it is made, because all of them may
-  /// not fit into the memory. Shares nothing when [files] breaks off with an error.
+  /// not fit into the memory. Shares nothing when [files] breaks off with an error, and leaves no copy when that or
+  /// anything else goes wrong.
   Future<void> shareFiles(Stream<PdfFile> files, {required String mimeType, Rect? origin}) async {
     final folder = ShareFolder();
     await folder.tidy();
     final names = <String>[], copies = <XFile>[];
-    await for (final file in files) {
-      names.add(file.name);
-      copies.add(
-        kIsWeb
-            ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
-            : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
+    var wasAsked = false;
+    try {
+      await for (final file in files) {
+        names.add(file.name);
+        copies.add(
+          kIsWeb
+              ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
+              : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
+        );
+      }
+      wasAsked = true;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: copies,
+          fileNameOverrides: names,
+          sharePositionOrigin: origin,
+          mailToFallbackEnabled: false,
+        ),
       );
+    } on Object {
+      if (!kIsWeb) await folder.takeBack(wasAsked: wasAsked);
+      rethrow;
     }
-    await SharePlus.instance.share(
-      ShareParams(
-        files: copies,
-        fileNameOverrides: names,
-        sharePositionOrigin: origin,
-        mailToFallbackEnabled: false,
-      ),
-    );
   }
 
   Future<void> printPdf(PdfFile file) async {

@@ -22,14 +22,20 @@ class ShareFolder {
   /// On Windows, the folders of other apps are beside it.
   static const _ownName = 'pdf_app_shared';
 
-  /// `share_plus` makes a copy of our copy. The others are of `file_picker`, when the app was stopped while a file was
-  /// chosen or saved.
-  static const _namesOnAndroid = ['share_plus', 'file_picker', 'file_picker_save'];
+  /// `share_plus` makes a copy of our copy.
+  static const _copiesAgain = 'share_plus';
+
+  /// The others are of `file_picker`, when the app was stopped while a file was chosen or saved.
+  static const _namesOnAndroid = [_copiesAgain, 'file_picker', 'file_picker_save'];
+  static bool get _isAndroid => defaultTargetPlatform == TargetPlatform.android;
+
+  /// Where [add] has put something.
+  final _added = <Directory>[];
 
   Future<List<Directory>> _folders() async {
     final temporary = await _temporary();
     return [
-      for (final name in [_ownName, if (defaultTargetPlatform == TargetPlatform.android) ..._namesOnAndroid])
+      for (final name in [_ownName, if (_isAndroid) ..._namesOnAndroid])
         Directory(p.join(temporary.path, name)),
     ];
   }
@@ -40,9 +46,23 @@ class ShareFolder {
     await folder.create(recursive: true);
     // Each in a folder of its own, so that it keeps its name.
     final own = await folder.createTemp();
+    _added.add(own);
     final copy = File(p.join(own.path, p.basename(file.name)));
     await copy.writeAsBytes(file.bytes);
     return copy.path;
+  }
+
+  /// Deletes what [add] has put here, because nobody gets it. When the system [wasAsked], `share_plus` may have made its
+  /// own copies too.
+  Future<void> takeBack({required bool wasAsked}) async {
+    final again = Directory(p.join((await _temporary()).path, _copiesAgain));
+    for (final folder in [..._added, if (wasAsked && _isAndroid) again]) {
+      try {
+        if (await folder.exists()) await folder.delete(recursive: true);
+      } on FileSystemException {
+        // [tidy] may do it later.
+      }
+    }
   }
 
   Future<void> tidy() async {

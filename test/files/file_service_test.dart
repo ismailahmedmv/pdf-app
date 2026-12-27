@@ -6,6 +6,7 @@ import 'dart:typed_data';
 // ignore: depend_on_referenced_packages
 import 'package:android_file_picker/android_file_picker.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
@@ -111,6 +112,9 @@ void main() {
     });
 
     int onDisk() => folder.listSync(recursive: true).whereType<File>().length;
+
+    /// The folders in which the copies are.
+    int places() => folder.listSync(recursive: true).whereType<Directory>().length - 1;
     Stream<PdfFile> pictures(int count, List<int> found, {bool breaksOff = false}) async* {
       for (var i = 0; i < count; i++) {
         found.add(onDisk());
@@ -126,10 +130,53 @@ void main() {
       expect([for (final path in shared.single) File(path).readAsBytesSync().single], [0, 1, 2]);
     });
 
-    test('shares nothing when making the files breaks off', () async {
+    test('shares nothing when making the files breaks off, and leaves nothing on the disk', () async {
       final files = pictures(2, [], breaksOff: true);
       await expectLater(service.shareFiles(files, mimeType: 'image/jpeg'), throwsStateError);
       expect(shared, isEmpty);
+      expect((onDisk(), places()), (0, 0));
     });
+
+    test('leaves nothing on the disk when a file cannot be written', () async {
+      final files = Stream.fromIterable([
+        PdfFile(name: 'page 1.jpg', bytes: Uint8List(1)),
+        PdfFile(name: '${'long' * 100}.jpg', bytes: Uint8List(1)),
+      ]);
+      await expectLater(
+        service.shareFiles(files, mimeType: 'image/jpeg'),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(shared, isEmpty);
+      expect((onDisk(), places()), (0, 0));
+    });
+
+    test('what was shared before stays when the next files are not', () async {
+      final lease = PdfFile(name: 'lease.pdf', bytes: Uint8List.fromList([1]));
+      await service.share(lease);
+      final files = pictures(2, [], breaksOff: true);
+      await expectLater(service.shareFiles(files, mimeType: 'image/jpeg'), throwsStateError);
+      expect(File(shared.single.single).existsSync(), isTrue);
+      expect(onDisk(), 1);
+    });
+
+    for (final system in [TargetPlatform.android, TargetPlatform.windows, TargetPlatform.macOS]) {
+      test('leaves nothing on the disk when the share sheet of ${system.name} does not open', () async {
+        debugDefaultTargetPlatformOverride = system;
+        addTearDown(() => debugDefaultTargetPlatformOverride = null);
+        // On a computer, another app has this folder.
+        final package = Directory('${folder.path}/share_plus');
+        _messenger.setMockMethodCallHandler(share, (call) async {
+          final path = ((call.arguments as Map)['paths'] as List).first as String;
+          package.createSync();
+          File(path).copySync('${package.path}/lease.pdf');
+          throw PlatformException(code: 'Share failed');
+        });
+        final lease = PdfFile(name: 'lease.pdf', bytes: Uint8List.fromList([1]));
+        await expectLater(service.share(lease), throwsA(isA<PlatformException>()));
+        final isAndroid = system == TargetPlatform.android;
+        expect(onDisk(), isAndroid ? 0 : 1);
+        expect(package.existsSync(), !isAndroid);
+      });
+    }
   });
 }
