@@ -3065,11 +3065,11 @@
   "@bringingBack": {
     "description": "While the app is busy"
   },
-  "workNotRead": "This work could not be read. It stays here until you throw it away.",
+  "workNotRead": "This work could not be read. It is still here.",
   "@workNotRead": {
     "description": "On the first screen"
   },
-  "workNotReadAtHome": "This work could not be read. It stays on the home screen until you throw it away.",
+  "workNotReadAtHome": "This work could not be read. It is still on the home screen.",
   "@workNotReadAtHome": {
     "description": "Home is homeTab"
   },
@@ -3077,7 +3077,7 @@
   "@workNeedsOwner": {
     "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
   },
-  "workNotOpened": "This work could not be opened. It stays here until you throw it away.",
+  "workNotOpened": "This work could not be opened. It is still here.",
   "@workNotOpened": {
     "description": "On the first screen"
   },
@@ -3096,6 +3096,24 @@
   "@_kept": {
     "description": "What this app keeps"
   },
+  "workGoesInDays": "{days, plural, =1{It will be deleted tomorrow.} other{It will be deleted in {days} days.}}",
+  "@workGoesInDays": {
+    "description": "On the first screen, about unfinished work",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "workGoesNextTime": "It will be deleted the next time the app starts.",
+  "@workGoesNextTime": {
+    "description": "Like workGoesInDays"
+  },
+  "goOnKeepsWork": "Go on with it to keep it.",
+  "@goOnKeepsWork": {
+    "description": "After workGoesInDays. The button is goOnWithIt"
+  },
+  "workNotDeleted": "This work could not be deleted. Please try again.",
   "@_help": {
     "description": "Good to know"
   },

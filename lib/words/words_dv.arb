@@ -3436,14 +3436,14 @@
     "source_text": "Bringing back your work…",
     "description": "While the app is busy"
   },
-  "workNotRead": "މި މަސައްކަތެއް ނުކިޔުނެވެ. ދޫކޮށްލައްވަންދެން އެ މިތަނުގައި އޮންނާނެއެވެ.",
+  "workNotRead": "މި މަސައްކަތެއް ނުކިޔުނެވެ. އެ އަދިވެސް މިތަނުގައި އެބައޮތެވެ.",
   "@workNotRead": {
-    "source_text": "This work could not be read. It stays here until you throw it away.",
+    "source_text": "This work could not be read. It is still here.",
     "description": "On the first screen"
   },
-  "workNotReadAtHome": "މި މަސައްކަތެއް ނުކިޔުނެވެ. ދޫކޮށްލައްވަންދެން އެ އޮންނާނީ \"ހޯމް\" ގައެވެ.",
+  "workNotReadAtHome": "މި މަސައްކަތެއް ނުކިޔުނެވެ. އެ އަދިވެސް \"ހޯމް\" ގައި އެބައޮތެވެ.",
   "@workNotReadAtHome": {
-    "source_text": "This work could not be read. It stays on the home screen until you throw it away.",
+    "source_text": "This work could not be read. It is still on the home screen.",
     "description": "Home is homeTab"
   },
   "workNeedsOwner": "ނުނިމި ހުރި މަސައްކަތް ކުރިއަށް ގެންދިއުމަށް ވެރިފަރާތުގެ ޕާސްވޯޑް އަލުން ބޭނުންވެއެވެ. އެއީ އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާތީއެވެ.",
@@ -3451,9 +3451,9 @@
     "source_text": "Your unfinished work needs the owner password again, because this app does not keep that password.",
     "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
   },
-  "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. ދޫކޮށްލައްވަންދެން އެ މިތަނުގައި އޮންނާނެއެވެ.",
+  "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. އެ އަދިވެސް މިތަނުގައި އެބައޮތެވެ.",
   "@workNotOpened": {
-    "source_text": "This work could not be opened. It stays here until you throw it away.",
+    "source_text": "This work could not be opened. It is still here.",
     "description": "On the first screen"
   },
   "workIsElsewhere": "މި މަސައްކަތް އެޕުގެ އެހެން ވިންޑޯއަކުން ހުޅުވައިފި ނުވަތަ ދޫކޮށްލައިފިއެވެ.",
@@ -3486,6 +3486,25 @@
   },
   "@_kept": {
     "description": "What this app keeps"
+  },
+  "workGoesInDays": "{days, plural, =1{މި މަސައްކަތް މާދަމާ ފޮހެވޭނެއެވެ.} other{މި މަސައްކަތް {days} ދުވަސް ފަހުން ފޮހެވޭނެއެވެ.}}",
+  "@workGoesInDays": {
+    "source_text": "{days, plural, =1{It will be deleted tomorrow.} other{It will be deleted in {days} days.}}",
+    "description": "On the first screen, about unfinished work"
+  },
+  "workGoesNextTime": "ދެން މި އެޕު ހުޅުއްވާއިރު މި މަސައްކަތް ފޮހެވޭނެއެވެ.",
+  "@workGoesNextTime": {
+    "source_text": "It will be deleted the next time the app starts.",
+    "description": "Like workGoesInDays"
+  },
+  "goOnKeepsWork": "ގެއްލިގެން ނުވާނަމަ، މި މަސައްކަތް ކުރިއަށް ގެންދަވާށެވެ.",
+  "@goOnKeepsWork": {
+    "source_text": "Go on with it to keep it.",
+    "description": "After workGoesInDays. The button is goOnWithIt"
+  },
+  "workNotDeleted": "މި މަސައްކަތެއް ނުފޮހެވުނެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@workNotDeleted": {
+    "source_text": "This work could not be deleted. Please try again."
   },
   "@_help": {
     "description": "Good to know"

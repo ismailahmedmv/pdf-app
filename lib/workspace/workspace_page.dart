@@ -38,8 +38,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
   StreamSubscription<Arrival>? _incoming;
   final _homeView = ValueNotifier(HomeView.home);
 
-  /// For a computer, where the person closes the window of the app.
-  late final _lifecycle = AppLifecycleListener(onExitRequested: _mayExit);
+  /// The first is for a computer, where the person closes the window of the app.
+  late final _lifecycle = AppLifecycleListener(
+    onExitRequested: _mayExit,
+    onResume: () => _quietly(_workspace.drafts.loadOnNewDay),
+  );
   late final _stopAsking = askBeforeLeaving(() => _workspace.hasUnsavedWork);
 
   Workspace get _workspace => widget.workspace;
@@ -50,7 +53,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     _lifecycle;
     _stopAsking;
     // The home screen shows it as soon as it is found. A file from another app does not wait for that.
-    unawaited(_quietly(_workspace.drafts.load));
+    unawaited(_quietly(_workspace.drafts.start));
     unawaited(
       _quietly(
         () => keepLateScans(
