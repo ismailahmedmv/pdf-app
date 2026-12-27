@@ -1,0 +1,108 @@
+name: Trial of the Intel Macs
+
+# Only for the branch intel-trial, never for main. The same tests as ios-native.yml, with the same limits, on GitHub's free
+# Intel Macs. The iPhone and the iPad have a job each.
+
+on:
+  push:
+    branches: [intel-trial]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-native-${{ github.head_ref || github.ref_name }}
+  # A build that has a Mac may finish: it is hard to get one.
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ios-native
+
+jobs:
+  test:
+    if: ${{ !github.event.repository.private }}
+    name: ${{ matrix.device }}
+    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          xcodebuild -version
+          if ! xcodebuild build-for-testing -project PDFApp.xcodeproj -scheme PDFApp -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > /tmp/build.log 2>&1; then
+            grep -E 'error:' /tmp/build.log | sort -u | head -80
+            tail -n 30 /tmp/build.log
+            exit 1
+          fi
+          (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
+      - name: Look for texts without a translation
+        run: |
+          xcodebuild -exportLocalizations -project PDFApp.xcodeproj -localizationPath /tmp/texts -exportLanguage dv CODE_SIGNING_ALLOWED=NO \
+            > /tmp/texts.log 2>&1 || { tail -n 30 /tmp/texts.log; exit 1; }
+          python3 - <<'END'
+          import glob, sys, xml.etree.ElementTree as tree
+          space = {"x": "urn:oasis:names:tc:xliff:document:1.2"}
+          missing = []
+          for path in glob.glob("/tmp/texts/**/*.xliff", recursive=True):
+              for file in tree.parse(path).getroot().findall("x:file", space):
+                  if not file.get("original", "").endswith("Localizable.strings"): continue
+                  for unit in file.iterfind(".//x:trans-unit", space):
+                      source = unit.findtext("x:source", "", space)
+                      # Texts without letters of their own need no translation.
+                      letters = source.replace("%lld", "").replace("%@", "")
+                      if any(letter.isalpha() for letter in letters) and unit.find("x:target", space) is None: missing.append(source)
+          print("\n".join(missing) or "Every text has a translation.")
+          sys.exit(1 if missing else 0)
+          END
+      - name: Try it on an iPhone and an iPad
+        # Leaves time to show the pictures.
+        timeout-minutes: 48
+        run: |
+          status=0
+          mkdir -p /tmp/made
+          # Notes what the app is doing whenever it keeps the processor busy for long.
+          (for number in $(seq 1 180); do
+            sleep 15
+            read -r cpu pid <<< "$(ps -Ao pcpu,pid,comm | awk '/PDFApp.app\/PDFApp$/ { print int($1), $2; exit }')" || true
+            if [ "${cpu:-0}" -gt 70 ] && [ "$(ls /tmp/made/busy-*.txt 2> /dev/null | wc -l)" -lt 8 ]; then
+              sample "$pid" 2 -mayDie -file "/tmp/made/busy-$number.txt" > /dev/null 2>&1 || true
+            fi
+          done) > /dev/null 2>&1 &
+          watcher=$!
+          for name in ${{ matrix.device }}; do
+            id="$(xcrun simctl list devices available --json |
+              jq --raw-output --arg name "$name" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($name))] | last.udid')"
+            xcrun simctl list devices | grep "$id"
+            xcrun simctl bootstatus "$id" -b > /dev/null
+            xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
+            xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
+              -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
+              > "/tmp/$name.log" 2>&1 || status=1
+            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120 || true
+            xcrun simctl shutdown "$id"
+          done
+          kill "$watcher" 2> /dev/null || true
+          exit $status
+      # Pictures of the screens and the made files, as text, because people and
+      # agents without access to GitHub's storage can still read the log.
+      - name: Show the pictures and files
+        if: always()
+        run: |
+          mkdir -p /tmp/shots /tmp/made
+          tar -cz -C /tmp shots made | base64 -b 4000 | sed 's/^/PACK:/'
+      - name: Build for real devices
+        run: |
+          xcodebuild build -project PDFApp.xcodeproj -scheme PDFApp -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          app=build/Build/Products/Release-iphoneos/PDFApp.app
+          plutil -lint "$app/PrivacyInfo.xcprivacy" "$app/Info.plist"
+          du -sh "$app"
