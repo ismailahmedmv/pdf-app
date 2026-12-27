@@ -141,6 +141,7 @@ class _CommentSheetState extends State<_CommentSheet> {
     return mayChange(
       context,
       facts,
+      size: widget.file.file.bytes.length,
       isAllowed: facts.allowsCommenting,
       liftLimits: () => widget.controller.liftLimits(problem: context.words.changeNotAllowed),
       isFirstChange: !widget.file.isChanged,

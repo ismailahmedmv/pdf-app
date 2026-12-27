@@ -325,6 +325,15 @@
     "source_text": "It has a certificate signature. Your copy will no longer count as signed by that certificate. The original file stays as it is.",
     "description": "A certificate signature is a digital one, not a picture of a signature"
   },
+  "memoryMayLackTitle": "މެމޮރީ ނުފުދިދާނެ",
+  "@memoryMayLackTitle": {
+    "source_text": "This may need too much memory",
+    "description": "Title. The person wants to change a very large file"
+  },
+  "memoryMayLackText": "މި ސައިޒުގެ ފައިލަކަށް ބަދަލުގެނައުމަށް މި ޑިވައިސްގައި މިހާރު ހުސްކޮށްހުރި މެމޮރީއަށްވުރެ ގިނަ މެމޮރީ ބޭނުންވެއެވެ. އެހެންކަމުން މަސައްކަތުގެ މެދުން ސިސްޓަމުން މި އެޕު ބަންދުކޮށްފާނެއެވެ. އެހެން އެޕްތައް ބަންދުކުރެއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. ނުވަތަ މެމޮރީ ބޮޑު ޑިވައިހެއް ބޭނުންކުރައްވާށެވެ. މި ފައިލް މިތަނުން އަދިވެސް ކިޔުއްވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@memoryMayLackText": {
+    "source_text": "Changing a file of this size takes more memory than is free on this device now. The system may close the app in the middle of it. Close other apps and try again, or use a device with more memory. You can still read the file here, and the original stays as it is."
+  },
   "@_page_choice": {
     "description": "Choosing pages"
   },

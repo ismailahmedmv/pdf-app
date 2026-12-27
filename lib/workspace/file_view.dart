@@ -337,6 +337,7 @@ class _FileViewState extends State<FileView> implements FileController {
     return mayChange(
       _context,
       facts,
+      size: file.file.bytes.length,
       isAllowed: allowsTool(facts, tool),
       liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
       isFirstChange: !file.isChanged,

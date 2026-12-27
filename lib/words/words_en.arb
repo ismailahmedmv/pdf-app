@@ -284,6 +284,11 @@
   "@alreadySigned": {
     "description": "A certificate signature is a digital one, not a picture of a signature"
   },
+  "memoryMayLackTitle": "This may need too much memory",
+  "@memoryMayLackTitle": {
+    "description": "Title. The person wants to change a very large file"
+  },
+  "memoryMayLackText": "Changing a file of this size takes more memory than is free on this device now. The system may close the app in the middle of it. Close other apps and try again, or use a device with more memory. You can still read the file here, and the original stays as it is.",
   "@_page_choice": {
     "description": "Choosing pages"
   },
