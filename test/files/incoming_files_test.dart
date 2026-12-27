@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:path/path.dart' as p;
 
 const _channel = MethodChannel('incoming_files');
@@ -163,8 +164,8 @@ void main() {
       expect(folder.listSync(), isEmpty);
       // Each says which file it is about and ends with what to do.
       for (final file in got.refused) {
-        expect(file.message, startsWith(file.name.isEmpty ? 'That file' : file.name));
-        expect(file.message, endsWith('.'));
+        expect(file.message(englishWords), startsWith(file.name.isEmpty ? 'That file' : file.name));
+        expect(file.message(englishWords), endsWith('.'));
       }
     });
 

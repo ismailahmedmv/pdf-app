@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 
 import '../core/pdf_file.dart';
+import '../words/words.dart';
 import 'dropped_files.dart';
 import 'file_service.dart';
 
@@ -22,19 +23,16 @@ class RefusedFile {
   final String name;
   final Refusal reason;
 
-  /// What is wrong and what to do about it, ready to show to the person.
-  String get message {
-    final file = name.isEmpty ? 'That file' : name;
+  /// What is wrong and what to do about it.
+  String message(Words words) {
+    final file = name.isEmpty ? words.thatFile : words.apart(name);
     return switch (reason) {
-      Refusal.notPdf =>
-        '$file is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here.',
-      Refusal.picture =>
-        '$file is a picture, not a PDF. To make a PDF from it, choose “Make a PDF from pictures” in this app.',
-      Refusal.empty => '$file is empty. Download it again, or ask for it again.',
-      Refusal.tooBig => '$file is too big for this app. Ask for a smaller file.',
-      Refusal.folder => '$file is a folder. Open it, and choose the PDFs in it.',
-      Refusal.unreadable =>
-        '$file could not be read. It may have been moved or deleted. Save it on this device first, then open it here.',
+      Refusal.notPdf => words.refusedNotPdf(file),
+      Refusal.picture => words.refusedPicture(file, words.toolPictures),
+      Refusal.empty => words.refusedEmpty(file),
+      Refusal.tooBig => words.refusedTooBig(file),
+      Refusal.folder => words.refusedFolder(file),
+      Refusal.unreadable => words.refusedUnreadable(file),
     };
   }
 }

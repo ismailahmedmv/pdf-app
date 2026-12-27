@@ -2271,5 +2271,94 @@
   "@monthName": {
     "source_text": "{number, select, 1{January} 2{February} 3{March} 4{April} 5{May} 6{June} 7{July} 8{August} 9{September} 10{October} 11{November} other{December}}",
     "description": "Change only the names of the months"
+  },
+  "@_arrivals": {
+    "description": "Files that other apps send, or that are dropped on the window"
+  },
+  "notNow": "މިހަކު ނޫން",
+  "@notNow": {
+    "source_text": "Not now",
+    "description": "Button in a question"
+  },
+  "thatFile": "އެ ފައިލް",
+  "@thatFile": {
+    "source_text": "That file",
+    "description": "Takes the place of a name that nobody knows, such as in refusedNotPdf"
+  },
+  "refusedTitle": "{count, plural, =1{މި ފައިލެއް ނުހުޅުވޭނެ} other{ބައެއް ފައިލްތައް ނުހުޅުވޭނެ}}",
+  "@refusedTitle": {
+    "source_text": "{count, plural, =1{This file cannot be opened} other{Some files cannot be opened}}"
+  },
+  "refusedNotPdf": "{name} އަކީ ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފައިލް ހެއްދެވި އެޕުން ހުޅުއްވާފައި، އެތަނުން ޕީޑީއެފް އެއްގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ. އެއަށްފަހު އެ ޕީޑީއެފް މިތަނުން ހުޅުއްވާށެވެ.",
+  "@refusedNotPdf": {
+    "source_text": "{name} is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here."
+  },
+  "refusedPicture": "{name} އަކީ ފޮޓޯއެކެވެ. ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފޮޓޯއިން ޕީޑީއެފް އެއް ހެއްދެވުމަށް، މި އެޕުން \"{tool}\" އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@refusedPicture": {
+    "source_text": "{name} is a picture, not a PDF. To make a PDF from it, choose “{tool}” in this app.",
+    "description": "The tool is toolPictures"
+  },
+  "refusedEmpty": "{name} އަކީ ހުސް ފައިލެކެވެ. އަލުން ޑައުންލޯޑުކުރައްވާށެވެ. ނުވަތަ އެ ފައިލް އަލުން ފޮނުވަން އެދިލައްވާށެވެ.",
+  "@refusedEmpty": {
+    "source_text": "{name} is empty. Download it again, or ask for it again."
+  },
+  "refusedTooBig": "މި އެޕުން ހުޅުވޭނެ ވަރަށްވުރެ {name} ގެ ސައިޒު ބޮޑެވެ. މިއަށްވުރެ ކުޑަ ފައިލަކަށް އެދިލައްވާށެވެ.",
+  "@refusedTooBig": {
+    "source_text": "{name} is too big for this app. Ask for a smaller file."
+  },
+  "refusedFolder": "{name} އަކީ ފޯލްޑަރެކެވެ. އެ ފޯލްޑަރު ހުޅުއްވާފައި، އޭގެ ތެރެއިން ޕީޑީއެފްތައް އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@refusedFolder": {
+    "source_text": "{name} is a folder. Open it, and choose the PDFs in it."
+  },
+  "refusedUnreadable": "{name} ނުކިޔުނެވެ. އެއީ އެހެން ތަނަކަށް ގެންގޮސްފައި ނުވަތަ ފޮހެފައިވާ ފައިލަކަށް ވެދާނެއެވެ. ފުރަތަމަ މި ޑިވައިސްގައި ސޭވްކުރެއްވުމަށްފަހު މިތަނުން ހުޅުއްވާށެވެ.",
+  "@refusedUnreadable": {
+    "source_text": "{name} could not be read. It may have been moved or deleted. Save it on this device first, then open it here."
+  },
+  "refusedMore": "{count, plural, =1{އިތުރު އެއް ފައިލެއް ވެސް ނުހުޅުވޭނެއެވެ.} other{އިތުރު {count} ފައިލެއް ވެސް ނުހުޅުވޭނެއެވެ.}}",
+  "@refusedMore": {
+    "source_text": "{count, plural, =1{One more file cannot be opened.} other{{count} more files cannot be opened.}}",
+    "description": "Below the reasons for the first five files"
+  },
+  "cameTogetherTitle": "{count} ޕީޑީއެފް އެއްފަހަރާ ލިބިއްޖެ",
+  "@cameTogetherTitle": {
+    "source_text": "{count} PDFs came together",
+    "description": "Question on a phone or a tablet"
+  },
+  "cameTogetherText": "މި އެޕުން އެއްފަހަރާ ދައްކަނީ އެއް ފައިލެވެ. ފުރަތަމަ ފައިލް ކަމަށްވާ {name} ހުޅުއްވިދާނެއެވެ. ނުވަތަ އެ ހުރިހާ ފައިލެއް އެއްކުރައްވައިގެން އެއް އާ ފައިލެއް ހެއްދެވިދާނެއެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@cameTogetherText": {
+    "source_text": "This app shows one file at a time. You can open the first one, {name}, or combine them all into one new file. The files themselves stay as they are."
+  },
+  "openFirst": "ފުރަތަމަ ފައިލް ހުޅުވާ",
+  "@openFirst": {
+    "source_text": "Open the first",
+    "description": "Button. See cameTogetherText"
+  },
+  "combineThem": "އެއްކުރޭ",
+  "@combineThem": {
+    "source_text": "Combine them",
+    "description": "Button. See cameTogetherText"
+  },
+  "usePicturesTitle": "{count, plural, =1{މި ފޮޓޯއިން ޕީޑީއެފް އެއް ހަދަންވީތަ؟} other{މި {count} ފޮޓޯއިން ޕީޑީއެފް އެއް ހަދަންވީތަ؟}}",
+  "@usePicturesTitle": {
+    "source_text": "{count, plural, =1{Make a PDF from this picture?} other{Make a PDF from these {count} pictures?}}"
+  },
+  "usePicturesText": "މި އެޕުން ހުޅުވޭނީ ހަމައެކަނި ޕީޑީއެފް ފައިލްތަކެވެ. އެކަމަކު ކޮންމެ ފޮޓޯއަކަށް ޞަފްޙާއެއް ލާފައި، އާ ޕީޑީއެފް އެއް މި އެޕުން ހެދިދާނެއެވެ. ފޮޓޯތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@usePicturesText": {
+    "source_text": "This app opens only PDFs. It can make a new one with a page for each picture. The pictures stay as they are."
+  },
+  "usePictures": "ޕީޑީއެފް އެއް ހަދާ",
+  "@usePictures": {
+    "source_text": "Make a PDF",
+    "description": "Button. See usePicturesText"
+  },
+  "dropHere": "ހުޅުއްވުމަށް ޕީޑީއެފްތައް މިތަނަށް ދޫކޮށްލައްވާ",
+  "@dropHere": {
+    "source_text": "Drop your PDFs here to open them",
+    "description": "Shown while files are dragged over the window with the mouse"
+  },
+  "dropPictures": "ފޮޓޯތަކުން އާ ޕީޑީއެފް އެއް ހެދިދާނެއެވެ.",
+  "@dropPictures": {
+    "source_text": "Pictures can become a new PDF.",
+    "description": "Below dropHere"
   }
 }

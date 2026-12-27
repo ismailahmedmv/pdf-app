@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
+
 /// Shows that files can be dropped, over everything else, for as long as they are held over the window.
 class DropCover extends StatelessWidget {
   const DropCover({super.key, required this.isDragging, required this.child});
@@ -66,12 +68,12 @@ class _Invitation extends StatelessWidget {
                   children: [
                     Icon(Icons.file_download_outlined, size: 48, color: colors.onPrimaryContainer),
                     Text(
-                      'Drop your PDFs here to open them',
+                      context.words.dropHere,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleLarge?.copyWith(color: colors.onPrimaryContainer),
                     ),
                     Text(
-                      'Pictures can become a new PDF.',
+                      context.words.dropPictures,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium?.copyWith(color: colors.onPrimaryContainer),
                     ),
