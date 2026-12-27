@@ -8,6 +8,7 @@ import 'core/app_info.dart';
 import 'core/licences.dart';
 import 'core/theme.dart';
 import 'files/incoming_files.dart';
+import 'files/open_with.dart';
 import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
 import 'files/share_folder.dart';
@@ -22,6 +23,7 @@ Future<void> main(List<String> arguments) async {
   await pdfrxFlutterInitialize();
   registerLicences();
   unawaited(ShareFolder().tidy());
+  unawaited(OpenWith.repair());
   try {
     // So that the first screen is in the language of the person.
     await readingMemory.settings();

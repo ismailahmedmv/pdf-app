@@ -10,6 +10,7 @@ import '../sign/signature_art.dart';
 import '../sign/signature_store.dart';
 import '../words/words.dart';
 import 'home_page.dart';
+import 'open_with_tile.dart';
 import 'recent_dialogs.dart';
 
 /// What the app keeps, and what it is.
@@ -96,6 +97,7 @@ class _SettingsViewState extends State<SettingsView> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
         tile(Icons.language, words.language, language.label(words), () => _chooseLanguage(language)),
+        const OpenWithTile(),
         tile(
           Icons.inventory_2_outlined,
           words.whatAppKeeps,

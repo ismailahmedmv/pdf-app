@@ -20,6 +20,7 @@ import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/open_with.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
@@ -115,6 +116,37 @@ void main() {
     ]) {
       await expectLater(window.invokeMethod<void>('setTitle', arguments), throwsA(isA<PlatformException>()));
     }
+  });
+
+  testWidgets('Windows offers the app for PDFs until that is turned off', skip: !Platform.isWindows, (
+    tester,
+  ) async {
+    Future<String> registry(String key) async =>
+        '${(await Process.run('reg', ['query', 'HKCU\\Software\\$key', '/s'])).stdout}';
+    const list = r'Classes\.pdf\OpenWithProgids';
+    const id = 'io.github.ismailahmedmv.pdfapp';
+
+    // Whoever runs this may use the app too.
+    final before = await OpenWith.read();
+    addTearDown(() => OpenWith.turn(on: before!.isOn));
+    await OpenWith.turn(on: false);
+    final others = await registry(list);
+    expect(others, isNot(contains(id)));
+
+    await OpenWith.turn(on: true);
+    expect((await OpenWith.read())!.isOn, isTrue);
+    expect(await registry(list), contains(id));
+    expect(
+      await registry('Classes\\$id.pdf.1'),
+      contains('${p.basename(Platform.resolvedExecutable)}" "%1"'),
+    );
+    expect(await registry('RegisteredApplications'), contains(id));
+
+    await OpenWith.turn(on: false);
+    expect((await OpenWith.read())!.isOn, isFalse);
+    expect(await registry(list), others);
+    expect(await registry('RegisteredApplications'), isNot(contains(id)));
+    expect(await registry(id), isNot(contains(id)));
   });
 }
 

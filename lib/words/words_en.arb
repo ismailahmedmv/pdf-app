@@ -3146,6 +3146,52 @@
   "@_openWith": {
     "description": "Windows: opening PDFs with this app from outside"
   },
+  "openWith": "Open PDFs from File Explorer",
+  "@openWith": {
+    "description": "Switch in the settings on Windows. File Explorer is the name that Windows has for its app for files"
+  },
+  "openWithOff": "Adds this app to the “Open with” list of Windows",
+  "@openWithOff": {
+    "description": "Under openWith when it is off. Open with is what Windows shows"
+  },
+  "openWithOn": "This app is in the “Open with” list of Windows",
+  "@openWithOn": {
+    "description": "Under openWith when it is on"
+  },
+  "openWithOther": "Another copy of this app is in the “Open with” list of Windows: {path}. Turn this on to use this copy instead.",
+  "@openWithOther": {
+    "description": "Under openWith. The path is that of a program",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "openWithRemoved": "This app is no longer in the list. If it was the default app for PDFs, Windows now uses another one or asks you.",
+  "@openWithRemoved": {
+    "description": "After openWith was turned off"
+  },
+  "openWithFailed": "Windows did not allow this change.",
+  "defaultApp": "Make this the default app for PDFs",
+  "@defaultApp": {
+    "description": "Opens a page of Windows. Beside defaultAppHint"
+  },
+  "defaultAppHint": "Only you can choose it. On the page of Windows that opens, look for {type} and choose {app}.",
+  "@defaultAppHint": {
+    "description": "The type is .pdf",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "defaultAppsFailed": "The settings of Windows did not open. Open them yourself, and look for “Default apps”.",
+  "@defaultAppsFailed": {
+    "description": "Default apps is what Windows shows"
+  },
   "@_placing": {
     "description": "Placing things on a page with a keyboard or a screen reader"
   }
