@@ -628,6 +628,9 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await tapPage(tester, const Offset(150, 148));
+      // Without room for the name of the field, there is no comma after it either.
+      expect(tester.widget<Text>(find.textContaining('1 of 6')).data, text == 1 ? ', 1 of 6' : '1 of 6');
+      expect(find.bySemanticsLabel(RegExp(r'^name\n?, 1 of 6$')), findsOneWidget);
       await tester.enterText(fieldBox('name'), 'ދިވެހި');
       await app.settle();
       expect(tester.takeException(), isNull);

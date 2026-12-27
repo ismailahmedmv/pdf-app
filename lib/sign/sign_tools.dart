@@ -400,7 +400,8 @@ class FieldSteps extends StatelessWidget {
   }
 }
 
-/// `Full name, 1 of 6`, where a long name gives way to the numbers.
+/// `Full name, 1 of 6`, where a long name gives way to the numbers. When only a letter or two of it would be left, there
+/// are only the numbers.
 class _FieldPlace extends StatelessWidget {
   const _FieldPlace({required this.label, required this.place});
   final String label;
@@ -409,19 +410,31 @@ class _FieldPlace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: LayoutBuilder(
-      builder: (context, constraints) => Row(
-        children: [
-          if (label.isNotEmpty) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-            child: Text(
-              label.isEmpty ? place : '${context.words.listGap}$place',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final ending = '${context.words.listGap}$place';
+        final numbers = TextPainter(
+          text: TextSpan(text: ending, style: DefaultTextStyle.of(context).style),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        final hasName = label.isNotEmpty && constraints.maxWidth - numbers.width > scaler.scale(36);
+        numbers.dispose();
+        return Row(
+          children: [
+            if (hasName) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+              child: Text(
+                hasName ? ending : place,
+                semanticsLabel: hasName || label.isEmpty ? null : '$label$ending',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     ),
   );
 }
