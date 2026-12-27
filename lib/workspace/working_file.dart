@@ -160,6 +160,21 @@ class WorkingFile extends ChangeNotifier {
     reading.followPages(notes, isOnDisk: _now.pages == _savedPages);
   }
 
+  /// Opens the file again with the password of its owner, which lifts the limits that the author has set. They are back
+  /// the next time that the person opens the file, because nothing keeps the password.
+  Future<void> openAsOwner(String password) async {
+    _Version owned(_Version version) => (
+      file: version.file.withPassword(password),
+      changes: version.changes,
+      pages: version.pages,
+      move: version.move,
+    );
+    if (!await _show(owned(_now))) return;
+    _before.setAll(0, _before.map(owned).toList());
+    _after.setAll(0, _after.map(owned).toList());
+    notifyListeners();
+  }
+
   /// The person has saved [saved], a copy of this file. It is the open file from now on.
   Future<void> markSaved(PdfFile saved) async {
     if (!identical(saved.bytes, file.bytes)) {
@@ -181,6 +196,7 @@ class WorkingFile extends ChangeNotifier {
     final opened = await PdfDocument.openData(
       version.file.bytes,
       sourceName: '${version.file.name}#${identityHashCode(version.file.bytes)}',
+      firstAttemptByEmptyPassword: password == null,
       passwordProvider: () => asked++ == 0 ? password : null,
     );
     final facts = await _inspect(version.file);
@@ -193,7 +209,7 @@ class WorkingFile extends ChangeNotifier {
     _facts = facts;
     // A tool may have taken the password away.
     _now = (
-      file: version.file.withPassword(asked == 0 ? null : password),
+      file: version.file.withPassword(facts?.isEncrypted ?? true ? password : null),
       changes: version.changes,
       pages: version.pages,
       move: version.move,

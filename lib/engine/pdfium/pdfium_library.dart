@@ -29,6 +29,7 @@ abstract class PdfiumLibrary {
   int pageCount(int document);
   int securityRevision(int document);
   int permissions(int document);
+  int userPermissions(int document);
   int signatureCount(int document);
   int formType(int document);
   int importPages(int target, int source, int indices, int count, int at);

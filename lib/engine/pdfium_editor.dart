@@ -29,6 +29,8 @@ class PdfiumEditor implements PdfEditor {
       allowsCopying: facts['allowsCopying']! as bool,
       allowsNewPassword: facts['allowsNewPassword']! as bool,
       allowsCommenting: facts['allowsCommenting']! as bool,
+      limitsReaders: facts['limitsReaders']! as bool,
+      needsPassword: facts['needsPassword']! as bool,
     );
   }
 

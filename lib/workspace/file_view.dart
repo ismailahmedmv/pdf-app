@@ -9,6 +9,7 @@ import '../comment/open_comment.dart';
 import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
@@ -247,7 +248,30 @@ class _FileViewState extends State<FileView> implements FileController {
       _ when tool == protectTool => facts.allowsNewPassword,
       _ => facts.allowsArranging,
     };
-    return mayChange(_context, file.file, facts, isAllowed: allowed, isFirstChange: !file.isChanged);
+    return mayChange(
+      _context,
+      facts,
+      isAllowed: allowed,
+      liftLimits: () => _liftLimits(problem: changeNotAllowed),
+      isFirstChange: !file.isChanged,
+    );
+  }
+
+  @override
+  Future<bool> liftLimits({String? problem, String? news}) async =>
+      await _alone(() => _liftLimits(problem: problem, news: news)) ?? false;
+
+  Future<bool> _liftLimits({String? problem, String? news}) async {
+    final password = await askOwnerPassword(_context, file.file, problem: problem);
+    if (password == null || !mounted) return false;
+    try {
+      await file.openAsOwner(password);
+      if (news != null) _tell(news);
+      return true;
+    } on Object {
+      _tell('That did not work. The file is as it was.');
+      return false;
+    }
   }
 
   @override
@@ -517,8 +541,9 @@ class _FileViewState extends State<FileView> implements FileController {
 
   @override
   Future<void> print() => _alone(() async {
-    if (!(file.facts?.allowsPrinting ?? true)) return _tell(printingNotAllowed);
-    if (!await _finishTool()) return;
+    final isAllowed = file.facts?.allowsPrinting ?? true;
+    if (!await _finishTool(goesOn: isAllowed)) return;
+    if (!isAllowed && !await _liftLimits(problem: printingNotAllowed)) return;
     const failure = 'This file could not be printed.';
     final PdfFile open;
     try {

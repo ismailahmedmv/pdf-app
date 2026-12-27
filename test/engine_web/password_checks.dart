@@ -54,4 +54,38 @@ Future<void> checkPasswords(
     (await problem(() => pdfEditor.setPassword(limited, null))).startsWith('The author of this PDF limits'),
     true,
   );
+
+  Future<List<bool>> rights(PdfFile file, String? password) async {
+    final facts = await pdfEditor.inspect(file.withPassword(password));
+    return [facts.allowsPrinting, facts.allowsArranging, facts.allowsNewPassword, facts.limitsReaders];
+  }
+
+  const readers = [false, false, false, true], owners = [true, true, true, true];
+  for (final kind in ['rc4_40', 'rc4_128', 'aes_128', 'aes_256']) {
+    final file = await fixture('limits/$kind.pdf');
+    final turned = result(
+      'limits-turned-$kind',
+      await pdfEditor.arrange(
+        sources: [file.withPassword('owner')],
+        pages: const [PagePick(source: 0, page: 1, quarterTurns: 1), PagePick(source: 0, page: 0)],
+      ),
+    );
+    final other = result('limits-new-$kind', await pdfEditor.setPassword(file.withPassword('owner'), 'new'));
+    for (final (what, file, password) in [
+      ('before', file, 'open'),
+      ('turned', turned, 'open'),
+      ('new', other, 'new'),
+    ]) {
+      check('$kind $what for readers', await rights(file, password), readers);
+      check('$kind $what for the owner', await rights(file, 'owner'), owners);
+    }
+    final facts = await pdfEditor.inspect((await fixture('limits/unlocked_$kind.pdf')).withPassword('owner'));
+    check('$kind opens without a password', (facts.limitsReaders, facts.needsPassword), (true, false));
+  }
+  final odd = (await fixture('limits/no_id.pdf')).withPassword('open');
+  check(
+    'a lock that would break',
+    (await problem(() => pdfEditor.crop(odd, const {}))).contains('locked in an unusual way'),
+    true,
+  );
 }

@@ -239,7 +239,7 @@ void main() {
     expect(find.textContaining('locked.pdf has a password'), findsOneWidget);
     // The first file decides.
     await app.press('Move locked.pdf up');
-    expect(find.text('The new file will open with the password of locked.pdf.'), findsOneWidget);
+    expect(find.text('The new file will be locked in the same way as locked.pdf.'), findsOneWidget);
     await app.press('Combine');
     final file = app.controller.file;
     expect((file.file.password, file.facts!.isEncrypted), ('secret', true));

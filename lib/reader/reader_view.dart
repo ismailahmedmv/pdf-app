@@ -335,9 +335,13 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         (keyboard.isControlPressed || keyboard.isMetaPressed) &&
         isRealKeyPress;
     if (!isCopy || _allowsCopying) return null;
-    _tell(copyingNotAllowed);
+    _askToCopy();
     return true;
   }
+
+  void _askToCopy() => unawaited(
+    _controller!.liftLimits(problem: copyingNotAllowed, news: 'You can copy now. Select the words again.'),
+  );
 
   Map<ShortcutActivator, VoidCallback> get _shortcuts {
     final apple =
@@ -486,8 +490,16 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       controller.layout.fitMode == PdfFitMode.fit ? coverScale : pages.startZoom;
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
-    if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
-    items.insert(0, const ContextMenuButtonItem(onPressed: null, label: 'Copying is not allowed'));
+    if (_allowsCopying || !params.textSelectionDelegate.hasSelectedText) return;
+    void ask() {
+      params.dismissContextMenu();
+      _askToCopy();
+    }
+
+    // In a browser the viewer does not know about the limits.
+    items
+      ..removeWhere((item) => item.type == ContextMenuButtonType.copy)
+      ..insert(0, ContextMenuButtonItem(onPressed: ask, label: 'Copying is not allowed'));
   }
 
   bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;

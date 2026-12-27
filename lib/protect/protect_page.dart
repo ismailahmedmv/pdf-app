@@ -12,6 +12,9 @@ import '../workspace/tool_frame.dart';
 import '../workspace/working_file.dart';
 
 /// Makes a copy with another password, or without one.
+///
+/// Limits that the author has set stay with a new password, as does the password of the owner. Only the owner gets here
+/// with such a file.
 class ProtectPage extends StatefulWidget {
   const ProtectPage({super.key, required this.file});
   final WorkingFile file;
@@ -33,8 +36,12 @@ class _ProtectPageState extends State<ProtectPage> {
   String? _problemAgain;
 
   PdfFile get _file => widget.file.file;
-  bool get _hasPassword => _file.password != null;
-  bool get _takesNew => !_hasPassword || !_removes;
+  bool get _isLimited => widget.file.facts?.limitsReaders ?? false;
+
+  /// Whether there is one to open the file, or only the one of the owner.
+  bool get _hasPassword => _file.password != null && (!_isLimited || widget.file.facts!.needsPassword);
+  bool get _isLocked => _hasPassword || _isLimited;
+  bool get _takesNew => !_isLocked || !_removes;
 
   @override
   void dispose() {
@@ -63,7 +70,8 @@ class _ProtectPageState extends State<ProtectPage> {
     try {
       final bytes = await pdfEditor.setPassword(_file, password);
       if (!mounted) return;
-      final locked = PdfFile(name: _file.name, bytes: bytes, password: password);
+      final opensWith = _isLimited && password != null ? _file.password : password;
+      final locked = PdfFile(name: _file.name, bytes: bytes, password: opensWith);
       await use(widget.file.copyOf(locked, password == null ? 'unlocked' : 'locked'));
     } on PdfEditException catch (error) {
       if (mounted) setState(() => _problem = error.message);
@@ -76,7 +84,12 @@ class _ProtectPageState extends State<ProtectPage> {
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
-    final state = _hasPassword ? 'Locked with a password' : 'No password yet';
+    final state = switch ((_hasPassword, _isLimited)) {
+      (true, false) => 'Locked with a password',
+      (true, true) => 'Locked with a password, and limited',
+      (false, true) => 'Limited, but opens without a password',
+      (false, false) => 'No password yet',
+    };
     return PanelTool(
       title: 'Password',
       isBusy: _isBusy,
@@ -101,15 +114,28 @@ class _ProtectPageState extends State<ProtectPage> {
         children: [
           isComputer ? Text(state) : FileSummary(file: widget.file, detail: state),
           if (_isBusy) const PanelProgress('Making your copy…'),
-          if (_hasPassword)
+          if (_isLocked)
             OptionCards(
-              options: const [
+              options: [
+                if (_isLimited)
+                  (
+                    value: true,
+                    title: _hasPassword ? 'Remove the password and the limits' : 'Remove the limits',
+                    description: 'Anyone who has the copy can open, print, copy and change it',
+                  )
+                else
+                  const (
+                    value: true,
+                    title: 'Remove the password',
+                    description: 'Anyone who has the copy can open it',
+                  ),
                 (
-                  value: true,
-                  title: 'Remove the password',
-                  description: 'Anyone who has the copy can open it',
+                  value: false,
+                  title: _hasPassword ? 'Change the password' : 'Add a password',
+                  description: _isLimited
+                      ? 'A new one to open the copy. The limits and the owner password stay as they are'
+                      : 'Choose a new one for the copy',
                 ),
-                (value: false, title: 'Change the password', description: 'Choose a new one for the copy'),
               ],
               chosen: _removes,
               onChoose: (removes) => setState(() {
@@ -136,13 +162,14 @@ class _ProtectPageState extends State<ProtectPage> {
               onChanged: _forgetProblems,
               onSubmitted: () => _make(controller.saveCopy),
             ),
-            const InfoNote(
-              'Write this password down. Nobody can open the file without it, and this app cannot find it for you.',
+            InfoNote(
+              'Write this password down. ${_isLimited ? 'Readers cannot' : 'Nobody can'} open the file without it, '
+              'and this app cannot find it for you.',
               icon: Icons.lock_outline,
             ),
           ] else if (_problem case final problem?)
             InfoNote(problem, icon: Icons.error_outline, isNews: true),
-          if (_hasPassword) const InfoNote('The locked original stays as it is. You get a copy.'),
+          if (_isLocked) const InfoNote('The locked original stays as it is. You get a copy.'),
         ],
       ),
     );

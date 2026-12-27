@@ -107,7 +107,8 @@ void main() {
   });
 
   for (final name in fixtures) {
-    if (name == 'broken.pdf' || limited.contains(name)) continue;
+    // Those in the folder have a test of their own.
+    if (name == 'broken.pdf' || limited.contains(name) || name.startsWith('limits/')) continue;
     test('$name comes back whole from a copy with a password', () async {
       final original = fixture(name, password: passwords[name]);
       final locked = await withPassword(original, 'Open sesame 1');
@@ -211,8 +212,15 @@ void main() {
         final owned = fixture(name, password: 'owner');
         expect((await pdfEditor.inspect(owned)).allowsNewPassword, isTrue);
         expect((await pdfEditor.inspect(await withPassword(owned, null))).isEncrypted, isFalse);
-        final facts = await pdfEditor.inspect(await withPassword(owned, 'x'));
-        expect((facts.allowsPrinting, facts.allowsCopying, facts.allowsArranging), (true, true, true));
+        // A new password for the readers does not lift them without a word.
+        final locked = await withPassword(owned, 'x');
+        for (final (now, before) in [(locked, file), (locked.withPassword('owner'), owned)]) {
+          final (facts, old) = (await pdfEditor.inspect(now), await pdfEditor.inspect(before));
+          expect(
+            (facts.allowsPrinting, facts.allowsCopying, facts.allowsArranging, facts.allowsNewPassword),
+            (old.allowsPrinting, old.allowsCopying, old.allowsArranging, old.allowsNewPassword),
+          );
+        }
       });
     }
   });

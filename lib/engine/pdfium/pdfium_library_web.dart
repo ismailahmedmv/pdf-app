@@ -105,6 +105,9 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   int permissions(int document) => _call('FPDF_GetDocPermissions', [document]);
 
   @override
+  int userPermissions(int document) => _call('FPDF_GetDocUserPermissions', [document]);
+
+  @override
   int signatureCount(int document) => _call('FPDF_GetSignatureCount', [document]);
 
   @override

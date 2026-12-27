@@ -90,6 +90,9 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   int permissions(int document) => _pdfium.FPDF_GetDocPermissions(_p(document));
 
   @override
+  int userPermissions(int document) => _pdfium.FPDF_GetDocUserPermissions(_p(document));
+
+  @override
   int signatureCount(int document) => _pdfium.FPDF_GetSignatureCount(_p(document));
 
   @override

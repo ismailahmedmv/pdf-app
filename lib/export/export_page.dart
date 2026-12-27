@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
@@ -168,10 +169,12 @@ class _ExportPageState extends State<ExportPage> {
   Widget build(BuildContext context) {
     const title = 'Save as pictures or text';
     if (!(widget.file.facts?.allowsCopying ?? true)) {
-      return const PanelTool(
+      return PanelTool(
         title: title,
-        actions: [],
-        child: InfoNote('$copyingNotAllowed Its pages cannot be saved as pictures or text.'),
+        actions: [TextButton(onPressed: _controller!.liftLimits, child: const Text('I have the password'))],
+        child: const InfoNote(
+          '$copyingNotAllowed Its pages cannot be saved as pictures or text.\n\n$ownerLiftsLimits',
+        ),
       );
     }
     final job = _job;

@@ -11,7 +11,15 @@ import zlib
 
 from PIL import Image, ImageCms, ImageDraw, ImageFilter
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import BooleanObject, DecodedStreamObject, NameObject, RectangleObject
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    ByteStringObject,
+    DecodedStreamObject,
+    NameObject,
+    RectangleObject,
+)
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
@@ -623,6 +631,51 @@ def comments_only():
     writer.write(os.path.join(OUT, "comments_only.pdf"))
 
 
+def limits():
+    """A form with a large picture that its author does not allow to print, change or copy, with each kind of lock.
+
+    Its readers need the password "open", but not for the files called unlocked. The owner has the password "owner".
+    """
+    folder = os.path.join(OUT, "..", "limits")
+    os.makedirs(folder, exist_ok=True)
+    photo = io.BytesIO()
+    Image.radial_gradient("L").resize((500, 500)).convert("RGB").save(photo, "JPEG", quality=85)
+    page = io.BytesIO()
+    pdf = canvas.Canvas(page, pagesize=(300, 400))
+    pdf.drawString(40, 350, "Limits page 1")
+    pdf.acroForm.textfield(name="name", x=40, y=300, width=200, height=24)
+    pdf.drawImage(ImageReader(photo), 40, 100, 100, 100)
+    pdf.showPage()
+    pdf.drawString(40, 350, "Limits page 2")
+    pdf.save()
+    plain = os.path.join(folder, "plain.pdf")
+    with open(plain, "wb") as file:
+        file.write(page.getvalue())
+    kinds = {
+        "rc4_40": ["40", "--print=n", "--modify=n", "--extract=n"],
+        "rc4_128": ["128", "--use-aes=n", "--print=none", "--modify=none", "--extract=n"],
+        "aes_128": ["128", "--use-aes=y", "--print=none", "--modify=none", "--extract=n"],
+        "aes_256": ["256", "--print=none", "--modify=none", "--extract=n"],
+    }
+    for name, kind in kinds.items():
+        for user, start in [("open", ""), ("", "unlocked_")]:
+            subprocess.run(
+                ["qpdf", "--allow-weak-crypto", "--static-id", "--static-aes-iv", "--encrypt", user, "owner", *kind]
+                + ["--", plain, os.path.join(folder, f"{start}{name}.pdf")],
+                check=True,
+            )
+    # A lock is made from the ID of the file, or from an empty one when it has none, which the standard forbids.
+    writer = PdfWriter(clone_from=PdfReader(plain))
+    writer._ID = ArrayObject([ByteStringObject(b""), ByteStringObject(b"")])
+    writer.encrypt("open", "owner", algorithm="AES-128", permissions_flag=0xFFFFF0C0)
+    out = io.BytesIO()
+    writer.write(out)
+    before, after = out.getvalue().rsplit(b"/ID", 1)
+    with open(os.path.join(folder, "no_id.pdf"), "wb") as file:
+        file.write(before + b"/XD" + after)
+    os.remove(plain)
+
+
 turned()
 offset_box()
 nested()
@@ -644,3 +697,4 @@ pictures()
 locked_pictures()
 commented()
 comments_only()
+limits()
