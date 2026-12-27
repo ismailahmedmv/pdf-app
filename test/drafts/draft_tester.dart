@@ -19,9 +19,14 @@ class DraftTester {
 
   static const _channel = MethodChannel('plugins.flutter.io/path_provider');
 
-  Future<AppTester> start({Size size = phone, double text = 1, bool isDark = false}) async {
+  Future<AppTester> start({
+    Size size = phone,
+    double text = 1,
+    bool isDark = false,
+    bool inDhivehi = false,
+  }) async {
     _use(Directory.systemTemp.createTempSync('device'));
-    return _start(size: size, text: text, isDark: isDark);
+    return _start(size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
   }
 
   void _use(Directory device) {
@@ -34,8 +39,13 @@ class DraftTester {
     });
   }
 
-  Future<AppTester> _start({required Size size, required double text, required bool isDark}) async {
-    app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
+  Future<AppTester> _start({
+    required Size size,
+    required double text,
+    required bool isDark,
+    required bool inDhivehi,
+  }) async {
+    app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
     readingMemory = ReadingMemory();
     await rest();
     return app;
@@ -43,14 +53,19 @@ class DraftTester {
 
   /// The system stops the app at this very moment, and the person starts it again. What the old one still writes comes
   /// too late, because the new one has the files as they are now.
-  Future<AppTester> stopAndStart({Size size = phone, double text = 1, bool isDark = false}) async {
+  Future<AppTester> stopAndStart({
+    Size size = phone,
+    double text = 1,
+    bool isDark = false,
+    bool inDhivehi = false,
+  }) async {
     final device = Directory.systemTemp.createTempSync('device');
     copy(_device, device);
     if (tester.binding.lifecycleState == AppLifecycleState.paused) show();
     await tester.pumpWidget(const SizedBox());
     await rest();
     _use(device);
-    return _start(size: size, text: text, isDark: isDark);
+    return _start(size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
   }
 
   static void copy(Directory from, Directory to) {

@@ -228,4 +228,31 @@ void main() {
       semantics.dispose();
     });
   }
+
+  for (final (name, size, text, variant) in dhivehiScreens) {
+    testWidgets('fits in Dhivehi on a $name', variant: variant, (tester) async {
+      final app = await AppTester.start(tester, size: size, text: text, inDhivehi: true);
+      await app.open('beta.pdf');
+      await change(app);
+      app.controller.dropTool().ignore();
+      await app.settle();
+      await app.picture('Dhivehi $name throw away');
+      expect(app.cutOff, isEmpty);
+      await app.tapText(app.words.keepWorking);
+      app.controller.finishTool().ignore();
+      await app.settle();
+      await app.picture('Dhivehi $name save note');
+      expect(app.cutOff, isEmpty);
+      app.controller.closeFile().ignore();
+      await app.settle();
+      await app.picture('Dhivehi $name save question');
+      expect(app.cutOff, isEmpty);
+      await app.tapText(app.words.cancel);
+      await app.tap(inNote(app.words.saveCopy));
+      await app.picture('Dhivehi $name saved');
+      expect(app.cutOff, isEmpty);
+      expect(app.files.done, ['save beta cropped.pdf']);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

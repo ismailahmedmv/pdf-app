@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/drafts/draft_store.dart';
+import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import 'draft_tester.dart';
@@ -20,8 +21,9 @@ void main() {
     required Size size,
     double text = 1,
     bool isDark = false,
+    bool inDhivehi = false,
   }) async {
-    final app = await device.start(size: size, text: text, isDark: isDark);
+    final app = await device.start(size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
     await app.openFile(AppTester.read('test/fixtures/beta.pdf').copyWith(name: _long));
     await device.turnPage();
     await device.wait();
@@ -37,7 +39,7 @@ void main() {
       final folder = p.join(device.folder.path, drafts.unfinished.first.id);
       File(p.join(folder, 'draft.json')).writeAsStringSync('{');
     });
-    return device.stopAndStart(size: size, text: text, isDark: isDark);
+    return device.stopAndStart(size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
   }
 
   for (final (name, size, text, isDark) in [
@@ -69,6 +71,32 @@ void main() {
         handle.dispose();
       },
     );
+  }
+
+  for (final (name, size, text, variant) in dhivehiScreens) {
+    testWidgets('unfinished work in Dhivehi on a $name', variant: variant, (tester) async {
+      final device = DraftTester(tester);
+      final app = await leaveWork(device, size: size, text: text, inDhivehi: true);
+      Future<void> look(String part) async {
+        await app.picture('Dhivehi $name unfinished $part');
+        expect(app.cutOff, isEmpty, reason: part);
+      }
+
+      final words = app.words;
+      await look('start');
+      await tester.ensureVisible(find.text(words.throwAway).last);
+      await tester.pump();
+      await look('end');
+      await app.tap(find.bySemanticsLabel(words.throwAwayName(words.apart(_long))));
+      await look('question');
+      await app.tapText(words.keepIt);
+      await app.tap(find.bySemanticsLabel(words.goOnWithName(words.apart(_long))));
+      await device.rest();
+      await app.settle();
+      await look('open');
+      expect(app.controller.file.isChanged, isTrue);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets('asks before it throws something away', (tester) async {

@@ -26,8 +26,9 @@ void main() {
     Size size = phone,
     double text = 1,
     bool isDark = false,
+    bool inDhivehi = false,
   }) async {
-    final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
+    final app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
     await app.open(file, tool: commentTool, start: tool);
     return app;
   }
@@ -565,36 +566,49 @@ void main() {
   });
 
   group('fits', () {
-    for (final (name, size, text, isDark) in [
-      ('small', smallPhone, 2.0, false),
-      ('dark', phone, 1.0, true),
-      ('dark_tablet', tablet, 1.5, true),
+    for (final (name, size, text, isDark, inDhivehi, variant) in [
+      ('small', smallPhone, 2.0, false, false, onAndroid),
+      ('dark', phone, 1.0, true, false, onAndroid),
+      ('dark_tablet', tablet, 1.5, true, false, onAndroid),
+      for (final (name, size, text, variant) in dhivehiScreens)
+        ('Dhivehi $name', size, text, false, true, variant),
     ]) {
-      testWidgets(name, (tester) async {
-        final app = await start(tester, size: size, text: text, isDark: isDark);
-        await app.picture('comment_${name}_marks');
+      testWidgets(name, variant: variant, (tester) async {
+        final app = await start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
+        Future<void> picture(String part) async {
+          await app.picture('comment_${name}_$part');
+          expect(app.cutOff, isEmpty, reason: part);
+        }
+
+        await picture('marks');
         app.session.addMark(0, [await app.boxOf('Clean'), await app.boxOf('Tyres')]);
         app.session.choose(app.session.comments.first);
         await app.settle(2);
-        await app.picture('comment_${name}_chosen');
+        await picture('chosen');
         app.session.startWriting(app.session.comments.first);
         await app.settle(2);
         await tester.enterText(
           find.byType(TextField),
           'Ask at the shop whether they have oil in January.\n' * 4,
         );
-        await app.picture('comment_${name}_write');
+        await picture('write');
         app.session.finishWriting();
         app.session.choose(app.session.comments.first, opens: true);
         await app.settle(2);
-        await app.picture('comment_${name}_open');
+        await picture('open');
         app.session.kind = CommentKind.drawing;
         await app.settle(2);
-        await app.picture('comment_${name}_draw');
+        await picture('draw');
         app.session.addStroke(0, const [Offset(80, 400), Offset(280, 400)]);
         app.session.choose(app.session.comments.last);
         await app.settle(2);
-        await app.picture('comment_${name}_drawing_chosen');
+        await picture('drawing_chosen');
+        app.session.isRubbing = true;
+        await app.settle(2);
+        await picture('rub');
+        app.session.kind = CommentKind.note;
+        await app.settle(2);
+        await picture('note');
         expect(tester.takeException(), isNull);
       });
     }

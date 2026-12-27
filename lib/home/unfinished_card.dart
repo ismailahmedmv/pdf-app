@@ -100,6 +100,6 @@ class UnfinishedCard extends StatelessWidget {
       TimeOfDay.fromDateTime(time),
       alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
     );
-    return context.words.dayAndTime(openedText(context, time), clock);
+    return context.words.dayAndTime(openedText(context, time), context.words.apart(clock));
   }
 }

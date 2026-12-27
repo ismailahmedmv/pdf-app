@@ -27,6 +27,17 @@ const computer = Size(1280, 800);
 
 /// For a test on a computer. A test without it is on an Android device.
 const onComputer = TargetPlatformVariant({TargetPlatform.linux});
+const onAndroid = TargetPlatformVariant({TargetPlatform.android});
+
+/// The kinds of screen on which the parts of the app are looked at in Dhivehi.
+const dhivehiScreens = [
+  ('phone', phone, 1.0, onAndroid),
+  ('small phone', smallPhone, 2.0, onAndroid),
+  ('tablet', tablet, 1.0, onAndroid),
+  ('large text tablet', tablet, 2.0, onAndroid),
+  ('computer', computer, 1.0, onComputer),
+  ('small window', Size(760, 600), 2.0, onComputer),
+];
 
 /// Stands in for the system: its windows to choose files, its share sheet and its printers.
 class FakeFileService extends FileService {

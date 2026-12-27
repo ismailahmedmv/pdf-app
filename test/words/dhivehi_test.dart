@@ -233,7 +233,7 @@ void main() {
           final long = find.text(dhivehi.somePages).hitTestable();
           await app.tap(long.evaluate().isEmpty ? find.text(dhivehi.somePagesShort) : long);
           await picture('some pages');
-          await app.tapButton(dhivehi.close);
+          await app.tap(find.byTooltip(dhivehi.close).last);
         }
         app.controller.dropTool().ignore();
         await app.settle();
