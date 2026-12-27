@@ -31,16 +31,18 @@ struct AppCommands: Commands {
     @ObservedObject var app: AppState
 
     private var keys: KeyState { app.keys }
-    private var reader: ReaderModel? { app.reader }
+    /// Looks again when a key is pressed, because iPadOS can still have the menus from before a question or window opened.
+    private var reader: ReaderModel? { app.reader.flatMap { $0.isInFront ? $0 : nil } }
+    private func home(_ action: () -> Void) { if KeyState(app).isHome { action() } }
 
     var body: some Commands {
         CommandGroup(replacing: .appSettings) {
-            if keys.isHome { ShortcutButton("Settings", ",") { app.sheet = .settings } }
+            if keys.isHome { ShortcutButton("Settings", ",") { home { app.sheet = .settings } } }
         }
         CommandGroup(replacing: .newItem) {
             if keys.isHome {
-                ShortcutButton("Open a PDF", "o") { app.sheet = .chooseFile(nil) }
-                ShortcutButton("Add a PDF", "n") { app.sheet = .add }
+                ShortcutButton("Open a PDF", "o") { home { app.sheet = .chooseFile(nil) } }
+                ShortcutButton("Add a PDF", "n") { home { app.sheet = .add } }
             }
         }
         CommandGroup(replacing: .saveItem) { if keys.isPDFInFront { files } }
@@ -59,7 +61,7 @@ struct AppCommands: Commands {
 
     @ViewBuilder private var places: some View {
         ForEach(Array(HomeTab.allCases.enumerated()), id: \.element) { place, tab in
-            Button(tab.name) { app.tab = tab }.keyboardShortcut(KeyEquivalent(Character("\(place + 1)")))
+            Button(tab.name) { home { app.tab = tab } }.keyboardShortcut(KeyEquivalent(Character("\(place + 1)")))
         }
     }
 
