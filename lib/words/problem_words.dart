@@ -49,6 +49,7 @@ extension ProblemWords on Words {
       PdfEditReason.orderFailed => problemOrder,
       PdfEditReason.cropTooSmall => problemCropTooSmall(page),
       PdfEditReason.formPicturesFixed => problemFormPictures,
+      PdfEditReason.notAllowed => changeNotAllowed,
       PdfEditReason.limits => problemLimits,
       PdfEditReason.limitsWouldGetLost => problemLimitsWouldGetLost,
       PdfEditReason.isOwnerPassword => problemIsOwnerPassword,

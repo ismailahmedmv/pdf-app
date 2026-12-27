@@ -31,10 +31,24 @@ Uint8List arrange(
   if (choices.isEmpty) throw const EngineFailure(PdfEditReason.noPages);
   final opened = _Sources(pdfium, sources);
   try {
-    for (final choice in choices) {
-      opened[choice.source].checkPage(choice.page);
+    for (final PageChoice(:source, :page) in choices) {
+      final pdf = opened[source]..checkPage(page);
+      final staysInFile = keepDocument && source == 0;
+      if (!staysInFile && hasLimits(pdf)) throw const EngineFailure(PdfEditReason.notAllowed);
     }
     return keepDocument ? _rearrange(opened, choices) : _extract(opened, choices);
+  } finally {
+    opened.close();
+  }
+}
+
+/// All pages without the password, as far as the author allows to print them.
+Uint8List copyForPrinter(PdfiumLibrary pdfium, PdfSource source) {
+  final opened = _Sources(pdfium, [source]);
+  try {
+    final pdf = opened[0];
+    if (!allowsPrinting(pdf)) throw const EngineFailure(PdfEditReason.notAllowed);
+    return _extract(opened, [for (var page = 0; page < pdf.pageCount; page++) PageChoice(0, page, 0)]);
   } finally {
     opened.close();
   }

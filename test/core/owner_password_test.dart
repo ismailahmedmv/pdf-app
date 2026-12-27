@@ -145,6 +145,23 @@ void main() {
     expect(app.controller.file.document.pages.first.rotation.index, 1);
   });
 
+  testWidgets('prints that the owner allows need no password, but those of low quality do', (tester) async {
+    final app = await start(tester, 'limits/no_comments.pdf');
+    app.controller.print().ignore();
+    await app.until(() => app.files.done.isNotEmpty);
+    expect(app.files.done, ['print no_comments.pdf']);
+    final printed = await factsOf(tester, app.files.printed!);
+    expect((printed.isEncrypted, printed.pageCount), (false, 2));
+    await app.openFile(AppTester.read('test/fixtures/limits/low_printing.pdf'));
+    app.controller.print().ignore();
+    await app.settle();
+    expect(find.textContaining('does not allow printing, or only in low quality'), findsOneWidget);
+    await app.tapText(_hasIt);
+    await type(app, 'owner');
+    await app.until(() => app.files.done.length == 2);
+    expect(app.files.done.last, 'print low_printing.pdf');
+  });
+
   testWidgets('a version made of pages of another locked file keeps the password of that file', (
     tester,
   ) async {

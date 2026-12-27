@@ -257,6 +257,13 @@ bool _isLimited(OpenPdf pdf, int permissions) {
   return revision >= 0 && permissions & all != all;
 }
 
+/// Whether the author allows prints of any quality. Before revision 3 there was no difference.
+bool allowsPrinting(OpenPdf pdf) {
+  final revision = pdf.pdfium.securityRevision(pdf.document);
+  final all = revision >= 3 ? 0x804 : 0x4;
+  return revision < 0 || pdf.pdfium.permissions(pdf.document) & all == all;
+}
+
 /// Whether nobody can open [source] without a password. A file with limits only has a password for its owner.
 bool _needsPassword(PdfiumLibrary pdfium, PdfSource source) {
   try {
@@ -273,8 +280,7 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
       final isEncrypted = revision >= 0;
       final permissions = pdfium.permissions(pdf.document);
       bool allows(int bits) => !isEncrypted || permissions & bits != 0;
-      const print = 0x4, modify = 0x8, copy = 0x10, annotate = 0x20;
-      const fillForms = 0x100, assemble = 0x400, printFinely = 0x800;
+      const modify = 0x8, copy = 0x10, annotate = 0x20, fillForms = 0x100, assemble = 0x400;
       return {
         'pageCount': pdf.pageCount,
         'isEncrypted': isEncrypted,
@@ -284,8 +290,7 @@ Map<String, Object?> inspect(PdfiumLibrary pdfium, PdfSource source) =>
         'allowsArranging': allows(revision >= 3 ? modify | assemble : modify),
         'allowsChanging': allows(modify),
         'allowsFilling': allows(revision >= 3 ? annotate | fillForms : annotate),
-        'allowsPrinting': allows(print),
-        'allowsFinePrinting': allows(print) && (revision < 3 || allows(printFinely)),
+        'allowsPrinting': allowsPrinting(pdf),
         'allowsCopying': allows(copy),
         'allowsNewPassword': !hasLimits(pdf),
         'allowsCommenting': allows(annotate),

@@ -16,7 +16,6 @@ import '../core/theme.dart';
 import '../drafts/draft.dart';
 import '../drafts/draft_keeper.dart';
 import '../engine/editor_provider.dart';
-import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
 import '../reader/reader_note.dart';
@@ -687,15 +686,7 @@ class _FileViewState extends State<FileView> implements FileController {
   /// Printers cannot ask for a password, so they get an open copy of the pages.
   Future<PdfFile> _withoutPassword() async {
     if (!(file.facts?.isEncrypted ?? false)) return file.file;
-    final pageCount = file.document.pages.length;
-    final bytes = await _during(
-      (words) => words.preparingPrint,
-      () => pdfEditor.arrange(
-        sources: [file.file],
-        pages: [for (var page = 0; page < pageCount; page++) PagePick(source: 0, page: page)],
-        keepDocument: false,
-      ),
-    );
+    final bytes = await _during((words) => words.preparingPrint, () => pdfEditor.copyForPrinter(file.file));
     return PdfFile(name: file.file.name, bytes: bytes);
   }
 

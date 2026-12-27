@@ -27,7 +27,6 @@ class PdfiumEditor implements PdfEditor {
       allowsChanging: facts['allowsChanging']! as bool,
       allowsFilling: facts['allowsFilling']! as bool,
       allowsPrinting: facts['allowsPrinting']! as bool,
-      allowsFinePrinting: facts['allowsFinePrinting']! as bool,
       allowsCopying: facts['allowsCopying']! as bool,
       allowsNewPassword: facts['allowsNewPassword']! as bool,
       allowsCommenting: facts['allowsCommenting']! as bool,
@@ -50,6 +49,9 @@ class PdfiumEditor implements PdfEditor {
     ],
     'keepDocument': keepDocument,
   });
+
+  @override
+  Future<Uint8List> copyForPrinter(PdfFile file) => _ask('copyForPrinter', {'file': _file(file)});
 
   @override
   Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>

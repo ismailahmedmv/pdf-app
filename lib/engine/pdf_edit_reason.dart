@@ -64,6 +64,9 @@ enum PdfEditReason {
   cropTooSmall,
   formPicturesFixed,
 
+  /// The owner of a limited file has to agree first. The screens ask for their password before that.
+  notAllowed,
+
   // Passwords
   limits,
   limitsWouldGetLost,

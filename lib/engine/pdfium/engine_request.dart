@@ -23,6 +23,7 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
         [for (final pick in request['pages']! as List) PageChoice.fromRequest(pick)],
         keepDocument: request['keepDocument']! as bool,
       ),
+      'copyForPrinter' => copyForPrinter(pdfium, PdfSource.fromRequest(request['file'])),
       'pictureToPdf' => pictureToPdf(
         Picture.fromRequest(request['picture']),
         width: (request['width']! as num).toDouble(),

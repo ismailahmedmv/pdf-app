@@ -135,6 +135,7 @@ void main() {
       Future<List<List<String>>> usesOf(String path, {String? password}) async {
         await app.openFile(read(path, password: password));
         await app.tapButton(_sign);
+        await app.picture('limits uses ${path.split('/').last}');
         final uses = [
           usesBelow(tester, englishWords.limitsYouCan),
           usesBelow(tester, englishWords.needsOwnerPassword),
@@ -151,14 +152,13 @@ void main() {
       }
 
       const reading = 'Read and search';
-      const lowPrint = 'Print, but the owner allows only low quality';
       const copy = 'Copy text, and save pages as pictures or text';
       const arrange = 'Arrange pages';
       const crop = 'Crop pages, and make the file smaller';
       const password = 'Change the password';
       expect(await usesOf('engine/restricted.pdf'), [
-        [reading, lowPrint, copy],
-        ['Comment', 'Fill in and sign', arrange, crop, password],
+        [reading, copy],
+        ['Print', 'Comment', 'Fill in and sign', arrange, crop, password],
       ]);
       expect(await usesOf('engine/limited.pdf'), [
         [reading, 'Comment', 'Fill in and sign', arrange, crop],
@@ -177,8 +177,8 @@ void main() {
         ['Comment', 'Add text', 'Add a signature', arrange, crop, password],
       ]);
       expect(await usesOf('limits/low_printing.pdf'), [
-        [reading, lowPrint, copy, 'Comment', 'Fill in and sign', arrange, crop],
-        [password],
+        [reading, copy, 'Comment', 'Fill in and sign', arrange, crop],
+        ['Print', password],
       ]);
     });
 
@@ -288,7 +288,7 @@ void main() {
       expect(find.text('I have the password'), findsOneWidget);
       await app.tapText('Go back');
       await app.tapButton('More');
-      expect(lockedTools(tester), {'Make smaller', 'Password'});
+      expect(lockedTools(tester), {'Print', 'Make smaller', 'Password'});
       semantics.dispose();
     });
 
