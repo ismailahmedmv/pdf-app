@@ -131,8 +131,8 @@ bottom of each Checks run.
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
 simulator of an iPhone sometimes never starts the app, so the try-out ends that wait after 20 minutes and tries once more.
-Android 7 sometimes never gets the app installed, for an unknown reason. The try-out then ends the wait after 12 minutes,
-starts the phone again and tries once more. The log says so in a warning.
+Android 7 sometimes hung while adb handed the app over, so the try-out makes adb copy the file first. If the app is still not
+installed after 12 minutes, the phone starts again for one more try, and the log says so in a warning.
 
 `safety.yml` looks for leaked keys in every commit, and for known holes in the libraries of both apps. When it fails,
 [RELEASING.md](RELEASING.md) says what to do.

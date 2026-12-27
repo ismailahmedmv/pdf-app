@@ -58,6 +58,21 @@ jobs:
           echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
           "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
           "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
+      - name: Let Android 7 install the app from a file
+        if: ${{ matrix.api == 24 }}
+        # adb hands an app over while the phone installs it, and Android 7 sometimes waits for the end of it forever. With
+        # this option adb copies the file first. Flutter cannot pass it on, so a small script in the place of adb adds it.
+        run: |
+          cd "$ANDROID_HOME/platform-tools"
+          mv adb adb-itself
+          cat > adb <<'END'
+          #!/bin/bash
+          itself="$(dirname "$(readlink -f "$0")")/adb-itself"
+          if [ "$1" = -s ] && [ "$3" = install ]; then exec "$itself" -s "$2" install --no-streaming "${@:4}"; fi
+          exec "$itself" "$@"
+          END
+          chmod +x adb
+          ./adb version
       - name: Try the app
         # Usually about six minutes. When it hangs, the last step shows what the phone was doing.
         timeout-minutes: 35
