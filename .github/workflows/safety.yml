@@ -1,0 +1,95 @@
+name: Safety
+
+# Looks for leaked keys and for known holes in the libraries, on every change.
+# A tag such as app-v1.0.0 or ios-v1.0.0 also checks the record of the
+# security review and the full test.
+# RELEASING.md explains what to do when a job here fails.
+# The condition at the start of every job is explained in build.yml.
+
+on:
+  # Every branch, because a pushed branch can be read by anyone at once.
+  push:
+    branches: ['**']
+    tags: ['app-v*', 'ios-v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: safety-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+# Go checks both scanners against its public list of checksums.
+env:
+  GITLEAKS: github.com/zricethezav/gitleaks/v8@v8.30.1
+  OSV_SCANNER: github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1
+
+jobs:
+  keys:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install the scanner
+        run: go install "$GITLEAKS"
+      - name: Look for keys in every commit
+        # The log is public, so it shows the place and never the key.
+        run: '"$(go env GOPATH)/bin/gitleaks" git --redact=100 --verbose --no-banner --no-color .'
+
+      - name: Test the release check
+        run: python3 tool/release_check_test.py
+
+  libraries:
+    # A branch gets this check from its pull request.
+    if: ${{ !github.event.repository.private && (github.event_name != 'push' || github.ref == 'refs/heads/main' || github.ref_type == 'tag') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that Swift packages have a list of versions
+        run: |
+          # There are none now. Without Package.resolved the scanner would miss them.
+          if grep -rq XCRemoteSwiftPackageReference --include=project.pbxproj ios-native &&
+            [ -z "$(git ls-files 'ios-native/**/Package.resolved')" ]; then
+            echo "::error::ios-native uses a Swift package, but Package.resolved is not in the repository."
+            exit 1
+          fi
+      - uses: ./.github/actions/install-flutter
+      - name: List the Android libraries
+        run: |
+          flutter build apk --release --config-only
+          cd android
+          ./gradlew --quiet --init-script ../tool/list_android_libraries.gradle :app:listLibraries \
+            -PlibraryList="$RUNNER_TEMP/android-libraries.json"
+      - name: Install the scanner
+        run: go install "$OSV_SCANNER"
+      - name: Look for known holes
+        run: |
+          "$(go env GOPATH)/bin/osv-scanner" scan source --config osv-scanner.toml \
+            --lockfile pubspec.lock \
+            --lockfile "osv-scanner:$RUNNER_TEMP/android-libraries.json" \
+            --recursive ios-native --allow-no-lockfiles
+
+  release:
+    if: ${{ !github.event.repository.private && github.ref_type == 'tag' }}
+    needs: [keys, libraries]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 tool/release_check.py --tag "$GITHUB_REF_NAME"
