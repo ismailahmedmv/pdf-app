@@ -68,7 +68,7 @@ void main() {
       );
       await app.settle();
       expect(find.text('Some files cannot be opened'), findsOneWidget);
-      expect(find.text('2 more files cannot be opened.'), findsOneWidget);
+      expect(find.text('3 more files cannot be opened.'), findsOneWidget);
       await app.picture('refused $what');
       expect(tester.takeException(), isNull);
       await app.tapText('OK');

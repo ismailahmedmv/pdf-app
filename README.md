@@ -120,4 +120,5 @@ To work on the code, read [AGENTS.md](AGENTS.md) first.
 - [ML Kit document scanner](https://developers.google.com/ml-kit/vision/doc-scanner), only in the Android app: not open
   source, used under Google's ML Kit terms
 
-The other packages are in `pubspec.yaml`. The app's About screen shows every licence.
+The other packages are in `pubspec.yaml`. The app's About screen shows every licence, except those of the parts inside
+Google's scanner.

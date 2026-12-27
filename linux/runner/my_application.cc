@@ -85,9 +85,12 @@ static gboolean my_application_local_command_line(GApplication* application,
 
 // Implements GApplication::startup.
 static void my_application_startup(GApplication* application) {
-  // MyApplication* self = MY_APPLICATION(object);
-
-  // Perform any actions required at application startup.
+  // The folder for the private copies of files. Dart would make it readable by
+  // the other users of the computer.
+  g_autofree gchar* folder = g_build_filename(
+      g_get_user_data_dir(), g_application_get_application_id(application),
+      nullptr);
+  g_mkdir_with_parents(folder, 0700);
 
   G_APPLICATION_CLASS(my_application_parent_class)->startup(application);
 }

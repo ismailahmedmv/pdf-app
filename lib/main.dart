@@ -1,11 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'core/app_info.dart';
+import 'core/licences.dart';
 import 'core/theme.dart';
 import 'files/incoming_files.dart';
 import 'files/reading_memory.dart';
@@ -20,7 +20,7 @@ import 'workspace/workspace_page.dart';
 Future<void> main(List<String> arguments) async {
   WidgetsFlutterBinding.ensureInitialized();
   await pdfrxFlutterInitialize();
-  _registerFontLicences();
+  registerLicences();
   unawaited(ShareFolder().tidy());
   try {
     // So that the first screen is in the language of the person.
@@ -61,11 +61,3 @@ class PdfApp extends StatelessWidget {
     ),
   );
 }
-
-void _registerFontLicences() => LicenseRegistry.addLicense(() async* {
-  yield LicenseEntryWithLineBreaks([
-    'Noto Sans Thaana',
-    'Noto Sans Arabic',
-    'Dancing Script',
-  ], await rootBundle.loadString('assets/fonts/OFL.txt'));
-});

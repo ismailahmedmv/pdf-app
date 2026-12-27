@@ -6,10 +6,10 @@
 // because a test cannot press their buttons.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,7 +104,22 @@ void main() {
     expect([for (final page in document.pages) page.size], [const Size(500, 400)]);
     await document.dispose();
   });
+
+  testWidgets('the window refuses a title that is not a text', skip: !_canRefuseTitle, (tester) async {
+    const window = MethodChannel('app_window');
+    for (final arguments in [
+      null,
+      {'title': null},
+      {'title': 1},
+      {'name': 'lease.pdf'},
+    ]) {
+      await expectLater(window.invokeMethod<void>('setTitle', arguments), throwsA(isA<PlatformException>()));
+    }
+  });
 }
+
+/// A Mac shows no name then, and a phone has no such window.
+final _canRefuseTitle = Platform.isWindows || Platform.isLinux;
 
 class _Files extends FileService {
   _Files(this.toOpen);

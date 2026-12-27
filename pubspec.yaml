@@ -33,10 +33,6 @@ dependencies:
   intl: ^0.20.3
   material_ui: ^1.1.0
   cupertino_ui: ^1.1.1
-
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
   pdfrx: ^3.9.1
   file_picker: ^13.6.3
   share_plus: ^13.3.1
@@ -109,6 +105,12 @@ flutter:
   # see https://flutter.dev/to/font-from-package
   assets:
     - assets/fonts/OFL.txt
+    - assets/licences/android/
+    - assets/licences/flutter_tts/
+    - assets/licences/material_icons/
+    - assets/licences/pdfium/
+    - assets/licences/printing/
+    - assets/licences/roboto/
   fonts:
     - family: Noto Sans Thaana
       fonts:

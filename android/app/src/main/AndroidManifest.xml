@@ -49,7 +49,6 @@
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="content"/>
-                <data android:scheme="file"/>
                 <data android:mimeType="application/pdf"/>
                 <data android:mimeType="application/x-pdf"/>
                 <data android:mimeType="application/octet-stream"/>
@@ -64,18 +63,25 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="content"/>
             </intent-filter>
-            <!-- The same for a file: address, which does show the name. A pattern stops at the first dot that fits,
-                 so there is one for each number of dots. -->
+            <!-- The same for a file: address. The app has no permission for the storage that all apps share. Up to
+                 Android 10 it can read what an old app has left open to everybody in a folder of its own, so it is
+                 offered for those folders alone. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
-                <data android:scheme="file" android:host="*"/>
-                <data android:pathPattern=".*\\.pdf"/>
-                <data android:pathPattern=".*\\..*\\.pdf"/>
-                <data android:pathPattern=".*\\..*\\..*\\.pdf"/>
-                <data android:pathPattern=".*\\..*\\..*\\..*\\.pdf"/>
-                <data android:pathPattern=".*\\.PDF"/>
-                <data android:pathPattern=".*\\..*\\.PDF"/>
+                <data android:scheme="file" android:host="*" android:pathPrefix="/data/"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/x-pdf"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="binary/octet-stream"/>
+                <data android:mimeType="application/download"/>
+                <data android:mimeType="application/x-download"/>
+                <data android:mimeType="application/force-download"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="file" android:host="*" android:pathPrefix="/data/"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

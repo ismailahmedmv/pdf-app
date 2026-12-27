@@ -2206,6 +2206,14 @@
       }
     }
   },
+  "refusedTooMuch": "{name} does not fit in the memory of this device together with the others. Open it by itself.",
+  "@refusedTooMuch": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "refusedFolder": "{name} is a folder. Open it, and choose the PDFs in it.",
   "@refusedFolder": {
     "placeholders": {
