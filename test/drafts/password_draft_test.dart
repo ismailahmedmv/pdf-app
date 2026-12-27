@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/crop/crop_work.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -116,6 +117,35 @@ void main() {
     app = await device.stopAndStart();
     await device.goOn();
     expect((app.controller.file.file.password, app.controller.file.file.name), (null, 'form arranged.pdf'));
+  });
+
+  testWidgets('work on a file with limits says why it needs the owner password again', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    Future<void> typeAsOwner() async {
+      await app.tapText('I have the password');
+      await tester.enterText(find.byType(TextField), 'owner');
+      await app.tapText('Continue');
+      await app.settle();
+    }
+
+    await app.open('engine/restricted.pdf', tool: cropTool);
+    await typeAsOwner();
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await device.wait();
+    app = await device.stopAndStart();
+    await device.goOn();
+    expect(find.textContaining('Your unfinished work needs the owner password again'), findsOneWidget);
+    expect(find.textContaining('does not allow this change'), findsNothing);
+    await app.picture('owner again');
+    // Turning back loses nothing.
+    await app.tapText('Go back');
+    await device.rest();
+    expect([app.names, device.drafts], [isEmpty, 1]);
+    await device.goOn();
+    await typeAsOwner();
+    await device.rest();
+    expect((app.controller.tool, app.controller.work!.hasChanges), (cropTool, true));
   });
 
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {

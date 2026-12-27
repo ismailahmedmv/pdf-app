@@ -242,7 +242,7 @@ class _FileViewState extends State<FileView> implements FileController {
       _keeper.isPaused = true;
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
-      final isAllowed = await _mayUse(tool);
+      final isAllowed = await _liftLimits(problem: context.words.workNeedsOwner, hasLifted: true);
       if (!mounted) return;
       if (!isAllowed) return widget.workspace.giveBack(widget.tab);
       _keeper.isPaused = false;
@@ -357,8 +357,8 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> liftLimits({String? problem, String? news}) async =>
       await _alone(() => _liftLimits(problem: problem, news: news)) ?? false;
 
-  Future<bool> _liftLimits({String? problem, String? news}) async {
-    final password = await askOwnerPassword(_context, file.file, problem: problem);
+  Future<bool> _liftLimits({String? problem, String? news, bool hasLifted = false}) async {
+    final password = await askOwnerPassword(_context, file.file, problem: problem, hasLifted: hasLifted);
     if (password == null || !mounted) return false;
     try {
       await file.openAsOwner(password);

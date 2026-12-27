@@ -3417,6 +3417,11 @@
     "source_text": "This work could not be read. It stays on the home screen until you throw it away.",
     "description": "Home is homeTab"
   },
+  "workNeedsOwner": "ނުނިމި ހުރި މަސައްކަތް ކުރިއަށް ގެންދިއުމަށް ވެރިފަރާތުގެ ޕާސްވޯޑް އަލުން ބޭނުންވެއެވެ. އެއީ އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާތީއެވެ.",
+  "@workNeedsOwner": {
+    "source_text": "Your unfinished work needs the owner password again, because this app does not keep that password.",
+    "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
   "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. ދޫކޮށްލައްވަންދެން އެ މިތަނުގައި އޮންނާނެއެވެ.",
   "@workNotOpened": {
     "source_text": "This work could not be opened. It stays here until you throw it away.",

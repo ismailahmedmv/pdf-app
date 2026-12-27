@@ -3049,6 +3049,10 @@
   "@workNotReadAtHome": {
     "description": "Home is homeTab"
   },
+  "workNeedsOwner": "Your unfinished work needs the owner password again, because this app does not keep that password.",
+  "@workNeedsOwner": {
+    "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
   "workNotOpened": "This work could not be opened. It stays here until you throw it away.",
   "@workNotOpened": {
     "description": "On the first screen"
