@@ -322,8 +322,9 @@ void main() {
       for (var start = 0; start < size(letter); start++) {
         final front = 'a' * start;
         final name = shortName('$front${letter * 200}.pdf');
-        expect(size(name), inInclusiveRange(200 - size(letter) + 1, 200));
-        final whole = RegExp('^$front(?:$letter)+\\.pdf\$');
+        // Both parts may have room for less than a letter.
+        expect(size(name), inInclusiveRange(200 - 2 * (size(letter) - 1), 200));
+        final whole = RegExp('^$front(?:$letter)+…(?:$letter)+\\.pdf\$');
         expect(name, matches(whole));
         expect(shortName(name), name);
         final copy = copyName(name, 'signed');
@@ -332,6 +333,21 @@ void main() {
       }
     }
     expect(copyName('${'a ' * 200}.pdf', 'signed 2'), endsWith('a signed 2.pdf'));
+    // The end tells one from the other, also in a copy of a copy.
+    final letters = [
+      for (final number in [1, 2]) shortName('${'Letter about the harbour ' * 12}number $number.pdf'),
+    ];
+    expect([for (final name in letters) name.substring(name.length - 12)], ['number 1.pdf', 'number 2.pdf']);
+    var copy = letters.first;
+    for (var i = 0; i < 12; i++) {
+      copy = copyName(copy, 'signed');
+    }
+    expect(
+      (size(copy), '…'.allMatches(copy).length, copy.startsWith('Letter about')),
+      (lessThanOrEqualTo(200), 1, true),
+    );
+    // One letter that is longer than a name may be.
+    expect(shortName('a${'\u0301' * 300}.pdf'), 'Document.pdf');
     // Not every dot begins an extension.
     expect(size(shortName('3. ${'ކު' * 200}')), lessThanOrEqualTo(200));
   });

@@ -2208,6 +2208,14 @@
       }
     }
   },
+  "refusedTooBigForMemory": "{name} may be too big for the memory of this device. To try anyway, save it on this device first, then open it here.",
+  "@refusedTooBigForMemory": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "refusedTooMuch": "{name} does not fit in the memory of this device together with the others. Open it by itself.",
   "@refusedTooMuch": {
     "placeholders": {

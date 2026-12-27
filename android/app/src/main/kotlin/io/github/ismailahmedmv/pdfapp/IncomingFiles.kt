@@ -22,6 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 /**
  * Copies PDFs from other apps into the private cache and keeps them until Dart asks for them.
@@ -51,7 +52,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
             val roomForAll = roomInMemory()
             var room = roomForAll
             val entries = files.mapIndexed { index, file ->
-                val entry = take(file, room, if (room < roomForAll) "tooMuch" else "tooBig") +
+                val entry = take(file, room, if (room < roomForAll) "tooMuch" else "tooBigForMemory") +
                     ("more" to (index < files.lastIndex))
                 room -= (entry["path"] as? String)?.let { File(it).length() } ?: 0
                 entry
@@ -148,18 +149,21 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
         @Volatile
         private var input: InputStream? = null
 
+        /** Until when to wait for the next step. */
         @Volatile
-        private var lastNews = SystemClock.uptimeMillis()
+        private var patienceEnds = SystemClock.uptimeMillis() + PATIENCE
 
         /** Returns what is wrong with the file, or null when it is copied. */
         fun finish(): String? {
             val work = FutureTask { copy() }
-            Thread(work).start()
+            // A read that never ends must not keep the app running.
+            thread(isDaemon = true, name = "Copy of a file") { work.run() }
             try {
                 while (true) {
-                    val patience = lastNews + PATIENCE - SystemClock.uptimeMillis()
+                    val patience = patienceEnds - SystemClock.uptimeMillis()
                     try {
-                        return work.get(patience, TimeUnit.MILLISECONDS)
+                        // Looks again after a while, because the next step may have less patience.
+                        return work.get(minOf(patience, PATIENCE), TimeUnit.MILLISECONDS)
                     } catch (_: TimeoutException) {
                         if (patience <= 0) break
                     }
@@ -180,7 +184,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
 
         private fun copy(): String? {
             name = nameOf(uri)
-            tellNews()
+            tellNews(PATIENCE_TO_OPEN)
             folder.mkdirs()
             return open(uri).use {
                 input = it
@@ -189,10 +193,10 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
             }
         }
 
-        /** Ends this thread when nobody waits for it any more. */
-        private fun tellNews() {
+        /** Ends this thread when nobody waits for it any more. The next step may take as long as [patience]. */
+        private fun tellNews(patience: Long = PATIENCE) {
             if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
-            lastNews = SystemClock.uptimeMillis()
+            patienceEnds = SystemClock.uptimeMillis() + patience
         }
 
         /** Looks at the start first, so that nobody waits until a film is copied that is not a PDF. */
@@ -248,5 +252,8 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
 
         /** How long to wait for the next piece of a file, in milliseconds. */
         const val PATIENCE = 30_000L
+
+        /** Longer, because an app for files online may first download all of it. */
+        const val PATIENCE_TO_OPEN = 5 * 60_000L
     }
 }

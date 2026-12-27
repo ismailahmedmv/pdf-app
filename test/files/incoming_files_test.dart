@@ -144,6 +144,7 @@ void main() {
         {'name': 'film.mp4', 'problem': 'notPdf', 'more': true},
         {'name': 'photo.png', 'problem': 'notPdf', 'more': true},
         {'name': 'plan.pdf', 'problem': 'tooBig', 'more': true},
+        {'name': 'book.pdf', 'problem': 'tooBigForMemory', 'more': true},
         {'name': 'map.pdf', 'problem': 'tooMuch', 'more': true},
         {'name': '', 'problem': 'something new'},
       ]);
@@ -160,6 +161,7 @@ void main() {
         ('film.mp4', Refusal.notPdf),
         ('photo.png', Refusal.picture),
         ('plan.pdf', Refusal.tooBig),
+        ('book.pdf', Refusal.tooBigForMemory),
         ('map.pdf', Refusal.tooMuch),
         ('', Refusal.unreadable),
       ]);
@@ -194,7 +196,7 @@ void main() {
       await settle();
       expect(got.files.map((f) => f.name), [
         ...['.. .. etc x.pdf', 'Document.pdf', 'scan.pdf', 'A.PDF'],
-        '${'ކު' * 49}.pdf',
+        '${'ކު' * 38}…${'ކު' * 10}.pdf',
       ]);
     });
 

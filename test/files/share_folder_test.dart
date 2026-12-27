@@ -43,6 +43,6 @@ void main() {
     final file = PdfFile(name: p.basename(original.path), bytes: original.readAsBytesSync());
     final copy = await ShareFolder(temporary: () async => temporary).add(nameCopy(file, {'signed'}));
     expect(File(copy).readAsBytesSync(), file.bytes);
-    expect(p.basename(copy), allOf(startsWith('ކު' * 40), endsWith('ކު signed.pdf')));
+    expect(p.basename(copy), allOf(startsWith('${'ކު' * 36}…'), endsWith('ކު signed.pdf')));
   });
 }

@@ -2475,6 +2475,10 @@
   "@refusedTooBig": {
     "source_text": "{name} is too big for this app. Ask for a smaller file."
   },
+  "refusedTooBigForMemory": "{name} ހުޅުވޭނެ ވަރަކަށް މި ޑިވައިސްގައި މެމޮރީ ނެތިދާނެއެވެ. އެހެންވެސް ހުޅުއްވަން ތަޖުރިބާކުރައްވާނަމަ، ފުރަތަމަ މި ޑިވައިސްގައި ސޭވްކުރެއްވުމަށްފަހު މިތަނުން ހުޅުއްވާށެވެ.",
+  "@refusedTooBigForMemory": {
+    "source_text": "{name} may be too big for the memory of this device. To try anyway, save it on this device first, then open it here."
+  },
   "refusedTooMuch": "{name} އާއި އެހެން ފައިލްތައް އެއްފަހަރާ ހުޅުވޭނެ ވަރަކަށް މި ޑިވައިސްގައި މެމޮރީއެއް ނެތެވެ. އެ ފައިލް ވަކިން ހުޅުއްވާށެވެ.",
   "@refusedTooMuch": {
     "source_text": "{name} does not fit in the memory of this device together with the others. Open it by itself."

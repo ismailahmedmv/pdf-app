@@ -219,7 +219,7 @@ void main() {
       await app.picture('save note $name');
       // The bar and the strip name it alike, also where the bar has no room for more than an icon.
       final save = find.descendant(of: find.byType(AppBar), matching: find.text('Save a copy'));
-      expect(save, size == smallPhone || text == 2 && size != tablet ? findsNothing : findsOneWidget);
+      expect(save, size == smallPhone || text == 2 ? findsNothing : findsOneWidget);
       expect(find.byTooltip('Save a copy'), save.evaluate().isEmpty ? findsOneWidget : findsNothing);
       final words = size == smallPhone.flipped || text == 2 && size == smallPhone ? 'Not saved yet.' : _text;
       expect(tester.getSemantics(find.text(words)), matchesSemantics(label: words, isLiveRegion: true));

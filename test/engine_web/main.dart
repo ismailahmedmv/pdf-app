@@ -173,14 +173,17 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
     final stamped = await pdfEditor.fill(await _fixture('engine/$name.pdf'), stamps: [stamp]);
     check('stamp on $name page', await _colorAt(_result(name, stamped), 0, 163, y.toInt() + 10), 'ff0000');
   }
-  final borrowed = await pdfEditor.fill(
-    await _fixture('engine/borrowed.pdf'),
-    stamps: [PictureStamp(page: 0, rect: const Rect.fromLTWH(20, 20, 20, 20), picture: _twoColours())],
+  final borrowed = _result(
+    'borrowed',
+    await pdfEditor.fill(
+      await _fixture('engine/borrowed.pdf'),
+      stamps: [PictureStamp(page: 0, rect: const Rect.fromLTWH(20, 20, 20, 20), picture: _twoColours())],
+    ),
   );
-  check('a stamp leaves the page as it is', await _titles(_result('borrowed', borrowed)), [
-    'Borrowed page 1',
-    'Borrowed page 2',
-  ]);
+  // In the letters. PDFium finds the words also when the page has lost its font, but draws them with another one.
+  for (final (x, y) in [(37, 183), (149, 181), (234, 183)]) {
+    check('a stamp leaves the letter at $x as it is', await _colorAt(borrowed, 0, x, y), '000000');
+  }
   final limited = await pdfEditor.inspect(await _fixture('engine/limited.pdf'));
   check(
     'permissions',

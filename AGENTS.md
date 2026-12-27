@@ -174,7 +174,10 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 - The screens go by the limits that an author has put on a file. The engine itself does not check them all.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
-  and neither does work on files over 300 MB. In a browser nothing does.
+  and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser
+  nothing does.
+- On Android a file from another app may take a twelfth of the phone's memory, but one that is chosen inside the app may
+  be larger, at the risk that the phone stops the app.
 - Items on hundreds of pages take long to save, because PDFium goes through the whole file for each page: 800 pages took
   16 seconds, 3,000 took 102.
 - A few changed bytes inside a page are not noticed as damage. PDFium's own sign for a repaired file is not used, because

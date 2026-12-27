@@ -13,7 +13,7 @@ import 'dropped_files.dart';
 import 'file_service.dart';
 
 /// Why the app does not take a file. The system side of Android uses these names too.
-enum Refusal { notPdf, picture, empty, tooBig, tooMuch, folder, unreadable }
+enum Refusal { notPdf, picture, empty, tooBig, tooBigForMemory, tooMuch, folder, unreadable }
 
 /// A file from outside that cannot be opened.
 class RefusedFile {
@@ -31,6 +31,7 @@ class RefusedFile {
       Refusal.picture => words.refusedPicture(file, words.toolPictures),
       Refusal.empty => words.refusedEmpty(file),
       Refusal.tooBig => words.refusedTooBig(file),
+      Refusal.tooBigForMemory => words.refusedTooBigForMemory(file),
       Refusal.tooMuch => words.refusedTooMuch(file),
       Refusal.folder => words.refusedFolder(file),
       Refusal.unreadable => words.refusedUnreadable(file),

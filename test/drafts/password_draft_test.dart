@@ -152,6 +152,8 @@ void main() {
       app.controller.undo();
       await app.settle();
       expect((file.file.password, device.turns.length), (password, 3));
+      // The viewer still reads the other pages.
+      await device.rest();
     });
   }
 

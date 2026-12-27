@@ -14,8 +14,12 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
   const ReaderBar({super.key, required this.reader});
   final ReaderActions reader;
 
-  /// Narrower than this, with letters of the usual size, the button to save shows only its icon.
-  static const _roomForSave = 360.0;
+  /// Whether there is room for more of the button to save than its icon, and for some of the name of the file.
+  static bool _hasRoomForSave(BuildContext context, {required bool isTablet}) {
+    final forText = MediaQuery.textScalerOf(context).scale(1);
+    // A tablet has more buttons, and one of them has text too.
+    return MediaQuery.sizeOf(context).width >= (isTablet ? 380 + 320 * forText : 360 * forText);
+  }
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -28,8 +32,6 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
     final list = controller.sideList;
     final words = context.words;
     final save = controller.saveLabel(words);
-    final hasRoom =
-        MediaQuery.sizeOf(context).width >= _roomForSave * MediaQuery.textScalerOf(context).scale(1);
     Widget panelButton(String label, SideList opens, {required bool isOpen}) => IconButton(
       tooltip: label,
       icon: Icon(opens.icon),
@@ -80,7 +82,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           ),
         if (file.isChanged)
-          hasRoom
+          _hasRoomForSave(context, isTablet: isTablet)
               ? FilledButton(
                   onPressed: controller.saveCopy,
                   style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),

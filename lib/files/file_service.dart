@@ -117,16 +117,24 @@ class FileService {
 
 /// Systems take names of up to 255 bytes, and a letter of Dhivehi has two. The rest is for what is added later, such as the
 /// number of a page.
-const _longestName = 200;
+const _longestName = 200, _longestEnd = 40;
+const _cut = '…';
 
-/// Cuts [name] when it is too long for a file. A letter keeps its vowel sign, and the name its extension. [ending] comes
-/// before the extension and is never cut.
+/// Cuts the middle out of [name] when it is too long for a file, because numbers and dates are often at its end. A letter
+/// keeps its vowel sign, and the name its extension. [ending] comes before the extension and is never cut.
 String shortName(String name, {String ending = ''}) {
   final extension = RegExp(r'\.\w{1,8}$').stringMatch(name) ?? '';
   final base = name.substring(0, name.length - extension.length);
-  var room = _longestName - utf8.encode('$ending$extension').length;
-  final kept = base.characters.takeWhile((letter) => (room -= utf8.encode(letter).length) >= 0).string;
-  return '${kept == base ? base : kept.trimRight()}$ending$extension';
+  final room = _longestName - utf8.encode('$ending$extension').length;
+  if (utf8.encode(base).length <= room) return '$base$ending$extension';
+  List<String> fitting(Iterable<String> letters, int room) =>
+      letters.takeWhile((letter) => (room -= utf8.encode(letter).length) >= 0).toList();
+  final letters = base.characters.toList();
+  // A name that was cut before has its cut only once.
+  final end = fitting(letters.reversed, _longestEnd).reversed.join().split(_cut).last.trim();
+  final start = fitting(letters, room - utf8.encode('$_cut$end').length).join().trimRight();
+  // One letter can have hundreds of accents, and then nothing fits.
+  return '${start.isEmpty && end.isEmpty ? 'Document' : '$start$_cut$end'}$ending$extension';
 }
 
 /// `lease.pdf` with suffix `signed` becomes `lease signed.pdf`.
