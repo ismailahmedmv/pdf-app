@@ -76,7 +76,12 @@ class SideStrip extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        ExcludeSemantics(child: _fit(Text(words.ofPages(pages.pageCount), style: text))),
+        ExcludeSemantics(
+          child: _fit(
+            // Numbers go from left to right in both languages.
+            Text(words.ofPages(pages.pageCount), style: text, textDirection: TextDirection.ltr),
+          ),
+        ),
         IconButton(
           tooltip: words.previousPage,
           icon: const Icon(Icons.keyboard_arrow_up),
