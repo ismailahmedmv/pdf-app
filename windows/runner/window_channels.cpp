@@ -25,6 +25,17 @@ std::wstring Utf16FromUtf8(const std::string& text) {
   return result;
 }
 
+// The text called |name| in |arguments|. Null when there is none.
+const std::string* TextIn(const EncodableValue* arguments, const char* name) {
+  const auto* map = std::get_if<EncodableMap>(arguments);
+  if (!map) {
+    return nullptr;
+  }
+  const auto found = map->find(EncodableValue(name));
+  return found == map->end() ? nullptr
+                             : std::get_if<std::string>(&found->second);
+}
+
 // The full paths in |data|, however long they are.
 std::vector<std::wstring> PathsIn(IDataObject* data, FORMATETC* format) {
   std::vector<std::wstring> paths;
@@ -129,13 +140,16 @@ WindowChannels::WindowChannels(HWND window, HWND view,
     }
   });
   title_.SetMethodCallHandler([window](const auto& call, auto result) {
-    const auto* arguments = std::get_if<EncodableMap>(call.arguments());
-    if (call.method_name() != "setTitle" || !arguments) {
+    if (call.method_name() != "setTitle") {
       result->NotImplemented();
       return;
     }
-    const auto& title = arguments->at(EncodableValue("title"));
-    ::SetWindowTextW(window, Utf16FromUtf8(std::get<std::string>(title)).c_str());
+    const std::string* title = TextIn(call.arguments(), "title");
+    if (!title) {
+      result->Error("no title");
+      return;
+    }
+    ::SetWindowTextW(window, Utf16FromUtf8(*title).c_str());
     result->Success();
   });
 

@@ -36,17 +36,28 @@ void files_call_cb(FlMethodChannel* channel, FlMethodCall* call,
   fl_method_call_respond(call, response, nullptr);
 }
 
+// The text called |name| in |arguments|. Null when there is none.
+const gchar* text_in(FlValue* arguments, const gchar* name) {
+  if (fl_value_get_type(arguments) != FL_VALUE_TYPE_MAP) return nullptr;
+  FlValue* value = fl_value_lookup_string(arguments, name);
+  return value != nullptr && fl_value_get_type(value) == FL_VALUE_TYPE_STRING
+             ? fl_value_get_string(value)
+             : nullptr;
+}
+
 void title_call_cb(FlMethodChannel* channel, FlMethodCall* call,
                    gpointer user_data) {
   auto* self = static_cast<WindowChannels*>(user_data);
   g_autoptr(FlMethodResponse) response = nullptr;
-  if (strcmp(fl_method_call_get_name(call), "setTitle") == 0) {
-    FlValue* title =
-        fl_value_lookup_string(fl_method_call_get_args(call), "title");
-    gtk_window_set_title(self->window, fl_value_get_string(title));
+  if (strcmp(fl_method_call_get_name(call), "setTitle") != 0) {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  } else if (const gchar* title =
+                 text_in(fl_method_call_get_args(call), "title")) {
+    gtk_window_set_title(self->window, title);
     response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
   } else {
-    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+    response = FL_METHOD_RESPONSE(
+        fl_method_error_response_new("no title", nullptr, nullptr));
   }
   fl_method_call_respond(call, response, nullptr);
 }
