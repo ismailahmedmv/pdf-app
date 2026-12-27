@@ -152,7 +152,15 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     return true;
   }
 
+  /// How much of the view the bars leave free when they go, measured like the pages. Without this room, the ends of the
+  /// file could not stay where they are.
+  EdgeInsets _roomOfBars = EdgeInsets.zero;
+
+  /// Lets the pages go beyond their ends for a moment, until the view has its new size.
+  bool _isMovingBars = false;
+
   void _toggleBars() {
+    if (_ready) _keepPlace();
     setState(() => _showsBars = !_showsBars);
     if (_showsBars) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -161,6 +169,27 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       _tell(context.words.barsHint);
     }
   }
+
+  /// Keeps what is under the finger there while the top of the view moves.
+  void _keepPlace() {
+    final below =
+        MediaQuery.sizeOf(context).height -
+        _viewer.localToGlobal(_viewer.viewSize.bottomLeft(Offset.zero))!.dy;
+    if (_showsBars) {
+      // The bar for listening stays.
+      _roomOfBars =
+          EdgeInsets.only(top: kToolbarHeight, bottom: isReadingAloud ? 0 : below) / _viewer.currentZoom;
+    }
+    final by = _showsBars ? kToolbarHeight : -kToolbarHeight;
+    _isMovingBars = true;
+    _viewer.value = Matrix4.translationValues(0, by, 0).multiplied(_viewer.value);
+    _isMovingBars = false;
+  }
+
+  Matrix4 _keepInSight(Matrix4 place, Size viewSize, PdfPageLayout _, PdfViewerController? viewer) =>
+      _isMovingBars || viewer == null
+      ? place
+      : viewer.calcMatrixForClampedToNearestBoundary(place, viewSize: viewSize);
 
   // Zoom and position
 
@@ -183,6 +212,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _viewSize = size;
     // Only when needed, because this would stop a scroll to a search match.
     if (keepFit && (_viewer.currentZoom - _fitZoom).abs() >= 0.001) _fitWidth(keepTop: true);
+    if (_ready) widget.file.place = ViewPlace.of(_viewer);
   }
 
   @override
@@ -437,7 +467,11 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       scrollHorizontallyByMouseWheel: onePage && pageTurnAxis == Axis.horizontal,
       backgroundColor: background,
       pageDropShadow: BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 4),
-      boundaryMargin: onePage ? null : const EdgeInsets.only(bottom: 24),
+      boundaryMargin: onePage
+          ? null
+          : const EdgeInsets.only(bottom: 24) +
+                (_showsBars || _alwaysShowsBars ? EdgeInsets.zero : _roomOfBars),
+      normalizeMatrix: onePage ? null : _keepInSight,
       underflowAnchor: onePage ? null : PdfPageAnchor.topCenter,
       sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
         // A fixed limit. The default depends on the view's height and would change the
@@ -564,7 +598,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                 child: _buildViewer(),
               ),
             ),
-            if (showsTools) ?widget.note,
+            // It stays, because one that has to look for its answer again would come late and move the pages.
+            if (widget.note case final note?)
+              Visibility(visible: showsTools, maintainState: true, child: note),
             if (isReadingAloud)
               ReadAloudBar(
                 key: const ValueKey('read aloud'),
