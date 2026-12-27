@@ -144,6 +144,7 @@ void main() {
         {'name': 'film.mp4', 'problem': 'notPdf', 'more': true},
         {'name': 'photo.png', 'problem': 'notPdf', 'more': true},
         {'name': 'plan.pdf', 'problem': 'tooBig', 'more': true},
+        {'name': 'map.pdf', 'problem': 'tooMuch', 'more': true},
         {'name': '', 'problem': 'something new'},
       ]);
       final got = listen(IncomingFiles());
@@ -159,6 +160,7 @@ void main() {
         ('film.mp4', Refusal.notPdf),
         ('photo.png', Refusal.picture),
         ('plan.pdf', Refusal.tooBig),
+        ('map.pdf', Refusal.tooMuch),
         ('', Refusal.unreadable),
       ]);
       expect(folder.listSync(), isEmpty);

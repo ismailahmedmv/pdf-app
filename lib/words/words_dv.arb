@@ -2467,6 +2467,10 @@
   "@refusedTooBig": {
     "source_text": "{name} is too big for this app. Ask for a smaller file."
   },
+  "refusedTooMuch": "{name} އާއި އެހެން ފައިލްތައް އެއްފަހަރާ ހުޅުވޭނެ ވަރަކަށް މި ޑިވައިސްގައި މެމޮރީއެއް ނެތެވެ. އެ ފައިލް ވަކިން ހުޅުއްވާށެވެ.",
+  "@refusedTooMuch": {
+    "source_text": "{name} does not fit in the memory of this device together with the others. Open it by itself."
+  },
   "refusedFolder": "{name} އަކީ ފޯލްޑަރެކެވެ. އެ ފޯލްޑަރު ހުޅުއްވާފައި، އޭގެ ތެރެއިން ޕީޑީއެފްތައް އިޚްތިޔާރުކުރައްވާށެވެ.",
   "@refusedFolder": {
     "source_text": "{name} is a folder. Open it, and choose the PDFs in it."
