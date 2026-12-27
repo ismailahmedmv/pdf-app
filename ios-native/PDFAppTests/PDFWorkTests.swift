@@ -303,6 +303,28 @@ final class PDFWorkTests: XCTestCase {
         }
     }
 
+    /// Files with parts that several pages share, and with old fonts. Other PDF programs have lost words when they saved these.
+    func testUnusualFilesKeepTheirPagesWhenSigned() throws {
+        for name in ["borrowed", "old_font"] {
+            let document = try sample(name)
+            let count = document.pageCount
+            let before = (0..<count).map { PDFWork.picture(of: document.page(at: $0)!, longestSide: 600) }
+            let words = (0..<count).map { document.page(at: $0)!.string ?? "" }
+            // Small and outside what people read, so that the pictures can be compared.
+            document.page(at: 0)!.addAnnotation(PlacedItem(.dot, ink: .black, bounds: CGRect(x: 4, y: 4, width: 4, height: 4)))
+            let data = try PDFWork.write(document)
+            keep(data, "signed-\(name)")
+            let turned = try PDFWork.arrange([PDFWork.open(data)], pages: (0..<count).reversed().map { PageSource(file: 0, page: $0) })
+            keep(turned, "signed-arranged-\(name)")
+            let after = try PDFWork.open(data), other = try PDFWork.open(turned)
+            for index in 0..<count {
+                XCTAssertEqual(after.page(at: index)!.string ?? "", words[index], "\(name) \(index)")
+                XCTAssertLessThan(difference(before[index], PDFWork.picture(of: after.page(at: index)!, longestSide: 600)), 0.002, "\(name) \(index)")
+                XCTAssertLessThan(difference(before[index], PDFWork.picture(of: other.page(at: count - 1 - index)!, longestSide: 600)), 0.002, "\(name) \(index) arranged")
+            }
+        }
+    }
+
     func testSavingAgainAndAgainChangesNothing() throws {
         for turn in [0, 90] {
             var document = try sample("beta")

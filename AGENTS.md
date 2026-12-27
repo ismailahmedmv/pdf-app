@@ -7,7 +7,7 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0, not released anywhere. Last updated on 26 December 2026. It is made for Android 7, iOS 15, macOS 12 and
+Version 0.1.0, not released anywhere. Last updated on 27 December 2026. It is made for Android 7, iOS 15, macOS 12 and
 Windows 10, and later versions of each. The oldest Android version comes from Flutter's own default, so check it after
 upgrading Flutter.
 
@@ -25,6 +25,7 @@ upgrading Flutter.
 | Real phones and tablets, printers, screen readers | Not tried |
 | Saved files opened in other PDF apps, such as Apple Preview | Not tried. PDFium, Poppler, MuPDF, qpdf and pypdf read them correctly |
 | Safari and Firefox | Not tried. Chrome works |
+| Scans for leaked keys and known holes in libraries | Run on every change. See [RELEASING.md](RELEASING.md) |
 | Store packages, signing keys, store pages | Not started |
 
 ## What the app must stay
@@ -56,7 +57,7 @@ upgrading Flutter.
 | `lib/read_aloud` | Reading aloud. `read_aloud_session.dart` holds the place, `reading_text.dart` finds the sentences |
 | `lib/files` | Choosing, saving, sharing and printing, recent files, and files that the system hands over. `reading_memory.dart` keeps the reading choices, last page and bookmarks as small JSON files, or in the browser's local storage |
 | `lib/core` | Name, theme, opening a document with its password |
-| `tool` | Scripts for the name, the icons, the web worker and the Android check |
+| `tool` | Scripts for the name, the icons, the web worker, the Android check and the release check |
 
 There are three layouts, chosen by `ScreenKind` in `lib/core/theme.dart`. A phone has bars at the top and the bottom. A
 tablet adds panels at the sides. A computer has a row of open files, the open tool in a panel at the left, and lists at
@@ -128,6 +129,27 @@ Three failures there are not faults in the app. "The job was not acquired by Run
 simulator of an iPhone sometimes never starts the app, so the try-out ends that wait after 20 minutes and tries once more.
 Twice, the try-out also hung on Android 7 before its first test, and the reason is unknown. It passed the next time. A step
 that takes 20 minutes now fails and prints the phone's log, so read that log if it happens again.
+
+`safety.yml` looks for leaked keys in every commit, and for known holes in the libraries of both apps. When it fails,
+[RELEASING.md](RELEASING.md) says what to do.
+
+## After every finished piece of work
+
+Look at the work four times, each time as somebody else:
+
+1. **An outside reviewer** who has not seen it before: what is wrong, unclear or unproven?
+2. **A professional developer:** faults, missing tests, needless code, speed, and the rules above.
+3. **The owner:** does it do what was asked, cost nothing to run, need little upkeep and bring no legal or store trouble?
+4. **The person who has to sell it:** would a new user understand it and want it, and does every text say only what is true?
+
+Fix bugs and clear faults at once, with a test, and look again. Do not build the other ideas. Send the owner one short
+list, the best first, with what each gives the users. New features and visible redesigns wait for the owner's choice, with a
+mockup where it helps.
+
+## Releasing
+
+[RELEASING.md](RELEASING.md) has the steps: the scans, the full test, a security review by somebody who did not write the
+code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goes to a store without them.
 
 ## Known limits
 
