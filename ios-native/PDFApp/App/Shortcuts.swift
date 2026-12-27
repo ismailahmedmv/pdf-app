@@ -5,7 +5,7 @@ struct KeyState: Equatable {
     var isHome = false, hasCover = false
     /// Nothing is in front of the open PDF.
     var isPDFInFront = false
-    var isReading = false, hasMatches = false, hasItem = false, canUndo = false, canRedo = false
+    var isReading = false, hasMatches = false, canUndo = false, canRedo = false
 
     @MainActor init(_ app: AppState) {
         guard let reader = app.reader else {
@@ -16,7 +16,6 @@ struct KeyState: Equatable {
         isPDFInFront = reader.isInFront
         isReading = reader.mode == .reading
         hasMatches = !reader.matches.isEmpty
-        hasItem = reader.selected != nil
         canUndo = reader.canUndo
         canRedo = reader.canRedo
     }
@@ -26,7 +25,8 @@ struct KeyState: Equatable {
 
 /// The keys of an iPad keyboard. They are menus, so iPadOS lists them while the Command key is held, and
 /// shows them in its menu bar where it has one.
-/// Command F, Escape and Delete are on the buttons that people see, because iPadOS keeps those from the menus of an app.
+/// Command F and Command full stop are on the buttons that people see, because iPadOS keeps Command F from the menus of
+/// an app. Escape, Delete and the arrows are in `PDFScreen.keyCommands`: without Command, only UIKit passes them on.
 struct AppCommands: Commands {
     @ObservedObject var app: AppState
 
@@ -53,10 +53,7 @@ struct AppCommands: Commands {
             if keys.isPDFInFront { pages }
         }
         CommandMenu("Tools") {
-            if keys.isPDFInFront {
-                tools
-                if keys.hasItem { item }
-            }
+            if keys.isPDFInFront { tools }
         }
     }
 
@@ -119,13 +116,6 @@ struct AppCommands: Commands {
         if !keys.isReading {
             ShortcutButton("Done", .return) { if let reader { reader.settle { reader.mode = .reading } } }
         }
-    }
-
-    @ViewBuilder private var item: some View {
-        ShortcutButton("Move up", .upArrow, []) { reader?.nudgeSelected(right: 0, up: 2) }
-        ShortcutButton("Move down", .downArrow, []) { reader?.nudgeSelected(right: 0, up: -2) }
-        ShortcutButton("Move left", .leftArrow, []) { reader?.nudgeSelected(right: -2, up: 0) }
-        ShortcutButton("Move right", .rightArrow, []) { reader?.nudgeSelected(right: 2, up: 0) }
     }
 }
 

@@ -184,7 +184,7 @@ struct ReaderView: View {
     private var toolTop: some View {
         HStack(spacing: 0) {
                 IconButton(name: String(localized: "Close"), symbol: "xmark") { if model.isInFront { model.closeTool() } }
-                .keyboardShortcut(.escape, modifiers: [])
+                .keyboardShortcut(".")
                 .confirmationDialog("Throw away your changes?", isPresented: $model.askToDrop, titleVisibility: .visible) {
                     Button("Throw away", role: .destructive) {
                         model.undoToolWork()
@@ -342,7 +342,7 @@ private struct SearchBar: View {
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
             IconButton(name: String(localized: "Previous match"), symbol: "chevron.up") { model.showMatch(model.matchIndex - 1) }.disabled(model.matches.isEmpty)
             IconButton(name: String(localized: "Next match"), symbol: "chevron.down") { model.showMatch(model.matchIndex + 1) }.disabled(model.matches.isEmpty)
-            Button("Done") { model.closeSearch() }.keyboardShortcut(.escape, modifiers: []).padding(.trailing, 6).frame(minHeight: 44)
+            Button("Done") { model.closeSearch() }.keyboardShortcut(".").padding(.trailing, 6).frame(minHeight: 44)
         }
         .padding(.leading, 6)
         .onAppear { typing = true }
