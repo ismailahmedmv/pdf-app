@@ -386,6 +386,20 @@ final class TryOutTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(app.buttons["Rubber"].exists, "Escape closes the tool")
+        app.typeKey("5", modifierFlags: .command)
+        tap("Tick")
+        place(0.6, 0.7).tap()
+        let item = app.descendants(matching: .any)["chosen-item"]
+        XCTAssertTrue(item.waitForExistence(timeout: 5))
+        let before = item.frame.midX
+        for _ in 0..<10 { app.typeKey(.rightArrow, modifierFlags: []) }
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertGreaterThan(item.frame.midX, before + 5, "An arrow moves the tick")
+        app.typeKey(.delete, modifierFlags: [])
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertFalse(item.exists, "Delete removes the tick")
+        app.typeKey(.return, modifierFlags: .command)
+        Thread.sleep(forTimeInterval: 1)
         app.typeKey("p", modifierFlags: [.command, .option])
         XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
         app.typeKey("s", modifierFlags: .command)

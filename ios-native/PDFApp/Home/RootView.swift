@@ -145,6 +145,7 @@ private struct SideTabs: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(tab == .search && app.keys.isHome ? KeyboardShortcut("f") : nil)
                 .accessibilityIdentifier("tab-\(tab.rawValue)")
                 .accessibilityAddTraits(app.tab == tab ? .isSelected : [])
             }
