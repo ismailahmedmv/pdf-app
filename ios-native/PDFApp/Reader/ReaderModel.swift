@@ -211,6 +211,8 @@ final class ReaderModel: ObservableObject {
     /// Goes up with every change, so that lists of comments are made again.
     @Published private(set) var revision = 0
     private var answers: [ObjectIdentifier: String] = [:]
+    /// The fields that the file came with. PDFKit adds others by itself where it sees an empty line.
+    private var ownFields: Set<ObjectIdentifier> = []
     private var undoCountAtToolStart = 0
 
     // MARK: Search
@@ -248,6 +250,7 @@ final class ReaderModel: ObservableObject {
         helper.found = { [weak self] selection in self?.addMatch(selection) }
         helper.finished = { [weak self] in self?.searchRunning = false }
         answers = readAnswers()
+        ownFields = Set(answers.keys)
     }
 
     var pageCount: Int { document.pageCount }
@@ -573,7 +576,9 @@ final class ReaderModel: ObservableObject {
         (0..<document.pageCount).flatMap { document.page(at: $0)?.annotations ?? [] }.filter { $0.type == "Widget" }
     }
 
-    var hasForm: Bool { !answers.isEmpty }
+    func isOwnField(_ annotation: PDFAnnotation) -> Bool { ownFields.contains(ObjectIdentifier(annotation)) }
+
+    var hasForm: Bool { !ownFields.isEmpty }
 
     private func answer(_ field: PDFAnnotation) -> String {
         field.widgetFieldType == .button ? "\(field.buttonWidgetState.rawValue)" : field.widgetStringValue ?? ""
@@ -595,7 +600,7 @@ final class ReaderModel: ObservableObject {
     func settle(_ action: @escaping () -> Void) {
         let typing = screen?.view.endEditing(true) ?? false
         deselect()
-        guard typing, hasForm else { noteAnswers(); action(); return }
+        guard typing else { noteAnswers(); action(); return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             self?.noteAnswers()
             action()
@@ -604,11 +609,13 @@ final class ReaderModel: ObservableObject {
 
     /// PDFKit fills in forms by itself. This finds what changed, so that it can be undone and saved.
     func noteAnswers() {
-        guard !answers.isEmpty else { return }
+        // Without a form of its own, a file only has answers where PDFKit made a field for the person.
+        let places = hasForm ? fields() : (screen?.pdfView.visiblePages ?? []).flatMap(\.annotations).filter { $0.type == "Widget" }
         var changed: [(PDFAnnotation, String, String)] = []
-        for field in fields() {
+        for field in places {
             let key = ObjectIdentifier(field), now = answer(field)
-            if let before = answers[key], before != now {
+            let before = answers[key] ?? (field.widgetFieldType == .button ? "\(PDFWidgetCellState.offState.rawValue)" : "")
+            if before != now {
                 changed.append((field, before, now))
                 answers[key] = now
             }

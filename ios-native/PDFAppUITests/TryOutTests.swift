@@ -50,7 +50,11 @@ final class TryOutTests: XCTestCase {
 
     private func middle(of element: XCUIElement) -> XCUICoordinate { element.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)) }
 
-    private func waitForReader() { XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 15)) }
+    private func waitForReader() {
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 15))
+        // The page slides in.
+        Thread.sleep(forTimeInterval: 1)
+    }
 
     func test01Home() {
         start(files: false)
@@ -317,6 +321,28 @@ final class TryOutTests: XCTestCase {
         waitForReader()
         tap("Highlight")
         shot("94-turned-reader")
+    }
+
+    /// PDFKit lets a person type on empty lines of any PDF. That must count as a change, and be saved.
+    func test11TypingWithoutATool() {
+        start(open: "turned.pdf")
+        waitForReader()
+        place(0.5, 0.4).tap()
+        Thread.sleep(forTimeInterval: 2)
+        shot("95-tapped")
+        guard app.keyboards.firstMatch.exists else { return }
+        app.typeText("Typed on the page")
+        shot("96-typed")
+        if !app.buttons["Back"].exists { place(0.5, 0.1).tap() }
+        tap("Back")
+        XCTAssertTrue(app.buttons["Leave without saving"].waitForExistence(timeout: 5), "The words count as a change")
+        shot("97-leaving")
+        app.buttons.matching(identifier: "Save").allElementsBoundByIndex.first { $0.frame.midY > 130 }?.tap()
+        tap("Save a copy in the app")
+        XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'turned changed'")).firstMatch.tap()
+        waitForReader()
+        shot("98-saved-words")
     }
 
     private func openTool(_ name: String) {

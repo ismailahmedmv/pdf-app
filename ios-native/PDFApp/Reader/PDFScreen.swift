@@ -221,7 +221,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
                 model.select(item)
             } else if model.selected != nil {
                 model.deselect()
-            } else if hit?.type == "Widget" {
+            } else if let hit, model.isOwnField(hit) {
                 model.editingEnded()
             } else {
                 view.endEditing(true)
@@ -365,6 +365,14 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
     }
 
     // MARK: Gestures side by side
+
+    /// PDFKit offers to type wherever it sees an empty line. With a tool in hand, a tap belongs to the tool,
+    /// except on the fields of a form.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
+        guard gesture === tap, model.mode != .reading, other is UITapGestureRecognizer else { return false }
+        guard model.mode == .fill, let spot = spot(tap), let hit = spot.page.annotation(at: spot.point) else { return true }
+        return !model.isOwnField(hit)
+    }
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         gesture === tap
