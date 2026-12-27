@@ -18,6 +18,7 @@ import 'arrivals.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
 import 'leave_page.dart';
+import 'window_title.dart';
 import 'workspace.dart';
 
 /// The whole app: the home screen and the open files.
@@ -179,7 +180,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
             body: Column(
               children: [
                 if (ScreenKind.hasWindows) _buildTabs(active),
-                Expanded(key: const ValueKey('content'), child: content),
+                Expanded(
+                  key: const ValueKey('content'),
+                  child: WindowTitle(tab: active, child: content),
+                ),
               ],
             ),
           ),

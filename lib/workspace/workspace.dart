@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../core/pdf_file.dart';
 import '../files/recent_files.dart';
 import '../tools/document_tools.dart';
+import 'file_controller.dart';
 import 'working_file.dart';
 
 /// An open file with its view. The key lets the view keep its state wherever it is put.
@@ -27,6 +28,12 @@ class WorkspaceTab {
 
   /// The system's way back. False when there is nothing left to go back from.
   bool Function()? goBack;
+
+  /// What can be done with the file, for the menu of a Mac.
+  FileController? controller;
+
+  /// Another number whenever the view has changed, for what is around it.
+  final news = ValueNotifier(0);
 }
 
 /// All open files, and which one is in sight. A phone and a tablet have one at a time, a computer shows them as tabs.

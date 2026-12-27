@@ -109,7 +109,8 @@ class _FileViewState extends State<FileView> implements FileController {
       ..mayClose = _mayClose
       ..hasUnsavedWork = _hasUnsavedWork
       ..openTool = open
-      ..goBack = _goBack;
+      ..goBack = _goBack
+      ..controller = this;
     if (widget.tab.firstTool case final first?) {
       widget.tab.firstTool = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => open(first));
@@ -122,7 +123,8 @@ class _FileViewState extends State<FileView> implements FileController {
       ..mayClose = null
       ..hasUnsavedWork = null
       ..openTool = null
-      ..goBack = null;
+      ..goBack = null
+      ..controller = null;
     work?.removeListener(_update);
     file.removeListener(_update);
     file.reading.removeListener(_update);
@@ -655,6 +657,9 @@ class _FileViewState extends State<FileView> implements FileController {
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.tab.news.value++;
+    });
     // The bars too, because bright ones beside dark pages would light up the room.
     return Theme(
       data: file.reading.darkPages ? darkReaderTheme() : Theme.of(context),

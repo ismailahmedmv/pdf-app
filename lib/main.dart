@@ -36,7 +36,8 @@ class PdfApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: appName,
+    // The tab of a browser shows the name of the file. See [WindowTitle].
+    title: kIsWeb ? null : appName,
     theme: buildTheme(Brightness.light),
     darkTheme: buildTheme(Brightness.dark),
     builder: (context, child) => DropCover(isDragging: incomingFiles.isDragging, child: child!),
