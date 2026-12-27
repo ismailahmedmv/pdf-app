@@ -58,10 +58,15 @@ void main() {
     await device.wait();
     // The strip that offers to save it is there because the app knows what the person has seen before.
     expect(find.byType(SaveNote), findsOneWidget);
-    for (var i = 0; i < 100 && opened.target != null; i++) {
-      // Makes the system look for what nobody uses any more.
-      await tester.runAsync(() async => List.generate(100, (_) => Uint8List(100 * 1024)).length);
-    }
+    // Fills the memory, because the system looks for what nobody uses any more only when it needs room.
+    await tester.runAsync(() async {
+      final full = <Object>[];
+      for (var i = 0; i < 1000 && opened.target != null; i++) {
+        full.addAll([Uint8List(1024 * 1024), List.filled(20000, i)]);
+        await Future<void>.delayed(Duration.zero);
+        if (full.length > 600) full.clear();
+      }
+    });
     expect(opened.target, isNull);
     // It is still the state that the person knows.
     app.controller.undo();
