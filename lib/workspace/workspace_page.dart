@@ -204,7 +204,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         canPop: active == null && _homeView.value == HomeView.home,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          active == null ? _homeView.value = HomeView.home : active.goBack?.call();
+          active == null ? _homeView.value = _homeView.value.parent : active.goBack?.call();
         },
         child: CallbackShortcuts(
           bindings: {

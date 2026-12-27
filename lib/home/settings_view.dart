@@ -9,11 +9,21 @@ import '../files/reading_memory.dart';
 import '../sign/signature_art.dart';
 import '../sign/signature_store.dart';
 import '../words/words.dart';
+import 'home_page.dart';
 import 'recent_dialogs.dart';
 
 /// What the app keeps, and what it is.
 class SettingsView extends StatefulWidget {
-  const SettingsView({super.key, required this.keepsFiles, required this.onKeepFiles, required this.onClear});
+  const SettingsView({
+    super.key,
+    required this.onShow,
+    required this.keepsFiles,
+    required this.onKeepFiles,
+    required this.onClear,
+  });
+
+  /// Shows a page behind the settings.
+  final ValueChanged<HomeView> onShow;
 
   /// Whether there is a list of recent files.
   final bool keepsFiles;
@@ -86,6 +96,18 @@ class _SettingsViewState extends State<SettingsView> {
       padding: const EdgeInsets.symmetric(vertical: 8),
       children: [
         tile(Icons.language, words.language, language.label(words), () => _chooseLanguage(language)),
+        tile(
+          Icons.inventory_2_outlined,
+          words.whatAppKeeps,
+          words.whatAppKeepsHint,
+          () => widget.onShow(HomeView.kept),
+        ),
+        tile(
+          Icons.lightbulb_outline,
+          words.goodToKnow,
+          words.goodToKnowHint,
+          () => widget.onShow(HomeView.help),
+        ),
         if (signatureStore.isAvailable)
           tile(
             Icons.draw_outlined,

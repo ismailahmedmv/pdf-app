@@ -847,6 +847,24 @@
     "source_text": "Language",
     "description": "Title"
   },
+  "whatAppKeeps": "މި އެޕުގައި ރައްކާކުރެވޭ ތަކެތި",
+  "@whatAppKeeps": {
+    "source_text": "What this app keeps",
+    "description": "Title of a page behind the settings"
+  },
+  "whatAppKeepsHint": "ސައިޒުތަކާއި، ފޮހެލުމުގެ ބަޓަންތައް",
+  "@whatAppKeepsHint": {
+    "source_text": "How much it is, and buttons to delete it"
+  },
+  "goodToKnow": "އެނގިލައްވަން ޖެހޭ ކަންކަން",
+  "@goodToKnow": {
+    "source_text": "Good to know",
+    "description": "Title of the help page behind the settings"
+  },
+  "goodToKnowHint": "އާންމު ސުވާލުތަކުގެ ކުރު ޖަވާބުތައް",
+  "@goodToKnowHint": {
+    "source_text": "Short answers to common questions"
+  },
   "languageOfDevice": "ޑިވައިސްގައިވާ ގޮތަށް",
   "@languageOfDevice": {
     "source_text": "Same as this device",
@@ -3462,5 +3480,23 @@
   "workNotKept": "ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވުނެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@workNotKept": {
     "source_text": "The app could not keep your unfinished work. Save a copy soon."
+  },
+  "@_first": {
+    "description": "The first screen, and the question for the language"
+  },
+  "@_kept": {
+    "description": "What this app keeps"
+  },
+  "@_help": {
+    "description": "Good to know"
+  },
+  "@_limits": {
+    "description": "The lock sign on a file that its owner has limited"
+  },
+  "@_openWith": {
+    "description": "Windows: opening PDFs with this app from outside"
+  },
+  "@_placing": {
+    "description": "Placing things on a page with a keyboard or a screen reader"
   }
 }

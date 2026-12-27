@@ -20,6 +20,8 @@ import 'file_list.dart';
 import 'file_menu.dart';
 import 'file_previews.dart';
 import 'file_tools.dart';
+import 'help_view.dart';
+import 'kept_view.dart';
 import 'pick_file.dart';
 import 'recent_dialogs.dart';
 import 'settings_view.dart';
@@ -27,7 +29,23 @@ import 'tool_cards.dart';
 import 'unfinished_card.dart';
 
 /// The parts of the home screen. A computer has no [files] and no [search]: its [home] shows and searches all files.
-enum HomeView { home, files, tools, search, settings }
+enum HomeView {
+  home,
+  files,
+  tools,
+  search,
+  settings,
+
+  /// Behind the settings.
+  kept,
+  help;
+
+  /// Where the way back leads.
+  HomeView get parent => this == kept || this == help ? settings : home;
+
+  /// Whether this is a tab at the bottom of a phone and a tablet.
+  bool get isTab => index < settings.index;
+}
 
 /// Everything outside an open file. A phone and a tablet have tabs at the bottom, a computer has a list at the left.
 class HomePage extends StatefulWidget {
@@ -331,6 +349,7 @@ class _HomePageState extends State<HomePage> {
   );
 
   Widget _buildSettings() => SettingsView(
+    onShow: _show,
     keepsFiles: _keepsFiles,
     onKeepFiles: _keepFiles,
     onClear: _keepsFiles || _recentFiles.files.isNotEmpty ? _clear : null,
@@ -349,19 +368,21 @@ class _HomePageState extends State<HomePage> {
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        leading: view == HomeView.settings
-            ? IconButton(
+        leading: view.isTab
+            ? null
+            : IconButton(
                 tooltip: context.words.back,
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => _show(HomeView.home),
-              )
-            : null,
+                onPressed: () => _show(view.parent),
+              ),
         title: Text(switch (view) {
           HomeView.home => appName,
           HomeView.files => context.words.filesTab,
           HomeView.tools => context.words.toolsTab,
           HomeView.search => context.words.search,
           HomeView.settings => context.words.settingsAndAbout,
+          HomeView.kept => context.words.whatAppKeeps,
+          HomeView.help => context.words.goodToKnow,
         }),
         actions: [
           if (view == HomeView.home)
@@ -383,6 +404,8 @@ class _HomePageState extends State<HomePage> {
           HomeView.tools => _buildTools(context),
           HomeView.search => _buildSearch(context),
           HomeView.settings => _buildSettings(),
+          HomeView.kept => const KeptView(),
+          HomeView.help => const HelpView(),
         },
       ),
       floatingActionButton:
@@ -395,7 +418,7 @@ class _HomePageState extends State<HomePage> {
               label: Text(context.words.openPdf),
             )
           : null,
-      bottomNavigationBar: view == HomeView.settings
+      bottomNavigationBar: !view.isTab
           ? null
           : ColoredBox(
               color: colors.surfaceContainer,
@@ -595,7 +618,7 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildForComputer(BuildContext context) {
     final view = widget.view.value;
-    final showsFiles = view != HomeView.tools && view != HomeView.settings;
+    final showsFiles = view.isTab && view != HomeView.tools;
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -623,13 +646,9 @@ class _HomePageState extends State<HomePage> {
                 Expanded(
                   child: switch (view) {
                     HomeView.tools => _buildComputerTools(),
-                    HomeView.settings => Align(
-                      alignment: AlignmentDirectional.topStart,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 680),
-                        child: _buildSettings(),
-                      ),
-                    ),
+                    HomeView.settings => _buildComputerPage(null, _buildSettings()),
+                    HomeView.kept => _buildComputerPage(context.words.whatAppKeeps, const KeptView()),
+                    HomeView.help => _buildComputerPage(context.words.goodToKnow, const HelpView()),
                     _ => _buildComputerFiles(context),
                   },
                 ),
@@ -684,7 +703,7 @@ class _HomePageState extends State<HomePage> {
               child: item(
                 Icons.settings_outlined,
                 context.words.settingsAndAbout,
-                widget.view.value == HomeView.settings,
+                !widget.view.value.isTab,
                 () => _show(HomeView.settings),
               ),
             ),
@@ -693,6 +712,41 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
+
+  /// One of the pages of the settings, with a [title] and a way back when it lies behind them.
+  Widget _buildComputerPage(String? title, Widget page) => Align(
+    alignment: AlignmentDirectional.topStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 680),
+      child: title == null
+          ? page
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
+                  child: Row(
+                    spacing: 4,
+                    children: [
+                      IconButton(
+                        tooltip: context.words.back,
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => _show(widget.view.value.parent),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: page),
+              ],
+            ),
+    ),
+  );
 
   static const _computerPadding = EdgeInsets.fromLTRB(32, 20, 32, 24);
 

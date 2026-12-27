@@ -735,6 +735,16 @@
   "@language": {
     "description": "Title"
   },
+  "whatAppKeeps": "What this app keeps",
+  "@whatAppKeeps": {
+    "description": "Title of a page behind the settings"
+  },
+  "whatAppKeepsHint": "How much it is, and buttons to delete it",
+  "goodToKnow": "Good to know",
+  "@goodToKnow": {
+    "description": "Title of the help page behind the settings"
+  },
+  "goodToKnowHint": "Short answers to common questions",
   "languageOfDevice": "Same as this device",
   "@languageOfDevice": {
     "description": "The first choice below Language"
@@ -3079,5 +3089,23 @@
   "@workNotLocked": {
     "description": "The person has taken the password off. Nobody else should find the pages without it"
   },
-  "workNotKept": "The app could not keep your unfinished work. Save a copy soon."
+  "workNotKept": "The app could not keep your unfinished work. Save a copy soon.",
+  "@_first": {
+    "description": "The first screen, and the question for the language"
+  },
+  "@_kept": {
+    "description": "What this app keeps"
+  },
+  "@_help": {
+    "description": "Good to know"
+  },
+  "@_limits": {
+    "description": "The lock sign on a file that its owner has limited"
+  },
+  "@_openWith": {
+    "description": "Windows: opening PDFs with this app from outside"
+  },
+  "@_placing": {
+    "description": "Placing things on a page with a keyboard or a screen reader"
+  }
 }
