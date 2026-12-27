@@ -160,6 +160,7 @@ void main() {
     for (final inDhivehi in [false, true]) {
       final words = inDhivehi ? dhivehi : englishWords;
       testWidgets('shows how to open a file without scrolling, ${words.localeName}', (tester) async {
+        await AppTester.loadFonts(tester);
         final app = await AppTester.start(tester, size: const Size(360, 640), inDhivehi: inDhivehi);
         final button = find.text(words.openPdf).hitTestable();
         expect(button, findsOneWidget);
@@ -309,6 +310,14 @@ void main() {
         Tristate.isTrue,
       );
       semantics.dispose();
+    });
+
+    testWidgets('both languages at once do not change the language of the app', (tester) async {
+      // A screen reader takes the voice for everything else from this one.
+      final app = await AppTester.start(tester, asksLanguage: true);
+      expect(tester.platformDispatcher.applicationLocale, const Locale('en'));
+      await app.tapText('English');
+      expect(tester.platformDispatcher.applicationLocale, const Locale('en'));
     });
 
     for (final (name, size, text, variant) in dhivehiScreens) {

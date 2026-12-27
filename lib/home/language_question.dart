@@ -42,28 +42,25 @@ class LanguageQuestion extends StatelessWidget {
                   for (final language in languages.reversed)
                     _In(
                       language,
-                      (context) => Semantics(
+                      (words) => Semantics(
                         header: true,
-                        child: Text(
-                          context.words.chooseLanguage,
-                          style: Theme.of(context).textTheme.headlineSmall,
-                        ),
+                        child: Text(words.chooseLanguage, style: Theme.of(context).textTheme.headlineSmall),
                       ),
                     ),
                   for (final language in languages)
                     _In(
                       language,
-                      (context) => FilledButton.tonal(
+                      (words) => FilledButton.tonal(
                         onPressed: () => onChoose(language),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(68),
                           textStyle: Theme.of(context).textTheme.titleLarge,
                         ),
-                        child: Text(language.label(context.words)),
+                        child: Text(language.label(words)),
                       ),
                     ),
                   for (final language in languages.reversed)
-                    _In(language, (context) => Text(context.words.languageLater)),
+                    _In(language, (words) => Text(words.languageLater)),
                 ],
               ),
             ),
@@ -74,16 +71,20 @@ class LanguageQuestion extends StatelessWidget {
   }
 }
 
-/// A part in one [language], whatever the app is in: its words, its direction, and what a screen reader is told.
+/// A part in one [language], whatever the app is in: its words, its direction, and what a screen reader is told. Not
+/// with a second [Localizations], which would tell the device that the whole app is in that language.
 class _In extends StatelessWidget {
   const _In(this.language, this.builder);
   final AppLanguage language;
-  final WidgetBuilder builder;
+  final Widget Function(Words words) builder;
 
   @override
-  Widget build(BuildContext context) => Localizations.override(
-    context: context,
-    locale: language.locale,
-    child: Builder(builder: builder),
-  );
+  Widget build(BuildContext context) {
+    final direction = language == AppLanguage.dhivehi ? TextDirection.rtl : TextDirection.ltr;
+    return Semantics(
+      container: true,
+      localeForSubtree: language.locale,
+      child: Directionality(textDirection: direction, child: builder(lookupWords(language.locale!))),
+    );
+  }
 }

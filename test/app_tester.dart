@@ -158,7 +158,7 @@ class AppTester {
       ..localesTestValue = inDhivehi ? const [Locale('dv', 'MV'), Locale('en')] : const [Locale('en', 'US')];
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
-    if (inDhivehi) await _loadFonts(tester);
+    if (inDhivehi) await loadFonts(tester);
     final workspace = Workspace(recentFiles: RecentFiles(memory: readingMemory));
     await tester.pumpWidget(
       RepaintBoundary(
@@ -243,7 +243,7 @@ class AppTester {
   /// `--dart-define=screens=true`, because the letters of another system look different.
   Future<void> picture(String name) async {
     if (!const bool.fromEnvironment('screens')) return;
-    await _loadFonts(tester);
+    await loadFonts(tester);
     // Tests draw shadows as thick lines, and a ribbon over the corner.
     debugDisableShadows = false;
     WidgetsApp.debugAllowBannerOverride = false;
@@ -277,8 +277,8 @@ class AppTester {
 
   static bool _hasFonts = false;
 
-  /// Tests draw every letter as a box, unless the letters are loaded.
-  static Future<void> _loadFonts(WidgetTester tester) async {
+  /// Tests draw every letter as a wide box, unless the letters are loaded. For a test of what fits.
+  static Future<void> loadFonts(WidgetTester tester) async {
     if (_hasFonts) return;
     _hasFonts = true;
     await tester.runAsync(() async {

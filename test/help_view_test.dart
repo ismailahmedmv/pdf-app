@@ -82,6 +82,7 @@ void main() {
         'all answers can be read on a $name, ${inDhivehi ? 'Dhivehi' : 'English'}',
         variant: variant,
         (tester) async {
+          await AppTester.loadFonts(tester);
           final app = await AppTester.start(
             tester,
             size: size,
