@@ -14,13 +14,17 @@ class ComputerBar extends StatelessWidget {
   /// Narrower than this, with letters of the usual size, the tools at the left show only their icons.
   static const _roomForLabels = 920.0;
 
+  /// The same for the button to save.
+  static const _roomForSave = 600.0;
+
   @override
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final colors = Theme.of(context).colorScheme;
     final isChanged = controller.file.isChanged || (controller.work?.hasChanges ?? false);
     final scale = MediaQuery.textScalerOf(context).scale(1);
-    final hasLabels = MediaQuery.sizeOf(context).width >= _roomForLabels * scale;
+    final width = MediaQuery.sizeOf(context).width;
+    final hasLabels = width >= _roomForLabels * scale;
     Widget tool(IconData icon, String label, bool isOpen, VoidCallback onPressed) {
       final style =
           styleInUse(context, isInUse: isOpen) ?? TextButton.styleFrom(foregroundColor: colors.onSurface);
@@ -33,7 +37,9 @@ class ComputerBar extends StatelessWidget {
     }
 
     final words = context.words;
-    final save = Text(controller.saveLabel(words));
+    final save = controller.saveLabel(words);
+    final onSave = controller.savesInPanel ? null : controller.saveCopy;
+    const saveIcon = Icon(Icons.save_alt);
     return Material(
       color: colors.surface,
       child: Container(
@@ -78,17 +84,14 @@ class ComputerBar extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 4),
-            isChanged
-                ? FilledButton.icon(
-                    onPressed: controller.savesInPanel ? null : controller.saveCopy,
-                    icon: const Icon(Icons.save_alt),
-                    label: save,
-                  )
-                : OutlinedButton.icon(
-                    onPressed: controller.savesInPanel ? null : controller.saveCopy,
-                    icon: const Icon(Icons.save_alt),
-                    label: save,
-                  ),
+            if (width >= _roomForSave * scale)
+              isChanged
+                  ? FilledButton.icon(onPressed: onSave, icon: saveIcon, label: Text(save))
+                  : OutlinedButton.icon(onPressed: onSave, icon: saveIcon, label: Text(save))
+            else
+              isChanged
+                  ? IconButton.filled(tooltip: save, onPressed: onSave, icon: saveIcon)
+                  : IconButton.outlined(tooltip: save, onPressed: onSave, icon: saveIcon),
             const MoreButton(),
           ],
         ),

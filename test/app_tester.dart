@@ -221,8 +221,12 @@ class AppTester {
   /// Taps the button with this tooltip.
   Future<void> tapButton(String tooltip) => tap(find.byTooltip(tooltip));
 
-  /// Saves a copy of the changed file in sight. The bar and the strip below the pages both offer it.
-  Future<void> saveCopy() => tap(find.text('Save a copy').first);
+  /// Saves a copy of the changed file in sight, with the button in the bar or in the strip below the pages. Where there
+  /// is little room, the bar shows only an icon.
+  Future<void> saveCopy() {
+    final text = find.text('Save a copy');
+    return tap(text.evaluate().isEmpty ? find.byTooltip('Save a copy') : text.first);
+  }
 
   /// Saves what is on the screen as `build/screens/<name>.png`, to look at. Does nothing unless the test runs with
   /// `--dart-define=screens=true`, because the letters of another system look different.
