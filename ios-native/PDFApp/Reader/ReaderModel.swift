@@ -409,7 +409,7 @@ final class ReaderModel: ObservableObject {
             self.draftTask = nil
             if self.screen?.isTouched == true { self.draftSoon(); return }
             // Writing a very large file would hold up the person each time. It is still written when they leave the app.
-            let size = (try? FileManager.default.attributesOfItem(atPath: self.file.path)[.size] as? Int) ?? 0
+            let size = (try? FileManager.default.attributesOfItem(atPath: self.savedFile.path)[.size] as? Int) ?? 0
             if size < 80_000_000 { self.keepDraft() }
         }
     }
