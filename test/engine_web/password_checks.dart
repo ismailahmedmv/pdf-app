@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/words/words.dart';
 
 /// Adds, replaces and removes a password in the web worker.
 Future<void> checkPasswords(
@@ -15,7 +16,7 @@ Future<void> checkPasswords(
       await action();
       return 'none';
     } on PdfEditException catch (error) {
-      return error.message;
+      return englishWords.problem(error);
     }
   }
 

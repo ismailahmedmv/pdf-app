@@ -13,26 +13,21 @@ Uint8List setPassword(PdfiumLibrary pdfium, PdfSource source, String? password) 
   if (password != null) _check(password);
   final file = using(OpenPdf.open(pdfium, source), (pdf) {
     if (hasLimits(pdf)) {
-      throw const EngineFailure(
-        'The author of this PDF limits what can be done with it, so its password cannot be changed. '
-        'Ask the author for a copy without limits.',
-      );
+      throw const EngineFailure(PdfEditReason.limits);
     }
     return pdfium.save(pdf.document, withoutSecurity: true);
   });
-  if (file == null) throw const EngineFailure('The changed PDF could not be written.');
+  if (file == null) throw const EngineFailure(PdfEditReason.notWritten);
   return rewritePdf(file, password == null ? null : Protection(password));
 }
 
 void _check(String password) {
-  if (password.isEmpty) throw const EngineFailure('Type a password first.');
+  if (password.isEmpty) throw const EngineFailure(PdfEditReason.passwordMissing);
   if (!_isPlain.hasMatch(password)) {
-    throw const EngineFailure(
-      'Some PDF apps would not accept this password. Use letters from A to Z, numbers and common signs.',
-    );
+    throw const EngineFailure(PdfEditReason.passwordLetters);
   }
   if (utf8.encode(password).length > 127) {
-    throw const EngineFailure('This password is too long. Use 60 characters or fewer.');
+    throw const EngineFailure(PdfEditReason.passwordTooLong);
   }
 }
 

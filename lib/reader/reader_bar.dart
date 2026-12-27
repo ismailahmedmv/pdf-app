@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../files/file_service.dart';
+import '../words/words.dart';
 import '../workspace/button_in_use.dart';
 import '../workspace/file_controller.dart';
 import 'find_place.dart';
@@ -21,6 +22,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
     final isTablet = ScreenKind.of(context) == ScreenKind.tablet;
     final file = controller.file;
     final list = controller.sideList;
+    final words = context.words;
     Widget panelButton(String label, SideList opens, {required bool isOpen}) => IconButton(
       tooltip: label,
       icon: Icon(opens.icon),
@@ -30,12 +32,15 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
     );
     return AppBar(
       leading: IconButton(
-        tooltip: 'Back',
+        tooltip: words.back,
         icon: const Icon(Icons.arrow_back),
         onPressed: controller.closeFile,
       ),
       titleSpacing: 0,
-      title: Text(file.file.nameWithoutExtension, style: Theme.of(context).textTheme.titleMedium),
+      title: Text(
+        words.apart(file.file.nameWithoutExtension),
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
       actions: [
         if (isTablet) ...[
           Semantics(
@@ -46,26 +51,26 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
                   styleInUse(context, isInUse: controller.showsAllTools) ??
                   TextButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.onSurface),
               icon: const Icon(Icons.handyman_outlined),
-              label: const Text('All tools'),
+              label: Text(words.allTools),
             ),
           ),
-          panelButton('Comments', SideList.comments, isOpen: list == SideList.comments),
+          panelButton(words.comments, SideList.comments, isOpen: list == SideList.comments),
           panelButton(
-            'Contents, pages and bookmarks',
+            words.contentsPagesBookmarks,
             SideList.contents,
             isOpen: list != null && list != SideList.comments,
           ),
         ] else if (!file.isChanged)
           IconButton(
-            tooltip: 'Comments',
+            tooltip: words.comments,
             icon: const Icon(Icons.forum_outlined),
             onPressed: () => showComments(context, reader),
           ),
-        IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: reader.search),
+        IconButton(tooltip: words.search, icon: const Icon(Icons.search), onPressed: reader.search),
         if (fileService.canShare)
           Builder(
             builder: (context) => IconButton(
-              tooltip: 'Share',
+              tooltip: words.share,
               icon: const Icon(Icons.share_outlined),
               onPressed: () => controller.share(context),
             ),
@@ -74,7 +79,7 @@ class ReaderBar extends StatelessWidget implements PreferredSizeWidget {
           FilledButton(
             onPressed: controller.saveCopy,
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16)),
-            child: const Text('Save'),
+            child: Text(words.save),
           ),
         const MoreButton(),
       ],

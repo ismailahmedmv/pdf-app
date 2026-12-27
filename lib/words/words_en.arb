@@ -1573,6 +1573,7 @@
   },
   "linkCopied": "Link copied",
   "printingNotAllowed": "The author of this file does not allow printing.",
+  "copyingNotAllowed": "The author of this file does not allow copying.",
   "copyingNotAllowedShort": "Copying is not allowed",
   "@copyingNotAllowedShort": {
     "description": "In a small menu"
@@ -1799,6 +1800,9 @@
   },
   "problemOrder": "The pages could not be put in this order.",
   "problemLimits": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits.",
+  "problemUnusualLock": "This PDF is locked in an unusual way, and a changed copy could not be opened again. Take its password away first, if you can.",
+  "problemIsOwnerPassword": "This is the owner password. Choose another one, or everyone who can open the copy could lift its limits.",
+  "problemLimitsWouldGetLost": "Some PDF apps would no longer accept the owner password of this file, so its password cannot be changed without losing the limits.",
   "problemPasswordMissing": "Type a password first.",
   "problemPasswordLetters": "Some PDF apps would not accept this password. Use letters from A to Z, numbers and common signs.",
   "problemPasswordTooLong": "This password is too long. Use 60 characters or fewer.",

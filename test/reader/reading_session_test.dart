@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/files/content_key.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/reader/reading_session.dart';
 
@@ -50,6 +51,25 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(storage.writes, 1);
     expect((await ReadingSession.start(memory(), file)).page, 29);
+  });
+
+  test('without a list of recent files, bookmarks last until the file is closed', () async {
+    final kept = memory();
+    await kept.changeSettings((old) => old.copyWith(keepsFiles: false));
+    final session = await ReadingSession.start(kept, file);
+    expect(session.isRemembered, isFalse);
+    session.page = 5;
+    await session.setBookmark(const Bookmark(3, 'Rent'));
+    await session.savePage();
+    expect(session.bookmarks, hasLength(1));
+    expect((await kept.notesOf(await contentKey(file.bytes))).isEmpty, isTrue);
+
+    // Turned on while the file is open: from now on it is remembered as it is.
+    await kept.changeSettings((old) => old.copyWith(keepsFiles: true));
+    await pumpEventQueue();
+    session.dispose();
+    final again = await ReadingSession.start(memory(), file);
+    expect((again.isRemembered, again.page, again.bookmarkOn(3)?.name), (true, 5, 'Rent'));
   });
 
   test('reading goes on when nothing can be kept', () async {

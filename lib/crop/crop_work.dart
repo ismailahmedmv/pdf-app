@@ -19,7 +19,7 @@ class CropWork extends ChangeNotifier implements ToolWork {
   final List<PdfPage> pages;
 
   /// Tells the person why the pages could not be cropped.
-  final ValueChanged<String> onProblem;
+  final ValueChanged<PdfEditException> onProblem;
 
   static const wholePage = Rect.fromLTRB(0, 0, 1, 1);
 
@@ -142,8 +142,8 @@ class CropWork extends ChangeNotifier implements ToolWork {
           ),
       });
       return file.copyWith(bytes: bytes);
-    } on PdfEditException catch (error) {
-      onProblem(error.message);
+    } on PdfEditException catch (problem) {
+      onProblem(problem);
       return null;
     }
   }

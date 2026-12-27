@@ -24,7 +24,7 @@ Uint8List shrink(PdfiumLibrary pdfium, PdfSource source, String quality) {
   final level = _levels[quality]!;
   final (plain, locked) = using(OpenPdf.open(pdfium, source), (pdf) {
     if (pdf.isDynamicForm) {
-      throw const EngineFailure('The pictures in this kind of form cannot be made smaller.');
+      throw const EngineFailure(PdfEditReason.formPicturesFixed);
     }
     final isLocked = pdfium.securityRevision(pdf.document) >= 0;
     return (SavedFile(pdf.save(withoutSecurity: true)), isLocked ? SavedFile(pdf.save()) : null);
@@ -83,7 +83,7 @@ Uint8List _swapLocked(PdfiumLibrary pdfium, PdfSource source, SavedFile file, Ma
     for (final number in copy.numbers)
       if (number > last && _isPicture(copy[number])) number,
   ]..sort();
-  if (added.length != smaller.length) throw const EngineFailure('The changed PDF could not be written.');
+  if (added.length != smaller.length) throw const EngineFailure(PdfEditReason.notWritten);
 
   final numbers = Map.fromIterables(smaller.keys, added);
   final writer = FileWriter();
@@ -395,7 +395,7 @@ Picture _drawClear(PdfiumLibrary pdfium, int page, int width, int height) {
   final size = width * height * 4;
   return pdfium.withMemory(size, (address) {
     final bitmap = pdfium.newBitmap(width, height, bgra, address, width * 4);
-    if (bitmap == 0) throw const EngineFailure('There is not enough memory.');
+    if (bitmap == 0) throw const EngineFailure(PdfEditReason.noMemory);
     try {
       pdfium.renderPage(bitmap, page, 0, 0, width, height, 0, 0);
     } finally {

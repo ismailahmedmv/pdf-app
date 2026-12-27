@@ -59,6 +59,6 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
     };
     return {'value': value};
   } on EngineFailure catch (failure) {
-    return {'error': failure.message, 'reason': failure.reason, 'fieldIds': failure.fieldIds};
+    return failure.toAnswer();
   }
 }

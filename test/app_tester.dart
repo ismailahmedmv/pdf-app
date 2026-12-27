@@ -13,6 +13,7 @@ import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -119,12 +120,14 @@ class AppTester {
     await pdfrxFlutterInitialize();
   }
 
-  /// Starts the app on its home screen. [text] is how large the person has set the letters.
+  /// Starts the app on its home screen. [text] is how large the person has set the letters. A device [inDhivehi] has
+  /// its own letters, because the boxes that tests draw instead are much wider.
   static Future<AppTester> start(
     WidgetTester tester, {
     Size size = phone,
     double text = 1,
     bool isDark = false,
+    bool inDhivehi = false,
   }) async {
     final files = fileService = FakeFileService();
     addTearDown(() => fileService = const FileService());
@@ -133,9 +136,11 @@ class AppTester {
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher
       ..textScaleFactorTestValue = text
-      ..platformBrightnessTestValue = isDark ? Brightness.dark : Brightness.light;
+      ..platformBrightnessTestValue = isDark ? Brightness.dark : Brightness.light
+      ..localesTestValue = inDhivehi ? const [Locale('dv', 'MV'), Locale('en')] : const [Locale('en', 'US')];
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearAllTestValues);
+    if (inDhivehi) await _loadFonts(tester);
     final workspace = Workspace(recentFiles: RecentFiles(memory: readingMemory));
     await tester.pumpWidget(
       RepaintBoundary(
@@ -176,6 +181,9 @@ class AppTester {
     await settle();
   }
 
+  /// The texts of the app in the language that it is in now.
+  Words get words => tester.element(find.byType(Navigator).first).words;
+
   /// The open file in sight.
   FileController get controller => tester.widget<FileScope>(find.byType(FileScope).last).controller;
 
@@ -195,7 +203,7 @@ class AppTester {
   /// `--dart-define=screens=true`, because the letters of another system look different.
   Future<void> picture(String name) async {
     if (!const bool.fromEnvironment('screens')) return;
-    await _loadFonts();
+    await _loadFonts(tester);
     // Tests draw shadows as thick lines, and a ribbon over the corner.
     debugDisableShadows = false;
     WidgetsApp.debugAllowBannerOverride = false;
@@ -217,20 +225,24 @@ class AppTester {
   static bool _hasFonts = false;
 
   /// Tests draw every letter as a box, unless the letters are loaded.
-  Future<void> _loadFonts() async {
+  static Future<void> _loadFonts(WidgetTester tester) async {
     if (_hasFonts) return;
     _hasFonts = true;
     await tester.runAsync(() async {
       final flutter = File(Platform.resolvedExecutable).parent.path.split('/bin/cache/').first;
-      final folder = '$flutter/bin/cache/artifacts/material_fonts';
+      final material = '$flutter/bin/cache/artifacts/material_fonts';
       final fonts = {
-        'Roboto': ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf'],
-        'MaterialIcons': ['MaterialIcons-Regular.otf'],
+        'Roboto': [
+          for (final weight in ['Regular', 'Medium', 'Bold']) '$material/Roboto-$weight.ttf',
+        ],
+        'MaterialIcons': ['$material/MaterialIcons-Regular.otf'],
+        'Noto Sans Thaana': ['assets/fonts/NotoSansThaana-Regular.ttf'],
+        'Noto Sans Arabic': ['assets/fonts/NotoSansArabic-Regular.ttf'],
       };
       for (final MapEntry(key: family, value: names) in fonts.entries) {
         final loader = FontLoader(family);
         for (final name in names) {
-          loader.addFont(File('$folder/$name').readAsBytes().then((bytes) => bytes.buffer.asByteData()));
+          loader.addFont(File(name).readAsBytes().then((bytes) => bytes.buffer.asByteData()));
         }
         await loader.load();
       }

@@ -271,7 +271,7 @@ void main() {
     final app = await arrange(tester, 'form.pdf');
     await select(app, [1]);
     await app.press('Turn right');
-    editor.error = const PdfEditException('Page 2 is damaged.');
+    editor.error = const PdfEditException(PdfEditReason.pageDamaged, page: 2);
     await app.press('Done');
     expect(find.text('Page 2 is damaged. Your pages are still here.'), findsOneWidget);
     expect(app.controller.tool, arrangeTool);

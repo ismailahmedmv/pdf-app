@@ -2,6 +2,9 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import '../core/pdf_file.dart';
+import 'pdf_edit_reason.dart';
+
+export 'pdf_edit_reason.dart';
 
 /// Everything in the app that changes a PDF goes through this interface, so the
 /// PDF engine behind it can be replaced without touching the screens.
@@ -68,24 +71,26 @@ abstract interface class PdfEditor {
   Future<Uint8List> setPassword(PdfFile file, String? password);
 }
 
-/// Problems that a screen can do something about.
-enum PdfEditReason {
-  /// Text fields cannot show some of the letters typed in them.
-  letters,
-}
-
+/// A change that could not be made. `Words.problem` has the sentence to show for it.
 class PdfEditException implements Exception {
-  const PdfEditException(this.message, {this.reason, this.fieldIds = const []});
+  const PdfEditException(this.reason, {this.page, this.field, this.limit, this.fieldIds = const []});
 
-  /// Fit to show to the person.
-  final String message;
+  final PdfEditReason reason;
 
-  final PdfEditReason? reason;
+  /// The page that is in the way, counted from 1.
+  final int? page;
+
+  /// The name of the form field that is in the way.
+  final String? field;
+
+  /// How many letters have room in [field].
+  final int? limit;
 
   /// The [PdfField.id] of each field that is in the way, if any.
   final List<String> fieldIds;
+
   @override
-  String toString() => 'PdfEditException: $message';
+  String toString() => 'PdfEditException: ${reason.name} ${field ?? page ?? ''}';
 }
 
 class PdfFacts {

@@ -15,9 +15,6 @@ const _editableCombo = 1 << 18;
 const _multiSelect = 1 << 21;
 const _doNotScroll = 1 << 23;
 
-/// The name of `PdfEditReason.letters`.
-const _letters = 'letters';
-
 class FieldChange {
   const FieldChange(this.id, this.text, this.isChecked);
 
@@ -145,7 +142,7 @@ class _Widget {
 
   void _focus() {
     if (_pdfium.focusAnnotation(pdf.form, annotation) == 0) {
-      throw EngineFailure('The field "$name" cannot be filled in.');
+      throw EngineFailure(PdfEditReason.fieldNotFillable, field: name);
     }
   }
 
@@ -156,13 +153,13 @@ class _Widget {
   }
 
   void change(FieldChange change) {
-    if (isReadOnly) throw EngineFailure('The field "$name" is read-only.');
+    if (isReadOnly) throw EngineFailure(PdfEditReason.fieldReadOnly, field: name);
     final FieldChange(:text, isChecked: checked) = change;
     if (isTick) {
-      if (checked == null) throw EngineFailure('The field "$name" can only be ticked or not.');
+      if (checked == null) throw EngineFailure.unexpected('"$name" can only be ticked or not.');
       _setChecked(checked);
     } else {
-      if (text == null) throw EngineFailure('The field "$name" needs text.');
+      if (text == null) throw EngineFailure.unexpected('"$name" needs text.');
       isChoice ? _choose(text) : _setText(text);
     }
   }
@@ -175,9 +172,8 @@ class _Widget {
     _pdfium.killFocus(pdf.form);
     if (isChecked == checked) return;
     throw EngineFailure(
-      kind == 'radioButton' && !checked
-          ? 'One choice of "$name" has to stay selected.'
-          : 'The field "$name" cannot be changed.',
+      kind == 'radioButton' && !checked ? PdfEditReason.choiceStays : PdfEditReason.fieldUnchangeable,
+      field: name,
     );
   }
 
@@ -185,7 +181,7 @@ class _Widget {
     final chosen = options.indexOf(label);
     if (chosen < 0) {
       if (kind != 'comboBox' || flags & _editableCombo == 0) {
-        throw EngineFailure('"$label" is not one of the choices of "$name".');
+        throw EngineFailure.unexpected('"$label" is not one of the choices of "$name".');
       }
       return _setText(label);
     }
@@ -197,7 +193,7 @@ class _Widget {
     }
     _pdfium.selectOption(pdf.form, page, chosen, 1);
     _pdfium.killFocus(pdf.form);
-    if (value != label) throw EngineFailure('The field "$name" cannot be changed.');
+    if (value != label) throw EngineFailure(PdfEditReason.fieldUnchangeable, field: name);
   }
 
   void _setText(String text) {
@@ -205,19 +201,16 @@ class _Widget {
     if (value == clean) return;
     // Comes before the length, which does not matter for text on the page.
     if (!_canShow(clean)) {
-      throw EngineFailure(
-        'The field "$name" cannot show these letters. Put the text on the page instead.',
-        reason: isChoice ? null : _letters,
-      );
+      throw EngineFailure(isChoice ? PdfEditReason.choiceLetters : PdfEditReason.letters, field: name);
     }
     final limit = _ownMaxLength;
     if (limit != null && clean.runes.length > limit) {
-      throw EngineFailure('The field "$name" has room for only $limit characters.');
+      throw EngineFailure(PdfEditReason.tooManyLetters, field: name, limit: limit);
     }
     _type(clean);
     _pdfium.killFocus(pdf.form);
     if (_comparable(value) != _comparable(clean)) {
-      throw EngineFailure('The text does not fit in the field "$name".');
+      throw EngineFailure(PdfEditReason.textTooLong, field: name);
     }
   }
 
@@ -327,7 +320,7 @@ List<Map<String, Object?>> readFields(PdfiumLibrary pdfium, PdfSource source) =>
 
 Uint8List fill(PdfiumLibrary pdfium, PdfSource source, List<FieldChange> changes, List<Stamp> stamps) =>
     using(OpenPdf.open(pdfium, source), (pdf) {
-      if (pdf.isDynamicForm) throw const EngineFailure('This kind of form cannot be filled in here.');
+      if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formNotFillable);
       if (changes.isNotEmpty) _changeFields(pdf, changes);
       pdf.endForm();
 
@@ -341,7 +334,7 @@ Uint8List fill(PdfiumLibrary pdfium, PdfSource source, List<FieldChange> changes
     });
 
 void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
-  if (!pdf.hasForm) throw const EngineFailure('This PDF has no fields to fill in.');
+  if (!pdf.hasForm) throw const EngineFailure(PdfEditReason.noFields);
   final remaining = {for (final change in changes) change.id: change};
   final pages = {for (final id in remaining.keys) int.tryParse(id.split(':').first)};
   final unshown = <String, EngineFailure>{};
@@ -357,7 +350,7 @@ void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
             widget.change(change);
           } on EngineFailure catch (failure) {
             // These are all found first, so that they can be solved in one go.
-            if (failure.reason != _letters) throw EngineFailure(failure.message, fieldIds: [widget.id]);
+            if (failure.reason != PdfEditReason.letters) throw failure.at([widget.id]);
             unshown[widget.id] = failure;
           }
           remaining.remove(widget.id);
@@ -365,17 +358,15 @@ void _changeFields(OpenPdf pdf, List<FieldChange> changes) {
       });
     }
   }
-  if (remaining.isNotEmpty) throw const EngineFailure('A field to fill in is not in this PDF.');
-  if (unshown.isNotEmpty) {
-    throw EngineFailure(unshown.values.first.message, reason: _letters, fieldIds: [...unshown.keys]);
-  }
+  if (remaining.isNotEmpty) throw const EngineFailure.unexpected('A field to fill in is not in this PDF.');
+  if (unshown.isNotEmpty) throw unshown.values.first.at([...unshown.keys]);
 }
 
 void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps) {
   final geometry = pdf.withPage(index, (page) => readGeometry(pdf.pdfium, page));
   for (final Stamp(:rect) in stamps) {
     if (!rect.every((value) => value.isFinite) || rect[2] <= 0 || rect[3] <= 0) {
-      throw const EngineFailure('The picture has no size on the page.');
+      throw const EngineFailure.unexpected('The picture has no size on the page.');
     }
   }
   void insert(Iterable<Stamp> stamps, {required bool onTop}) => pdf.withPage(index, (page) {
@@ -413,9 +404,7 @@ void _addStamps(OpenPdf pdf, int index, List<Stamp> stamps) {
   if (hidden.isEmpty) return;
   insert(hidden, onTop: true);
   if (unseen().isNotEmpty) {
-    throw EngineFailure(
-      'Something added to page ${index + 1} cannot be seen there. Move it, then try again.',
-    );
+    throw EngineFailure(PdfEditReason.stampHidden, page: index + 1);
   }
 }
 

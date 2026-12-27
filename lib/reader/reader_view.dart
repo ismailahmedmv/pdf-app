@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../read_aloud/read_aloud_bar.dart';
 import '../read_aloud/spoken_mark.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_frame.dart';
 import '../workspace/pages_handle.dart';
@@ -154,7 +155,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
     } else if (!_knowsBars) {
       _knowsBars = true;
-      _tell('Tap the page to bring the bars back.');
+      _tell(context.words.barsHint);
     }
   }
 
@@ -309,7 +310,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         context: context,
         builder: (context) => LinkDialog(url: url),
       ).then((copied) {
-        if (copied ?? false) _tell('Link copied');
+        if (copied ?? false) _tell(currentWords.linkCopied);
       });
     } else if (_viewer.globalToDocument(_lastTouch) case final position?) {
       // The viewer also takes comments with words, and form fields, for links.
@@ -335,7 +336,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         (keyboard.isControlPressed || keyboard.isMetaPressed) &&
         isRealKeyPress;
     if (!isCopy || _allowsCopying) return null;
-    _tell(copyingNotAllowed);
+    _tell(context.words.copyingNotAllowed);
     return true;
   }
 
@@ -487,7 +488,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
     if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
-    items.insert(0, const ContextMenuButtonItem(onPressed: null, label: 'Copying is not allowed'));
+    items.insert(0, ContextMenuButtonItem(onPressed: null, label: context.words.copyingNotAllowedShort));
   }
 
   bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;

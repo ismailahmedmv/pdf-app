@@ -5,6 +5,7 @@ import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../tools/page_choice.dart';
 import '../tools/panel_parts.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/side_panel.dart';
@@ -32,7 +33,7 @@ class _CropPageState extends State<CropPage> {
   late final _work = CropWork(
     file: widget.file.file,
     pages: widget.file.document.pages,
-    onProblem: (message) => showMessage(context, message),
+    onProblem: (problem) => showMessage(context, context.words.problem(problem)),
   );
   bool _showsButtons = false;
 
@@ -71,7 +72,7 @@ class _CropPageState extends State<CropPage> {
 
   @override
   Widget build(BuildContext context) => ToolFrame(
-    title: 'Crop pages',
+    title: context.words.toolCrop,
     work: _work,
     pages: _pages,
     hasQuickBar: false,
@@ -85,18 +86,18 @@ class _CropPageState extends State<CropPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            const Text('Drag the corners on the page.'),
-            if (_pages.pageCount > 1) const PanelHeading('Pages'),
+            Text(context.words.cropDrag),
+            if (_pages.pageCount > 1) PanelHeading(context.words.pages),
             ..._buildChoices(context),
-            _note,
+            _buildNote(context),
             OutlinedButton.icon(
               onPressed: _work.hasChanges ? _work.startAgain : null,
               icon: const Icon(Icons.undo),
-              label: const Text('Start again'),
+              label: Text(context.words.startAgain),
             ),
             FilledButton(
               onPressed: _work.hasChanges ? FileController.of(context).finishTool : null,
-              child: Text(_work.hasChanges ? 'Crop ${countOf(_work.count, 'page')}' : 'Crop pages'),
+              child: Text(_work.hasChanges ? context.words.cropCount(_work.count) : context.words.toolCrop),
             ),
           ],
         ),
@@ -130,9 +131,7 @@ class _CropPageState extends State<CropPage> {
     builder: (context, _) => builder(context),
   );
 
-  static const _note = InfoNote(
-    'Cropping hides the edges. The hidden part stays in the file, so do not use it to remove private details.',
-  );
+  Widget _buildNote(BuildContext context) => InfoNote(context.words.cropNote);
 
   Widget _buildBar(BuildContext context) => Material(
     color: Theme.of(context).colorScheme.surfaceContainer,
@@ -156,7 +155,11 @@ class _CropPageState extends State<CropPage> {
           (context) => Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
-            children: [if (_pages.pageCount > 1) _buildPageRow(context), ..._buildChoices(context), _note],
+            children: [
+              if (_pages.pageCount > 1) _buildPageRow(context),
+              ..._buildChoices(context),
+              _buildNote(context),
+            ],
           ),
         ),
       ),
@@ -165,27 +168,33 @@ class _CropPageState extends State<CropPage> {
 
   Widget _buildPageRow(BuildContext context) {
     final page = _pages.page.value;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        IconButton(
-          tooltip: 'Previous page',
-          icon: const Icon(Icons.chevron_left),
-          onPressed: page > 1 ? () => _showPage(page - 1) : null,
-        ),
-        Flexible(
-          child: Text(
-            'Page $page of ${_pages.pageCount}',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelLarge,
+    final wording = Directionality.of(context);
+    // Pages follow each other to the right in every language.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: context.words.previousPage,
+            icon: const Icon(Icons.chevron_left),
+            onPressed: page > 1 ? () => _showPage(page - 1) : null,
           ),
-        ),
-        IconButton(
-          tooltip: 'Next page',
-          icon: const Icon(Icons.chevron_right),
-          onPressed: page < _pages.pageCount ? () => _showPage(page + 1) : null,
-        ),
-      ],
+          Flexible(
+            child: Text(
+              context.words.pageOf(page, _pages.pageCount),
+              textDirection: wording,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+          ),
+          IconButton(
+            tooltip: context.words.nextPage,
+            icon: const Icon(Icons.chevron_right),
+            onPressed: page < _pages.pageCount ? () => _showPage(page + 1) : null,
+          ),
+        ],
+      ),
     );
   }
 
@@ -200,13 +209,13 @@ class _CropPageState extends State<CropPage> {
           order: const [PageScope.current, PageScope.all, PageScope.some],
           onChoose: (scope, somePages) => _work.choose(scope, somePages, page: page),
         ),
-      if (!_work.mayCrop(page)) Text('Page $page is not one of them and stays as it is.'),
+      if (!_work.mayCrop(page)) Text(context.words.pageNotCropped(page)),
       Align(
         alignment: AlignmentDirectional.centerStart,
         child: TextButton.icon(
           onPressed: () => setState(() => _showsButtons = !_showsButtons),
           icon: Icon(_showsButtons ? Icons.expand_less : Icons.expand_more),
-          label: Text(_showsButtons ? 'Hide the buttons' : 'Use buttons instead'),
+          label: Text(_showsButtons ? context.words.hideButtons : context.words.useButtons),
         ),
       ),
       if (_showsButtons)
@@ -218,14 +227,10 @@ class _CropPageState extends State<CropPage> {
 }
 
 enum _Edge {
-  top('Top', 'at the top'),
-  bottom('Bottom', 'at the bottom'),
-  left('Left', 'at the left'),
-  right('Right', 'at the right');
-
-  const _Edge(this.label, this.place);
-  final String label;
-  final String place;
+  top,
+  bottom,
+  left,
+  right;
 
   /// How much of the page is cut off here, from 0 to 1.
   double cutOff(Rect part) => switch (this) {
@@ -258,23 +263,24 @@ class _EdgeButtons extends StatelessWidget {
   Widget build(BuildContext context) {
     final cutOff = edge.cutOff(work.partOf(page));
     final mayCrop = work.mayCrop(page);
-    final percent = '${(cutOff * 100).round()}%';
+    final words = context.words;
+    final percent = words.apart('${(cutOff * 100).round()}%');
     return Row(
       children: [
-        Expanded(child: ExcludeSemantics(child: Text(edge.label))),
+        Expanded(child: ExcludeSemantics(child: Text(words.edgeName(edge.name)))),
         IconButton(
-          tooltip: 'Cut less off ${edge.place}',
+          tooltip: words.cutLess(edge.name),
           icon: const Icon(Icons.remove),
           onPressed: mayCrop && cutOff > 0 ? () => edge.cut(work, page, cutOff - _step) : null,
         ),
         Semantics(
           liveRegion: true,
-          label: '$percent cut off ${edge.place}',
+          label: words.cutOff(percent, edge.name),
           excludeSemantics: true,
           child: Text(percent),
         ),
         IconButton(
-          tooltip: 'Cut more off ${edge.place}',
+          tooltip: words.cutMore(edge.name),
           icon: const Icon(Icons.add),
           onPressed: mayCrop ? () => edge.cut(work, page, cutOff + _step) : null,
         ),

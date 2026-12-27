@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
 import 'document_tools.dart';
 
 /// All tools in their groups.
@@ -20,7 +21,7 @@ class ToolList extends StatelessWidget {
             child: Semantics(
               header: true,
               child: Text(
-                group.label,
+                group.label(context.words),
                 style: theme.textTheme.labelLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
             ),
@@ -29,8 +30,8 @@ class ToolList extends StatelessWidget {
             if (tool.group == group)
               ListTile(
                 leading: Icon(tool.icon, color: theme.colorScheme.primary),
-                title: Text(tool.label),
-                subtitle: showsDescriptions ? Text(tool.description) : null,
+                title: Text(tool.label(context.words)),
+                subtitle: showsDescriptions ? Text(tool.description(context.words)) : null,
                 onTap: () => onChoose(tool),
               ),
         ],

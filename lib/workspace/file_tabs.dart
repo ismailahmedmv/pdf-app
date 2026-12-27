@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
 import 'workspace.dart';
 
 /// The open files at the top of a computer's window, with the home screen first.
@@ -64,7 +65,7 @@ class _FileTabsState extends State<FileTabs> {
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 220),
-                        child: Text(tab.file.file.name, overflow: TextOverflow.ellipsis),
+                        child: Text(context.words.apart(tab.file.file.name), overflow: TextOverflow.ellipsis),
                       ),
                       if (tab.file.isChanged)
                         Padding(

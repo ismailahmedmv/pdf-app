@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/words.dart';
 import 'dark_pages.dart';
 
 /// Small pictures of every page. Only the ones on screen are drawn.
@@ -123,7 +124,7 @@ class _Thumbnail extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isCurrent,
-      label: 'Page $page',
+      label: context.words.pageNumber(page),
       excludeSemantics: true,
       onTap: onTap,
       child: Material(

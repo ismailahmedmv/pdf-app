@@ -150,9 +150,9 @@ void main() {
     final editor = slowEditor();
     final app = await start(tester);
     await makeSmaller(app);
-    editor.answer.completeError(const PdfEditException('This one is too odd.'));
+    editor.answer.completeError(const PdfEditException(PdfEditReason.formPicturesFixed));
     await app.settle(2);
-    expect(find.text('This one is too odd.'), findsOneWidget);
+    expect(find.text('The pictures in this kind of form cannot be made smaller.'), findsOneWidget);
   });
 
   testWidgets('the person can stop waiting, or leave, and nothing changes then', (tester) async {

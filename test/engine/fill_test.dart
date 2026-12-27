@@ -349,13 +349,13 @@ void main() {
     });
 
     test('is told apart from other problems, which come first', () async {
-      for (final (value, id) in [
-        (const FieldValue.text('0:1', 'read-only'), '0:1'),
-        (const FieldValue.text('0:0', 'too long'), '0:0'),
-        (const FieldValue.text('0:8', arabic), '0:8'),
+      for (final (value, id, reason) in [
+        (const FieldValue.text('0:1', 'read-only'), '0:1', PdfEditReason.fieldReadOnly),
+        (const FieldValue.text('0:0', 'too long'), '0:0', PdfEditReason.tooManyLetters),
+        (const FieldValue.text('0:8', arabic), '0:8', PdfEditReason.unexpected),
       ]) {
         final problem = await problemWith(fields, [const FieldValue.text('0:2', dhivehi), value]);
-        expect((problem.reason, problem.fieldIds.single), (null, id));
+        expect((problem.reason, problem.fieldIds.single), (reason, id));
       }
     });
 

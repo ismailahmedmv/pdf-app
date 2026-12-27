@@ -7,6 +7,7 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/working_file.dart';
 import 'comment_card.dart';
@@ -170,7 +171,7 @@ class _CommentSheetState extends State<_CommentSheet> {
       if (!mounted) return;
       setState(() {
         _isWorking = false;
-        _problem = problem.message;
+        _problem = context.words.problem(problem);
       });
     }
   }

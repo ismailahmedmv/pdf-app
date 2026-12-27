@@ -4,6 +4,7 @@ import '../core/pdf_file.dart';
 import '../engine/pdf_editor.dart';
 import '../reader/dark_pages.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import 'pages_handle.dart';
 import 'tool_work.dart';
 import 'working_file.dart';
@@ -120,14 +121,20 @@ abstract interface class ReaderActions {
 
 /// What the panel beside the pages can show.
 enum SideList {
-  comments(Icons.forum_outlined, 'Comments'),
-  bookmarks(Icons.bookmark_outline, 'Bookmarks'),
-  contents(Icons.format_list_bulleted, 'Contents'),
-  pages(Icons.grid_view, 'Pages');
+  comments(Icons.forum_outlined),
+  bookmarks(Icons.bookmark_outline),
+  contents(Icons.format_list_bulleted),
+  pages(Icons.grid_view);
 
-  const SideList(this.icon, this.label);
+  const SideList(this.icon);
   final IconData icon;
-  final String label;
+
+  String label(Words words) => switch (this) {
+    comments => words.comments,
+    bookmarks => words.bookmarks,
+    contents => words.contents,
+    pages => words.pages,
+  };
 }
 
 /// Gives the widgets below it a [FileController]. They are built again when [state] changes.

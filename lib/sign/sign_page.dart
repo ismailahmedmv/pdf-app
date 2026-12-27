@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/tool_frame.dart';
@@ -73,7 +74,7 @@ class _SignPageState extends State<SignPage> {
   FileController? _controller;
 
   /// A phone and a tablet say which way of working the person came for.
-  late final String _title;
+  late final Wording _title;
   bool _isFinishing = false;
 
   /// What was last brought into view, to notice when that must be done again.
@@ -374,7 +375,7 @@ class _SignPageState extends State<SignPage> {
         return null;
       }
     } else {
-      showMessage(context, problem.message);
+      showMessage(context, context.words.problem(problem));
     }
     final field = _session.fields.where((field) => problem.fieldIds.contains(field.id)).firstOrNull;
     if (field != null) _session.activateField(field);
@@ -404,7 +405,7 @@ class _SignPageState extends State<SignPage> {
       child: ListenableBuilder(
         listenable: _session,
         builder: (context, _) => ToolFrame(
-          title: isComputer ? signTool.label : _title,
+          title: (isComputer ? signTool.label : _title)(context.words),
           work: _session,
           pages: _pages,
           bar: SignBar(session: _session, actions: _actions),

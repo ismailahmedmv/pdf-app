@@ -4,6 +4,7 @@ import 'generated/words_base.dart';
 import 'generated/words_base_en.dart';
 
 export 'generated/words_base.dart' show Words, lookupWords;
+export 'problem_words.dart';
 
 /// The texts of the app. People can correct them in `words_en.arb` and `words_dv.arb`.
 extension WordsOfContext on BuildContext {

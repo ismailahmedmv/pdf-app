@@ -10,7 +10,8 @@ import '../files/reading_memory.dart';
 /// [ReadingMemory].
 class ReadingSession extends ChangeNotifier {
   ReadingSession._(this._memory, this._key, this._notes) : _page = _notes.page {
-    _settings.addListener(notifyListeners);
+    _wasRemembered = isRemembered;
+    _settings.addListener(_followSettings);
   }
 
   /// Starts with nothing remembered when the memory does not work, because reading matters more.
@@ -41,6 +42,20 @@ class ReadingSession extends ChangeNotifier {
   /// The same for all open files, so they change together.
   ValueListenable<ReadingSettings> get _settings => _memory.current;
 
+  /// Whether the page and the bookmarks are there next time. The person can turn that off in the settings.
+  bool get isRemembered => _settings.value.keepsFiles;
+  late bool _wasRemembered;
+
+  void _followSettings() {
+    if (isRemembered && !_wasRemembered) {
+      // What the person has marked meanwhile. As in [savePage].
+      final notes = this.notes;
+      unawaited(_changeNotes((_) => notes).catchError((Object _) {}));
+    }
+    _wasRemembered = isRemembered;
+    notifyListeners();
+  }
+
   bool get darkPages => _settings.value.darkPages;
   bool get onePage => _settings.value.onePage;
 
@@ -53,7 +68,7 @@ class ReadingSession extends ChangeNotifier {
 
   @override
   void dispose() {
-    _settings.removeListener(notifyListeners);
+    _settings.removeListener(_followSettings);
     unawaited(savePage());
     super.dispose();
   }

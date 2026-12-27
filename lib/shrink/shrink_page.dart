@@ -10,6 +10,7 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../tools/panel_parts.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/tool_frame.dart';
@@ -35,7 +36,7 @@ class _ShrinkPageState extends State<ShrinkPage> {
   Object? _making;
 
   _Result? _result;
-  String? _problem;
+  Wording? _problem;
   bool _looks = false;
 
   FileController? _controller;
@@ -81,20 +82,18 @@ class _ShrinkPageState extends State<ShrinkPage> {
     });
     final file = _file.file;
     PdfFile? smaller;
-    String? problem;
+    Wording? problem;
     try {
       smaller = file.copyWith(bytes: await pdfEditor.shrink(file, _quality));
     } on PdfEditException catch (error) {
-      problem = error.message;
+      problem = (words) => words.problem(error);
     }
     if (!mounted || _making != making) return;
     final before = file.bytes.length;
     // Less than this shows makes no difference to anyone.
     if (smaller != null && fileSizeText(smaller.bytes.length) == fileSizeText(before)) {
       smaller = null;
-      problem =
-          'The file does not get smaller this way. It has no large photos, or they are small already. '
-          'There is nothing to save.';
+      problem = (words) => words.noGain;
     }
     final isKept = smaller != null && await _controller!.keep(smaller, 'smaller');
     if (!mounted) return;
@@ -115,12 +114,13 @@ class _ShrinkPageState extends State<ShrinkPage> {
   /// Closing keeps nothing without a word, because the photos have lost something.
   Future<bool> _mayLeave() async {
     if (!_isJustMade) return true;
+    final words = context.words;
     final keeps = await askWhich(
       context,
-      title: 'Keep the smaller pictures?',
-      text: 'They are less sharp than before. Nothing is saved yet.',
-      no: 'Go back to the old ones',
-      yes: 'Keep them',
+      title: words.keepSmallerTitle,
+      text: words.keepSmallerText,
+      no: words.backToOld,
+      yes: words.keepThem,
     );
     if (keeps == null || !mounted) return false;
     return keeps || await _controller!.takeBack(_result!.smaller);
@@ -137,19 +137,20 @@ class _ShrinkPageState extends State<ShrinkPage> {
         onBack: () => setState(() => _looks = false),
       );
     }
-    final size = fileSizeText(_file.file.bytes.length);
-    final pages = countOf(_file.document.pages.length, 'page');
+    final words = context.words;
+    final size = words.apart(fileSizeText(_file.file.bytes.length));
+    final pages = words.pageCount(_file.document.pages.length);
     return PanelTool(
-      title: 'Make smaller',
+      title: words.toolShrink,
       mayLeave: _mayLeave,
       actions: _making != null
-          ? [OutlinedButton(onPressed: _stop, child: const Text('Stop'))]
+          ? [OutlinedButton(onPressed: _stop, child: Text(words.stop))]
           : before == null
           ? [
               FilledButton.icon(
                 onPressed: _make,
                 icon: const Icon(Icons.compress),
-                label: const Text('Make smaller'),
+                label: Text(words.toolShrink),
               ),
             ]
           : _saveButtons(context),
@@ -157,11 +158,12 @@ class _ShrinkPageState extends State<ShrinkPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          if (!isComputer) FileSummary(file: _file, detail: before == null ? '$pages, $size' : pages),
+          if (!isComputer)
+            FileSummary(file: _file, detail: before == null ? [pages, size].join(words.listGap) : pages),
           if (_making != null)
-            const PanelProgress('Making the pictures smaller. This can take some minutes for a large file.')
+            PanelProgress(words.shrinking)
           else if (before == null)
-            ..._buildChoices()
+            ..._buildChoices(words)
           else
             ..._buildResult(context, before, isComputer: isComputer),
         ],
@@ -169,45 +171,35 @@ class _ShrinkPageState extends State<ShrinkPage> {
     );
   }
 
-  List<Widget> _buildChoices() => [
-    if (_problem case final problem?) InfoNote(problem, isNews: true),
+  List<Widget> _buildChoices(Words words) => [
+    if (_problem case final problem?) InfoNote(problem(words), isNews: true),
     OptionCards(
-      options: const [
-        (value: PictureQuality.medium, title: 'Balanced', description: 'Good on screens and for printing'),
-        (
-          value: PictureQuality.low,
-          title: 'Smallest',
-          description: 'For sending. Photos look softer, and very small print in scans can become unreadable',
-        ),
-        (value: PictureQuality.high, title: 'Sharpest', description: 'For printing photos'),
+      options: [
+        (value: PictureQuality.medium, title: words.balanced, description: words.balancedHint),
+        (value: PictureQuality.low, title: words.smallest, description: words.smallestHint),
+        (value: PictureQuality.high, title: words.sharpest, description: words.sharpestHint),
       ],
       chosen: _quality,
       onChoose: (quality) => setState(() => _quality = quality),
     ),
-    const InfoNote(
-      'Only pictures are made smaller. Words stay sharp, except on scanned pages, which are pictures too. '
-      'You see the new size before you save.',
-    ),
+    InfoNote(words.shrinkNote),
   ];
 
   List<Widget> _buildResult(BuildContext context, int before, {required bool isComputer}) {
+    final words = context.words;
     final after = _file.file.bytes.length;
     final colors = Theme.of(context).colorScheme;
     return [
-      _SizeBar(label: 'Before', size: before, share: 1, color: colors.outlineVariant),
-      _SizeBar(label: 'After', size: after, share: after / before, color: colors.primary),
-      Text(
-        isComputer
-            ? 'The smaller copy is open at the right. Look through it before you save.'
-            : 'The original is still there. Look through the pages before you send it.',
-      ),
+      _SizeBar(label: words.sizeBefore, size: before, share: 1, color: colors.outlineVariant),
+      _SizeBar(label: words.sizeAfter, size: after, share: after / before, color: colors.primary),
+      Text(isComputer ? words.smallerIsOpen : words.smallerLookThrough),
       if (!isComputer)
         OutlinedButton.icon(
           onPressed: () => setState(() => _looks = true),
           icon: const Icon(Icons.visibility_outlined),
-          label: const Text('Look at the pages'),
+          label: Text(words.lookAtPages),
         ),
-      TextButton(onPressed: _isJustMade ? _tryAnother : null, child: const Text('Try another size')),
+      TextButton(onPressed: _isJustMade ? _tryAnother : null, child: Text(words.tryAnotherSize)),
     ];
   }
 
@@ -217,13 +209,13 @@ class _ShrinkPageState extends State<ShrinkPage> {
         builder: (button) => OutlinedButton.icon(
           onPressed: () => _controller!.share(button, _file.copy),
           icon: const Icon(Icons.share_outlined),
-          label: const Text('Share'),
+          label: Text(context.words.share),
         ),
       ),
     FilledButton.icon(
       onPressed: () => _controller!.saveCopy(_file.copy),
       icon: const Icon(Icons.save_alt),
-      label: const Text('Save a copy'),
+      label: Text(context.words.saveCopy),
     ),
   ];
 }
@@ -249,7 +241,7 @@ class _SizeBar extends StatelessWidget {
           textBaseline: TextBaseline.alphabetic,
           children: [
             Expanded(child: Text(label)),
-            Text(fileSizeText(size), style: Theme.of(context).textTheme.titleLarge),
+            Text(context.words.apart(fileSizeText(size)), style: Theme.of(context).textTheme.titleLarge),
           ],
         ),
         FractionallySizedBox(
@@ -292,10 +284,16 @@ class _SmallerPagesState extends State<_SmallerPages> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      leading: IconButton(tooltip: 'Back', icon: const Icon(Icons.arrow_back), onPressed: widget.onBack),
+      leading: IconButton(
+        tooltip: context.words.back,
+        icon: const Icon(Icons.arrow_back),
+        onPressed: widget.onBack,
+      ),
       title: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text('Smaller copy, ${fileSizeText(widget.file.file.bytes.length)}'),
+        child: Text(
+          context.words.smallerCopy(context.words.apart(fileSizeText(widget.file.file.bytes.length))),
+        ),
       ),
     ),
     body: ToolPages(file: widget.file, pages: _pages, layer: (_, _, _) => const SizedBox.shrink()),

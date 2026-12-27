@@ -121,8 +121,8 @@ class _TurnPageState extends State<_TurnPage> {
 final _turnTool = DocumentTool(
   ToolGroup.pages,
   Icons.abc,
-  'Turn',
-  '',
+  (_) => 'Turn',
+  (_) => '',
   (file, start) => _TurnPage(file, start),
 );
 
@@ -140,8 +140,8 @@ class _EndlessShare extends FakeFileService {
 final _nameTool = DocumentTool(
   ToolGroup.save,
   Icons.abc,
-  'Name',
-  '',
+  (_) => 'Name',
+  (_) => '',
   (file, _) => PanelTool(
     title: 'Name',
     actions: [FilledButton(onPressed: () {}, child: const Text('Use this name'))],

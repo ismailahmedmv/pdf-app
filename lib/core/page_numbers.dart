@@ -1,20 +1,33 @@
-/// The pages that a person has typed, such as `1-4, 8`, counted from 1.
+import '../words/words.dart';
+
+enum PageNumberProblem {
+  /// There is something else than numbers.
+  notNumbers,
+
+  /// The file does not have one of the pages.
+  notInFile;
+
+  /// What to tell the person about a file of [pageCount] pages.
+  String describe(Words words, int pageCount) => switch (this) {
+    notNumbers => words.pagesNotUnderstood(words.apart('1-4, 8')),
+    notInFile when pageCount == 1 => words.onlyPageOne,
+    notInFile => words.pagesUpTo(pageCount),
+  };
+}
+
+/// The pages that a person has typed, such as `1-4, 8`, counted from 1. None when there is a [PageNumberProblem].
 ///
-/// Numbers may be parted by commas, semicolons or spaces, and a range may be typed backwards. [problem] says what
-/// to change when there is something else, and there are no pages then.
-({Set<int> pages, String? problem}) readPageNumbers(String text, int pageCount) {
+/// Numbers may be parted by commas, semicolons or spaces, and a range may be typed backwards.
+({Set<int> pages, PageNumberProblem? problem}) readPageNumbers(String text, int pageCount) {
   final parts = text.replaceAll(_dash, '-').split(_gap).where((part) => part.isNotEmpty);
   final pages = <int>{};
   for (final part in parts) {
     final match = _numbers.firstMatch(part);
-    if (match == null) return (pages: const {}, problem: 'Type pages such as 1-4, 8.');
+    if (match == null) return (pages: const {}, problem: PageNumberProblem.notNumbers);
     final first = _read(match[1]!), last = _read(match[2] ?? match[1]!);
     final low = first < last ? first : last, high = first < last ? last : first;
     if (low < 1 || high > pageCount) {
-      return (
-        pages: const {},
-        problem: pageCount == 1 ? 'This file has only page 1.' : 'This file has pages 1 to $pageCount.',
-      );
+      return (pages: const {}, problem: PageNumberProblem.notInFile);
     }
     for (var page = low; page <= high; page++) {
       pages.add(page);

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
 import 'scanner.dart';
 
 /// Says why paper cannot be scanned, and offers photos instead. Pops with true when the person wants to add some.
@@ -11,7 +12,7 @@ class NoScannerPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan paper')),
+      appBar: AppBar(title: Text(context.words.toolScan)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -26,21 +27,17 @@ class NoScannerPage extends StatelessWidget {
                   Semantics(
                     header: true,
                     child: Text(
-                      error.hasScanner ? 'The scanner did not work' : 'This device has no scanner we can use',
+                      error.hasScanner ? context.words.scannerFailed : context.words.noScanner,
                       style: theme.textTheme.headlineSmall,
                     ),
                   ),
-                  Text(error.message, style: theme.textTheme.bodyLarge),
-                  Text(
-                    'You can also take photos with your camera app, then add them here. '
-                    'They become pages of a PDF.',
-                    style: theme.textTheme.bodyLarge,
-                  ),
+                  Text(error.message(context.words), style: theme.textTheme.bodyLarge),
+                  Text(context.words.photosInstead, style: theme.textTheme.bodyLarge),
                   const SizedBox(height: 4),
                   FilledButton.icon(
                     onPressed: () => Navigator.pop(context, true),
                     icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: const Text('Add pictures'),
+                    label: Text(context.words.addPictures),
                   ),
                 ],
               ),

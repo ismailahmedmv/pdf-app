@@ -8,6 +8,7 @@ import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../words/words.dart';
 
 /// Our own code on the system side: `PaperScanner.kt` and `PaperScanner.swift`.
 const _channel = MethodChannel('paper_scanner');
@@ -21,14 +22,14 @@ bool get canScan =>
 class ScanException implements Exception {
   const ScanException(this.message, {this.hasScanner = true});
 
-  /// Fit to show to the person.
-  final String message;
+  /// What to tell the person.
+  final Wording message;
 
   /// False when trying again can never help on this device.
   final bool hasScanner;
 
   @override
-  String toString() => message;
+  String toString() => 'ScanException: ${message(englishWords)}';
 }
 
 /// Scans paper with the camera and makes a PDF. Null when the person cancels.
@@ -47,7 +48,7 @@ Future<PdfFile?> scanPaper() async {
     }
     return PdfFile(name: timedName('Scan', DateTime.now()), bytes: await joinPages(pages));
   } on Object {
-    throw const ScanException('The scan could not be turned into a PDF. Try again with fewer pages.');
+    throw ScanException((words) => words.scanNotPdf);
   } finally {
     for (final picture in pictures) {
       await _delete(picture);
@@ -62,15 +63,12 @@ Future<List<File>> _takePictures() async {
   } on PlatformException catch (error) {
     throw ScanException(
       hasScanner: !const {'no_play_services', 'no_camera'}.contains(error.code),
-      switch (error.code) {
-        'no_play_services' => 'Scanning needs Google Play services, which this device does not have.',
-        'no_camera' => 'This device has no camera that can scan paper.',
-        'camera_not_allowed' =>
-          'This app may not use the camera. Allow it in the settings of your device, then try again.',
-        'not_started' =>
-          'The scanner could not start. Google Play services gets it from the internet the first time, '
-              'so connect and try again. It does not work on phones with little memory.',
-        _ => 'Scanning did not work. Try again.',
+      (words) => switch (error.code) {
+        'no_play_services' => words.scanNeedsPlay,
+        'no_camera' => words.scanNoCamera,
+        'camera_not_allowed' => words.scanCameraNotAllowed,
+        'not_started' => words.scanNotStarted,
+        _ => words.scanFailed,
       },
     );
   }

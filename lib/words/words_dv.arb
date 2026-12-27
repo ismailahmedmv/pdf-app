@@ -962,12 +962,12 @@
     "source_text": "Add pictures",
     "description": "Button"
   },
-  "selectAll": "ހުރިހާ އެއްޗެއް ނަގާ",
+  "selectAll": "ހުރިހާ އެއްޗެއް ހޮވާ",
   "@selectAll": {
     "source_text": "Select all",
     "description": "Button. Chooses all pages, or all of a text"
   },
-  "selectNone": "އެއްވެސް އެއްޗެއް ނުނަގާ",
+  "selectNone": "އެއްވެސް އެއްޗެއް ނުހޮވާ",
   "@selectNone": {
     "source_text": "Select none",
     "description": "Button. Then no page is chosen any more"
@@ -1452,7 +1452,7 @@
     "source_text": "New password",
     "description": "On a field"
   },
-  "newPasswordAgain": "އެ ޕާސްވޯޑް އަލުން ޖައްސަވާ",
+  "newPasswordAgain": "އަލުން ޖައްސަވާ",
   "@newPasswordAgain": {
     "source_text": "Type it again",
     "description": "On the field below New password"
@@ -1489,7 +1489,7 @@
   "@speedVeryFast": {
     "source_text": "Very fast"
   },
-  "voiceHint": "ބޭނުންކުރަނީ ޑިވައިސްގެ އަމިއްލަ އަޑެވެ. މި ބަހުން ކިޔައިދޭނެ އަޑެއް ޑިވައިހެއްގައި ނެތްނަމަ، އެކަން އެންގޭނެއެވެ.",
+  "voiceHint": "ބޭނުންކުރަނީ ޑިވައިސްގެ އަމިއްލަ އަޑެވެ. މި ބަހުން ކިޔައިދޭނެ އަޑެއް ޑިވައިހަކު ނެތްނަމަ، އެކަން އެންގޭނެއެވެ.",
   "@voiceHint": {
     "source_text": "Uses your device's own voice. If it has none for this language, the app tells you."
   },
@@ -1544,7 +1544,7 @@
     "source_text": "Play",
     "description": "Button. The voice starts to read"
   },
-  "noVoice": "އިންޓަނެޓާ ނުލައި ކިޔައިދޭނެ އަޑެއް މި ޑިވައިހެއްގައި ނެތެވެ. ޑިވައިސްގެ ސެޓިންގްސްއިން text-to-speech ހޯއްދަވާށެވެ.",
+  "noVoice": "އިންޓަނެޓާ ނުލައި ކިޔައިދޭނެ އަޑެއް މި ޑިވައިހަކު ނެތެވެ. ޑިވައިސްގެ ސެޓިންގްސްއިން text-to-speech ހޯއްދަވާށެވެ.",
   "@noVoice": {
     "source_text": "This device has no voice that works without the internet. Look for text-to-speech in its settings.",
     "description": "Text-to-speech is what Android and other systems call it"
@@ -1557,7 +1557,7 @@
   "@noTextOnPage": {
     "source_text": "There is no text on page {page}. It may be a scan or a picture."
   },
-  "noVoiceFor": "{language} ކިޔައިދޭނެ އަޑެއް މި ޑިވައިހެއްގައި ނެތެވެ.",
+  "noVoiceFor": "{language} ކިޔައިދޭނެ އަޑެއް މި ޑިވައިހަކު ނެތެވެ.",
   "@noVoiceFor": {
     "source_text": "This device has no voice for {language}.",
     "description": "{language} is one of the names below"
@@ -1575,7 +1575,7 @@
     "source_text": "The scanner did not work",
     "description": "Title"
   },
-  "noScanner": "މި އެޕަށް ބޭނުންކުރެވޭނެ ސްކޭނަރެއް މި ޑިވައިހެއްގައި ނެތް",
+  "noScanner": "މި އެޕަށް ބޭނުންކުރެވޭނެ ސްކޭނަރެއް މި ޑިވައިހަކު ނެތް",
   "@noScanner": {
     "source_text": "This device has no scanner we can use",
     "description": "Title"
@@ -1625,12 +1625,12 @@
   "@scanNotPdf": {
     "source_text": "The scan could not be turned into a PDF. Try again with fewer pages."
   },
-  "scanNeedsPlay": "ސްކޭންކުރުމަށް ގޫގުލް ޕްލޭ ސަރވިސަސް ބޭނުންވެއެވެ. އެއެއް މި ޑިވައިހެއްގައި ނެތެވެ.",
+  "scanNeedsPlay": "ސްކޭންކުރުމަށް ގޫގުލް ޕްލޭ ސަރވިސަސް ބޭނުންވެއެވެ. އެއެއް މި ޑިވައިހަކު ނެތެވެ.",
   "@scanNeedsPlay": {
     "source_text": "Scanning needs Google Play services, which this device does not have.",
     "description": "Google Play services is a part of most Android phones"
   },
-  "scanNoCamera": "ކަރުދާސް ސްކޭންކުރެވޭނެ ކެމެރާއެއް މި ޑިވައިހެއްގައި ނެތެވެ.",
+  "scanNoCamera": "ކަރުދާސް ސްކޭންކުރެވޭނެ ކެމެރާއެއް މި ޑިވައިހަކު ނެތެވެ.",
   "@scanNoCamera": {
     "source_text": "This device has no camera that can scan paper."
   },
@@ -1789,6 +1789,10 @@
   "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
   "@printingNotAllowed": {
     "source_text": "The author of this file does not allow printing."
+  },
+  "copyingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
+  "@copyingNotAllowed": {
+    "source_text": "The author of this file does not allow copying."
   },
   "copyingNotAllowedShort": "ކޮޕީކުރުމުގެ ހުއްދައެއް ނެތް",
   "@copyingNotAllowedShort": {
@@ -2067,6 +2071,18 @@
   "problemLimits": "މި ޕީޑީއެފްގެ ވެރިފަރާތުން އެކަކުގެ މައްޗަށް ވަކި ހަދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހަދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
   "@problemLimits": {
     "source_text": "The author of this PDF limits what can be done with it, so its password cannot be changed. Ask the author for a copy without limits."
+  },
+  "problemUnusualLock": "މި ޕީޑީއެފް ތަޅުލާފައިވަނީ އާންމު ގޮތަކަށް ނޫނެވެ. އެހެންކަމުން ބަދަލުގެނެވޭ ކޮޕީއެއް އަލުން ނުހުޅުވިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، ފުރަތަމަ މީގެ ޕާސްވޯޑް ނައްޓަވާށެވެ.",
+  "@problemUnusualLock": {
+    "source_text": "This PDF is locked in an unusual way, and a changed copy could not be opened again. Take its password away first, if you can."
+  },
+  "problemIsOwnerPassword": "މިއީ ވެރިފަރާތުގެ ޕާސްވޯޑެވެ. އެހެން ޕާސްވޯޑެއް ޖައްސަވާށެވެ. ނޫންނަމަ، ކޮޕީ ހުޅުވޭ ކޮންމެ މީހަކަށް އޭގެ ހަދުތައް ނެގިދާނެއެވެ.",
+  "@problemIsOwnerPassword": {
+    "source_text": "This is the owner password. Choose another one, or everyone who can open the copy could lift its limits."
+  },
+  "problemLimitsWouldGetLost": "މި ފައިލުގެ ވެރިފަރާތުގެ ޕާސްވޯޑު ބައެއް އެޕްތަކުން ގަބޫލެއް ނުކުރާނެއެވެ. އެހެންކަމުން، ކަނޑައަޅާފައިވާ ހަދުތައް ގެއްލުމަކާ ނުލައި މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "@problemLimitsWouldGetLost": {
+    "source_text": "Some PDF apps would no longer accept the owner password of this file, so its password cannot be changed without losing the limits."
   },
   "problemPasswordMissing": "ފުރަތަމަ ޕާސްވޯޑެއް ޖައްސަވާށެވެ.",
   "@problemPasswordMissing": {

@@ -8,6 +8,7 @@ import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/page_order.dart';
 import '../workspace/tool_frame.dart';
@@ -78,7 +79,7 @@ class _ArrangePageState extends State<ArrangePage> {
     try {
       final picked = await pick();
       if (picked.isEmpty || !mounted) return;
-      setState(() => _busy = 'Adding…');
+      setState(() => _busy = context.words.adding);
       final added = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
       if (!mounted) {
         for (final source in added) {
@@ -90,7 +91,7 @@ class _ArrangePageState extends State<ArrangePage> {
         for (final source in added)
           if (source.file.password != null) source.file.name,
       ];
-      if (locked.isNotEmpty && _file(0).password == null) notes.add(lostPasswordNote(locked));
+      if (locked.isNotEmpty && _file(0).password == null) notes.add(lostPasswordNote(context.words, locked));
       final first = _sources.length;
       _sources.addAll(added);
       final index = _model.add([
@@ -98,7 +99,7 @@ class _ArrangePageState extends State<ArrangePage> {
       ]);
       if (index != null) _gridKey.currentState?.reveal(index);
     } on Object {
-      if (mounted) showMessage(context, 'Those files could not be added.');
+      if (mounted) showMessage(context, context.words.filesNotAdded);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -117,7 +118,7 @@ class _ArrangePageState extends State<ArrangePage> {
 
   void _delete() {
     if (_model.isAllSelected) {
-      showMessage(context, 'A PDF needs at least one page, so you cannot delete all of them.');
+      showMessage(context, context.words.cannotDeleteAll);
     } else {
       _model.deleteSelected();
     }
@@ -161,7 +162,7 @@ class _ArrangePageState extends State<ArrangePage> {
         keepDocument: base != null,
       );
     } on PdfEditException catch (problem) {
-      if (mounted) showMessage(context, '${problem.message} Your pages are still here.');
+      if (mounted) showMessage(context, context.words.pagesStillHere(context.words.problem(problem)));
       return null;
     }
   }
@@ -196,19 +197,20 @@ class _ArrangePageState extends State<ArrangePage> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Deleted pages had answers'),
+        title: Text(context.words.answersTitle),
         content: Text(
-          'What was filled in on the deleted pages stays hidden inside the form, where others could find it.'
-          '${canCopy ? '\n\nLeaving it out also means that the copy can no longer be filled in, '
-                    'and has no contents list${hasPassword ? ' or password' : ''}.' : ''}',
+          [
+            context.words.answersText,
+            if (canCopy) hasPassword ? context.words.answersLeaveOutPassword : context.words.answersLeaveOut,
+          ].join('\n\n'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Keep the form')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.keepForm)),
           if (canCopy)
             FilledButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Leave answers out'),
+              child: Text(context.words.leaveAnswersOut),
             ),
         ],
       ),
@@ -219,11 +221,7 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<void> _makeNewFile() async {
     final pages = _model.selectedPages;
     if (_isLimited && pages.any((page) => page.source == 0)) {
-      showMessage(
-        context,
-        'The author of ${_file(0).name} does not allow it to be copied or printed, '
-        'so its pages cannot go into a new file.',
-      );
+      showMessage(context, context.words.pagesMustStay(context.words.apart(_file(0).name)));
       return;
     }
     final hasPassword = pages.any((page) => _file(page.source).password != null);
@@ -231,24 +229,26 @@ class _ArrangePageState extends State<ArrangePage> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text('New file with ${pages.length == 1 ? '1 page' : '${pages.length} pages'}'),
+        title: Text(context.words.newFileTitle(pages.length)),
         content: Text(
-          'The selected pages are copied into a file of their own. The pages here stay as they are.'
-          '${hasPassword ? '\n\nThe new file will not be protected with a password.' : ''}',
+          [context.words.newFileText, if (hasPassword) context.words.newFileNoPassword].join('\n\n'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
           if (fileService.canShare)
             TextButton(
               onPressed: () => Navigator.pop(context, _Destination.share),
-              child: const Text('Share'),
+              child: Text(context.words.share),
             ),
-          FilledButton(onPressed: () => Navigator.pop(context, _Destination.save), child: const Text('Save')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _Destination.save),
+            child: Text(context.words.save),
+          ),
         ],
       ),
     );
     if (destination == null || !mounted) return;
-    setState(() => _busy = 'Making your PDF…');
+    setState(() => _busy = context.words.makingPdf);
     // Lets the cover show before the work starts.
     await WidgetsBinding.instance.endOfFrame;
     final bytes = await _make(pages);
@@ -277,7 +277,8 @@ class _ArrangePageState extends State<ArrangePage> {
   @override
   Widget build(BuildContext context) {
     final kind = ScreenKind.of(context);
-    final selection = '${_model.selectedCount} selected';
+    final words = context.words;
+    final selection = words.selectedCount(_model.selectedCount);
     final isSelecting = _model.hasSelection;
     return CallbackShortcuts(
       bindings: _shortcuts,
@@ -288,13 +289,13 @@ class _ArrangePageState extends State<ArrangePage> {
             ToolFrame(
               title: switch (kind) {
                 ScreenKind.phone when isSelecting => selection,
-                ScreenKind.tablet when isSelecting => 'Arrange pages, $selection',
-                _ => 'Arrange pages',
+                ScreenKind.tablet when isSelecting => words.arrangeSelected(_model.selectedCount),
+                _ => words.toolArrange,
               },
               work: _work,
               hasQuickBar: false,
               bar: _buildBar(kind),
-              panel: _buildPanel(isSelecting ? selection : 'No pages selected'),
+              panel: _buildPanel(isSelecting ? selection : words.noneSelected),
               child: Column(
                 children: [
                   if (kind == ScreenKind.phone && isSelecting)
@@ -345,53 +346,60 @@ class _ArrangePageState extends State<ArrangePage> {
 
   List<PageAction> get _addActions => [
     PageAction(
-      label: 'Add PDF files',
-      shortLabel: 'Add PDF',
+      label: context.words.addPdfFiles,
+      shortLabel: context.words.addPdf,
       icon: Icons.note_add_outlined,
       onPressed: _addPdfs,
     ),
-    PageAction(label: 'Add pictures', icon: Icons.add_photo_alternate_outlined, onPressed: _addPictures),
+    PageAction(
+      label: context.words.addPictures,
+      icon: Icons.add_photo_alternate_outlined,
+      onPressed: _addPictures,
+    ),
   ];
 
   PageAction get _selectAllAction => PageAction(
-    label: 'Select all',
+    label: context.words.selectAll,
     icon: Icons.select_all,
     onPressed: _model.isAllSelected ? null : _model.selectAll,
   );
 
-  PageAction get _selectNoneAction =>
-      PageAction(label: 'Select none', icon: Icons.deselect, onPressed: _whenSelected(_model.clearSelection));
+  PageAction get _selectNoneAction => PageAction(
+    label: context.words.selectNone,
+    icon: Icons.deselect,
+    onPressed: _whenSelected(_model.clearSelection),
+  );
 
   List<PageAction> get _pageActions => [
     PageAction(
-      label: 'Move earlier',
-      shortLabel: 'Earlier',
+      label: context.words.moveEarlier,
+      shortLabel: context.words.moveEarlierShort,
       icon: Icons.arrow_back,
       onPressed: _model.canMoveEarlier ? () => _move(_model.moveSelectedEarlier, later: false) : null,
     ),
     PageAction(
-      label: 'Move later',
-      shortLabel: 'Later',
+      label: context.words.moveLater,
+      shortLabel: context.words.moveLaterShort,
       icon: Icons.arrow_forward,
       onPressed: _model.canMoveLater ? () => _move(_model.moveSelectedLater, later: true) : null,
     ),
     PageAction(
-      label: 'Turn left',
+      label: context.words.turnLeft,
       icon: Icons.rotate_left,
       onPressed: _whenSelected(() => _model.turnSelected(-1)),
     ),
     PageAction(
-      label: 'Turn right',
+      label: context.words.turnRight,
       icon: Icons.rotate_right,
       onPressed: _whenSelected(() => _model.turnSelected(1)),
     ),
     PageAction(
-      label: 'New file',
+      label: context.words.newFile,
       icon: Icons.open_in_new,
       onPressed: _whenSelected(_makeNewFile),
       buttonKey: _newFileKey,
     ),
-    PageAction(label: 'Delete', icon: Icons.delete_outline, onPressed: _whenSelected(_delete)),
+    PageAction(label: context.words.delete, icon: Icons.delete_outline, onPressed: _whenSelected(_delete)),
   ];
 
   /// Narrower than this, the bar has shorter labels.
@@ -399,7 +407,7 @@ class _ArrangePageState extends State<ArrangePage> {
 
   Widget _buildBar(ScreenKind kind) => ActionBar(
     hasShortLabels: MediaQuery.sizeOf(context).width < _roomForLabels,
-    hint: _model.hasSelection ? null : 'Tap pages to select them. Hold and drag to move them.',
+    hint: _model.hasSelection ? null : context.words.arrangeHint,
     actions: switch (kind) {
       ScreenKind.phone when _model.hasSelection => _pageActions,
       ScreenKind.phone => [..._addActions, _selectAllAction],
@@ -437,10 +445,7 @@ class _ArrangePageState extends State<ArrangePage> {
         ActionList(actions: _pageActions),
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Text(
-            'Click pages to select them. Drag to move them.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          child: Text(context.words.arrangeHintMouse, style: Theme.of(context).textTheme.bodyMedium),
         ),
       ],
     ),

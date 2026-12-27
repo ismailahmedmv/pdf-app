@@ -130,14 +130,18 @@ class PdfiumEditor implements PdfEditor {
       answer = await _run(method, request);
     } catch (error) {
       debugPrint('$method failed: $error');
-      throw const PdfEditException('Something went wrong while working on this PDF.');
+      throw const PdfEditException(PdfEditReason.unexpected);
     }
     final error = answer['error'];
     if (error != null) {
-      final reason = answer['reason'] as String?;
+      final detail = answer['detail'];
+      if (detail != null) debugPrint('$method failed: $detail');
+      final page = answer['page'], limit = answer['limit'];
       throw PdfEditException(
-        error as String,
-        reason: reason == null ? null : PdfEditReason.values.byName(reason),
+        PdfEditReason.values.byName(error as String),
+        page: page == null ? null : _int(page),
+        field: answer['field'] as String?,
+        limit: limit == null ? null : _int(limit),
         fieldIds: [for (final id in answer['fieldIds']! as List) id! as String],
       );
     }

@@ -143,9 +143,8 @@ class ReadingMemory {
 
   /// Takes effect at once, also when it cannot be kept for the next time.
   Future<void> changeSettings(ReadingSettings Function(ReadingSettings old) change) {
-    _current.value = change(_current.value);
     _waiting++;
-    return _queue.add(() async {
+    final written = _queue.add(() async {
       try {
         final changed = change(await _readSettings());
         await _storage.write(_settingsName, jsonEncode(changed));
@@ -154,6 +153,9 @@ class ReadingMemory {
         _waiting--;
       }
     });
+    // Comes last, so that what others then keep is written with the new settings.
+    _current.value = change(_current.value);
+    return written;
   }
 
   Future<ReadingSettings> _readSettings() async =>
@@ -162,27 +164,31 @@ class ReadingMemory {
   Future<ReadingNotes> notesOf(String file) =>
       _queue.add(() async => (await _readNotes())[file] ?? const ReadingNotes());
 
+  /// Does nothing while the person wants nothing to be kept about files.
   Future<void> changeNotes(String file, ReadingNotes Function(ReadingNotes old) change) =>
-      _changeAll((files) {
-        // Taken out and put back, because the file read last goes last.
-        final notes = change(files.remove(file) ?? const ReadingNotes());
-        if (!notes.isEmpty) files[file] = notes;
-        while (files.length > maxFiles) {
-          final others = files.keys.where((key) => files[key]!.bookmarks.isEmpty && key != file);
-          files.remove(others.firstOrNull ?? files.keys.first);
-        }
+      _queue.add(() async {
+        if (!(await _readSettings()).keepsFiles) return;
+        await _changeAll((files) {
+          // Taken out and put back, because the file read last goes last.
+          final notes = change(files.remove(file) ?? const ReadingNotes());
+          if (!notes.isEmpty) files[file] = notes;
+          while (files.length > maxFiles) {
+            final others = files.keys.where((key) => files[key]!.bookmarks.isEmpty && key != file);
+            files.remove(others.firstOrNull ?? files.keys.first);
+          }
+        });
       });
 
-  Future<void> forget(String file) => _changeAll((files) => files.remove(file));
+  Future<void> forget(String file) => _queue.add(() => _changeAll((files) => files.remove(file)));
 
   Future<void> forgetAll({Set<String> except = const {}}) =>
-      _changeAll((files) => files.removeWhere((key, _) => !except.contains(key)));
+      _queue.add(() => _changeAll((files) => files.removeWhere((key, _) => !except.contains(key))));
 
-  Future<void> _changeAll(void Function(Map<String, ReadingNotes> files) change) => _queue.add(() async {
+  Future<void> _changeAll(void Function(Map<String, ReadingNotes> files) change) async {
     final files = await _readNotes();
     change(files);
     await _storage.write(_notesName, jsonEncode(files));
-  });
+  }
 
   Future<Map<String, ReadingNotes>> _readNotes() async {
     final files = <String, ReadingNotes>{};

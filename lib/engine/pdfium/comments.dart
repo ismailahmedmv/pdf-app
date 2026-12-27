@@ -41,7 +41,7 @@ Uint8List changeComments(
   required Map<String, String> texts,
   required Set<String> removed,
 }) => using(OpenPdf.open(pdfium, source), (pdf) {
-  if (pdf.isDynamicForm) throw const EngineFailure('Comments cannot be kept in this kind of form.');
+  if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.noCommentsInForm);
   final changes = <int, _PageChanges>{};
   _PageChanges changesOf(int page) {
     pdf.checkPage(page);
@@ -75,7 +75,7 @@ class _PageChanges {
   _ => throw _notFound,
 };
 
-const _notFound = EngineFailure('A comment to change is not in this PDF.');
+const _notFound = EngineFailure(PdfEditReason.commentMissing);
 
 /// An annotation on an open page. Besides comments, these are links, form fields and more.
 class _Annotation {
@@ -272,7 +272,7 @@ void _changePage(OpenPdf pdf, int pageIndex, _PageChanges changes) {
       final isThere = _withAnnotation(pdfium, page, index, (annotation) {
         if (annotation.kind == null) throw _notFound;
         if (texts[index] case final text?) return _changeText(annotation, text);
-        if (!annotation.canRemove) throw const EngineFailure('This comment is locked and cannot be removed.');
+        if (!annotation.canRemove) throw const EngineFailure(PdfEditReason.commentLocked);
       });
       if (!isThere) throw _notFound;
     }
@@ -289,14 +289,14 @@ void _changePage(OpenPdf pdf, int pageIndex, _PageChanges changes) {
 
 void _changeText(_Annotation annotation, String text) {
   if (!annotation.canChangeText) {
-    throw const EngineFailure('The text of this comment cannot be changed.');
+    throw const EngineFailure(PdfEditReason.commentTextLocked);
   }
   final isChanged =
       annotation.setText('Contents', _withPdfLines(text)) &&
       annotation.setText('M', _writeDate(DateTime.now())) &&
       // The same text with bold and the like, which some readers show instead.
       (!annotation.has('RC') || annotation.setText('RC', _withoutFormat(text)));
-  if (!isChanged) throw const EngineFailure('The text of this comment could not be changed.');
+  if (!isChanged) throw const EngineFailure(PdfEditReason.commentTextFailed);
 }
 
 /// Takes comments out, with the answers to them and the windows that belong to them.
@@ -322,7 +322,7 @@ void _remove(PdfiumLibrary pdfium, int page, Set<int> chosen) {
   for (final index in removed.toList()..sort((a, b) => b - a)) {
     _withAnnotation(pdfium, page, index, (annotation) => annotation.clear());
     if (pdfium.removeAnnotation(page, index) == 0) {
-      throw const EngineFailure('The comment could not be removed.');
+      throw const EngineFailure(PdfEditReason.commentNotRemoved);
     }
   }
 }
@@ -346,7 +346,7 @@ void _add(PdfiumLibrary pdfium, int page, PageGeometry geometry, Map<Object?, Ob
     'drawing' => strokes.isNotEmpty && width > 0 && width.isFinite,
     _ => lines.isNotEmpty && lines.every(_isBox),
   };
-  if (!hasSize) throw const EngineFailure('The comment has no size on the page.');
+  if (!hasSize) throw const EngineFailure.unexpected('The comment has no size on the page.');
 
   final subtype = _kinds.keys.firstWhere((key) => _kinds[key] == kind, orElse: () => throw _notAdded);
   final address = pdfium.newAnnotation(page, subtype);
@@ -403,7 +403,7 @@ void _add(PdfiumLibrary pdfium, int page, PageGeometry geometry, Map<Object?, Ob
   }
 }
 
-const _notAdded = EngineFailure('The comment could not be added.');
+const _notAdded = EngineFailure(PdfEditReason.commentNotAdded);
 
 /// PDFium answers with 0 when something did not work.
 void _check(int answer) {
@@ -414,7 +414,7 @@ List<double> _numbers(Object? values) => [
   for (final value in values! as List)
     (value! as num).isFinite
         ? (value as num).toDouble()
-        : throw const EngineFailure('The comment has no place on the page.'),
+        : throw const EngineFailure.unexpected('The comment has no place on the page.'),
 ];
 
 bool _isBox(List<double> rect) => rect[2] > 0 && rect[3] > 0;

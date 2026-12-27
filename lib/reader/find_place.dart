@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/side_lists.dart';
@@ -16,7 +17,6 @@ class FindPlace extends StatefulWidget {
     this.lightPages,
     this.onOpened,
   });
-  static const title = 'Find your place';
 
   /// The one in view. Null when it is of no interest to others.
   final SideList? list;
@@ -86,7 +86,7 @@ class _FindPlaceState extends State<FindPlace> with SingleTickerProviderStateMix
                   // Large letters fit only by shrinking, each word by another amount.
                   child: MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.2,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(list.label)),
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text(list.label(context.words))),
                   ),
                 ),
             ],
@@ -114,7 +114,7 @@ class _FindPlaceState extends State<FindPlace> with SingleTickerProviderStateMix
 /// A [FindPlace] on a phone.
 Future<void> showFindPlace(BuildContext context, ReaderActions reader) => _showSheet(
   context,
-  title: FindPlace.title,
+  title: context.words.findPlace,
   child: Builder(
     builder: (context) =>
         FindPlace(pages: reader.pages, lightPages: reader.lightPages, onOpened: () => Navigator.pop(context)),
@@ -126,7 +126,7 @@ Future<void> showComments(BuildContext context, ReaderActions reader) {
   final controller = FileController.of(context);
   return _showSheet(
     context,
-    title: 'Comments',
+    title: context.words.comments,
     child: Builder(
       builder: (context) => Column(
         children: [
@@ -147,7 +147,7 @@ Future<void> showComments(BuildContext context, ReaderActions reader) {
                   controller.open(commentTool, start: QuickTool.note);
                 },
                 icon: const Icon(Icons.add),
-                label: const Text('Add a comment'),
+                label: Text(context.words.addComment),
               ),
             ),
           ),
@@ -183,7 +183,7 @@ Future<void> _showSheet(BuildContext context, {required String title, required W
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: context.words.close,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),
