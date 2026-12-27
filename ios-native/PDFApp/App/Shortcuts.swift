@@ -2,21 +2,19 @@ import SwiftUI
 
 /// What the keys can do now. The menus are built again only when this changes.
 struct KeyState: Equatable {
-    var isHome = false, hasPDF = false, hasCover = false
+    var isHome = false, hasCover = false
     /// Nothing is in front of the open PDF.
     var isPDFInFront = false
-    var isReading = false, isSearching = false, hasMatches = false, hasItem = false, canUndo = false, canRedo = false
+    var isReading = false, hasMatches = false, hasItem = false, canUndo = false, canRedo = false
 
     @MainActor init(_ app: AppState) {
         guard let reader = app.reader else {
             isHome = app.sheet == nil && app.locked == nil && app.message == nil && !app.busy && !app.scanning && !app.choosingPictures
             return
         }
-        hasPDF = true
         hasCover = reader.cover != nil
         isPDFInFront = reader.isInFront
         isReading = reader.mode == .reading
-        isSearching = reader.searching
         hasMatches = !reader.matches.isEmpty
         hasItem = reader.selected != nil
         canUndo = reader.canUndo
@@ -27,7 +25,8 @@ struct KeyState: Equatable {
 }
 
 /// The keys of an iPad keyboard. They are menus, so iPadOS lists them while the Command key is held, and
-/// shows them in its menu bar where it has one. Text boxes get the plain keys, such as Delete, before a menu does.
+/// shows them in its menu bar where it has one.
+/// Command F, Escape and Delete are on the buttons that people see, because iPadOS keeps those from the menus of an app.
 struct AppCommands: Commands {
     @ObservedObject var app: AppState
 
@@ -46,7 +45,7 @@ struct AppCommands: Commands {
         }
         CommandGroup(replacing: .saveItem) { if keys.isPDFInFront { files } }
         CommandGroup(replacing: .undoRedo) { undo }
-        CommandGroup(replacing: .textEditing) { if keys.isPDFInFront || keys.isHome { search } }
+        CommandGroup(replacing: .textEditing) { if keys.isPDFInFront, keys.hasMatches { search } }
         // Bigger and Smaller use the keys for zooming.
         CommandGroup(replacing: .textFormatting) {}
         CommandMenu("View") {
@@ -85,11 +84,8 @@ struct AppCommands: Commands {
     }
 
     @ViewBuilder private var search: some View {
-        ShortcutButton("Search", "f") { if let reader { reader.searching = true } else { app.tab = .search } }.disabled(keys.hasPDF && !keys.isReading)
-        if keys.hasMatches {
-            ShortcutButton("Next match", "g") { if let reader { reader.showMatch(reader.matchIndex + 1) } }
-            ShortcutButton("Previous match", "g", [.command, .shift]) { if let reader { reader.showMatch(reader.matchIndex - 1) } }
-        }
+        ShortcutButton("Next match", "g") { if let reader { reader.showMatch(reader.matchIndex + 1) } }
+        ShortcutButton("Previous match", "g", [.command, .shift]) { if let reader { reader.showMatch(reader.matchIndex - 1) } }
     }
 
     @ViewBuilder private var pages: some View {
@@ -122,14 +118,10 @@ struct AppCommands: Commands {
         .disabled(!keys.isReading)
         if !keys.isReading {
             ShortcutButton("Done", .return) { if let reader { reader.settle { reader.mode = .reading } } }
-            ShortcutButton("Close", .escape, []) { reader?.closeTool() }
-        } else if keys.isSearching {
-            ShortcutButton("Close", .escape, []) { reader?.closeSearch() }
         }
     }
 
     @ViewBuilder private var item: some View {
-        ShortcutButton("Delete", .delete, []) { if let reader, let item = reader.selected { reader.remove(item) } }
         ShortcutButton("Move up", .upArrow, []) { reader?.nudgeSelected(right: 0, up: 2) }
         ShortcutButton("Move down", .downArrow, []) { reader?.nudgeSelected(right: 0, up: -2) }
         ShortcutButton("Move left", .leftArrow, []) { reader?.nudgeSelected(right: -2, up: 0) }

@@ -167,7 +167,8 @@ struct ReaderView: View {
             } else if !model.isChanged {
                 IconButton(name: String(localized: "Comments"), symbol: "text.bubble") { model.openPanel(.comments) }
             }
-            IconButton(name: String(localized: "Search"), symbol: "magnifyingglass") { model.searching = true }.accessibilityIdentifier("find-in-pdf")
+            IconButton(name: String(localized: "Search"), symbol: "magnifyingglass") { if model.isInFront { model.searching = true } }
+                .keyboardShortcut("f").accessibilityIdentifier("find-in-pdf")
             if wide || !model.isChanged { IconButton(name: String(localized: "Share"), symbol: "square.and.arrow.up") { model.share() } }
             MoreMenu(model: model, wide: wide, listsPanels: !wide || room < 740, openPanel: model.openPanel)
         }
@@ -182,7 +183,8 @@ struct ReaderView: View {
 
     private var toolTop: some View {
         HStack(spacing: 0) {
-                IconButton(name: String(localized: "Close"), symbol: "xmark", action: model.closeTool)
+                IconButton(name: String(localized: "Close"), symbol: "xmark") { if model.isInFront { model.closeTool() } }
+                .keyboardShortcut(.escape, modifiers: [])
                 .confirmationDialog("Throw away your changes?", isPresented: $model.askToDrop, titleVisibility: .visible) {
                     Button("Throw away", role: .destructive) {
                         model.undoToolWork()
@@ -340,7 +342,7 @@ private struct SearchBar: View {
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
             IconButton(name: String(localized: "Previous match"), symbol: "chevron.up") { model.showMatch(model.matchIndex - 1) }.disabled(model.matches.isEmpty)
             IconButton(name: String(localized: "Next match"), symbol: "chevron.down") { model.showMatch(model.matchIndex + 1) }.disabled(model.matches.isEmpty)
-            Button("Done") { model.closeSearch() }.padding(.trailing, 6).frame(minHeight: 44)
+            Button("Done") { model.closeSearch() }.keyboardShortcut(.escape, modifiers: []).padding(.trailing, 6).frame(minHeight: 44)
         }
         .padding(.leading, 6)
         .onAppear { typing = true }
