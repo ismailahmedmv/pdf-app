@@ -40,6 +40,9 @@ void main() {
     if (password != null) {
       await tester.enterText(find.byType(TextField), password);
       await app.tapText('Open');
+      await app.until(
+        () => app.workspace.tabs.isNotEmpty || find.textContaining('did not work').evaluate().isNotEmpty,
+      );
     }
     return app.workspace.tabs.isEmpty ? 0 : app.controller.file.document.pages.length;
   }
@@ -50,6 +53,7 @@ void main() {
     await app.picture('protect phone');
     await type(app, 'Open sesame');
     await app.tapText('Save a copy');
+    await app.until(() => app.controller.tool == null);
     expect(app.files.done, ['save beta locked.pdf']);
     expect(find.text('This file has a password'), findsNothing);
     final file = app.controller.file;
@@ -96,6 +100,7 @@ void main() {
     await type(app, 'dhivehi');
     expect(find.textContaining('Use letters from A to Z'), findsNothing);
     await app.tapText('Share');
+    await app.until(() => app.files.done.isNotEmpty);
     // Sharing leaves the open file as it was.
     expect(app.files.done, ['share beta locked.pdf']);
     expect(app.controller.tool, protectTool);
@@ -108,6 +113,7 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     await app.picture('protect phone locked');
     await app.tapText('Save a copy');
+    await app.until(() => app.controller.tool == null);
     expect(app.files.done, ['save locked unlocked.pdf']);
     expect(app.controller.file.facts!.isEncrypted, isFalse);
     expect(await pagesOf(tester, app.files.saved!), 2);
@@ -120,7 +126,7 @@ void main() {
     await app.picture('protect phone change');
     // Enter in the last field saves too.
     await tester.testTextInput.receiveAction(TextInputAction.done);
-    await app.settle();
+    await app.until(() => app.controller.tool == null);
     expect(app.controller.file.file.password, 'other');
     final saved = app.files.saved!;
     expect(await pagesOf(tester, saved, password: 'secret'), 0);
@@ -138,6 +144,7 @@ void main() {
     await app.settle();
     await type(app, 'x');
     await app.tapText('Save a copy');
+    await app.until(() => app.controller.tool == null);
     expect(app.files.done, ['save beta changed.pdf']);
     expect(app.controller.file.document.pages, hasLength(3));
   });
@@ -152,6 +159,7 @@ void main() {
     app.files.fails = true;
     await type(app, 'x');
     await app.tapText('Save a copy');
+    await app.until(() => find.textContaining('could not be saved').evaluate().isNotEmpty);
     expect(find.textContaining('could not be saved'), findsOneWidget);
     expect(app.controller.tool, protectTool);
     expect(app.controller.file.isChanged, isFalse);
@@ -182,6 +190,7 @@ void main() {
     await type(app, 'x');
     await app.picture('protect computer');
     await app.tapText('Save a locked copy');
+    await app.until(() => app.controller.tool == null);
     expect(app.files.done, ['save beta locked.pdf']);
   });
 
