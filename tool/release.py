@@ -3,6 +3,7 @@
 
   python3 tool/release.py 1.0.0                 both apps, to the testers
   python3 tool/release.py 1.0.0 app             only the shared app (or ios, for the Swift app)
+  python3 tool/release.py 1.0.0 android         only the shared app on Android, to the testers
   python3 tool/release.py 1.0.0 --to rehearsal  everything except signing and sending
   python3 tool/release.py 1.0.0 --to stores     to everybody. The owner is asked for one yes on GitHub
 
@@ -24,7 +25,8 @@ from store_call import Stop
 
 ROOT = release_check.ROOT
 REPOSITORY = "ismailahmedmv/pdf-app"
-APPS = {"both": ("app", "ios"), "app": ("app",), "ios": ("ios",)}
+# "android" is the shared app without its other systems. It needs the same records and checks.
+APPS = {"both": ("app", "ios"), "app": ("app",), "android": ("app",), "ios": ("ios",)}
 # Every place that holds the version of an app.
 PLACES = {
     "app": (("pubspec.yaml", r"^(version: )([\d.]+)"), ("lib/core/app_info.dart", r"^(const appVersion = ')([\d.]+)")),
@@ -131,17 +133,20 @@ def environment_problems(name, needs_yes=False, ask=github):
     return [f"The environment {name} is not limited to the branch main"]
 
 
-def gate(apps, step):
-    """gate APPS STEP: whether this may go on. A step is rehearsal, testers, start, everyone or halt."""
+def tester_environments(choice):
+    return (["testflight"] if choice != "android" else []) + (["play-testing"] if "app" in APPS[choice] else [])
+
+
+def gate(choice, step):
+    """gate CHOICE STEP: whether this may go on. A step is rehearsal, testers, start, everyone or halt."""
     found = []
-    for app in apps:
+    for app in APPS[choice]:
         found += tester_problems(ROOT, app) if step in ("rehearsal", "testers") else store_problems(ROOT, app, step)
     if step != "rehearsal":
         if os.environ.get("GITHUB_REF") != "refs/heads/main":
             found.append("Releases are made from the branch main only")
         if step == "testers":
-            found += environment_problems("testflight")
-            found += environment_problems("play-testing") if "app" in apps else []
+            found += [problem for name in tester_environments(choice) for problem in environment_problems(name)]
         else:
             found += environment_problems("stores")
             found += environment_problems("owner-yes", needs_yes=True) if step == "start" else []
@@ -152,15 +157,16 @@ def gate(apps, step):
     print("Only a rehearsal, so it goes on anyway." if found else "Everything that must come first is done.")
 
 
-def not_ready(apps, needs):
+def not_ready(choice, needs):
     """Which jobs did not succeed. A job that was left out counts, because `needs` alone lets it pass."""
-    wanted = ["gate", "safety", "checks", "apple"] + (["android"] if "app" in apps else [])
+    wanted = ["gate", "safety", "checks"]
+    wanted += (["apple"] if choice != "android" else []) + (["android"] if "app" in APPS[choice] else [])
     return [f"{job}: {needs.get(job, {}).get('result', 'missing')}" for job in wanted if needs.get(job, {}).get("result") != "success"]
 
 
-def ready(apps):
-    """ready APPS: whether every check and every package succeeded. NEEDS holds the results of the jobs."""
-    found = not_ready(apps, json.loads(os.environ["NEEDS"]))
+def ready(choice):
+    """ready CHOICE: whether every check and every package succeeded. NEEDS holds the results of the jobs."""
+    found = not_ready(choice, json.loads(os.environ["NEEDS"]))
     for problem in found:
         print(f"::error::Not finished: {problem}")
     if found:
@@ -220,10 +226,10 @@ def main(arguments):
     if arguments[:1] == ["gate"] and len(arguments) == 3 and arguments[1] in APPS:
         if arguments[2] not in ("rehearsal", "testers", "start", "everyone", "halt"):
             sys.exit(__doc__)
-        gate(APPS[arguments[1]], arguments[2])
+        gate(arguments[1], arguments[2])
         return
     if arguments[:1] == ["ready"] and len(arguments) == 2 and arguments[1] in APPS:
-        ready(APPS[arguments[1]])
+        ready(arguments[1])
         return
     to = "testers"
     if "--to" in arguments[:-1]:
@@ -234,6 +240,8 @@ def main(arguments):
     good = len(arguments) in (1, 2) and re.fullmatch(r"\d+\.\d+\.\d+", arguments[0])
     if not good or choice not in APPS or to not in ("rehearsal", "testers", "stores"):
         sys.exit(__doc__)
+    if choice == "android" and to == "stores":
+        raise Stop("The stores get the shared app as a whole. Send a version with `app` to the testers first")
 
     if to != "rehearsal":
         # What was sent is known from the tags, and GitHub makes those.

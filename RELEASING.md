@@ -11,7 +11,7 @@ Everybody can read them. Tell the owner in private.
 One command takes a version all the way. Run it again after each step, and it goes on where it is:
 
 ```sh
-python3 tool/release.py 1.0.0        # both apps. Add app or ios for only one
+python3 tool/release.py 1.0.0        # both apps. Add app, android or ios for only one
 ```
 
 1. **The first run** raises the version everywhere and makes the records `releases/app-1.0.0.md` and
@@ -37,6 +37,14 @@ scripts rehearses the packing by itself.
 If one job fails for a reason outside the app, such as no free Mac, press "Re-run failed jobs" on the same run. A new run gets
 a new build number, and a store refuses a second build with the same number. The tags come from GitHub's own token, which
 starts no other workflow. So `safety.yml` runs inside the release, and by itself only for a tag that somebody sets by hand.
+
+`android` sends the shared app only to Google Play's testers, after the same records and checks. It sets the tag
+`app-v1.0.0` too, so the Mac and the others get their first build with the next version.
+
+**When Google wants the first bundle by hand.** The upload then fails, and no tester gets anything. The signed bundle waits
+in a draft under Releases, which only people who may write to this repository see. The owner downloads it and uploads it in
+Play Console, Testing, Internal testing. Then delete the draft without publishing it, set the tag `app-v1.0.0` on the commit
+of that run, and do not run the failed job again. From the next version on, the script sends it.
 
 An urgent fix need not wait 24 hours. Write why in the line, such as "Stopped after 2 hours, repaired by 1.0.1".
 
@@ -67,8 +75,8 @@ Only the owner can do this. Do it in this order: an environment that every branc
 4. **Google.** Open a Google Play developer account and make the app. Clone this repository in Google Cloud Shell and run `tool/setup_play.sh` there: it lets
    in only these jobs, without a key file, and prints four values. In Play Console, Users and permissions, invite the
    two accounts it made, for this app only: `pdf-app-play-testing` may release to testing tracks, and `pdf-app-stores` may
-   also release to production. Make an upload key with the alias `upload` and one password for the file and the key. The
-   first bundle must be uploaded by hand. Then make the list of internal testers.
+   also release to production. Make an upload key with the alias `upload` and one password for the file and the key. Google
+   may want the first bundle by hand, see above. Then make the list of internal testers.
 5. **Keys.** Add them under "Environment secrets" of the environment, never under "Secrets and variables", where every
    workflow could read them. Never put one in a file, a chat or a log.
 

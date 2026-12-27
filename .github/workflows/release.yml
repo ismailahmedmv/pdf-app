@@ -14,9 +14,9 @@ on:
   workflow_dispatch:
     inputs:
       app:
-        description: Both apps, only the shared app, or only the Swift app for iPhone and iPad
+        description: Both apps, only the shared app, only its Android version, or only the Swift app for iPhone and iPad
         type: choice
-        options: [both, app, ios]
+        options: [both, app, android, ios]
         default: both
       to:
         description: A rehearsal does everything except signing and sending
@@ -88,7 +88,7 @@ jobs:
     with:
       release: true
       shared: ${{ inputs.app != 'ios' }}
-      swift: ${{ inputs.app != 'app' }}
+      swift: ${{ inputs.app == 'both' || inputs.app == 'ios' }}
 
   android:
     name: Pack for Google Play
@@ -126,6 +126,7 @@ jobs:
   apple:
     name: Pack for TestFlight
     needs: gate
+    if: ${{ inputs.app != 'android' }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -175,7 +176,8 @@ jobs:
     timeout-minutes: 30
     environment: play-testing
     permissions:
-      contents: read
+      # Only for the last step.
+      contents: write
       # To prove to Google which job this is.
       id-token: write
     steps:
@@ -186,17 +188,29 @@ jobs:
         with:
           name: play-unsigned
           path: ${{ runner.temp }}/play
-      - run: python3 tool/play_store.py testers "$RUNNER_TEMP/play/app-release.aab"
+      - id: send
+        run: python3 tool/play_store.py testers "$RUNNER_TEMP/play/app-release.aab"
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}
           PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+      # Google may want the very first bundle by hand. Everybody can download the files of a run, but only people who may
+      # write to this repository see the draft of a release.
+      - name: Keep the signed bundle for the owner
+        if: ${{ failure() && steps.send.outputs.signed == 'yes' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "by-hand-$((BUILD_BASE + GITHUB_RUN_NUMBER))" "$RUNNER_TEMP/play/app-release.aab" --draft \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Android bundle to upload by hand" \
+            --notes "Never publish this draft. RELEASING.md, 'When Google wants the first bundle by hand', says what to do."
+          echo "The signed bundle waits in a draft that only the owner sees, under Releases." >> "$GITHUB_STEP_SUMMARY"
 
   send-apple:
     name: Send to TestFlight
     needs: ready
-    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && github.ref == 'refs/heads/main' }}
+    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && inputs.app != 'android' && github.ref == 'refs/heads/main' }}
     strategy:
       fail-fast: false
       # iPhone and iPad first.
@@ -229,7 +243,7 @@ jobs:
   downloads:
     name: Keep the downloads for 30 days
     needs: ready
-    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.app != 'ios' }}
+    if: ${{ !cancelled() && needs.ready.result == 'success' && (inputs.app == 'both' || inputs.app == 'app') }}
     strategy:
       matrix:
         system: [windows, linux, web]
@@ -251,7 +265,8 @@ jobs:
     name: Set the tag
     needs: [ready, send-android, send-apple]
     if: >-
-      ${{ !cancelled() && inputs.to == 'testers' && needs.ready.result == 'success' && needs.send-apple.result == 'success'
+      ${{ !cancelled() && inputs.to == 'testers' && needs.ready.result == 'success'
+      && (inputs.app == 'android' || needs.send-apple.result == 'success')
       && (inputs.app == 'ios' || needs.send-android.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -264,7 +279,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for app in ${APP/both/app ios}; do
+          case "$APP" in both) apps='app ios' ;; android) apps=app ;; *) apps=$APP ;; esac
+          for app in $apps; do
             tag="$app-v$(python3 tool/release.py version "$app")"
             gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
             echo "- $tag went to the testers." >> "$GITHUB_STEP_SUMMARY"

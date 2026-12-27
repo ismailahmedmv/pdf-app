@@ -139,12 +139,23 @@ class GateTest(Repository):
     def test_a_job_that_was_left_out_is_not_a_job_that_passed(self):
         jobs = ["gate", "safety", "checks", "apple", "android"]
         needs = {job: {"result": "success"} for job in jobs}
-        self.assertEqual(release.not_ready(("app", "ios"), needs), [])
-        self.assertEqual(release.not_ready(("ios",), {**needs, "android": {"result": "skipped"}}), [])
+        self.assertEqual(release.not_ready("both", needs), [])
+        self.assertEqual(release.not_ready("ios", {**needs, "android": {"result": "skipped"}}), [])
+        without_apple = {**needs, "apple": {"result": "skipped"}}
+        self.assertEqual(release.not_ready("android", without_apple), [])
+        self.assertEqual(release.not_ready("app", without_apple), ["apple: skipped"])
+        self.assertEqual(release.not_ready("android", {**needs, "android": {"result": "skipped"}}), ["android: skipped"])
         for result in ("skipped", "cancelled", "failure"):
-            self.assertEqual(release.not_ready(("app",), {**needs, "safety": {"result": result}}), [f"safety: {result}"])
+            self.assertEqual(release.not_ready("app", {**needs, "safety": {"result": result}}), [f"safety: {result}"])
         del needs["checks"]
-        self.assertEqual(release.not_ready(("app",), needs), ["checks: missing"])
+        self.assertEqual(release.not_ready("app", needs), ["checks: missing"])
+
+    def test_only_the_stores_that_get_something_need_an_environment(self):
+        both = ["testflight", "play-testing"]
+        expected = {"both": both, "app": both, "android": ["play-testing"], "ios": ["testflight"]}
+        self.assertEqual({choice: release.tester_environments(choice) for choice in release.APPS}, expected)
+        with self.assertRaises(Stop):
+            release.main(["1.0.0", "android", "--to", "stores"])
 
     def test_environments_must_be_limited_to_main(self):
         about = {"protection_rules": [], "deployment_branch_policy": {"custom_branch_policies": True}}
@@ -322,6 +333,18 @@ class PlayTest(StoreTest):
         with self.assertRaises(Stop) as stop:
             play_store.testers(self.bundle())
         self.assertIn("403: … may not use project …", str(stop.exception))
+
+    def test_the_workflow_hears_whether_there_is_a_signed_bundle_to_keep(self):
+        output = self.folder / "output"
+        self.answers[f"POST {self.API}"] = (404, {"error": {"message": f"Package not found: {APP_ID}."}})
+        with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output)}):
+            with mock.patch.dict(os.environ, {"ANDROID_KEYSTORE_PASSWORD": "very wrong"}), self.assertRaises(Stop):
+                play_store.testers(self.bundle())
+            self.assertFalse(output.exists())
+            with self.assertRaises(Stop) as stop:
+                play_store.testers(self.bundle())
+        self.assertIn("by hand", str(stop.exception))
+        self.assertEqual(output.read_text(), "signed=yes\n")
 
     def test_a_rehearsal_leaves_the_bundle_alone_and_calls_nobody(self):
         bundle = self.bundle()

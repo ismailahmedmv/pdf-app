@@ -256,6 +256,10 @@ def testers(bundle):
     code, version = look_inside(bundle)
     with tempfile.TemporaryDirectory() as folder:
         sign_with_the_real_key(bundle, folder)
+    if os.environ.get("GITHUB_OUTPUT"):
+        # From here on, release.yml keeps the signed bundle for the owner if Google does not take it.
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write("signed=yes\n")
     edit = Edit(sign_in())
     used = [item["versionCode"] for item in edit.get("bundles").get("bundles", [])]
     if used and code <= max(used):
