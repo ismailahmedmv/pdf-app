@@ -148,8 +148,6 @@ struct ToolChoices: View {
                 Spacer(minLength: 0)
                 if item.content.isText { IconButton(name: String(localized: "Change the words"), symbol: "pencil") { model.sheet = .editText(item) } }
                 IconButton(name: String(localized: "Delete"), symbol: "trash") { model.remove(item) }.foregroundStyle(.red)
-                    // Behind a window, the key belongs to the text there.
-                    .keyboardShortcut(.delete, modifiers: []).disabled(!model.isInFront)
             }
         }
         .padding(.horizontal, 12)

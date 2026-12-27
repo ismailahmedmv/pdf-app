@@ -186,6 +186,43 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         applyLayout()
         drag.isEnabled = model.mode == .highlight || model.mode == .draw
         pdfView.clearSelection()
+        takeKeys()
+    }
+
+    // MARK: Keys without Command
+
+    override var canBecomeFirstResponder: Bool { true }
+
+    /// Keys only reach this screen while no text box has them. Call it when a tool opens or an item is chosen.
+    private func takeKeys() {
+        if model.mode == .reading { resignFirstResponder() } else if viewIfLoaded?.window != nil, model.isInFront { becomeFirstResponder() }
+    }
+
+    override var keyCommands: [UIKeyCommand]? {
+        guard model.mode != .reading, model.isInFront else { return nil }
+        func key(_ input: String, _ name: String) -> UIKeyCommand {
+            let command = UIKeyCommand(title: name, action: #selector(pressed), input: input)
+            command.wantsPriorityOverSystemBehavior = true
+            return command
+        }
+        let close = key(UIKeyCommand.inputEscape, String(localized: "Close"))
+        guard model.selected != nil else { return [close] }
+        return [
+            close, key(UIKeyCommand.inputDelete, String(localized: "Delete")), key("\u{8}", String(localized: "Delete")),
+            key(UIKeyCommand.inputUpArrow, String(localized: "Move up")), key(UIKeyCommand.inputDownArrow, String(localized: "Move down")),
+            key(UIKeyCommand.inputLeftArrow, String(localized: "Move left")), key(UIKeyCommand.inputRightArrow, String(localized: "Move right")),
+        ]
+    }
+
+    @objc private func pressed(_ command: UIKeyCommand) {
+        switch command.input {
+        case UIKeyCommand.inputEscape: model.closeTool()
+        case UIKeyCommand.inputUpArrow: model.nudgeSelected(right: 0, up: 2)
+        case UIKeyCommand.inputDownArrow: model.nudgeSelected(right: 0, up: -2)
+        case UIKeyCommand.inputLeftArrow: model.nudgeSelected(right: -2, up: 0)
+        case UIKeyCommand.inputRightArrow: model.nudgeSelected(right: 2, up: 0)
+        default: if let item = model.selected { model.remove(item) }
+        }
     }
 
     /// While drawing or highlighting, one finger marks and two fingers scroll. With a Pencil, the Pencil
@@ -351,6 +388,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate {
         link = nil
         guard let item = model.selected, item.page != nil else { overlay.clear(); return }
         overlay.show(item, frame: frame(of: item), place: place(of: item))
+        takeKeys()
         // Follows the page while it scrolls and zooms.
         let link = CADisplayLink(target: Follower { [weak self] in self?.follow() }, selector: #selector(Follower.tick))
         link.add(to: .main, forMode: .common)
