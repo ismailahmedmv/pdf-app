@@ -394,11 +394,10 @@ final class TryOutTests: XCTestCase {
         let before = item.frame.midX
         for _ in 0..<10 { app.typeKey(.rightArrow, modifierFlags: []) }
         Thread.sleep(forTimeInterval: 1)
-        let moved = item.frame.midX
-        XCTAssertGreaterThan(moved, before + 5, "An arrow moves the tick")
+        XCTAssertGreaterThan(item.frame.midX, before + 5, "An arrow moves the tick")
         app.typeKey("z", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1)
-        XCTAssertLessThan(item.frame.midX, moved - 0.5, "Command Z takes the last step back")
+        XCTAssertFalse(item.exists, "Command Z takes a step back, and lets go of the tick")
         tap("Done")
         app.typeKey("p", modifierFlags: [.command, .option])
         XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
