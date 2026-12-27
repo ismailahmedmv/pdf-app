@@ -182,7 +182,7 @@ class _ReadAloudBarState extends State<ReadAloudBar> {
 
   /// Not where the pages need the room.
   Widget? _buildHint(BuildContext context) =>
-      MediaQuery.heightOf(context) < MediaQuery.textScalerOf(context).scale(640)
+      MediaQuery.heightOf(context) < 640 * MediaQuery.textScalerOf(context).scale(1)
       ? null
       : Text(
           context.words.voiceHint,

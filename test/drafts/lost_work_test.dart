@@ -434,7 +434,7 @@ void main() {
       await device.turnPage();
       await device.wait();
       app = await device.stopAndStart(size: computer);
-      expect(listed(), [made.bytes.length]);
+      expect(listed(), [made.bytes.length, other.bytes.length]);
       if (comesAnother) await app.openFile(other);
       app.workspace.show(null);
       await device.rest();
@@ -445,7 +445,7 @@ void main() {
         [find.text('Unfinished work').evaluate(), listed()],
         [
           isEmpty,
-          comesAnother ? [other.bytes.length] : isEmpty,
+          [other.bytes.length],
         ],
       );
     }

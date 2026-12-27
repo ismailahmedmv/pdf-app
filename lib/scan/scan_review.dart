@@ -132,7 +132,8 @@ class _ScanReviewState extends State<ScanReview> {
     final colors = Theme.of(context).colorScheme;
     // Large letters on a small screen leave no room for the small pictures.
     final hasStrip =
-        _pageCount > 1 && MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(540);
+        _pageCount > 1 &&
+        MediaQuery.sizeOf(context).height >= 540 * MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -193,7 +194,7 @@ class _ScanReviewState extends State<ScanReview> {
 
   Widget _buildButtons(BuildContext context, FileController controller) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = max(constraints.maxWidth / 4, MediaQuery.textScalerOf(context).scale(72));
+      final width = max(constraints.maxWidth / 4, 72 * MediaQuery.textScalerOf(context).scale(1));
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(

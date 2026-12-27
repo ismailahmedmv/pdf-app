@@ -109,6 +109,9 @@ void main() {
     final device = DraftTester(tester);
     final app = await leaveWork(device, size: smallPhone, text: 2);
     Future<void> throwAway(String about, String answer) async {
+      // What is above the screen may not be there.
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 5000));
+      await app.settle();
       await app.tap(find.bySemanticsLabel('Throw away $about'));
       expect(find.text('Throw away unfinished work?'), findsOneWidget);
       if (answer == 'Keep it') await app.picture('unfinished throw away');
@@ -120,8 +123,10 @@ void main() {
     expect(find.textContaining('What you did in'), findsNothing);
     expect(device.drafts, 3);
     await throwAway(_long, 'Throw away');
-    expect((device.drafts, find.text(_long).evaluate().length), (2, 1), reason: 'it is still a recent file');
+    expect(device.drafts, 2);
+    expect(app.workspace.recentFiles.files.single.name, _long);
     await throwAway('Scan 2026-12-27 14.05.pdf', 'Throw away');
+    expect(find.bySemanticsLabel('Throw away $_long'), findsNothing);
     await throwAway('the work that cannot be read', 'Throw away');
     expect(find.text('Unfinished work'), findsNothing);
     expect(device.files, isEmpty);

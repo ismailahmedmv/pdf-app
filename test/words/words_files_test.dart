@@ -58,6 +58,21 @@ void main() {
     }
   });
 
+  // The last one would win, without a word from the tools.
+  test('no text is there twice', () {
+    for (final language in ['en', 'dv']) {
+      final keys = [
+        for (final match in RegExp(
+          r'^  "([^"@]+)":',
+          multiLine: true,
+        ).allMatches(File('lib/words/words_$language.arb').readAsStringSync()))
+          match[1]!,
+      ];
+      expect(keys.length, _keys(_read(language)).length, reason: language);
+      expect(keys.toSet().length, keys.length, reason: language);
+    }
+  });
+
   test('a translation keeps the names in brackets and the forms for numbers', () {
     for (final key in _keys(english)) {
       expect(_fixed(dhivehi[key]! as String), _fixed(english[key]! as String), reason: key);

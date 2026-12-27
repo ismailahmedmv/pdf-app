@@ -413,7 +413,7 @@ class FieldSteps extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // The button matters more than the words where not both fit.
-        final hasRoom = constraints.maxWidth > MediaQuery.textScalerOf(context).scale(220) + 100;
+        final hasRoom = constraints.maxWidth > 220 * MediaQuery.textScalerOf(context).scale(1) + 100;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
@@ -483,7 +483,7 @@ class _FieldPlace extends StatelessWidget {
           textDirection: Directionality.of(context),
           textScaler: scaler,
         )..layout();
-        final hasName = label.isNotEmpty && constraints.maxWidth - numbers.width > scaler.scale(36);
+        final hasName = label.isNotEmpty && constraints.maxWidth - numbers.width > 36 * scaler.scale(1);
         numbers.dispose();
         return Row(
           children: [
@@ -596,7 +596,7 @@ class _StyleRow extends StatelessWidget {
     builder: (context, constraints) {
       final (:ink, :size) = _stylesOf(session);
       final buttons = _itemButtons(context.words, session, actions);
-      final number = MediaQuery.textScalerOf(context).scale(28);
+      final number = 28 * MediaQuery.textScalerOf(context).scale(1);
       final others = _pageActions(context.words, session, actions);
       bool fits({required int colors}) {
         final count = (ink ? colors : 0) + (size ? 2 : 0) + buttons.length + (others.isEmpty ? 0 : 1);

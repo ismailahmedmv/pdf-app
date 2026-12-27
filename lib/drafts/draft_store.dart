@@ -24,7 +24,7 @@ class UnfinishedWork {
   final String? name;
   final DateTime? at;
 
-  /// Whether the app has made the file, and the person has not saved it anywhere.
+  /// Whether the app has made the file, and the person has not saved it anywhere. Such work never goes by itself.
   final bool isNew;
 
   /// See `WorkingFile.made`.
@@ -36,6 +36,9 @@ class UnfinishedWork {
   /// In how many days the work goes. Null while there is no need to speak of it, and 0 or less when it goes the next time
   /// that the app starts.
   int? get daysLeft => lastDay == null ? null : lastDay! - dayOf(draftClock());
+
+  /// The same work, which goes no longer.
+  UnfinishedWork get kept => UnfinishedWork(id: id, name: name, at: at, isNew: isNew, made: made);
 }
 
 /// Unfinished work could not be taken up again.
@@ -99,8 +102,8 @@ class DraftStore extends ChangeNotifier {
     await load();
   }
 
-  /// At the start of the app: [load], and deletes the work that nobody has touched for too long. That never happens later
-  /// on, when the person may just be looking at it. See [DraftStay].
+  /// At the start of the app: [load], and deletes the work that nobody has touched for too long, unless it is nowhere
+  /// else. That never happens later on, when the person may just be looking at it. See [DraftStay].
   Future<void> start() async {
     if (!kIsWeb) await _queue.add(() => _load(deletesOld: true));
   }
@@ -145,26 +148,34 @@ class DraftStore extends ChangeNotifier {
         if (age > _youngest) await folder.delete();
         return null;
       }
-      final notes = await folder.readNotes();
       DateTime? at;
       FileState? file;
+      var isNew = false;
       try {
-        final found = await _read(folder, entry.path);
-        at = found.at;
-        file = found.draft.file;
+        final index = await folder.readIndex();
+        final draft = Draft.fromJson(index.draft, entry.path);
+        isNew = draft.file.saved == null;
+        await _check(folder, draft);
+        at = index.at;
+        file = draft.file;
       } on Object {
         // The person sees that, and it stays as long as other work.
       }
-      final stay = DraftStay(changed: at ?? await folder.indexTime(), notes: notes, now: draftClock());
-      if (deletesOld && stay.isOver && await folder.delete()) return null;
-      if (stay.kept != notes) await _tryToNote(folder, stay.kept);
+      int? lastDay;
+      if (!isNew) {
+        final notes = await folder.readNotes();
+        final stay = DraftStay(changed: at ?? await folder.indexTime(), notes: notes, now: draftClock());
+        if (deletesOld && stay.isOver && await folder.delete()) return null;
+        if (stay.kept != notes) await _tryToNote(folder, stay.kept);
+        lastDay = stay.lastDay;
+      }
       return UnfinishedWork(
         id: id,
         name: file?.now.name,
         at: at,
-        isNew: file != null && file.saved == null,
+        isNew: isNew,
         made: file?.made,
-        lastDay: stay.lastDay,
+        lastDay: lastDay,
       );
     } finally {
       await folder.unlock();
@@ -205,15 +216,12 @@ class DraftStore extends ChangeNotifier {
     }
   }
 
-  /// Throws when something is missing.
-  Future<({DateTime at, Draft draft})> _read(DraftFolder folder, String path) async {
-    final index = await folder.readIndex();
-    final draft = Draft.fromJson(index.draft, path);
+  /// Makes [folder] that of [draft]. Throws when something is missing.
+  static Future<void> _check(DraftFolder folder, Draft draft) async {
     for (final contents in draft.contents) {
       await contents.check();
     }
     await folder.takeOver(draft.contents);
-    return (at: index.at, draft: draft);
   }
 
   void _show(List<UnfinishedWork> unfinished) {
@@ -221,25 +229,44 @@ class DraftStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Runs [action] with the folder of [work], which nobody else can use meanwhile. [work] is then no longer in the
-  /// list. Throws a [DraftException] when another window of the app was faster.
-  Future<T> _with<T>(UnfinishedWork work, Future<T> Function(DraftFolder folder, String path) action) =>
-      _queue.add(() async {
-        final path = p.join(await _path(), work.id);
-        final folder = DraftFolder(_path, work.id);
-        if (!await Directory(path).exists() || !await folder.lock()) {
-          _show([..._unfinished.where((other) => other.id != work.id)]);
-          throw DraftException((words) => words.workIsElsewhere);
-        }
-        final result = await action(folder, path);
-        _show([..._unfinished.where((other) => other.id != work.id)]);
-        return result;
-      });
+  /// Runs [action] with the folder of [work], which nobody else can use meanwhile. Then [left] is in the place of [work]
+  /// in the list, or nothing. Throws a [DraftException] when another window of the app was faster.
+  Future<T> _with<T>(
+    UnfinishedWork work,
+    Future<T> Function(DraftFolder folder, String path) action, {
+    UnfinishedWork? left,
+  }) => _queue.add(() async {
+    void showOnly(UnfinishedWork? left) => _show([
+      for (final other in _unfinished)
+        if (other.id != work.id) other else ?left,
+    ]);
+    final path = p.join(await _path(), work.id);
+    final folder = DraftFolder(_path, work.id);
+    if (!await Directory(path).exists() || !await folder.lock()) {
+      showOnly(null);
+      throw DraftException((words) => words.workIsElsewhere);
+    }
+    final result = await action(folder, path);
+    showOnly(left);
+    return result;
+  });
+
+  /// The person wants [work] to stay, so its days start again. Throws a [DraftException] when that cannot be noted.
+  Future<void> keep(UnfinishedWork work) => _with(work, left: work.kept, (folder, _) async {
+    try {
+      await folder.writeNotes(StayNotes(since: draftClock()));
+    } on Object {
+      throw DraftException((words) => words.keepDidNotWork);
+    } finally {
+      await folder.unlock();
+    }
+  });
 
   /// Takes [work] out of the list, to go on with it in this window. Whoever does not, has to give the folder back.
   Future<({Draft draft, DraftFolder folder})> take(UnfinishedWork work) => _with(work, (folder, path) async {
     try {
-      final (at: _, :draft) = await _read(folder, path);
+      final draft = Draft.fromJson((await folder.readIndex()).draft, path);
+      await _check(folder, draft);
       await _tryToNote(folder, StayNotes(since: draftClock()));
       _own.add(work.id);
       return (draft: draft, folder: folder);

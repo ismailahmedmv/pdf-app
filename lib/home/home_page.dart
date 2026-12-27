@@ -166,6 +166,7 @@ class _HomePageState extends State<HomePage> {
         child: UnfinishedCard(
           drafts: widget.workspace.drafts,
           onGoOn: _goOn,
+          onKeep: (work) => _withDraft(() => widget.workspace.drafts.keep(work)),
           onThrowAway: _throwAway,
           margin: margin,
         ),
@@ -373,7 +374,7 @@ class _HomePageState extends State<HomePage> {
           HomeView.search => context.words.search,
           HomeView.settings => context.words.settingsAndAbout,
           HomeView.kept => context.words.whatAppKeeps,
-          HomeView.help => context.words.goodToKnow,
+          HomeView.help => context.words.helpTitle,
         }),
         actions: [
           if (view == HomeView.home)
@@ -651,7 +652,7 @@ class _HomePageState extends State<HomePage> {
                       context.words.whatAppKeeps,
                       KeptView(workspace: widget.workspace),
                     ),
-                    HomeView.help => _buildComputerPage(context.words.goodToKnow, const HelpView()),
+                    HomeView.help => _buildComputerPage(context.words.helpTitle, const HelpView()),
                     _ => _buildComputerFiles(context),
                   },
                 ),
@@ -680,7 +681,7 @@ class _HomePageState extends State<HomePage> {
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       child: SizedBox(
-        width: MediaQuery.textScalerOf(context).scale(244).clamp(244, 340),
+        width: (244 * MediaQuery.textScalerOf(context).scale(1)).clamp(244, 340),
         child: Column(
           children: [
             Expanded(
@@ -805,7 +806,9 @@ class _HomePageState extends State<HomePage> {
                       children: [
                         SectionTitle(_onlyStarred ? context.words.starred : context.words.recent),
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(320)),
+                          constraints: BoxConstraints(
+                            maxWidth: 320 * MediaQuery.textScalerOf(context).scale(1),
+                          ),
                           child: FileSearchField(controller: _search),
                         ),
                       ],

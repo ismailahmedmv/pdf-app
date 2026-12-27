@@ -16,7 +16,7 @@ void main() {
     final words = app.words;
     final settings = find.byTooltip(words.settingsAndAbout);
     await app.tap(settings.evaluate().isEmpty ? find.text(words.settingsAndAbout) : settings);
-    await app.tapText(words.goodToKnow);
+    await app.tapText(words.helpTitle);
     await app.until(() => page.evaluate().isNotEmpty);
   }
 

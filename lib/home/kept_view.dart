@@ -22,14 +22,17 @@ import 'signature_dialog.dart';
 
 /// What the app keeps on the device, in the order of the page.
 enum KeptPart {
-  recent(Icons.history),
+  recent(Icons.history, writes: true),
   work(Icons.edit_note),
-  places(Icons.bookmark_border),
+  places(Icons.bookmark_border, writes: true),
   signature(Icons.draw_outlined),
   temporary(Icons.hourglass_empty);
 
-  const KeptPart(this.icon);
+  const KeptPart(this.icon, {this.writes = false});
   final IconData icon;
+
+  /// Whether deleting it writes what is left, for which a full device has no room.
+  final bool writes;
 
   String title(Words words) => switch (this) {
     recent => words.keptRecent,
@@ -227,21 +230,32 @@ class _KeptViewState extends State<KeptView> {
 
   /// Deletes [parts], each also when another one fails. Then says [done], or what is left.
   Future<void> _delete(List<KeptPart> parts, {bool keepStarred = false, String? done}) async {
-    final left = <KeptPart>{};
-    for (final part in parts) {
-      try {
-        await _deletePart(part, keepStarred: keepStarred);
-      } on Object {
-        final isListDone = part == KeptPart.recent && await _areCopiesGone(keepStarred: keepStarred);
-        left.add(isListDone ? KeptPart.places : part);
+    Future<Set<KeptPart>> failing(Iterable<KeptPart> parts) async {
+      final left = <KeptPart>{};
+      for (final part in parts) {
+        try {
+          await _deletePart(part, keepStarred: keepStarred);
+        } on Object {
+          left.add(part);
+        }
       }
+      return left;
+    }
+
+    // What needs no room makes some for the others, which then may work the second time.
+    var left = await failing([...parts.where((part) => !part.writes), ...parts.where((part) => part.writes)]);
+    left = await failing(left);
+    if (left.contains(KeptPart.recent) && await _areCopiesGone(keepStarred: keepStarred)) {
+      left = left.difference({KeptPart.recent}).union({KeptPart.places});
     }
     if (!mounted) return;
     final words = context.words;
     String names(Iterable<KeptPart> parts) => parts.map((part) => part.title(words)).join(words.listGap);
     showMessage(
       context,
-      left.isNotEmpty ? words.partsNotDeleted(names(left)) : done ?? words.partsDeleted(names(parts)),
+      left.isNotEmpty
+          ? words.partsNotDeleted(names(KeptPart.values.where(left.contains)))
+          : done ?? words.partsDeleted(names(parts)),
     );
     unawaited(_look());
   }
@@ -282,7 +296,11 @@ class _KeptViewState extends State<KeptView> {
           final bookmarks = _places?.bookmarks ?? 0;
           if (bookmarks > 0 && !await ask(words.forgetPlacesTitle, words.forgetPlacesText(bookmarks))) return;
         case KeptPart.signature:
-          if (_signature?.art case final art? when !await showSignature(context, art)) return;
+          final wantsThat = switch (_signature?.art) {
+            final art? => await showSignature(context, art),
+            null => await ask(words.deleteUnreadableTitle, words.deleteUnreadableText),
+          };
+          if (!wantsThat) return;
           await _delete([part], done: words.signatureDeleted);
           return;
         case KeptPart.temporary:
@@ -307,6 +325,8 @@ class _KeptViewState extends State<KeptView> {
                 text: [
                   _amountOf(words, part),
                   if (part == KeptPart.recent && _starred > 0) words.starredGoToo(_starred),
+                  if (part == KeptPart.work && _drafts.unfinished.any((work) => work.isNew))
+                    words.deleteNewWork,
                 ].join('\n'),
               ),
           ],
@@ -394,7 +414,9 @@ class _KeptViewState extends State<KeptView> {
     final words = context.words;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final total = _parts.fold(_work?.open ?? 0, (sum, part) => sum + (_sizeOf(part) ?? 0));
+    final total = words.apart(
+      fileSizeText(_parts.fold(_work?.open ?? 0, (sum, part) => sum + (_sizeOf(part) ?? 0))),
+    );
     return Card.filled(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       color: colors.secondaryContainer,
@@ -408,7 +430,11 @@ class _KeptViewState extends State<KeptView> {
               spacing: 4,
               children: [
                 Text(
-                  _isCounting ? words.keptCounting : words.apart(fileSizeText(total)),
+                  _isCounting
+                      ? words.keptCounting
+                      : _unread.isEmpty
+                      ? total
+                      : words.keptAtLeast(total),
                   style: theme.textTheme.headlineSmall?.copyWith(color: colors.onSecondaryContainer),
                 ),
                 Text(widget.isBrowser ? words.keptInBrowser : words.keptOnDevice),
@@ -451,7 +477,7 @@ class _KeptTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final isBeside = constraints.maxWidth >= MediaQuery.textScalerOf(context).scale(320);
+      final isBeside = constraints.maxWidth >= 320 * MediaQuery.textScalerOf(context).scale(1);
       return ListTile(
         contentPadding: EdgeInsetsDirectional.only(start: 16, end: button == null ? 16 : 8),
         leading: Icon(icon, color: Theme.of(context).colorScheme.primary),

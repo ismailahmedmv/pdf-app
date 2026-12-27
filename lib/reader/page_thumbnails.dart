@@ -44,7 +44,7 @@ class _PageThumbnailsState extends State<PageThumbnails> {
     builder: (context, constraints) {
       final columns = max(2, constraints.maxWidth ~/ 120);
       final cellWidth = (constraints.maxWidth - 2 * _padding - (columns - 1) * _gap) / columns;
-      final cellHeight = cellWidth * 1.3 + MediaQuery.textScalerOf(context).scale(20) + 12;
+      final cellHeight = cellWidth * 1.3 + 20 * MediaQuery.textScalerOf(context).scale(1) + 12;
       final pageCount = widget.document.pages.length;
       _scroll ??= ScrollController(
         initialScrollOffset: _offsetOfCurrentPage(pageCount, columns, cellHeight, constraints.maxHeight),

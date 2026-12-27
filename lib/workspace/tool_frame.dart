@@ -94,7 +94,7 @@ class _ToolFrameState extends State<ToolFrame> {
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
     final title = _FittingTitle(widget.title);
     // Beside the buttons, which grow with the letters.
-    final hasRoom = MediaQuery.sizeOf(context).width >= 200 + MediaQuery.textScalerOf(context).scale(150);
+    final hasRoom = MediaQuery.sizeOf(context).width >= 200 + 150 * MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: isComputer
           ? null

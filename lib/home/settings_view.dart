@@ -51,12 +51,7 @@ class _SettingsViewState extends State<SettingsView> {
           words.whatAppKeepsHint,
           () => widget.onShow(HomeView.kept),
         ),
-        tile(
-          Icons.lightbulb_outline,
-          words.goodToKnow,
-          words.goodToKnowHint,
-          () => widget.onShow(HomeView.help),
-        ),
+        tile(Icons.lightbulb_outline, words.helpTitle, words.helpHint, () => widget.onShow(HomeView.help)),
         tile(Icons.info_outline, words.licences, words.licencesHint, () => showLicences(context)),
         const Divider(height: 32),
         Padding(

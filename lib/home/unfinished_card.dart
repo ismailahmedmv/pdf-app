@@ -14,11 +14,15 @@ class UnfinishedCard extends StatelessWidget {
     super.key,
     required this.drafts,
     required this.onGoOn,
+    required this.onKeep,
     required this.onThrowAway,
     this.margin = const EdgeInsets.fromLTRB(16, 8, 16, 8),
   });
   final DraftStore drafts;
   final ValueChanged<UnfinishedWork> onGoOn;
+
+  /// For work that goes soon.
+  final ValueChanged<UnfinishedWork> onKeep;
   final ValueChanged<UnfinishedWork> onThrowAway;
   final EdgeInsets margin;
 
@@ -79,7 +83,7 @@ class UnfinishedCard extends StatelessWidget {
             key: ValueKey(work.id),
             about: days,
             onSeen: () => unawaited(drafts.noteSeen(work)),
-            child: _buildEnd(context, days, canGoOn: name != null),
+            child: _buildEnd(context, days),
           ),
         OverflowBar(
           alignment: MainAxisAlignment.end,
@@ -95,6 +99,14 @@ class UnfinishedCard extends StatelessWidget {
                 semanticsLabel: name == null ? words.throwAwayUnreadable : words.throwAwayName(name),
               ),
             ),
+            if (work.daysLeft != null)
+              TextButton(
+                onPressed: () => onKeep(work),
+                child: Text(
+                  words.keepIt,
+                  semanticsLabel: name == null ? words.keepUnreadable : words.keepName(name),
+                ),
+              ),
             if (name != null)
               FilledButton(
                 onPressed: () => onGoOn(work),
@@ -106,8 +118,8 @@ class UnfinishedCard extends StatelessWidget {
     );
   }
 
-  /// When the work goes, and how to keep it.
-  Widget _buildEnd(BuildContext context, int days, {required bool canGoOn}) {
+  /// When the work goes.
+  Widget _buildEnd(BuildContext context, int days) {
     final words = context.words;
     return Padding(
       padding: const EdgeInsets.only(top: 4),
@@ -118,10 +130,7 @@ class UnfinishedCard extends StatelessWidget {
           Icon(Icons.schedule, size: 20, color: Theme.of(context).colorScheme.onSecondaryContainer),
           Expanded(
             child: Text(
-              [
-                days > 0 ? words.workGoesInDays(days) : words.workGoesNextTime,
-                if (canGoOn) words.goOnKeepsWork,
-              ].join(' '),
+              days > 0 ? words.workGoesInDays(days) : words.workGoesNextTime,
               style: const TextStyle(fontWeight: FontWeight.w500),
             ),
           ),

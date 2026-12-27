@@ -50,7 +50,7 @@ class _FileTabsState extends State<FileTabs> {
       color: colors.surfaceContainerHighest,
       child: SizedBox(
         width: double.infinity,
-        height: MediaQuery.textScalerOf(context).scale(52).clamp(52, 72),
+        height: (52 * MediaQuery.textScalerOf(context).scale(1)).clamp(52, 72),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(

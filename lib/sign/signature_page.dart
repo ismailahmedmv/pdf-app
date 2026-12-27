@@ -268,7 +268,7 @@ class _SignaturePageState extends State<SignaturePage> {
         selected: {_way},
         showSelectedIcon: false,
         // One below the other when large letters leave no room.
-        direction: constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
+        direction: constraints.maxWidth < 260 * MediaQuery.textScalerOf(context).scale(1)
             ? Axis.vertical
             : Axis.horizontal,
         onSelectionChanged: (chosen) => _choose(chosen.single),

@@ -10,6 +10,39 @@ import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 
+/// A disk that is full: the new list has room only when no more than [most] copies are left.
+base class _FullDisk extends IOOverrides {
+  _FullDisk(this.most);
+  final int most;
+
+  @override
+  File createFile(String path) {
+    final file = super.createFile(path);
+    return path.endsWith('index.json.new') ? _NoRoom(file, most) : file;
+  }
+}
+
+class _NoRoom extends Fake implements File {
+  _NoRoom(this._file, this._most);
+  final File _file;
+  final int _most;
+
+  @override
+  Future<File> writeAsString(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) {
+    final copies = _file.parent.listSync().where((entry) => entry.path.endsWith('.pdf'));
+    if (copies.length > _most) throw FileSystemException('No space left on device', _file.path);
+    return _file.writeAsString(contents, flush: flush);
+  }
+
+  @override
+  Future<File> rename(String newPath) => _file.rename(newPath);
+}
+
 void main() {
   late Directory dir;
   setUp(() => dir = Directory.systemTemp.createTempSync('recent'));
@@ -25,7 +58,7 @@ void main() {
   RecentFile named(RecentFiles recent, String name) => recent.files.firstWhere((file) => file.name == name);
   int copies() => dir.listSync().where((f) => f.path.endsWith('.pdf')).length;
 
-  test('keeps the newest files, one entry per name, and deletes old copies', () async {
+  test('keeps the newest files, each only once, and deletes old copies', () async {
     final recent = RecentFiles(maxFiles: 2, directory: dir);
     // Added together on purpose: changes must not overlap.
     await Future.wait([
@@ -158,16 +191,81 @@ void main() {
     );
   });
 
-  test('a different file with the same name does not replace a starred one', () async {
+  test('different files with the same name are all in the list, up to a few', () async {
     final recent = RecentFiles(directory: dir);
+    Future<List<(bool, int)>> found() async => [
+      for (final file in recent.files) (file.isStarred, (await recent.open(file))!.bytes.first),
+    ];
     await recent.add(other('bill.pdf', 1));
     await recent.setStarred(recent.files.single, true);
+    await recent.add(other('letter.pdf', 9));
     await recent.add(other('bill.pdf', 2));
     await recent.add(other('bill.pdf', 3));
-    expect(
-      [for (final file in recent.files) (file.isStarred, (await recent.open(file))!.bytes.first)],
-      [(false, 3), (true, 1)],
+    expect(await found(), [(false, 3), (false, 2), (false, 9), (true, 1)]);
+    // One that is opened again comes first, and is not there twice.
+    await recent.add(other('bill.pdf', 2));
+    expect(await found(), [(false, 2), (false, 3), (false, 9), (true, 1)]);
+    // Many versions of one file do not push out all others.
+    await recent.add(other('bill.pdf', 4));
+    await recent.add(other('bill.pdf', 5));
+    expect(await found(), [(false, 5), (false, 4), (false, 2), (false, 9), (true, 1)]);
+    expect(copies(), 5);
+  });
+
+  test('a newer version takes the place of the one that it was made from', () async {
+    final recent = RecentFiles(directory: dir);
+    final (first, second, third) = (other('scan.pdf', 1), other('scan.pdf', 2), other('scan.pdf', 3));
+    await recent.add(first);
+    await recent.add(second);
+    await recent.add(third, older: await contentKey(first.bytes));
+    expect([for (final file in recent.files) (await recent.open(file))!.bytes.first], [3, 2]);
+    expect(copies(), 2);
+    // Saved as it was.
+    await recent.add(third, older: await contentKey(third.bytes));
+    expect(recent.files, hasLength(2));
+    // One with a star stays, as when other files push it out.
+    await recent.setStarred(recent.find(third)!, true);
+    await recent.add(first, older: await contentKey(third.bytes));
+    expect([for (final file in recent.files) (await recent.open(file))!.bytes.first], [1, 3, 2]);
+  });
+
+  test('what the person deletes goes on a full disk too, and makes room for the new list', () async {
+    final recent = RecentFiles(directory: dir);
+    for (final (i, name) in ['a.pdf', 'b.pdf', 'c.pdf'].indexed) {
+      await recent.add(other(name, i));
+    }
+    await recent.setStarred(named(recent, 'b.pdf'), true);
+    Future<List<String>> reloaded() async {
+      final next = RecentFiles(directory: dir);
+      await next.load();
+      return names(next);
+    }
+
+    // Other changes fail as before, and cost nothing.
+    await expectLater(
+      IOOverrides.runWithIOOverrides(() => recent.setStarred(named(recent, 'a.pdf'), true), _FullDisk(2)),
+      throwsA(isA<FileSystemException>()),
     );
+    expect(names(recent), ['c.pdf', 'b.pdf', 'a.pdf']);
+    expect(copies(), 3);
+
+    await IOOverrides.runWithIOOverrides(() => recent.remove(named(recent, 'c.pdf')), _FullDisk(2));
+    expect(names(recent), ['b.pdf', 'a.pdf']);
+    expect(copies(), 2);
+    expect(await reloaded(), ['b.pdf', 'a.pdf']);
+    await IOOverrides.runWithIOOverrides(() => recent.clear(keepStarred: true), _FullDisk(1));
+    expect(names(recent), ['b.pdf']);
+    expect(copies(), 1);
+    expect(await reloaded(), ['b.pdf']);
+
+    // Even without room for a list, the copies go.
+    await expectLater(
+      IOOverrides.runWithIOOverrides(recent.clear, _FullDisk(-1)),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(copies(), 0);
+    await recent.clear();
+    expect((await reloaded()).length, 0);
   });
 
   test('a star belongs to one of two files with the same name and size', () async {

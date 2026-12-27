@@ -154,7 +154,7 @@ String shortName(String name, {String ending = ''}) {
 String copyName(String name, String suffix) =>
     shortName('${p.basenameWithoutExtension(name)}.pdf', ending: ' $suffix');
 
-/// The name of a new file. Includes the time, because recent files keep only one file of each name.
+/// The name of a new file. Includes the time, so that people can tell one from the other.
 String timedName(String what, DateTime time) {
   String two(int number) => '$number'.padLeft(2, '0');
   final day = '${time.year}-${two(time.month)}-${two(time.day)}';

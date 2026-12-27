@@ -36,14 +36,14 @@ class SliverFiles extends StatelessWidget {
     builder: (context, constraints) {
       final scaler = MediaQuery.textScalerOf(context);
       final width = constraints.crossAxisExtent;
-      if (isTable && width >= scaler.scale(_roomForTable)) {
+      if (isTable && width >= _roomForTable * scaler.scale(1)) {
         return SliverList.builder(
           itemCount: files.length + 1,
           itemBuilder: (context, index) =>
               index == 0 ? _buildTableHead(context) : _buildTableRow(context, files[index - 1]),
         );
       }
-      if (isTable || width < scaler.scale(_roomForTwoColumns)) {
+      if (isTable || width < _roomForTwoColumns * scaler.scale(1)) {
         return SliverList.builder(
           itemCount: files.length,
           itemBuilder: (context, index) => _buildTile(context, files[index]),
@@ -170,8 +170,8 @@ class SliverFiles extends StatelessWidget {
         children: [
           Expanded(child: name),
           const SizedBox(width: 12),
-          SizedBox(width: scaler.scale(110), child: opened),
-          SizedBox(width: scaler.scale(76), child: size),
+          SizedBox(width: 110 * scaler.scale(1), child: opened),
+          SizedBox(width: 76 * scaler.scale(1), child: size),
         ],
       ),
     );

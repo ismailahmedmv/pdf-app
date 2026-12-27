@@ -79,6 +79,7 @@ class RecentFiles extends ChangeNotifier {
   RecentFiles({
     this.maxFiles = 10,
     this.maxStarred = 40,
+    this.maxOfOneName = 3,
     this.maxFileSize = 100 * 1024 * 1024,
     this.memory,
     this._directory,
@@ -87,6 +88,10 @@ class RecentFiles extends ChangeNotifier {
   /// Without the starred ones.
   final int maxFiles;
   final int maxStarred;
+
+  /// Of those without a star. Nobody can tell another file from a newer version of the same one, and one file that is
+  /// made again and again must not push out all others.
+  final int maxOfOneName;
 
   /// Larger files are not copied, to save the person's storage.
   final int maxFileSize;
@@ -163,7 +168,7 @@ class RecentFiles extends ChangeNotifier {
       await _change(() async {
         // The app was stopped before it had emptied the list.
         if (_files.isNotEmpty && !await keepsFiles()) {
-          await _keep(const []);
+          await _keep(const [], isWished: true);
           await memory?.forgetAll();
         }
         await _deleteUnlisted();
@@ -174,8 +179,9 @@ class RecentFiles extends ChangeNotifier {
     }
   }
 
-  /// Without [isLimited], what the list knows about that stays. See [RecentFile.isLimited].
-  Future<void> add(PdfFile file, {bool? isLimited}) => _change(() async {
+  /// Without [isLimited], what the list knows about that stays. See [RecentFile.isLimited]. [older] is what `contentKey`
+  /// gives for the version of [file] whose place it takes.
+  Future<void> add(PdfFile file, {bool? isLimited, String? older}) => _change(() async {
     if (file.bytes.length > maxFileSize || !await keepsFiles()) return;
     final content = await contentKey(file.bytes);
     final known = _files.where((f) => f.name == file.name && f.content == content).firstOrNull;
@@ -191,12 +197,19 @@ class RecentFiles extends ChangeNotifier {
     );
     final copy = await _copyOf(entry.id);
     if (known == null || !await copy.exists()) await copy.writeAsBytes(file.bytes, flush: true);
-    // A starred file stays when another one with the same name comes.
-    final others = _files.where((f) => f.id != entry.id && (f.isStarred || f.name != file.name));
-    var room = maxFiles;
+    var room = maxFiles, roomOfName = maxOfOneName;
+    bool hasRoom(RecentFile listed) {
+      if (listed.isStarred) return true;
+      if (listed.name == file.name) {
+        final isOlder = listed.id != entry.id && older != null && listed.content == older;
+        if (isOlder || roomOfName-- <= 0) return false;
+      }
+      return room-- > 0;
+    }
+
     await _keep([
-      for (final listed in [entry, ...others])
-        if (listed.isStarred || room-- > 0) listed,
+      for (final listed in [entry, ..._files.where((f) => f.id != entry.id)])
+        if (hasRoom(listed)) listed,
     ]);
   });
 
@@ -272,7 +285,7 @@ class RecentFiles extends ChangeNotifier {
   /// Also forgets what [memory] has about the file, unless it is still in the list under another name.
   Future<void> remove(RecentFile recent) => _change(() async {
     final content = await _contentOf(recent);
-    await _keep(_without(recent));
+    await _keep(_without(recent), isWished: true);
     if (content != null && !_files.any((f) => f.content == content)) await memory?.forget(content);
   });
 
@@ -282,7 +295,7 @@ class RecentFiles extends ChangeNotifier {
       if (keepStarred)
         for (final file in _files)
           if (file.isStarred) file,
-    ]);
+    ], isWished: true);
     await _deleteUnlisted();
     await memory?.forgetAll(except: {for (final file in _files) ?file.content});
   });
@@ -299,16 +312,29 @@ class RecentFiles extends ChangeNotifier {
   }
 
   /// Makes [files] the list, and then deletes the copies of those that are no longer in it.
-  Future<void> _keep(List<RecentFile> files) async {
+  ///
+  /// With [isWished] the person wants those copies to go. Then they go first when a full disk has no room for the list.
+  Future<void> _keep(List<RecentFile> files, {bool isWished = false}) async {
     final kept = {for (final file in files) file.id};
     final dropped = _files.where((file) => !kept.contains(file.id)).toList();
-    await _storage.write(_index, jsonEncode(files));
+    Future<void> deleteCopies() async {
+      for (final file in dropped) {
+        final copy = await _copyOf(file.id);
+        if (await copy.exists()) await copy.delete();
+      }
+    }
+
+    final list = jsonEncode(files);
+    try {
+      await _storage.write(_index, list);
+    } on Object {
+      if (!isWished) rethrow;
+      await deleteCopies();
+      await _storage.write(_index, list);
+    }
     _files = files;
     notifyListeners();
-    for (final file in dropped) {
-      final copy = await _copyOf(file.id);
-      if (await copy.exists()) await copy.delete();
-    }
+    await deleteCopies();
   }
 
   /// Removes copies that the list does not know, which nobody could otherwise

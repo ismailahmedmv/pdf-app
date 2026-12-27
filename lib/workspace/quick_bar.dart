@@ -28,7 +28,7 @@ class QuickBar extends StatelessWidget {
       ),
     ];
     // Large letters need two rows.
-    final isOneRow = MediaQuery.sizeOf(context).width >= MediaQuery.textScalerOf(context).scale(270);
+    final isOneRow = MediaQuery.sizeOf(context).width >= 270 * MediaQuery.textScalerOf(context).scale(1);
     final perRow = isOneRow ? buttons.length : buttons.length ~/ 2;
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,

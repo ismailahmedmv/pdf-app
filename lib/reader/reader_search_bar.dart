@@ -168,7 +168,7 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
     );
     final field = Expanded(child: _buildField(const InputDecoration(border: InputBorder.none)));
     final forText = constraints.maxWidth - 4 * kMinInteractiveDimension;
-    final isOneRow = forText >= MediaQuery.textScalerOf(context).scale(150);
+    final isOneRow = forText >= 150 * MediaQuery.textScalerOf(context).scale(1);
     return Column(
       children: [
         ConstrainedBox(

@@ -587,9 +587,11 @@ class _FileViewState extends State<FileView> implements FileController {
     if (!await _save(saved)) return false;
     if (!mounted) return true;
     final isNew = file.isNew;
+    // The list has a new file as the app made it. The person changed it before they saved it.
+    final older = isNew ? file.made : null;
     try {
       await file.markSaved(saved);
-      unawaited(widget.workspace.remember(saved, isLimited: file.isLimited));
+      unawaited(widget.workspace.remember(saved, isLimited: file.isLimited, older: older));
       _tell(
         (words) => kIsWeb
             ? words.downloaded(words.apart(saved.name))
@@ -856,7 +858,7 @@ class _FileViewState extends State<FileView> implements FileController {
 
   Widget? _buildNote(BuildContext context) {
     // In a low window with large letters, the pages need the room.
-    final hasRoom = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
+    final hasRoom = MediaQuery.sizeOf(context).height >= 480 * MediaQuery.textScalerOf(context).scale(1);
     if (file.isChanged && !identical(_known?.target, file.contentsNow)) {
       return SaveNote(controller: this, onClose: _setKnown, isShort: !hasRoom);
     }

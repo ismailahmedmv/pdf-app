@@ -26,7 +26,7 @@ class SidePanel extends StatelessWidget {
 
   /// How wide a panel is, with room for large letters.
   static double widthOf(BuildContext context, [double width = 280]) =>
-      MediaQuery.textScalerOf(context).scale(width).clamp(width, 400);
+      (width * MediaQuery.textScalerOf(context).scale(1)).clamp(width, 400);
 
   @override
   Widget build(BuildContext context) => Material(
