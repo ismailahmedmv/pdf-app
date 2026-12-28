@@ -287,9 +287,15 @@ void main() {
     final app = await AppTester.start(tester);
     await app.openFile(AppTester.read('test/fixtures/limits/guide.pdf'));
     await app.tapButton('More');
-    expect(find.text('The owner of this file does not allow printing.'), findsOneWidget);
+    expect(
+      find.text('The owner of this file does not allow printing, or only in low quality.'),
+      findsOneWidget,
+    );
     await app.tapText('Print');
-    expect(find.textContaining('The owner of this file does not allow printing.'), findsOneWidget);
+    expect(
+      find.textContaining('The owner of this file does not allow printing, or only in low quality.'),
+      findsOneWidget,
+    );
     await app.tapText('Go back');
     expect(app.files.done, isEmpty);
     app.viewer.requestFocus();
