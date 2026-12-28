@@ -66,8 +66,10 @@ the writer. The reviewer changes nothing. Give the reviewer this text:
 > page may load; text, links or scripts in a PDF that the app trusts; new packages, scripts and build steps, and whether they
 > are fixed to a version or checksum.
 >
-> Compare the PDFium version with the security fixes in Chrome since then, because no scan does. The version is in
-> `pdfium_archive_integrity.dart` of the package `pdfium_dart`, and the Mac's is in `Package.swift` of `pdfium_flutter`.
+> Compare the PDFium version with the security fixes in Chrome since then, because no scan does. The app has several
+> copies: Android, Windows and Linux use the one in `third_party/pdfium_dart`, whose `pdfium_archive_integrity.dart` has the
+> version. The Mac's is in `Package.swift` of `pdfium_flutter`, the web's comes with `pdfrx`, and printing on Windows and
+> Linux uses the one that the package `printing` downloads.
 > Do the same for Flutter.
 >
 > Answer with Pass, Pass with notes or Block. Block when somebody could run code, read or lose a person's files, get past a

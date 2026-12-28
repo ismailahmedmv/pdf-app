@@ -33,7 +33,8 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 - Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
   what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
   a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.
-  Work that you leave alone for 30 days is deleted. The home screen says so at least a week before.
+  Work that you leave alone for 30 days is deleted. The home screen says so at least a week before, with a button to keep
+  it. New files that were never saved, such as scans, stay until you save or delete them.
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
@@ -53,10 +54,12 @@ A file leaves the device only when you send it yourself, for example by sharing 
 - Cropping hides the edges of a page. The hidden part stays in the file, so do not use it to remove private details.
 - Making a file smaller makes its pictures less sharp. A file without large pictures hardly gets smaller.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
-  extracted file has no password.
+  extracted file has no password. When the owner limits a file, its pages go into another file only with the owner
+  password, and the new file has no limits.
 - The app tells you when pages of a file are damaged or part of it is missing. It cannot find every kind of damage.
 - When the owner limits what may be done with a file, a lock beside its name says what is allowed. The owner password
-  lifts the limits while the file is open.
+  lifts the limits while the file is open. A file that may only be printed in low quality needs that password for printing.
+- Changing a file takes up to five times its size in memory. On Android and Linux the app asks first when less is free.
 - On Windows, "Open PDFs from File Explorer" in the settings puts the app into the "Open with" list. Turn it off before you
   delete the app, or its entry stays in Windows.
 - The most important of these points are also in the app, in the settings.

@@ -7,7 +7,7 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0, not released anywhere. Last updated on 27 December 2026. It is made for Android 7, iOS 15, macOS 12 and
+Version 0.1.0, not released anywhere. Last updated on 28 December 2026. It is made for Android 7, iOS 15, macOS 12 and
 Windows 10, and later versions of each. The oldest Android version comes from Flutter's own default, so check it after
 upgrading Flutter.
 
@@ -24,7 +24,7 @@ upgrading Flutter.
 | Unfinished work comes back after the system has stopped the app, and goes after 30 days | Done. Tested by killing the Linux app. Not tried on Android |
 | English and Dhivehi, from right to left | Done. No Dhivehi reader has checked the words yet |
 | First screen, question for the language, help page, page of what the app keeps, lock on limited files | Done |
-| Placing things with the keyboard or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
+| Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
@@ -105,7 +105,8 @@ never mirrored.
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
   back asks, and so does a file that another app sends.
-- **Old work goes only after its notice was seen.** `draft_stay.dart` has the rule. Tests set the time with `draftClock`.
+- **Old work goes only after its notice was seen.** `draft_stay.dart` has the rule: a notice counts after five seconds in
+  sight without a break, and new files that were never saved never go by themselves. Tests set the time with `draftClock`.
 - **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
   question comes again. Tests show the question with `asksLanguage`.
@@ -124,12 +125,21 @@ never mirrored.
   the method of the PDF 2.0 standard. This counts on PDFium saving plain files with nothing packed together, so run
   `test/engine/password_test.dart` after an upgrade.
 - **Changing a password would lift the author's limits.** `hasLimits` in `open_pdf.dart` keeps that from happening
-  without the owner password. Keep it in front of any new way to save a file without its password.
+  without the owner password. Keep it in front of any new way to save a file without its password. Whatever makes a new file
+  from pages asks for the owner password too, and the engine refuses otherwise. `copyForPrinter` is the way to print a
+  locked file.
+- **Limits that cannot be read count as limits.** `PdfFacts.unknown` stands for a locked file that could not be looked at,
+  and facts of null for an ordinary one. Arranging pages, changing them and commenting are three different permissions.
 - **The web version may not load anything from another site.** Build with `--no-web-resources-cdn`; the page's
   Content-Security-Policy blocks the rest.
 - **The Android app has no internet permission and the Mac app no network access.** The builds check this. Google's
   scanner library can bring in the internet and network state permissions, so `AndroidManifest.xml` removes both.
 - **Read aloud only with voices that work offline.** Others send the text to a server. Each `Speaker` leaves them out.
+- **Measure room as `480 * textScaler.scale(1)`, never as `textScaler.scale(480)`.** Android 14 and later hardly enlarge big
+  numbers, so the second one misses large letters.
+- **Files have no primary scroll controller.** The keys that turn pages are in `file_view.dart`. Whatever takes drags over
+  the pages uses `ScrollThrough`, so that a touchpad still scrolls.
+- **Recent files are told apart by `contentKey`,** a number worked out from the contents, not by name.
 - **After an `await`, close a page with `closePage`** from `lib/core/close_page.dart`, never with `Navigator.pop`. When the
   person has closed it meanwhile, `Navigator.pop` closes the home page too, and the window goes empty.
 - **Main buttons stay in sight.** Keep Save, Done and "Add to the page" outside scrolling lists. They were once out of
@@ -147,7 +157,13 @@ flutter test integration_test -d linux   # or macos, windows, or a device from `
 ```
 
 On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
-see the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests.
+see the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them.
+`test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests. A new main screen belongs in
+`test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts` before the app starts, because every
+letter is a wide box otherwise.
+
+The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
+one folder. Worktrees share one `git stash`, so commit instead.
 
 On GitHub, `build.yml` checks and builds every system, and `try-out.yml` uses the real app on every system. The finished
 apps are kept for five days at the bottom of each Build run.
@@ -181,7 +197,13 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 
 ## Known limits
 
-- The screens go by the limits that an author has put on a file. The engine itself does not check them all.
+- The screens go by the limits that an author has put on a file. The engine itself only keeps pages of a limited file from
+  going into another one. After the owner password is typed inside the arrange or sign tool, undo brings the limits back.
+- What the person deletes in one window, another open window may go on showing until it looks again. A file that is open
+  there can write its place and bookmarks again.
+- On Android, replacing a file needs room for it twice, and a full device can leave the replaced file cut short, with a
+  message. A new file is deleted when saving it fails.
+- In one-page view on a phone the page moves by the height of the bar when the bars come and go.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser
@@ -205,12 +227,12 @@ code, the owner's yes, and the checks after 30 minutes and 24 hours. Nothing goe
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
   reader.
 - On Windows, a PDF from File Explorer opens a second window of the app. A Microsoft Store package would bring its own
-  "Open with" entry, so the switch is hidden there, and `help_view.dart` should then leave out its answer about it.
+  "Open with" entry, so the switch and the help about it are hidden there.
 - When the system stops the app in the middle of a scan on Android, the scanner's pictures stay in the app's cache, where
   the page of what the app keeps does not count them.
 - A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
-- A file of 1,000 pages shows its first page only after all pages are measured, and changing a file of 300 MB takes about
-  4 GB of memory. `integration_test/speed.dart` measures both.
+- Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes only on Android and
+  Linux, and not for files that are combined. `integration_test/speed.dart` measures speed and memory.
 - PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
   `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
 - `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.
