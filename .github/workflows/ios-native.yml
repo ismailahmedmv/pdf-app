@@ -4,8 +4,16 @@ name: Native iPhone and iPad app
 # The condition at the start of the job is explained in build.yml.
 
 on:
-  # checks.yml decides when this runs.
+  # checks.yml decides when this runs. full-test-ios.yml runs only the long tests that a release needs.
   workflow_call:
+    inputs:
+      full:
+        type: boolean
+        default: false
+      number:
+        description: The random taps start from this number
+        type: string
+        default: '11'
 
 permissions:
   contents: read
@@ -19,7 +27,7 @@ jobs:
   test:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: ${{ inputs.full && 110 || 75 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,6 +43,7 @@ jobs:
           fi
           (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
       - name: Look for texts without a translation
+        if: ${{ !inputs.full }}
         run: |
           xcodebuild -exportLocalizations -project PDFApp.xcodeproj -localizationPath /tmp/texts -exportLanguage dv CODE_SIGNING_ALLOWED=NO \
             > /tmp/texts.log 2>&1 || { tail -n 30 /tmp/texts.log; exit 1; }
@@ -53,11 +62,25 @@ jobs:
           print("\n".join(missing) or "Every text has a translation.")
           sys.exit(1 if missing else 0)
           END
+      - name: Make large files for the full test
+        if: ${{ inputs.full }}
+        env:
+          NUMBER: ${{ inputs.number }}
+        run: |
+          python3 make_large_files.py /tmp/big
+          printf '%s' "$NUMBER" > /tmp/big/number
       - name: Try it on an iPhone and an iPad
         # Leaves time to show the pictures.
-        timeout-minutes: 48
+        timeout-minutes: ${{ inputs.full && 85 || 48 }}
+        env:
+          FULL: ${{ inputs.full }}
         run: |
           status=0
+          options=(-default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300)
+          if [ "$FULL" = true ]; then
+            options=(-default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 700
+              -only-testing:PDFAppTests/StressTests -only-testing:PDFAppUITests/FullTests)
+          fi
           mkdir -p /tmp/made
           # Notes what the app is doing whenever it keeps the processor busy for long.
           (for number in $(seq 1 180); do
@@ -75,12 +98,17 @@ jobs:
             xcrun simctl bootstatus "$id" -b > /dev/null
             xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
             xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
-              -test-timeouts-enabled YES -default-test-execution-time-allowance 240 -maximum-test-execution-time-allowance 300 \
+              -test-timeouts-enabled YES "${options[@]}" \
               > "/tmp/$name.log" 2>&1 || status=1
-            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|crash|Fatal" "/tmp/$name.log" | sort -u | head -120 || true
+            # tool/ios_test_log.py reads these lines.
+            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|MEASURE|AUDIT|Restarting|crash|Fatal" "/tmp/$name.log" | awk '!seen[$0]++' | head -400 || true
             xcrun simctl shutdown "$id"
           done
           kill "$watcher" 2> /dev/null || true
+          for report in $(ls ~/Library/Logs/DiagnosticReports/PDFApp* 2> /dev/null | head -4); do
+            echo "crash report $report"
+            cp "$report" /tmp/made/
+          done
           exit $status
       # Pictures of the screens and the made files, as text, because people and
       # agents without access to GitHub's storage can still read the log.
@@ -90,6 +118,7 @@ jobs:
           mkdir -p /tmp/shots /tmp/made
           tar -cz -C /tmp shots made | base64 -b 4000 | sed 's/^/PACK:/'
       - name: Build for real devices
+        if: ${{ !inputs.full }}
         run: |
           xcodebuild build -project PDFApp.xcodeproj -scheme PDFApp -configuration Release -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet

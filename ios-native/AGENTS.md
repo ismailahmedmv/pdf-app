@@ -77,11 +77,14 @@ xcodebuild test -project PDFApp.xcodeproj -scheme PDFApp -destination 'platform=
 ```
 
 On GitHub, `ios-native.yml` does this on an iPhone and an iPad. The try-out keeps a picture of every screen, and the unit
-tests keep the PDFs that they make. Both are printed in the log as lines that start with `PACK:`. To unpack them:
+tests keep the PDFs that they make. Both are in the log as text. Don't read the log by hand:
 
 ```sh
-grep -oE 'Z PACK:.*' log.txt | sed 's/Z PACK://' | base64 -d | tar xz
+python3 tool/ios_test_log.py <run>                  # failures and crashes in a few lines, and unpacks the pictures
+python3 tool/ios_test_log.py <run> --before <run>   # and shows only the pictures that changed
 ```
+
+`StressTests` and `FullTests` run only in the full test before a release: `python3 tool/ios_test_log.py start`.
 
 Without a Mac, `swiftc -frontend -parse` in the `swift` image from Docker finds spelling mistakes in the code only.
 

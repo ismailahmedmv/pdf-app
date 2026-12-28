@@ -39,6 +39,8 @@ void main() {
       variant: TargetPlatformVariant.only(system),
       timeout: const Timeout(Duration(minutes: 30)),
       (tester) async {
+        // The app can be in Dhivehi after a while, and the boxes that tests draw instead of letters are much wider.
+        await AppTester.loadFonts(tester);
         final random = Random(_seed + index);
         final app = await AppTester.start(tester, size: size, text: random.nextBool() ? 1 : 1.5);
         final names = [

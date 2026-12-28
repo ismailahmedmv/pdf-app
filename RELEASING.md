@@ -168,22 +168,34 @@ decide that a finding was wrongly called a Block, and the record then says so.
 
 ## Full test
 
-On every system the app is on, with made-up documents only. "Automatic" says what the checks on GitHub already do.
-The rest is done by hand, or by an agent on emulators, simulators and desktops.
+On every system the app is on, with made-up documents only. Two scripts do what needs no eyes. They end in a few lines, so
+read those and never the logs: `PASS` needs nothing, `LOOK` names what to look at, and `FAIL` says what broke.
 
-| Part | Automatic | Still to do for a release |
+```
+python3 tool/full_test.py --before app-v1.0.0          the shared app, on this computer, about an hour
+python3 tool/ios_test_log.py start                     the Swift app, on a Mac at GitHub, about an hour and a half
+python3 tool/ios_test_log.py <run> --before <run>      what came out of it
+```
+
+`--before` takes the last version that was released, or a run of it. Then only the pictures that changed are put side by
+side, on a few sheets. For the pictures of the Swift app, give the run of the checks of this commit and that of the last
+version. After a failure, repeat only that part: `--only taps`.
+
+| Part | The scripts do | Still to do for a release |
 | --- | --- | --- |
-| Unit and screen tests | `flutter test`, and the tests of the Swift app | Read the results |
-| A walk through every screen, button and setting | `try-out.yml` opens, fills in, signs, arranges and saves on every system. `TryOutTests.swift` opens the screens of the Swift app | Everything else, with a list of what was pressed |
-| Pictures of every screen, light and dark, normal and large text | `test/screens` opens home and every tool in 12 looks, and `layout_test.dart` every part of the reader. They fail when something does not fit | Make the pictures with `flutter test test/screens test/workspace/layout_test.dart --dart-define=screens=true`, and look at each in `build/screens`: nothing cut off or crowded. For the Swift app, look at those of its try-out |
-| Random taps | `random_taps_test.dart` does 120 things in each layout | `flutter test test/random_taps_test.dart --dart-define=screens=true --dart-define=taps=2000 --dart-define=seed=<another number>`. The Swift app has no such test yet, so do it by hand |
-| Accessibility: names of buttons, size, contrast, a screen reader | `test/screens` checks the names, size and contrast in the Flutter app | Use the app with a screen reader and with a keyboard only |
-| Speed: start, scrolling, a PDF of 1,000 pages and one of 300 MB | Nothing, because GitHub's machines are too uneven | `flutter test integration_test/speed.dart -d <device>`, and compare with the version before on the same device. By hand for the Swift app |
+| Unit and screen tests | All of them run at GitHub for every change, and `code` asks whether they passed | Nothing |
+| A walk through every screen, button and setting | `try-out.yml` opens, fills in, signs, arranges and saves on every system. `TryOutTests.swift` opens the screens of the Swift app | Only what is new and has no test yet. Better: write the test |
+| Pictures of every screen, light and dark, normal and large text, Dhivehi | `pictures` fails when something does not fit, a button has no name or is too small, or text is hard to read | Look at the sheets: nothing cut off, crowded or odd |
+| Random taps | `taps` does 2,000 things in each layout, three times, with new numbers each time. The Swift app has 200 seconds for each of three files | Nothing |
+| Accessibility | The names, size and contrast in the shared app, and Apple's own check in the Swift app. Only new notes are told | Use the app with a screen reader and with a keyboard only |
+| Speed: start, scrolling, a PDF of 1,000 pages and one of 300 MB | `speed` measures this version and the one before on the same computer. The Swift app is compared with its usual times | Try both files on a real device |
 | Update from the version before | Nothing yet. The first release has none | Install the old version, open files, leave work unfinished and change settings. After the update all of it must still be there |
 | The core: open, edit, sign, fill in, scan, Dhivehi text, save, share | The engine tests, and `try-out.yml` for part of it | Scan with a real camera, share, print |
-| Saved files in other apps | Nothing | Run `tool/check_saved_files.py`, which opens the files of the engine tests in qpdf, Poppler and MuPDF. Then open some in two apps that people use, and compare the pages, text, fields and comments with the original |
-| The icon next to others | Nothing yet | Look up "PDF" and "sign PDF" in the App Store and on Google Play, and compare the icon with the first 20 of each, at the size of a phone. Tell the owner before the release if one is very close |
+| Saved files in other apps | `files` opens every file of the engine tests in qpdf, Poppler and MuPDF | Open some in two apps that people use, and compare the pages, text, fields and comments with the original |
+| The icon next to others, when it is new | Nothing | Look up "PDF" and "sign PDF" in the App Store and on Google Play, and compare the icon with the first 20 of each, at the size of a phone. Tell the owner before the release if one is very close |
 | Crashes and hangs from testers | None: the app sends nothing | Ask the testers, and read the reports in the stores' own pages |
+
+When a note or time of the Swift app is fine as it is, `python3 tool/ios_test_log.py <run> --accept` remembers it.
 
 Then three separate reviewers, none of whom wrote the code: a **critic** who looks for anything wrong or annoying, one for
 **movement and animations**, and one for **speed**.
