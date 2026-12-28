@@ -156,7 +156,9 @@ final class TryOutTests: XCTestCase {
         shot("27-files")
         app.staticTexts["guide"].firstMatch.tap()
         waitForReader()
-        if isPad { tap("Comments") } else { tap("More"); tap("Comments") }
+        // Without changes the bar has this button on an iPhone too. With the menu open, a tap on it only closes the menu.
+        tap("Comments")
+        shot("28-comments-again")
         XCTAssertTrue(app.staticTexts["Check this part"].waitForExistence(timeout: 5), "The note is in the file")
     }
 

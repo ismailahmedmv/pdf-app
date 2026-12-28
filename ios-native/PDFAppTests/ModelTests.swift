@@ -198,6 +198,16 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(PDFDocument(url: own)?.page(at: 0)).annotations.count, marks + 1, "The work is in the file")
     }
 
+    func testANoteIsInTheFileAfterSave() async throws {
+        let model = try open("guide")
+        let own = try XCTUnwrap(library.url(for: model.recent))
+        model.addNote("Check this part", at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 300, y: 500)))
+        model.saveNow()
+        try await wait { !model.isChanged && !model.busy }
+        let page = try XCTUnwrap(PDFDocument(url: own)?.page(at: 0))
+        XCTAssertEqual(page.annotations.filter(Comments.isComment).map(\.contents), ["Check this part"])
+    }
+
     func testSaveAsksForACopyOfAFileFromAnotherPlace() async throws {
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
         let file = try AppFolders.newWorkingFolder().appendingPathComponent("beta.pdf")
