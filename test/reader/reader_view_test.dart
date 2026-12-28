@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
@@ -11,6 +12,7 @@ import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/reader/bookmark_list.dart';
+import 'package:pdf_app/reader/page_controls.dart';
 import 'package:pdf_app/reader/reader_menu.dart';
 import 'package:pdf_app/reader/reader_view.dart';
 import 'package:pdf_app/sign/sign_page.dart';
@@ -618,6 +620,105 @@ void main() {
           }
           expect(viewer.visibleRect.top, greaterThanOrEqualTo(-0.01));
         }
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (name, size) in [
+    ('phone', phone),
+    ('tablet', tablet),
+    ('phone on its side', phone.flipped),
+    ('small phone on its side', smallPhone.flipped),
+  ]) {
+    testWidgets('a single page stays where it is, or only grows, on a $name', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 30, bottom: 20);
+      final app = await AppTester.start(tester, size: size);
+      for (final file in ['test/reader/guide.pdf', 'test/fixtures/form.pdf']) {
+        await app.openFile(AppTester.read(file));
+        await app.controller.file.reading.setOnePage(true);
+        await app.settle();
+        final viewer = app.viewer;
+        Rect view() => tester.getRect(find.byType(PdfViewer));
+        Rect shown(int page) => MatrixUtils.transformRect(
+          viewer.value,
+          viewer.layout.pageLayouts[page - 1],
+        ).shift(view().topLeft);
+
+        /// Taps beside the words, and gives the places where the page was painted from then on.
+        Future<List<Rect>> toggle(int page) async {
+          final isShown = find.byType(AppBar).evaluate().isNotEmpty;
+          final places = [shown(page)];
+          await tester.tapAt(view().centerRight - const Offset(12, 0));
+          for (var i = 0; i < 20; i++) {
+            var isThisFrame = true;
+            tester.binding.addPostFrameCallback((_) {
+              if (!isThisFrame) return;
+              final now = shown(page);
+              if ((now.topLeft - places.last.topLeft).distance >= 0.5) places.add(now);
+            });
+            await tester.pump(const Duration(milliseconds: 50));
+            isThisFrame = false;
+          }
+          expect(find.byType(AppBar).evaluate().isNotEmpty, !isShown);
+          await app.settle(2);
+          expect((shown(page).topLeft - places.last.topLeft).distance, lessThan(0.5));
+          return places;
+        }
+
+        void expectWhole(int page) {
+          expect(app.page, page);
+          expect(view().inflate(0.5).expandToInclude(shown(page)), view().inflate(0.5));
+          expect((shown(page).center.dx - view().center.dx).abs(), lessThan(1));
+          expect(tester.getRect(find.byType(PageTurner)).top, greaterThanOrEqualTo(shown(page).bottom));
+        }
+
+        for (final page in {1, app.pages.pageCount}) {
+          app.pages.goToPage(page);
+          await app.settle();
+          for (final isShown in [false, true]) {
+            final places = await toggle(page);
+            final reason = '$file, page $page, bars: $isShown, $places';
+            // Once at most, and only for another size.
+            expect(places.length, lessThanOrEqualTo(2), reason: reason);
+            final change = places.last.width - places.first.width;
+            if (places.length == 2) expect(change, isShown ? lessThan(-1) : greaterThan(1), reason: reason);
+            expectWhole(page);
+          }
+        }
+
+        // On a small phone the page grows to more than twice its size.
+        final page = app.pages.pageCount;
+        final zoom = size == smallPhone.flipped ? 4.0 : 2.0;
+        final rect = viewer.layout.pageLayouts[page - 1];
+        for (final part in [0.0, 0.5, 1.0]) {
+          final right = rect.right + viewer.layout.margin - viewer.viewSize.width / 2 / zoom;
+          final centre = Offset(max(right, rect.center.dx), rect.top + rect.height * part);
+          await viewer.goTo(viewer.calcMatrixFor(centre, zoom: zoom), duration: Duration.zero);
+          await app.settle();
+          expect(await toggle(page), hasLength(1), reason: '$file, $part, hides');
+          // The ends of the page stay in reach.
+          await tester.drag(find.byType(PdfViewer), Offset(0, part < 1 ? 2000 : -2000));
+          await app.settle();
+          expect(await toggle(page), hasLength(1), reason: '$file, $part, shows');
+        }
+        app.pages.fit();
+        await app.settle();
+        expectWhole(page);
+
+        // Without the bars, pages turn as they do with them.
+        await toggle(page);
+        await tester.fling(find.byType(PdfViewer), const Offset(200, 0), 900);
+        await app.settle();
+        expectWhole(page - 1);
+        viewer.requestFocus();
+        await app.key(LogicalKeyboardKey.arrowDown);
+        expectWhole(page);
+        await toggle(page);
+        app.controller.reader!.showOnePage(false);
+        await app.settle();
+        expect(app.page, page);
+        expect(viewer.currentZoom, closeTo(app.pages.startZoom, 0.001));
       }
       expect(tester.takeException(), isNull);
     });

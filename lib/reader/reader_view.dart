@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -155,12 +156,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   /// How much of the view the bars leave free when they go, measured like the pages. Without this room, the ends of the
   /// file could not stay where they are.
   EdgeInsets _roomOfBars = EdgeInsets.zero;
+  EdgeInsets get _freeRoom => _showsBars || _alwaysShowsBars ? EdgeInsets.zero : _roomOfBars;
 
-  /// Lets the pages go beyond their ends for a moment, until the view has its new size.
-  bool _isMovingBars = false;
+  /// Where the pages have to be once the view has its new size. Until then they may go beyond their ends.
+  Matrix4? _nextPlace;
+  final _turner = GlobalKey();
 
   void _toggleBars() {
-    if (_ready) _keepPlace();
+    if (_ready && !_alwaysShowsBars) _keepPlace();
     setState(() => _showsBars = !_showsBars);
     if (_showsBars) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -176,20 +179,46 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         MediaQuery.sizeOf(context).height -
         _viewer.localToGlobal(_viewer.viewSize.bottomLeft(Offset.zero))!.dy;
     if (_showsBars) {
-      // The bar for listening stays.
+      // The page buttons stay, and so does the bar for listening.
+      final buttons = _turner.currentContext?.size?.height;
+      final stays = buttons == null ? 0 : buttons + max(_controlsGap, MediaQuery.paddingOf(context).bottom);
       _roomOfBars =
-          EdgeInsets.only(top: kToolbarHeight, bottom: isReadingAloud ? 0 : below) / _viewer.currentZoom;
+          EdgeInsets.only(top: kToolbarHeight, bottom: isReadingAloud ? 0 : below - stays) /
+          (_reading.onePage ? 1 : _viewer.currentZoom);
     }
     final by = _showsBars ? kToolbarHeight : -kToolbarHeight;
-    _isMovingBars = true;
-    _viewer.value = Matrix4.translationValues(0, by, 0).multiplied(_viewer.value);
-    _isMovingBars = false;
+    final place = Matrix4.translationValues(0, by, 0).multiplied(_viewer.value);
+    _nextPlace = _turnsSideways ? _placeOnePage(place) : place;
+    _viewer.value = _nextPlace!;
   }
 
-  Matrix4 _keepInSight(Matrix4 place, Size viewSize, PdfPageLayout _, PdfViewerController? viewer) =>
-      _isMovingBars || viewer == null
-      ? place
-      : viewer.calcMatrixForClampedToNearestBoundary(place, viewSize: viewSize);
+  bool get _turnsSideways => _reading.onePage && pageTurnAxis == Axis.horizontal;
+
+  /// Where the page has to be in the new view, so that it looks as it does at [place] now, or fits.
+  Matrix4 _placeOnePage(Matrix4 place) {
+    final layout = OnePageLayout(room: _showsBars ? _roomOfBars : EdgeInsets.zero);
+    final size = (_showsBars ? _roomOfBars : -_roomOfBars).inflateSize(_viewer.viewSize);
+    final page = layout
+        .resolve(PdfPageLayoutContext(pages: _document.pages, viewport: size, paged: true))
+        .pageLayouts[_page.value - 1];
+    final shown = MatrixUtils.transformRect(place, _viewer.layout.pageLayouts[_page.value - 1]);
+    final zoom = _fits ? 1.0 : max(1.0, shown.width / page.width);
+    final at = shown.center - page.center * zoom;
+    return Matrix4.diagonal3Values(zoom, zoom, zoom)..setTranslationRaw(at.dx, zoom > 1 ? at.dy : 0, 0);
+  }
+
+  Matrix4 _keepInSight(Matrix4 place, Size viewSize, PdfPageLayout layout, PdfViewerController? viewer) {
+    if (_nextPlace != null || viewer == null) return place;
+    final inside = viewer.calcMatrixForClampedToNearestBoundary(place, viewSize: viewSize);
+    if (!_turnsSideways) return inside;
+    // A page that is larger than the view goes as far as it does with the bars, so that it can stay when they are back.
+    final page = layout.pageLayouts[_page.value - 1].inflate(layout.margin);
+    final most = max(0.0, (place.zoom - 1) * viewSize.height);
+    double beyond(double bar, double free) => min(most, bar - place.zoom * min(bar, free));
+    final lowest = beyond(_freeRoom.top, page.top);
+    final highest = -most - beyond(_freeRoom.bottom, viewSize.height - page.bottom);
+    return inside.clone()..yZoomed = place.yZoomed.clamp(min(highest, lowest), lowest);
+  }
 
   // Zoom and position
 
@@ -210,6 +239,10 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   void _onViewSizeChanged(Size size, Size? oldSize, PdfViewerController controller) {
     final keepFit = _ready && _fits && !_reading.onePage;
     _viewSize = size;
+    if (_nextPlace case final place?) {
+      _nextPlace = null;
+      controller.value = place;
+    }
     // Only when needed, because this would stop a scroll to a search match.
     if (keepFit && (_viewer.currentZoom - _fitZoom).abs() >= 0.001) _fitWidth(keepTop: true);
     // A file that nobody has moved yet has none, so that a tool starts at the top as well.
@@ -265,7 +298,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   bool _onArrow(Offset direction, {required bool isRealKeyPress}) {
     final view = _viewer.visibleRect;
     final page = _viewer.layout.pageLayouts[_page.value - 1].inflate(_viewer.layout.margin);
-    final moved = moveOnPage(view, page, direction * 64 / _viewer.currentZoom);
+    final moved = _fits ? null : moveOnPage(view, page, direction * 64 / _viewer.currentZoom);
     if (moved != null) {
       _viewer.goTo(_viewer.calcMatrixFor(moved.center), duration: const Duration(milliseconds: 100));
     } else if (isRealKeyPress || _fits) {
@@ -447,7 +480,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
               top: false,
               bottom: !isReadingAloud,
               minimum: const EdgeInsets.fromLTRB(8, 0, 8, _controlsGap),
-              child: PageTurner(pages: pages, onAskForPage: () => askForPage(context, pages)),
+              child: PageTurner(key: _turner, pages: pages, onAskForPage: () => askForPage(context, pages)),
             ),
         ],
       ),
@@ -462,17 +495,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     return PdfViewerParams(
       // The pictures of a file behind another one would only take memory.
       isVisible: TickerMode.valuesOf(context).enabled,
-      layoutStrategy: onePage ? onePageLayout : const EvenWidthLayout(),
+      layoutStrategy: onePage ? OnePageLayout(room: _freeRoom) : const EvenWidthLayout(),
       paging: onePage ? const PdfPaging() : null,
       // The wheel turns pages in both directions of swiping.
       scrollHorizontallyByMouseWheel: onePage && pageTurnAxis == Axis.horizontal,
       backgroundColor: background,
       pageDropShadow: BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 4),
-      boundaryMargin: onePage
-          ? null
-          : const EdgeInsets.only(bottom: 24) +
-                (_showsBars || _alwaysShowsBars ? EdgeInsets.zero : _roomOfBars),
-      normalizeMatrix: onePage ? null : _keepInSight,
+      boundaryMargin: onePage ? null : const EdgeInsets.only(bottom: 24) + _freeRoom,
+      normalizeMatrix: _keepInSight,
       underflowAnchor: onePage ? null : PdfPageAnchor.topCenter,
       sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
         // A fixed limit. The default depends on the view's height and would change the
