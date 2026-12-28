@@ -30,8 +30,9 @@ android {
 
     buildTypes {
         release {
-            // Debug keys are enough for testing. A store release needs the owner's own key.
-            signingConfig = signingConfigs.getByName("debug")
+            // Debug keys are enough for testing. The bundle for Google Play is left unsigned, and
+            // tool/play_store.py signs it in a job that runs nobody else's code.
+            signingConfig = if (project.hasProperty("unsigned")) null else signingConfigs.getByName("debug")
         }
     }
 }

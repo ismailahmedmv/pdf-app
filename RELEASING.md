@@ -8,16 +8,101 @@ Everybody can read them. Tell the owner in private.
 
 ## The steps
 
-1. Raise the version, in `pubspec.yaml` or in `ios-native/Config/App.xcconfig`, and merge it. Every check must pass.
+One command takes a version all the way. Run it again after each step, and it goes on where it is:
+
+```sh
+python3 tool/release.py 1.0.0        # both apps. Add app, android or ios for only one
+```
+
+1. **The first run** raises the version everywhere and makes the records `releases/app-1.0.0.md` and
+   `releases/ios-1.0.0.md`. Merge that. Every check must pass.
 2. Do the full test below. Fix what it finds and repeat the parts that failed.
 3. Have the security review done on the same commit.
-4. Write both results in `releases/app-1.0.0.md` or `releases/ios-1.0.0.md`, and merge that.
-5. Run `python3 tool/release_check.py app` (or `ios`). It fails when a result is missing, is a Block, or when the app
-   changed after the commit that was checked.
-6. Ask the owner for a yes to this version on these stores. Write down the rollback for each store first.
-7. Put the tag `app-v1.0.0` or `ios-v1.0.0` on `main`. The Safety run for the tag repeats the scans and the release check.
-   Build and upload only when it is green.
-8. Do the checks after 30 minutes and after 24 hours.
+4. Write both results in the records, with a text for the stores under "What is new" (at most 500 letters, true, and without
+   anything private) and the rollback for each store. Merge that.
+5. **The second run** starts "Release to testers" on GitHub. The same is behind the button: Actions, Release to testers,
+   Run workflow. It stops when a record is missing or a Block, when the app changed after the commit that was checked, or when
+   the checks after the last release are not written down. Then it repeats every scan, test and try-out on this exact
+   commit, packs, signs, sends, and sets the tags `app-v1.0.0` and `ios-v1.0.0`. This needs no yes of the owner.
+6. Do the checks after 30 minutes and after 24 hours with the testers' version, and write them in the record.
+7. **`python3 tool/release.py 1.0.0 --to stores`** starts "Release to stores". It checks all of it once more and that
+   nothing changed since the testers got it. Then it waits for the owner's one yes: "Review deployments", "Approve and
+   deploy" on the page of the run. **An agent never presses that**, whoever asks. The yes also covers the next step and a halt.
+8. Do the checks after 30 minutes and after 24 hours again, with the version from the stores. Write them behind "Live after
+   30 minutes" and "Live after 24 hours". Then start "Release to stores" with the step `everyone`.
+
+`--to rehearsal` does the whole of step 5 except signing and sending. It needs no key and no record. A change to the release
+scripts rehearses the packing by itself.
+
+If one job fails for a reason outside the app, such as no free Mac, press "Re-run failed jobs" on the same run. A new run gets
+a new build number, and a store refuses a second build with the same number. The tags come from GitHub's own token, which
+starts no other workflow. So `safety.yml` runs inside the release, and by itself only for a tag that somebody sets by hand.
+
+`android` sends the shared app only to Google Play's testers, after the same records and checks. It sets the tag
+`app-v1.0.0` too, so the Mac and the others get their first build with the next version.
+
+**When Google wants the first bundle by hand.** The upload then fails, and no tester gets anything. The signed bundle waits
+in a draft under Releases, which only people who may write to this repository see. The owner downloads it and uploads it in
+Play Console, Testing, Internal testing. Then delete the draft without publishing it, set the tag `app-v1.0.0` on the commit
+of that run, and do not run the failed job again. From the next version on, the script sends it.
+
+An urgent fix need not wait 24 hours. Write why in the line, such as "Stopped after 2 hours, repaired by 1.0.1".
+
+| System | Testers | Stores |
+| --- | --- | --- |
+| iPhone and iPad | TestFlight | App Store, updates in parts over 7 days |
+| Mac | TestFlight | Mac App Store, the same |
+| Android | Google Play, internal testing | Google Play, updates to 10% first |
+| Windows, Linux, web | Downloads at the bottom of the run, for 30 days, for people with a GitHub account | Not made yet: there is no package for the Microsoft Store or the Snap Store, and no place for the web version |
+
+**State on 27 December 2026:** the packing has been rehearsed. Signing with the real keys, sending, and everything in
+`stores.yml` have only been tested against a stand-in for Google and Apple. Watch the first real run of each closely.
+
+## Setting up once
+
+Only the owner can do this. Do it in this order: an environment that every branch can use must never hold a key.
+
+1. **Names.** Choose the public name, run `tool/set_app_name.dart`, and change `APP_DISPLAY_NAME` in
+   `ios-native/Config/App.xcconfig`. Nothing in the scripts holds the name.
+2. **Environments.** In Settings, Environments of this repository, make `testflight`, `play-testing`, `stores` and
+   `owner-yes`. In each, under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`. In
+   `owner-yes`, turn on "Required reviewers" and add the owner. It holds no key. The release stops when any of this is missing.
+3. **Apple.** Join the Apple Developer Program. At developer.apple.com, under Identifiers, register the explicit App ID
+   `io.github.ismailahmedmv.pdfapp` without extra capabilities. In App Store Connect, make one new app: platforms iOS and
+   macOS, primary language English (U.S.), that bundle ID, SKU `pdfapp`, full access. In TestFlight, make an internal group with automatic distribution. Under Users and
+   Access, Integrations, make a team key with the role Admin, because Apple signs only for that role. Apple keeps the
+   certificates, so there is nothing else to look after.
+4. **Google.** Open a Google Play developer account and make the app. Clone this repository in Google Cloud Shell and run `tool/setup_play.sh` there: it lets
+   in only these jobs, without a key file, and prints four values. In Play Console, Users and permissions, invite the
+   two accounts it made, for this app only: `pdf-app-play-testing` may release to testing tracks, and `pdf-app-stores` may
+   also release to production. Make an upload key with the alias `upload` and one password for the file and the key. Google
+   may want the first bundle by hand, see above. Then make the list of internal testers.
+5. **Keys.** Add them under "Environment secrets" of the environment, never under "Secrets and variables", where every
+   workflow could read them. Never put one in a file, a chat or a log.
+
+| Secret | What it is | Environments |
+| --- | --- | --- |
+| `ASC_KEY_ID`, `ASC_ISSUER_ID` | The two IDs next to the key in App Store Connect | `testflight`, `stores` |
+| `ASC_KEY_P8` | The whole text of the `.p8` file | `testflight`, `stores` |
+| `APPLE_TEAM_ID` | Ten letters and digits, under Membership at developer.apple.com | `testflight` |
+| `ANDROID_KEYSTORE_BASE64` | The file of the upload key, through `base64` | `play-testing` |
+| `ANDROID_KEYSTORE_PASSWORD` | Its password | `play-testing` |
+| `PLAY_WORKLOAD_PROVIDER`, `PLAY_SERVICE_ACCOUNT` | From `tool/setup_play.sh`, different for each environment | `play-testing`, `stores` |
+
+   Then start "Try the keys" under Actions. It says within two minutes what does not work, and sends nothing. Every release
+   does the same first. If you set up the way into Google without the script, the condition there may look at
+   `assertion.ref` (it is `refs/heads/main`), but not for a branch in `assertion.sub`: for these jobs that ends with
+   `:environment:play-testing`.
+6. **Answers to give once,** in the stores: privacy, age, price, countries, texts and pictures, and what Apple asks about
+   encryption. The Swift app already answers that last one in its `Info.plist`. The Mac app does not, because it has code of
+   its own for passwords, so the owner decides. The answer then goes in `macos/Runner/Info.plist` as
+   `ITSAppUsesNonExemptEncryption`, and Apple does not ask again.
+
+What stays with the owner after that: the one yes for each public release, new agreements and forms when a store asks, and
+paying Apple each year. A new personal account at Google must also have a closed test with 12 testers for 14 days before its
+first public release. The scripts do not do that test: promote the build to closed testing in Play Console.
+
+## The record
 
 The record starts with these lines. A result is `Pass`, `Pass with notes` or `Block`.
 
@@ -28,6 +113,8 @@ Security review: Pass
 Full test: Pass with notes
 Not checked: what could not be checked, and why
 ```
+
+`tool/release.py` makes it with these lines empty, and with the lines for the checks after a release.
 
 Below them comes one list: what works, what was fixed, what is still broken, and what was not tested and why.
 
@@ -95,6 +182,7 @@ The rest is done by hand, or by an agent on emulators, simulators and desktops.
 | Update from the version before | Nothing yet. The first release has none | Install the old version, open files, leave work unfinished and change settings. After the update all of it must still be there |
 | The core: open, edit, sign, fill in, scan, Dhivehi text, save, share | The engine tests, and `try-out.yml` for part of it | Scan with a real camera, share, print |
 | Saved files in other apps | Nothing | Run `tool/check_saved_files.py`, which opens the files of the engine tests in qpdf, Poppler and MuPDF. Then open some in two apps that people use, and compare the pages, text, fields and comments with the original |
+| The icon next to others | Nothing yet | Look up "PDF" and "sign PDF" in the App Store and on Google Play, and compare the icon with the first 20 of each, at the size of a phone. Tell the owner before the release if one is very close |
 | Crashes and hangs from testers | None: the app sends nothing | Ask the testers, and read the reports in the stores' own pages |
 
 Then three separate reviewers, none of whom wrote the code: a **critic** who looks for anything wrong or annoying, one for
@@ -135,7 +223,8 @@ therefore proves little, and our own try is what counts then.
 - a store warns about it.
 
 Anything smaller goes in the next version. Stopping a rollout is safe and can be undone, so when in doubt, stop first and
-look afterwards. It still changes something live, so ask the owner in step 6 to allow it beforehand.
+look afterwards. It still changes something live, and the owner's yes in step 7 covers it. Start "Release to stores" with the step `halt`: it stops
+Google Play and pauses the App Store. It cannot stop a first release, because that does not come in parts.
 
 **How to roll back**
 

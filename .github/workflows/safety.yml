@@ -12,13 +12,20 @@ on:
     branches: ['**']
     tags: ['app-v*', 'ios-v*']
   pull_request:
+  # A release runs all of this as one of its steps.
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: true
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: safety-${{ github.event_name }}-${{ github.ref }}
+  # Apart from the others, so that a new change on main does not end the checks of a release.
+  group: safety-${{ inputs.release && 'release-' || '' }}${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:

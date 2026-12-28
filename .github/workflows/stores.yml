@@ -1,0 +1,153 @@
+name: Release to stores
+
+# Gives the version that the testers have to the public, on Google Play and the App Store. It builds nothing.
+#
+# start      Everything is checked first. Then the run waits until the owner presses "Review deployments" and
+#            "Approve and deploy". An agent never presses that. After the yes, 10% of the people on Google Play get
+#            the update, and Apple gets it for review and then gives it out over 7 days.
+# everyone   After the 24-hour check: everybody on Google Play. Part of the same yes.
+# halt       Stops both at once. Part of the same yes, so that nobody has to wait for it.
+# rehearsal  Only says what is still missing for a start.
+#
+# The keys are in the environment stores. The yes is asked by the environment owner-yes, which has no keys.
+# The condition at the start of every job is explained in build.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: Both apps, only the shared app (Android and Mac), or only the Swift app for iPhone and iPad
+        type: choice
+        options: [both, app, ios]
+        default: both
+      step:
+        description: What to do
+        type: choice
+        options: [rehearsal, start, everyone, halt]
+        default: rehearsal
+
+permissions:
+  contents: read
+
+concurrency:
+  # A halt does not wait behind a start that waits for a yes.
+  group: stores-${{ inputs.step }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  APP: ${{ inputs.app }}
+  STEP: ${{ inputs.step }}
+
+jobs:
+  gate:
+    name: May this version go on?
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To see how the environments are protected.
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The check compares with older commits and tags.
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$STEP" = rehearsal ]; then
+            # The same questions as for a start. Their answers are the result, so they do not fail the run.
+            python3 tool/release.py gate "$APP" start || true
+          else
+            python3 tool/release.py gate "$APP" "$STEP"
+          fi
+
+  safety:
+    needs: gate
+    if: ${{ inputs.step == 'start' }}
+    uses: ./.github/workflows/safety.yml
+
+  owner-yes:
+    name: Yes of the owner
+    needs: [gate, safety]
+    if: ${{ inputs.step == 'start' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: owner-yes
+    steps:
+      - run: echo "The owner said yes."
+
+  # Before anything is sent, so that a release that fails halfway can still be halted.
+  tag:
+    name: Set the tag
+    needs: owner-yes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for app in ${APP/both/app ios}; do
+            tag="live-$app-v$(python3 tool/release.py version "$app")"
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$tag" -f sha="$GITHUB_SHA" --silent
+          done
+
+  google-play:
+    name: Google Play
+    needs: [gate, tag]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success' && inputs.app != 'ios' && github.ref == 'refs/heads/main' &&
+      (inputs.step == 'everyone' || inputs.step == 'halt' || (inputs.step == 'start' && needs.tag.result == 'success')) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: stores
+    permissions:
+      contents: read
+      # To prove to Google which job this is.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/play_store.py "$STEP" "$(python3 tool/release.py version app)"
+        env:
+          PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+
+  app-store:
+    name: App Store
+    needs: [gate, tag]
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success' && github.ref == 'refs/heads/main' &&
+      (inputs.step == 'halt' || (inputs.step == 'start' && needs.tag.result == 'success')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(inputs.app == 'app' && '["mac"]' || inputs.app == 'ios' && '["ios"]' || '["ios", "mac"]') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: stores
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          SYSTEM: ${{ matrix.system }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          name=app
+          if [ "$SYSTEM" = ios ]; then name=ios; fi
+          python3 tool/app_store.py "$STEP" "$SYSTEM" "$(python3 tool/release.py version "$name")"

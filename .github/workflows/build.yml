@@ -1,15 +1,13 @@
 name: Build
 
 on:
-  push:
-    branches: [main]
-    # The Swift app has its own build.
-    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
-  pull_request:
-    paths-ignore: ['**.md', 'ios-native/**', .github/workflows/ios-native.yml]
-  # When the repository is made public.
-  public:
-  workflow_dispatch:
+  # checks.yml decides when this runs, with the phones first.
+  workflow_call:
+    inputs:
+      part:
+        description: phones or others
+        type: string
+        required: true
 
 # Every job starts with the same condition: nothing runs while the repository
 # is private, because GitHub then counts the minutes. Standard runners are free
@@ -18,17 +16,13 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: build-${{ github.ref }}
-  cancel-in-progress: true
-
 defaults:
   run:
     shell: bash
 
 jobs:
   check:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.part == 'phones' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -40,7 +34,7 @@ jobs:
       - run: flutter test
 
   android:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && inputs.part == 'phones' }}
     needs: check
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -69,8 +63,7 @@ jobs:
 
   # One job for all of Apple's systems, because GitHub has few free Macs.
   apple:
-    if: ${{ !github.event.repository.private }}
-    needs: check
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: macos-15
     timeout-minutes: 45
     steps:
@@ -106,8 +99,7 @@ jobs:
           retention-days: 5
 
   windows:
-    if: ${{ !github.event.repository.private }}
-    needs: check
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: windows-2025
     timeout-minutes: 45
     steps:
@@ -124,8 +116,7 @@ jobs:
           retention-days: 5
 
   linux:
-    if: ${{ !github.event.repository.private }}
-    needs: check
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -150,8 +141,7 @@ jobs:
           retention-days: 5
 
   web:
-    if: ${{ !github.event.repository.private }}
-    needs: check
+    if: ${{ !github.event.repository.private && inputs.part == 'others' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
