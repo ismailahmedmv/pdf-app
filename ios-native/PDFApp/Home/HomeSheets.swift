@@ -177,7 +177,11 @@ struct SettingsView: View {
                 }
                 Section {
                     Link("Contact us", destination: AppInfo.contactPage)
-                } header: { Text("Help") } footer: { Text("Opens a public page on GitHub. Don't put private details or documents there.") }
+                } header: { Text("Help") } footer: {
+                    if let address = AppInfo.contactAddress { Text("Opens your mail app. The address is \(address).") } else {
+                        Text("Opens a public page on GitHub. Don't put private details or documents there.")
+                    }
+                }
                 Section("About") {
                     LabeledContent("Version", value: AppInfo.version)
                     Button("Font licences") { licences = true }

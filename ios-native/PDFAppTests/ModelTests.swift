@@ -45,6 +45,22 @@ final class ArrangeModelTests: XCTestCase {
     }
 }
 
+final class ContactTests: XCTestCase {
+    func testOnlyARealAddressIsShown() throws {
+        XCTAssertEqual(AppInfo.address(in: " help@example.com\n"), "help@example.com")
+        for wrong in [nil, "", "$(CONTACT_EMAIL)", "help", "help@example", "a@example.com, b@example.com"] {
+            XCTAssertNil(AppInfo.address(in: wrong), wrong ?? "nothing")
+        }
+        let mail = try XCTUnwrap(AppInfo.mail(to: "help@example.com"))
+        XCTAssertTrue(mail.absoluteString.hasPrefix("mailto:help@example.com?subject="), mail.absoluteString)
+    }
+
+    func testThePublicCodeHoldsNoAddress() {
+        XCTAssertNil(AppInfo.contactAddress)
+        XCTAssertEqual(AppInfo.contactPage, AppInfo.issuesPage)
+    }
+}
+
 final class FileNameTests: XCTestCase {
     func testCleaning() {
         XCTAssertEqual(FileNames.clean("a/b:c"), "a b c.pdf")

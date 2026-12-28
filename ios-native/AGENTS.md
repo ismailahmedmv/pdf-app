@@ -35,7 +35,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   was signed with a certificate, has limits (the copy gets a new owner's password), or was changed by another app since it
   was opened. `ReaderModel.mayReplace` decides, for "Replace" too.
 - **The privacy policy and the contact page** in Settings lead to `PRIVACY.md` and the issues of this repository
-  (`AppInfo`). Don't move them, because installed apps keep the old addresses. Update `PRIVACY.md` with every change to
+  (`AppInfo`). The versions for testers and the store show a mail address instead: the release puts it in `ContactEmail` of
+  the finished app. Never write it in this repository, a log or a picture. Don't move them, because installed apps keep the old addresses. Update `PRIVACY.md` with every change to
   what the app keeps.
 - **Placed text is a `PlacedItem`**, which draws itself with Core Text, so that Dhivehi and Arabic are shaped correctly.
   It remembers how far the page was turned when it was placed (`turn`), so it turns along with the page. After saving and

@@ -139,6 +139,7 @@
 "Privacy policy" = "ޕްރައިވެސީ ޕޮލިސީ";
 "Help" = "އެހީ";
 "Contact us" = "އަޅުގަނޑުމެންނާ ގުޅުއްވާ";
+"Opens your mail app. The address is %@." = "މިއިން ހުޅުވޭނީ މެއިލް އެޕެވެ. އެޑްރެހަކީ %@ އެވެ.";
 "Opens a public page on GitHub. Don't put private details or documents there." = "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ.";
 "About" = "މި އެޕާ ބެހޭ";
 "Version" = "ވާޝަން";

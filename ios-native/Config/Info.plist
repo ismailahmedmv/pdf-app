@@ -73,6 +73,9 @@
 	<key>NSPhotoLibraryAddUsageDescription</key>
 	<string>Pages that you share as pictures can be saved in your photos.</string>
 	<!-- Only the encryption built into iOS is used, for PDF passwords. -->
+	<!-- Empty here. The release puts the contact address in while it signs the app. Without one, Settings leads to the issues page. -->
+	<key>ContactEmail</key>
+	<string></string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

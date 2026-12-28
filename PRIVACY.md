@@ -40,5 +40,6 @@ The [README](README.md#privacy) says what the app for Android, Mac, Windows, Lin
 
 ## Questions
 
-Ask on the [issues page](https://github.com/ismailahmedmv/pdf-app/issues). It is public, so don't put private details or
-documents there. If this policy changes, the new version will be on this page, with its earlier versions in the history.
+"Contact us" in the Settings of the iPhone and iPad app shows how to reach us. When you write to us, we use your address and
+your words only to answer. You can also ask on the [issues page](https://github.com/ismailahmedmv/pdf-app/issues). That page is
+public, so don't put private details or documents there. If this policy changes, the new version will be on this page, with its earlier versions in the history.
