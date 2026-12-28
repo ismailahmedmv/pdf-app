@@ -1,0 +1,24 @@
+name: Full test of the iPhone and iPad app
+
+# The long tests before a release: files of 300 MB and 1,000 pages, saving while a file is in use, random taps and Apple's
+# accessibility check. It takes a Mac for about an hour, so it starts only by hand:
+#
+#   python3 tool/ios_test_log.py start
+#   python3 tool/ios_test_log.py <number of the run>     says in a few lines how it went
+#
+# The condition at the start of every job is explained in build.yml.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    name: iPhone and iPad
+    if: ${{ !github.event.repository.private }}
+    uses: ./.github/workflows/ios-native.yml
+    with:
+      full: true
+      number: ${{ github.run_number }}000

@@ -181,13 +181,15 @@ flutter test
 flutter test integration_test -d linux   # or macos, windows, or a device from `flutter devices`
 ```
 
-On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome, see
-the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them. Repeat them
-with `--dart-define=screens=true`, which loads the real letters. Without it, Dhivehi words are measured too wide, and the
-test can stop at a fault that nobody would see. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine
-tests. A new main screen belongs in `test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts`
-before the app starts, because every letter is a wide box otherwise. Dhivehi words with large letters are the widest: try
-both together.
+On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
+see the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them.
+`test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests. A new main screen belongs in
+`test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts` before the app starts, because
+every letter is a wide box otherwise. Dhivehi words with large letters are the widest: try both together.
+
+`python3 tool/full_test.py --only pictures --before origin/main` shows only the screens that a change made different,
+side by side. It and `tool/ios_test_log.py` for the Swift app end in a few lines: read those, not the logs. Do not test
+by hand what a script can: write the test.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.
@@ -220,9 +222,9 @@ Look at the finished change once, not after every step, with the eyes of four pe
 3. **The owner:** does it do what was asked, cost nothing to run, need little upkeep and bring no legal or store trouble?
 4. **The person who has to sell it:** would a new user understand it and want it, and does every text say only what is true?
 
-Fix bugs and clear faults at once, with a test, and look again at what you fixed. Do not build the other ideas. Send the owner one short
-list, the best first, with what each gives the users. New features and visible redesigns wait for the owner's choice, with a
-mockup where it helps.
+Fix bugs and clear faults at once, with a test, and look again at what you fixed. Do not build the other ideas. Send the
+owner one short list, the best first, with what each gives the users. New features and visible redesigns wait for the owner's
+choice, with a mockup where it helps.
 
 ## Releasing
 
