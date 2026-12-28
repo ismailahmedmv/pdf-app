@@ -31,12 +31,14 @@ struct Palette: Equatable, Identifiable {
 extension Color {
     /// For what is wrong. The app is red, so a red message would look like a button.
     static let warning = Color("WarningColor")
+    /// What stands on the colour of the app, which is dark on a light screen and light on a dark one.
+    static let overAccent = Color(.systemBackground)
 }
 
 /// The words on a filled button. The system keeps them white, which can't be read on the light red of dark mode.
 private struct OnAccent: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
-    func body(content: Content) -> some View { content.foregroundStyle(isEnabled ? Color(.systemBackground) : Color.secondary) }
+    func body(content: Content) -> some View { content.foregroundStyle(isEnabled ? Color.overAccent : Color.secondary) }
 }
 
 extension View {

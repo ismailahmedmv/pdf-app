@@ -209,7 +209,7 @@ struct ArrangeView: View {
                     .overlay(alignment: .topTrailing) {
                         Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
                             .symbolRenderingMode(.palette)
-                            .foregroundStyle(chosen ? .white : .gray, chosen ? Color.accentColor : .clear)
+                            .foregroundStyle(chosen ? Color.overAccent : .gray, chosen ? Color.accentColor : .clear)
                             .background(Circle().fill(.white).padding(2))
                             .font(.title3)
                             .padding(8)

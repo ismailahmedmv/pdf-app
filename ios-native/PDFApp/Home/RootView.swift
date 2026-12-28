@@ -127,7 +127,7 @@ private struct BottomTabs: View {
             Button { app.sheet = .add } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Color(.systemBackground))
+                    .foregroundStyle(Color.overAccent)
                     .frame(width: 48, height: 48)
                     .background(Color.accentColor, in: Circle())
             }
