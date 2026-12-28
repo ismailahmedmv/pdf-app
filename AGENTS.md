@@ -197,16 +197,16 @@ Ask the owner first. It is an earlier answer and replaces no check on GitHub, be
 `safety.yml` looks for leaked keys in every commit, and for known holes in the libraries of both apps. When it fails,
 [RELEASING.md](RELEASING.md) says what to do.
 
-## After every finished piece of work
+## Before a change is merged
 
-Look at the work four times, each time as somebody else:
+Look at the finished change once, not after every step, with the eyes of four people:
 
 1. **An outside reviewer** who has not seen it before: what is wrong, unclear or unproven?
 2. **A professional developer:** faults, missing tests, needless code, speed, and the rules above.
 3. **The owner:** does it do what was asked, cost nothing to run, need little upkeep and bring no legal or store trouble?
 4. **The person who has to sell it:** would a new user understand it and want it, and does every text say only what is true?
 
-Fix bugs and clear faults at once, with a test, and look again. Do not build the other ideas. Send the owner one short
+Fix bugs and clear faults at once, with a test, and look again at what you fixed. Do not build the other ideas. Send the owner one short
 list, the best first, with what each gives the users. New features and visible redesigns wait for the owner's choice, with a
 mockup where it helps.
 
