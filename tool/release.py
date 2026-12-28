@@ -159,8 +159,11 @@ def gate(choice, step):
 
 def not_ready(choice, step, needs):
     """Which jobs did not succeed. A job that was left out counts, because `needs` alone lets it pass."""
-    wanted = ["gate", "safety", "checks"] + (["keys"] if step == "testers" else [])
-    wanted += (["apple"] if choice != "android" else []) + (["android"] if "app" in APPS[choice] else [])
+    wanted = ["gate", "safety", "checks"]
+    if choice != "android":
+        wanted += ["apple", "apple-key"] if step == "testers" else ["apple"]
+    if "app" in APPS[choice]:
+        wanted += ["android", "google-key"] if step == "testers" else ["android"]
     return [f"{job}: {needs.get(job, {}).get('result', 'missing')}" for job in wanted if needs.get(job, {}).get("result") != "success"]
 
 

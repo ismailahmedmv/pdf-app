@@ -7,7 +7,7 @@ name: Release to testers
 # Start it with `python3 tool/release.py 1.0.0`, or with "Run workflow". RELEASING.md has the steps before and after it.
 #
 # The keys are in the environments testflight and play-testing. Only the two jobs that send can read them,
-# after everything else has passed, and keys.yml, which tries them first. Those run on main only, and run no code of
+# after everything else has passed, and the two that try them first. Those run on main only, and run no code of
 # other people.
 # The condition at the start of every job is explained in build.yml.
 
@@ -78,26 +78,56 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # A wrong key ends the release here, before the long tests. A rehearsal leaves this out.
-  keys:
+  # A wrong key ends the release here, before the long tests. A rehearsal leaves this out. keys.yml does the same by itself.
+  # These two stand here and are not called from there, because a called workflow got the secrets of an environment empty.
+  google-key:
+    name: Try the key for Google Play
     needs: gate
-    if: ${{ inputs.to == 'testers' }}
+    if: ${{ inputs.to == 'testers' && inputs.app != 'ios' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: play-testing
     permissions:
       contents: read
-      actions: read
+      # To prove to Google which job this is.
       id-token: write
-    uses: ./.github/workflows/keys.yml
-    with:
-      app: ${{ inputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/play_store.py check
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.PLAY_SERVICE_ACCOUNT }}
+
+  apple-key:
+    name: Try the key for App Store Connect
+    needs: gate
+    if: ${{ inputs.to == 'testers' && inputs.app != 'android' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: testflight
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tool/app_store.py check
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
 
   safety:
-    needs: [gate, keys]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.keys.result) && github.event_name != 'pull_request' }}
+    needs: [gate, google-key, apple-key]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && !contains(fromJSON('["failure", "cancelled"]'), needs.google-key.result) && !contains(fromJSON('["failure", "cancelled"]'), needs.apple-key.result) && github.event_name != 'pull_request' }}
     uses: ./.github/workflows/safety.yml
 
   checks:
-    needs: [gate, keys]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.keys.result) && github.event_name != 'pull_request' }}
+    needs: [gate, google-key, apple-key]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && !contains(fromJSON('["failure", "cancelled"]'), needs.google-key.result) && !contains(fromJSON('["failure", "cancelled"]'), needs.apple-key.result) && github.event_name != 'pull_request' }}
     uses: ./.github/workflows/checks.yml
     with:
       release: true
@@ -106,8 +136,8 @@ jobs:
 
   android:
     name: Pack for Google Play
-    needs: [gate, keys]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.keys.result) && inputs.app != 'ios' }}
+    needs: [gate, google-key, apple-key]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && !contains(fromJSON('["failure", "cancelled"]'), needs.google-key.result) && !contains(fromJSON('["failure", "cancelled"]'), needs.apple-key.result) && inputs.app != 'ios' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -139,8 +169,8 @@ jobs:
   # One job for all of Apple's systems, because GitHub has few free Macs.
   apple:
     name: Pack for TestFlight
-    needs: [gate, keys]
-    if: ${{ !cancelled() && needs.gate.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.keys.result) && inputs.app != 'android' }}
+    needs: [gate, google-key, apple-key]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && !contains(fromJSON('["failure", "cancelled"]'), needs.google-key.result) && !contains(fromJSON('["failure", "cancelled"]'), needs.apple-key.result) && inputs.app != 'android' }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -169,7 +199,7 @@ jobs:
 
   ready:
     name: Has everything passed?
-    needs: [gate, keys, safety, checks, android, apple]
+    needs: [gate, google-key, apple-key, safety, checks, android, apple]
     # Always, because GitHub would leave this out, and call it fine, when a job before it was left out.
     if: ${{ always() && github.event_name != 'pull_request' && !github.event.repository.private }}
     runs-on: ubuntu-24.04

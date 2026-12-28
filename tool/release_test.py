@@ -141,8 +141,9 @@ class GateTest(Repository):
         needs = {job: {"result": "success"} for job in jobs}
         self.assertEqual(release.not_ready("both", "rehearsal", needs), [])
         self.assertEqual(release.not_ready("ios", "rehearsal", {**needs, "android": {"result": "skipped"}}), [])
-        self.assertEqual(release.not_ready("both", "testers", needs), ["keys: missing"])
-        self.assertEqual(release.not_ready("both", "testers", {**needs, "keys": {"result": "success"}}), [])
+        self.assertEqual(release.not_ready("both", "testers", needs), ["apple-key: missing", "google-key: missing"])
+        self.assertEqual(release.not_ready("ios", "testers", {**needs, "apple-key": {"result": "success"}}), [])
+        self.assertEqual(release.not_ready("android", "testers", {**needs, "google-key": {"result": "success"}}), [])
         without_apple = {**needs, "apple": {"result": "skipped"}}
         self.assertEqual(release.not_ready("android", "rehearsal", without_apple), [])
         self.assertEqual(release.not_ready("app", "rehearsal", without_apple), ["apple: skipped"])
