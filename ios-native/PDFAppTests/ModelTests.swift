@@ -297,6 +297,21 @@ final class ReaderModelTests: XCTestCase {
         }
     }
 
+    func testAnUnchangedCopyKeepsBothPasswordsUntilThePersonChooses() async throws {
+        let both = try Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "two_passwords", withExtension: "pdf")))
+        let (model, _) = try openLocked(both, name: "both", password: "open")
+        model.save(as: "both copy", final: false, replacing: false)
+        let copy = try XCTUnwrap(library.url(for: model.recent))
+        XCTAssertEqual(try Data(contentsOf: copy), both)
+        tick(model)
+        model.saveNow()
+        try await wait { model.sheet != nil }
+        XCTAssertEqual(model.sheet?.id, "save")
+        XCTAssertTrue(model.mayLosePassword)
+        XCTAssertEqual(try Data(contentsOf: copy), both)
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(url: copy)).unlock(withPassword: "boss"))
+    }
+
     func testReplaceLooksAgainBeforeItWrites() throws {
         let model = try open("beta")
         let own = try XCTUnwrap(library.url(for: model.recent))

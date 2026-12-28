@@ -937,6 +937,8 @@ final class ReaderModel: ObservableObject {
     func save(as newName: String, final: Bool, replacing: Bool) {
         attempt(leaving: true) {
             let data = try self.currentData(final: final)
+            // Without changes, `currentData` gives the file as somebody else made it, with their passwords.
+            let isNew = final || self.undoList.last?.id != self.fileMark
             let url: URL
             var isSame = false
             if replacing {
@@ -951,6 +953,7 @@ final class ReaderModel: ObservableObject {
                 url = try self.library.save(data, name: newName)
             }
             try self.nowShowing(url, data: data, reload: final)
+            if isNew { self.isOurWriting = true }
             self.toast = isSame ? String(localized: "Saved") : String(localized: "Saved as \(url.lastPathComponent)")
         }
     }
@@ -965,7 +968,6 @@ final class ReaderModel: ObservableObject {
         guard let place = library.place(for: url) else { return }
         recent = library.opened(url, place: place, pageCount: pageCount, size: data.count)
         fileDate = dateOfOwnFile()
-        isOurWriting = true
         library.update(recent.id) { $0.bookmarks = marks; $0.lastPage = self.pageIndex }
         Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         name = recent.name
