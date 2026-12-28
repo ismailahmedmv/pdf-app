@@ -74,9 +74,12 @@ final class ReaderModelTests: XCTestCase {
     private func open(_ name: String) throws -> ReaderModel {
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "pdf"))
         let url = try library.save(Data(contentsOf: source), name: name)
-        let document = try XCTUnwrap(PDFDocument(url: url))
+        // As in the app, which never reads from the file itself.
+        let copy = try AppFolders.newWorkingFolder().appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.copyItem(at: url, to: copy)
+        let document = try XCTUnwrap(PDFDocument(url: copy))
         let recent = library.opened(url, place: try XCTUnwrap(library.place(for: url)), pageCount: document.pageCount, size: 1)
-        return ReaderModel(document: document, file: url, recent: recent, password: nil, library: library)
+        return ReaderModel(document: document, file: copy, recent: recent, password: nil, library: library)
     }
 
     func testPlacingMovingAndUndo() throws {
@@ -166,6 +169,8 @@ final class ReaderModelTests: XCTestCase {
 
     func testSaveOnTheWayOutLeaves() async throws {
         let model = try open("beta")
+        let own = try XCTUnwrap(library.url(for: model.recent))
+        let marks = model.document.page(at: 0)!.annotations.count
         var left = false
         model.leave = { left = true }
         tick(model)
@@ -174,9 +179,10 @@ final class ReaderModelTests: XCTestCase {
         try await wait { left }
         XCTAssertTrue(left)
         XCTAssertFalse(model.isChanged)
+        XCTAssertEqual(try XCTUnwrap(PDFDocument(url: own)?.page(at: 0)).annotations.count, marks + 1, "The work is in the file")
     }
 
-    func testSaveAsksForACopyOfAFileFromAnotherPlace() throws {
+    func testSaveAsksForACopyOfAFileFromAnotherPlace() async throws {
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
         let file = try AppFolders.newWorkingFolder().appendingPathComponent("beta.pdf")
         try FileManager.default.copyItem(at: source, to: file)
@@ -185,6 +191,7 @@ final class ReaderModelTests: XCTestCase {
         let model = ReaderModel(document: try XCTUnwrap(PDFDocument(url: file)), file: file, recent: recent, password: nil, library: library)
         tick(model)
         model.saveNow()
+        try await wait { model.sheet != nil }
         XCTAssertEqual(model.sheet?.id, "save")
         XCTAssertTrue(model.isChanged)
         model.sheet = nil
@@ -195,7 +202,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: file), before)
     }
 
-    func testSaveNeverWritesOverWhatAnotherAppDid() throws {
+    func testSaveNeverWritesOverWhatAnotherAppDid() async throws {
         let model = try open("beta")
         let own = try XCTUnwrap(library.url(for: model.recent))
         XCTAssertFalse(model.changedElsewhere)
@@ -204,10 +211,53 @@ final class ReaderModelTests: XCTestCase {
         try other.write(to: own)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: own.path)
         model.saveNow()
+        try await wait { model.sheet != nil }
         XCTAssertEqual(model.sheet?.id, "save")
+        XCTAssertFalse(model.mayReplace)
         XCTAssertEqual(try Data(contentsOf: own), other)
         try FileManager.default.removeItem(at: own)
         XCTAssertTrue(model.changedElsewhere)
+    }
+
+    func testSaveAsksForACopyOfAFileWithLimitsOrACertificate() async throws {
+        let signed = try open("beta"), limited = try open("limited")
+        // What the app looks for in a signed file.
+        let signedFile = try XCTUnwrap(library.url(for: signed.recent))
+        let bytes = try Data(contentsOf: signedFile) + Data("\n%/ByteRange\n".utf8)
+        let copy = try AppFolders.newWorkingFolder().appendingPathComponent("beta.pdf")
+        try bytes.write(to: copy)
+        let marked = ReaderModel(document: signed.document, file: copy, recent: signed.recent, password: nil, library: library)
+        for model in [marked, limited] {
+            let own = try XCTUnwrap(library.url(for: model.recent)), before = try Data(contentsOf: own)
+            tick(model)
+            // At once, before the app has looked through the file.
+            model.saveNow()
+            try await wait { model.sheet != nil }
+            XCTAssertEqual(model.sheet?.id, "save", model.name)
+            XCTAssertFalse(model.mayReplace, model.name)
+            XCTAssertEqual(try Data(contentsOf: own), before, model.name)
+        }
+    }
+
+    func testSavePutsThePasswordBack() async throws {
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        let locked = try PDFWork.locked(PDFWork.open(Data(contentsOf: source)), password: "secret")
+        let url = try library.save(locked, name: "locked save")
+        let copy = try AppFolders.newWorkingFolder().appendingPathComponent("locked save.pdf")
+        try FileManager.default.copyItem(at: url, to: copy)
+        let document = try PDFWork.open(Data(contentsOf: copy), password: "secret")
+        let recent = library.opened(url, place: try XCTUnwrap(library.place(for: url)), pageCount: 1, size: 1)
+        let model = ReaderModel(document: document, file: copy, recent: recent, password: "secret", library: library)
+        let marks = document.page(at: 0)!.annotations.count
+        tick(model)
+        model.saveNow()
+        try await wait { !model.isChanged && !model.busy }
+        XCTAssertNil(model.message)
+        XCTAssertNil(model.sheet)
+        let after = try XCTUnwrap(PDFDocument(url: url))
+        XCTAssertTrue(after.isLocked)
+        XCTAssertTrue(after.unlock(withPassword: "secret"))
+        XCTAssertEqual(after.page(at: 0)?.annotations.count, marks + 1)
     }
 
     func testSavingPicturesDoesNotCountAsSavingThePDF() throws {

@@ -162,7 +162,7 @@ private struct SaveView: View {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }
-                if model.isOwnFile, model.isChanged {
+                if model.mayReplace, model.isChanged {
                     Section {
                         Button("Replace “\(FileNames.base(model.name))”", role: .destructive) { replacing = true }
                     } footer: { Text("The version without your changes is gone after this.") }

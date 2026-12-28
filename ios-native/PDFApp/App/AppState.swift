@@ -127,6 +127,8 @@ struct LockedFile: Identifiable {
     let copy: URL
     let original: URL
     let tool: Tool?
+    /// When the app's own file was last written before it was read.
+    let written: Date?
 }
 
 @MainActor
@@ -209,13 +211,14 @@ final class AppState: ObservableObject {
             }
             do {
                 if hadSheet { try await Task.sleep(for: .milliseconds(600)) }
+                let written = AppFolders.isOwn(url) ? AppFolders.changeDate(url) : nil
                 let copy = try await FileReading.workingCopy(of: url)
                 try Task.checkCancellation()
                 guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
                 if document.isLocked {
-                    locked = LockedFile(document: document, copy: copy, original: url, tool: tool)
+                    locked = LockedFile(document: document, copy: copy, original: url, tool: tool, written: written)
                 } else {
-                    try show(document, copy: copy, original: url, password: nil, tool: tool)
+                    try show(document, copy: copy, original: url, password: nil, tool: tool, written: written)
                 }
             } catch is CancellationError {
             } catch let problem as PDFProblem {
@@ -246,24 +249,25 @@ final class AppState: ObservableObject {
         guard file.document.open(with: password) else { return false }
         locked = nil
         do {
-            try show(file.document, copy: file.copy, original: file.original, password: password, tool: file.tool, wait: 0.6)
+            try show(file.document, copy: file.copy, original: file.original, password: password, tool: file.tool, written: file.written, wait: 0.6)
         } catch { tell(error.localizedDescription) }
         return true
     }
 
-    private func show(_ document: PDFDocument, copy: URL, original: URL, password: String?, tool: Tool?, wait: Double = 0.3) throws {
+    private func show(_ document: PDFDocument, copy: URL, original: URL, password: String?, tool: Tool?, written: Date?, wait: Double = 0.3) throws {
         guard document.pageCount > 0 else { throw PDFProblem.unreadable }
-        var original = original
+        var original = original, written = written
         // Some apps lend a file for a moment only. Keep that one, or it could never be opened again.
         let place: RecentFile.Place
         if let known = placeFor(original) { place = known } else {
             original = try library.adopt(copy)
+            written = nil
             guard let own = library.place(for: original) else { throw PDFProblem.unreadable }
             place = own
         }
         let size = (try? copy.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let recent = library.opened(original, place: place, pageCount: document.pageCount, size: size)
-        let model = ReaderModel(document: document, file: copy, recent: recent, password: password, library: library)
+        let model = ReaderModel(document: document, file: copy, recent: recent, password: password, library: library, written: written)
         model.leave = { [weak self] in self?.closeReader() }
         Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         reader = model

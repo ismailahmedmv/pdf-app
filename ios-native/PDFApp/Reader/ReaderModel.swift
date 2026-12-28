@@ -153,6 +153,8 @@ final class ReaderModel: ObservableObject {
     let library: Library
     /// The file as it was opened. Used as it is when nothing was changed.
     private var savedFile: URL
+    /// The document may still be read from this one.
+    private let openedFile: URL
     /// Kept in memory only, to read the changed file again after arranging.
     private(set) var password: String?
     private let helper = DocumentHelper()
@@ -237,6 +239,8 @@ final class ReaderModel: ObservableObject {
     /// Whether the PDF was signed with a certificate, which any change breaks.
     @Published private(set) var hasCertificate = false
     private var warnedAboutCertificate = false
+    /// Looking through a long file takes a moment. Nil when the answer is known.
+    private var certificateCheck: Task<Void, Never>?
     /// Goes up with every change, so that lists of comments are made again.
     @Published private(set) var revision = 0
     private var answers: [ObjectIdentifier: String] = [:]
@@ -262,11 +266,12 @@ final class ReaderModel: ObservableObject {
     @Published private(set) var searchRunning = false
     @Published private(set) var searchedFor: String?
 
-    init(document: PDFDocument, file: URL, recent: RecentFile, password: String?, library: Library) {
+    init(document: PDFDocument, file: URL, recent: RecentFile, password: String?, library: Library, written: Date? = nil) {
         self.document = document
         self.name = recent.name
         self.recent = recent
         self.savedFile = file
+        self.openedFile = file
         self.password = password
         self.library = library
         layout = PageLayout(rawValue: UserDefaults.standard.string(forKey: "layout") ?? "") ?? .continuous
@@ -277,10 +282,11 @@ final class ReaderModel: ObservableObject {
         signature = SignatureStore.load()
         DarkPage.isOn = dark
         prepare(document)
-        fileDate = dateOfOwnFile()
-        Task { [weak self] in
+        fileDate = written ?? dateOfOwnFile()
+        certificateCheck = Task { [weak self] in
             let found = await Task.detached(priority: .utility) { PDFWork.hasCertificate(file) }.value
             self?.hasCertificate = found
+            self?.certificateCheck = nil
         }
         NotificationCenter.default.addObserver(self, selector: #selector(editingEnded), name: UITextField.textDidEndEditingNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(editingEnded), name: UITextView.textDidEndEditingNotification, object: nil)
@@ -302,7 +308,7 @@ final class ReaderModel: ObservableObject {
 
     private func dateOfOwnFile() -> Date? {
         guard isOwnFile, let url = library.url(for: recent) else { return nil }
-        return (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+        return AppFolders.changeDate(url)
     }
 
     /// The Files app shows the app's folder, so another app may have changed, moved or deleted the file meanwhile.
@@ -903,13 +909,26 @@ final class ReaderModel: ObservableObject {
     }
 
     /// Puts the changes in the file that is open, when it is one of the app's own. The window for a copy opens for a file
-    /// from another place, and wherever writing over the file would lose something: a certificate, or what another app did.
+    /// from another place, and wherever writing over the file would lose something: a certificate, what another app did,
+    /// or the password of the person who set limits.
     func saveNow() {
         settle {
-            guard self.isChanged, self.isOwnFile, !self.hasCertificate, !self.changedElsewhere else { self.sheet = .save; return }
+            if let check = self.certificateCheck {
+                self.busy = true
+                Task {
+                    await check.value
+                    self.busy = false
+                    self.saveNow()
+                }
+                return
+            }
+            guard self.isChanged, self.mayReplace else { self.sheet = .save; return }
             self.working { self.save(as: self.name, final: false, replacing: true) }
         }
     }
+
+    /// Whether the changes may go in the file that is open without losing anything but the version before them.
+    var mayReplace: Bool { isOwnFile && !hasCertificate && !changedElsewhere && PDFWork.mayChangeProtection(document) }
 
     /// Saves in the app's folder: a copy, or over the file that is open when that is one of the app's own.
     func save(as newName: String, final: Bool, replacing: Bool) {
@@ -919,6 +938,7 @@ final class ReaderModel: ObservableObject {
             var isSame = false
             if replacing, let own = self.library.url(for: self.recent), self.isOwnFile {
                 try data.write(to: own, options: .atomic)
+                self.fileDate = AppFolders.changeDate(own)
                 self.library.refresh()
                 url = own
                 isSame = true
@@ -933,6 +953,8 @@ final class ReaderModel: ObservableObject {
     private func nowShowing(_ url: URL, data: Data, reload: Bool) throws {
         let copy = try AppFolders.newWorkingFolder().appendingPathComponent(url.lastPathComponent)
         try data.write(to: copy)
+        // Many saves of a large file would fill the device.
+        if savedFile != openedFile { try? FileManager.default.removeItem(at: savedFile.deletingLastPathComponent()) }
         savedFile = copy
         let marks = bookmarks
         guard let place = library.place(for: url) else { return }

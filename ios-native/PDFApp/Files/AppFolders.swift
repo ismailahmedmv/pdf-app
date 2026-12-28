@@ -30,6 +30,10 @@ enum AppFolders {
         return folder
     }
 
+    static func changeDate(_ url: URL) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
+    }
+
     static func isOwn(_ url: URL) -> Bool {
         url.resolvingSymlinksInPath().path.hasPrefix(documents.resolvingSymlinksInPath().path + "/")
     }

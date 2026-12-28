@@ -154,6 +154,10 @@ final class TryOutTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["guide"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["guide changed"].exists, "Save makes no copy")
         shot("27-files")
+        app.staticTexts["guide"].firstMatch.tap()
+        waitForReader()
+        if isPad { tap("Comments") } else { tap("More"); tap("Comments") }
+        XCTAssertTrue(app.staticTexts["Check this part"].waitForExistence(timeout: 5), "The note is in the file")
     }
 
     func test04FillAndSign() {
@@ -418,7 +422,7 @@ final class TryOutTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1.5)
         app.typeKey("w", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1.5)
-        // The tick is not saved.
+        // The step back is not saved.
         XCTAssertTrue(app.buttons["Leave without saving"].waitForExistence(timeout: 5), "Command W closes, and asks first")
         app.typeKey("3", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1)
