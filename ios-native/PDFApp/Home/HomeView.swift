@@ -130,7 +130,7 @@ struct FirstPage: View {
 extension RecentFile {
     var details: String {
         var parts = [openedAt.formatted(.relative(presentation: .named))]
-        if pageCount > 0 { parts.append(pageCount == 1 ? "1 page" : "\(pageCount) pages") }
+        if pageCount > 0 { parts.append(pageCount == 1 ? String(localized: "1 page") : String(localized: "\(pageCount) pages")) }
         if size > 0 { parts.append(Int64(size).formatted(.byteCount(style: .file))) }
         return parts.joined(separator: " · ")
     }

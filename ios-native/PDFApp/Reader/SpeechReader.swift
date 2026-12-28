@@ -19,6 +19,7 @@ final class SpeechReader: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
     /// Where the words being read begin on the page, and how far the voice has come.
     private var offset = 0
     private var spoken = 0
+    private var reading = 0
 
     override init() {
         super.init()
@@ -73,14 +74,23 @@ final class SpeechReader: NSObject, ObservableObject, AVSpeechSynthesizerDelegat
 
     private func restart() { read(page, from: spoken) }
 
-    private func read(_ wanted: Int, from start: Int, first: Bool = false) {
+    private func read(_ wanted: Int, from start: Int, first: Bool = false, noVoice skipped: Bool = false) {
         guard let document else { return }
+        reading += 1
         current = nil
         voice.stopSpeaking(at: .immediate)
         isPaused = false
 
-        var index = wanted, start = start, noVoice = false
+        var index = wanted, start = start, noVoice = skipped
         while index < document.pageCount {
+            if index - wanted >= 20 {
+                // Lets the screen go on in a long file.
+                let round = reading, next = index, skipped = noVoice
+                DispatchQueue.main.async { [weak self] in
+                    if let self, self.isActive, self.reading == round { self.read(next, from: 0, first: first, noVoice: skipped) }
+                }
+                return
+            }
             let text = (document.page(at: index)?.string ?? "") as NSString
             let rest = start < text.length ? text.substring(from: start) : ""
             if !rest.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
