@@ -102,8 +102,7 @@ private struct CommentView: View {
                     Button(role: .destructive) {
                         dismiss()
                         model.remove(entry.annotation)
-                    } label: { Label("Delete", systemImage: "trash") }
-                        .tint(.red)
+                    } label: { DeleteLabel("Delete") }
                 }
             }
             .navigationTitle(Comments.name(for: entry.annotation))
@@ -166,9 +165,8 @@ private struct SaveView: View {
                 if model.mayReplace, model.isChanged {
                     Section {
                         Button(role: .destructive) { replacing = true } label: {
-                            Label("Replace “\(FileNames.base(model.name))”", systemImage: "arrow.triangle.2.circlepath")
+                            DeleteLabel("Replace “\(FileNames.base(model.name))”", symbol: "arrow.triangle.2.circlepath")
                         }
-                        .tint(.red)
                     } footer: {
                         if model.mayLosePassword {
                             Text("The version without your changes is gone after this. If the file has a second password, that one no longer works.")

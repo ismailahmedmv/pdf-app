@@ -155,8 +155,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Kept on this device") {
-                    Button(role: .destructive) { askingSignature = true } label: { Label("Delete my signature", systemImage: "trash") }
-                        .tint(.red)
+                    Button(role: .destructive) { askingSignature = true } label: { DeleteLabel("Delete my signature") }
                         .disabled(!hasSignature)
                         .confirmationDialog("Delete your signature?", isPresented: $askingSignature, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) {
@@ -164,8 +163,7 @@ struct SettingsView: View {
                                 hasSignature = false
                             }
                         }
-                    Button(role: .destructive) { asking = true } label: { Label("Clear the recent files", systemImage: "trash") }
-                        .tint(.red)
+                    Button(role: .destructive) { asking = true } label: { DeleteLabel("Clear the recent files") }
                         .disabled(library.recents.isEmpty)
                 }
                 Section {

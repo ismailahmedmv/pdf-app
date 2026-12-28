@@ -57,6 +57,24 @@ struct WarningLabel: View {
     }
 }
 
+/// The label of a button that deletes something. In a list the system gives the sign the colour of the app, and leaves both
+/// as they are when the button is off.
+struct DeleteLabel: View {
+    let text: LocalizedStringKey
+    let symbol: String
+    @Environment(\.isEnabled) private var isEnabled
+
+    init(_ text: LocalizedStringKey, symbol: String = "trash") {
+        self.text = text
+        self.symbol = symbol
+    }
+
+    var body: some View {
+        let color = isEnabled ? Color.red : Color.secondary
+        Label { Text(text).foregroundStyle(color) } icon: { Image(systemName: symbol).foregroundStyle(color) }
+    }
+}
+
 struct ColorDots: View {
     let choices: [Palette]
     let chosen: UIColor
