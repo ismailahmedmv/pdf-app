@@ -33,7 +33,7 @@ enum AppInfo {
     static let issuesPage = URL(string: "https://github.com/ismailahmedmv/pdf-app/issues")!
     /// Never written in this repository, which everybody can read. Nil in every build but those for testers and the store.
     static let contactAddress = address(in: Bundle.main.object(forInfoDictionaryKey: "ContactEmail") as? String)
-    static var contactPage: URL { contactAddress.flatMap(mail) ?? issuesPage }
+    static var contactPage: URL { contactAddress.flatMap(mail(to:)) ?? issuesPage }
 
     static func address(in setting: String?) -> String? {
         guard let words = setting?.trimmingCharacters(in: .whitespacesAndNewlines),
