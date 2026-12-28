@@ -31,7 +31,10 @@ class Contents {
   String? get fileName => _file == null ? null : p.basename(_file!.path);
 
   /// See [knownContentKey].
-  String? get key => _bytes == null ? _key : knownContentKey(_bytes!);
+  String? get key => _key ?? (_bytes == null ? null : knownContentKey(_bytes!));
+
+  /// So that [key] is known. [bytes] are what [read] has given.
+  Future<void> workOutKey(Uint8List bytes) async => _key = await contentKey(bytes);
 
   /// Throws when they are only in a file, and that is gone or not whole.
   Future<Uint8List> read() async {
@@ -53,7 +56,7 @@ class Contents {
   void release() {
     final bytes = _bytes;
     if (bytes == null || _file == null) return;
-    _key = knownContentKey(bytes);
+    _key = key;
     _released = WeakReference(bytes);
     _bytes = null;
   }

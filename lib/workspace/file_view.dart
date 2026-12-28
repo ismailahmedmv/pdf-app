@@ -693,7 +693,7 @@ class _FileViewState extends State<FileView> implements FileController {
   // Star
 
   @override
-  bool get canHaveStar => widget.workspace.canHaveStar(file.mark);
+  bool get canHaveStar => widget.workspace.canHaveStar(file);
 
   @override
   bool get isStarred => widget.workspace.recentFiles.findMarked(file.mark)?.isStarred ?? false;
@@ -707,11 +707,7 @@ class _FileViewState extends State<FileView> implements FileController {
         _tell((words) => words.starNeedsList(words.whatAppKeeps));
         return false;
       }
-      isDone = await widget.workspace.setStarred(
-        await file.readMarked(),
-        !isStarred,
-        isLimited: file.isLimited,
-      );
+      isDone = await widget.workspace.setStarred(file, !isStarred);
       if (!isDone) {
         final most = widget.workspace.recentFiles.maxStarred;
         _tell((words) => words.mostStars(most));

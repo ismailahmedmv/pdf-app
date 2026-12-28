@@ -121,7 +121,7 @@ class Workspace extends ChangeNotifier {
   /// Deletes unfinished work.
   Future<void> throwAway(UnfinishedWork work) async {
     await drafts.throwAway(work);
-    if (work.name case final name? when work.isNew) await _forget(name, {work.made});
+    if (work.name case final name? when work.isNew) await _forget((name: name, content: work.made));
   }
 
   /// Closes [tab], whose work cannot be brought back, and leaves that work on the list.
@@ -146,27 +146,27 @@ class Workspace extends ChangeNotifier {
   }
 
   /// Browsers keep no files, and very large ones are not kept either.
-  bool canHaveStar(FileMark file) => !kIsWeb && file.size <= recentFiles.maxFileSize;
+  bool canHaveStar(WorkingFile file) => !kIsWeb && file.listedSize <= recentFiles.maxFileSize;
 
   /// False when too many files have a star already.
-  Future<bool> setStarred(PdfFile file, bool isStarred, {bool? isLimited}) async {
-    // Newer files may have pushed it out of the list.
-    if (recentFiles.find(file) == null) await recentFiles.add(file, isLimited: isLimited);
-    return recentFiles.setStarred(recentFiles.find(file)!, isStarred);
+  Future<bool> setStarred(WorkingFile file, bool isStarred) async {
+    var listed = recentFiles.findMarked(file.mark);
+    if (listed == null) {
+      // Newer files may have pushed it out of the list.
+      final added = await file.readListed();
+      await recentFiles.add(added, isLimited: file.isLimited);
+      listed = recentFiles.find(added)!;
+      if (file.isNew) file.made = listed.content;
+    }
+    return recentFiles.setStarred(listed, isStarred);
   }
 
   /// Takes a new file out of the list, because the person has thrown it away. One with a star stays, and so does another
-  /// file with the same name. [contents] are what `contentKey` gives for it.
-  Future<void> _forget(String name, Set<String?> contents) async {
+  /// file with the same name.
+  Future<void> _forget(FileMark file) async {
     try {
-      final listed = recentFiles.files.where(
-        (recent) =>
-            recent.name == name &&
-            !recent.isStarred &&
-            recent.content != null &&
-            contents.contains(recent.content),
-      );
-      await Future.wait(listed.map(recentFiles.remove));
+      final listed = recentFiles.findMarked(file);
+      if (listed != null && !listed.isStarred) await recentFiles.remove(listed);
     } on Object {
       // It can still be removed from the list by hand.
     }
@@ -210,10 +210,7 @@ class Workspace extends ChangeNotifier {
     if (tab.file.folder case final folder?) {
       unawaited(keepsDraft ? drafts.giveBack(folder) : drafts.discard(folder));
     }
-    if (tab.file.isNew && !keepsDraft) {
-      final (:name, size: _, :content) = tab.file.mark;
-      unawaited(_forget(name, {tab.file.made, content}));
-    }
+    if (tab.file.isNew && !keepsDraft) unawaited(_forget(tab.file.mark));
     // After its view is gone.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => tab.file.dispose())

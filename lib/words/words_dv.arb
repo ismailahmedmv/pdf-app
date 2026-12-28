@@ -330,7 +330,7 @@
     "source_text": "This may need too much memory",
     "description": "Title. The person wants to change a very large file"
   },
-  "memoryMayLackText": "މި ސައިޒުގެ ފައިލަކަށް ބަދަލުގެނައުމަށް މި ޑިވައިސްގައި މިހާރު ހުސްކޮށްހުރި މެމޮރީއަށްވުރެ ގިނަ މެމޮރީ ބޭނުންވެއެވެ. އެހެންކަމުން މަސައްކަތުގެ މެދުން ސިސްޓަމުން މި އެޕު ބަންދުކޮށްފާނެއެވެ. އެހެން އެޕްތައް ބަންދުކުރެއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. ނުވަތަ މެމޮރީ ބޮޑު ޑިވައިހެއް ބޭނުންކުރައްވާށެވެ. މި ފައިލް މިތަނުން އަދިވެސް ކިޔުއްވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "memoryMayLackText": "މި ސައިޒުގެ ފައިލަކަށް ބަދަލުގެނައުމަށް މި ޑިވައިސްގައި މިހާރު ހުސްކޮށްހުރި މެމޮރީއަށްވުރެ ގިނަ މެމޮރީ ބޭނުންވެއެވެ. އެހެންކަމުން މަސައްކަތުގެ މެދުން ސިސްޓަމުން މި އެޕް ބަންދުކޮށްފާނެއެވެ. އެހެން އެޕްތައް ބަންދުކުރެއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. ނުވަތަ މެމޮރީ ބޮޑު ޑިވައިހެއް ބޭނުންކުރައްވާށެވެ. މި ފައިލް މިތަނުން އަދިވެސް ކިޔުއްވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
   "@memoryMayLackText": {
     "source_text": "Changing a file of this size takes more memory than is free on this device now. The system may close the app in the middle of it. Close other apps and try again, or use a device with more memory. You can still read the file here, and the original stays as it is."
   },
@@ -560,7 +560,7 @@
     "source_text": "Open a PDF",
     "description": "The main button"
   },
-  "recent": "ފަހުން ހުޅުވި",
+  "recent": "އެންމެ ފަހުގެ ފައިލްތައް",
   "@recent": {
     "source_text": "Recent",
     "description": "Title and button: the files that were opened last"
@@ -3518,6 +3518,11 @@
   "@_kept": {
     "description": "What this app keeps"
   },
+  "workKept": "މި މަސައްކަތް އިތުރު {days} ދުވަހު ރައްކާކުރެވޭނެއެވެ.",
+  "@workKept": {
+    "source_text": "Kept for {days} more days.",
+    "description": "After keepIt, beside unfinished work that would soon be deleted"
+  },
   "keptAtLeast": "މަދުވެގެން {size}",
   "@keptAtLeast": {
     "source_text": "At least {size}",
@@ -3543,7 +3548,7 @@
     "source_text": "Keep the work that cannot be read",
     "description": "Like keepName"
   },
-  "keepDidNotWork": "މި ކަމެއް ނުވިއެވެ. އެހެންކަމުން މި މަސައްކަތް އަދިވެސް ފޮހެވިދާނެއެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "keepDidNotWork": "މި ކަމެއް ނުވިއެވެ. އެހެންކަމުން މި މަސައްކަތް އަދިވެސް ފޮހެވިދާނެއެވެ. އަލުން \"ބަހައްޓާ\" ބަޓަނަށް ޖައްސަވާށެވެ.",
   "@keepDidNotWork": {
     "source_text": "This did not work, so the work may still be deleted. Please try again.",
     "description": "After keepIt"
@@ -3723,12 +3728,12 @@
     "source_text": "{days, plural, =1{It will be deleted tomorrow.} other{It will be deleted in {days} days.}}",
     "description": "On the first screen, about unfinished work"
   },
-  "workGoesNextTime": "ދެން މި އެޕު ހުޅުއްވާއިރު މި މަސައްކަތް ފޮހެވޭނެއެވެ.",
+  "workGoesNextTime": "ދެން މި އެޕް ހުޅުއްވާއިރު މި މަސައްކަތް ފޮހެވޭނެއެވެ.",
   "@workGoesNextTime": {
     "source_text": "It will be deleted the next time the app starts.",
     "description": "Like workGoesInDays"
   },
-  "workNotDeleted": "މި މަސައްކަތެއް ނުފޮހެވުނެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "workNotDeleted": "މި މަސައްކަތެއް ނުފޮހެވުނެވެ. އަލުން ފޮހެލައްވާށެވެ.",
   "@workNotDeleted": {
     "source_text": "This work could not be deleted. Please try again."
   },

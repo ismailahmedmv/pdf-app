@@ -296,6 +296,65 @@ void main() {
       expect(app.workspace.recentFiles.files, hasLength(1));
     });
 
+    testWidgets('goes along when a new file is changed and saved, and not with a copy', (tester) async {
+      final app = await AppTester.start(tester);
+      final recent = app.workspace.recentFiles;
+      List<(String, bool)> listed() => [for (final file in recent.files) (file.name, file.isStarred)];
+      Future<void> save() async {
+        app.controller.saveCopy().ignore();
+        await app.until(() => !app.controller.file.isChanged);
+        await settle(app);
+      }
+
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'scan.pdf'), isNew: true);
+      await app.until(() => recent.files.isNotEmpty);
+      app.controller.toggleStar().ignore();
+      await app.until(() => app.controller.isStarred);
+      await app.change();
+      expect(app.controller.isStarred, isTrue);
+      final first = recent.files.single;
+      await save();
+      expect(listed(), [('scan.pdf', true)]);
+      expect(recent.files.single.content, isNot(first.content));
+      expect(app.controller.isStarred, isTrue);
+      expect(Directory('${folder.path}/recent').listSync(), hasLength(2), reason: 'the list and one copy');
+
+      // From now on it is a file of the person's own.
+      await app.change();
+      await save();
+      expect(listed(), [('scan turned.pdf', false), ('scan.pdf', true)]);
+      expect(app.controller.isStarred, isFalse);
+    });
+
+    testWidgets('can be given to a new file that was changed, whether it is still in the list or not', (
+      tester,
+    ) async {
+      final app = await AppTester.start(tester);
+      final recent = app.workspace.recentFiles;
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'scan.pdf'), isNew: true);
+      await app.until(() => recent.files.isNotEmpty);
+      await app.change();
+      Future<void> toggle() async {
+        final isStarred = app.controller.isStarred;
+        app.controller.toggleStar().ignore();
+        await app.until(() => app.controller.isStarred != isStarred);
+      }
+
+      await toggle();
+      expect(recent.files.single.isStarred, isTrue);
+      await toggle();
+      expect(recent.files.single.isStarred, isFalse);
+      recent.remove(recent.files.single).ignore();
+      await app.until(() => recent.files.isEmpty);
+      await toggle();
+      expect(recent.files.single.isStarred, isTrue);
+      await app.change();
+      app.controller.saveCopy().ignore();
+      await app.until(() => !app.controller.file.isChanged);
+      await settle(app);
+      expect((recent.files.single.isStarred, app.controller.isStarred), (true, true));
+    });
+
     testWidgets('says so when too many files have one', (tester) async {
       File('${folder.path}/recent/index.json')
         ..createSync(recursive: true)

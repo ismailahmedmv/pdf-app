@@ -3135,6 +3135,15 @@
   "@_kept": {
     "description": "What this app keeps"
   },
+  "workKept": "Kept for {days} more days.",
+  "@workKept": {
+    "description": "After keepIt, beside unfinished work that would soon be deleted",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "keptAtLeast": "At least {size}",
   "@keptAtLeast": {
     "description": "In the place of the size of everything, when a part of it could not be read",

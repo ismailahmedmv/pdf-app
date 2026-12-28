@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
 
@@ -449,6 +450,36 @@ void main() {
         ],
       );
     }
+  });
+
+  testWidgets('the star of another file with the same name and size is not its star', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    PdfFile bill(int month) => PdfFile(
+      name: 'bill.pdf',
+      bytes: Uint8List.fromList([...device.fixture('beta.pdf'), ...utf8.encode('% $month\n')]),
+    );
+    List<bool> stars() => [for (final file in app.workspace.recentFiles.files) file.isStarred];
+    await app.openFile(bill(2));
+    await device.turnPage();
+    await device.wait();
+    app = await device.stopAndStart();
+    await app.openFile(bill(1));
+    await device.rest();
+    app.controller.toggleStar().ignore();
+    await app.until(() => app.controller.isStarred);
+    await app.controller.closeFile();
+    await app.settle();
+    expect(stars(), [true, false]);
+
+    await device.goOn();
+    expect(app.controller.isStarred, isFalse);
+    app.controller.toggleStar().ignore();
+    await app.until(() => app.controller.isStarred);
+    expect(stars(), [true, true]);
+    app.controller.toggleStar().ignore();
+    await app.until(() => !app.controller.isStarred);
+    expect(stars(), [true, false]);
   });
 
   testWidgets('leaving the app deletes what the person throws away', variant: onComputer, (tester) async {

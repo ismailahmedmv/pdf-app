@@ -223,10 +223,64 @@ void main() {
     // Saved as it was.
     await recent.add(third, older: await contentKey(third.bytes));
     expect(recent.files, hasLength(2));
-    // One with a star stays, as when other files push it out.
+    // It gets the star too, and is there once when it was in the list before.
     await recent.setStarred(recent.find(third)!, true);
-    await recent.add(first, older: await contentKey(third.bytes));
-    expect([for (final file in recent.files) (await recent.open(file))!.bytes.first], [1, 3, 2]);
+    await recent.add(second, older: await contentKey(third.bytes));
+    expect(
+      (recent.files.single.isStarred, recent.files.single.content),
+      (true, await contentKey(second.bytes)),
+    );
+    // With a password, it has another name.
+    await recent.add(other('scan locked.pdf', 4), older: await contentKey(second.bytes));
+    expect(names(recent), ['scan locked.pdf']);
+    expect((recent.files.single.isStarred, copies()), (true, 1));
+    // Without a word about an older one, all stay as they are.
+    await recent.add(other('scan locked.pdf', 5));
+    expect([for (final file in recent.files) file.isStarred], [false, true]);
+    expect(copies(), 2);
+  });
+
+  group('a file in a list from before the contents were noted', () {
+    late RecentFiles recent;
+    setUp(() async {
+      for (final (id, content) in [(1, 1), (2, 2), (3, 1)]) {
+        File('${dir.path}/$id.pdf').writeAsBytesSync(other('', content).bytes);
+      }
+      File('${dir.path}/index.json').writeAsStringSync(
+        jsonEncode([
+          {'id': '4', 'name': 'gone.pdf', 'size': 3, 'openedAt': 8, 'starred': true},
+          {'id': '3', 'name': 'bill.pdf', 'size': 3, 'openedAt': 7},
+          {'id': '2', 'name': 'bill.pdf', 'size': 3, 'openedAt': 6, 'limited': true},
+          {'id': '1', 'name': 'bill.pdf', 'size': 3, 'openedAt': 5, 'starred': true, 'limited': true},
+        ]),
+      );
+      recent = RecentFiles(directory: dir);
+      await recent.load();
+    });
+
+    test('is there once when it is opened again, with its star', () async {
+      await recent.add(other('bill.pdf', 1));
+      expect(
+        [for (final file in recent.files) (file.name, file.isStarred, file.isLimited)],
+        [('bill.pdf', true, true), ('gone.pdf', true, false), ('bill.pdf', false, true)],
+      );
+      expect((await recent.open(recent.files.first))!.bytes, other('', 1).bytes);
+      expect(copies(), 2);
+    });
+
+    test('stays when another one has its name and size', () async {
+      await recent.add(other('bill.pdf', 3));
+      expect([for (final file in recent.files) file.isStarred], [false, true, false, false, true]);
+      expect((await recent.open(recent.files.last))!.bytes, other('', 1).bytes);
+      expect(copies(), 4);
+    });
+
+    test('is written again when its copy is gone', () async {
+      await recent.add(other('gone.pdf', 9));
+      expect([for (final file in recent.files) file.name], ['gone.pdf', 'bill.pdf', 'bill.pdf', 'bill.pdf']);
+      expect(recent.files.first.isStarred, isTrue);
+      expect((await recent.open(recent.files.first))!.bytes, other('', 9).bytes);
+    });
   });
 
   test('what the person deletes goes on a full disk too, and makes room for the new list', () async {
