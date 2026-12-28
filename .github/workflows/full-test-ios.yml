@@ -10,6 +10,8 @@ name: Full test of the iPhone and iPad app
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ios-long-test]
 
 permissions:
   contents: read
