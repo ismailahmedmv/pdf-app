@@ -131,6 +131,85 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: original), before)
     }
 
+    private func wait(until done: () -> Bool) async throws {
+        for _ in 0..<100 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    private func tick(_ model: ReaderModel, y: CGFloat = 300) {
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: y)))
+    }
+
+    func testSaveChangesTheAppsOwnFileAndMakesNoCopies() async throws {
+        let model = try open("beta")
+        let own = try XCTUnwrap(library.url(for: model.recent)), name = model.name, count = library.ownFiles.count
+        let marks = try XCTUnwrap(PDFDocument(url: own)?.page(at: 0)).annotations.count
+        for round in 1...2 {
+            tick(model, y: CGFloat(100 + round * 100))
+            model.saveNow()
+            try await wait { !model.isChanged && !model.busy }
+            XCTAssertNil(model.message)
+            XCTAssertNil(model.sheet)
+            XCTAssertFalse(model.isChanged)
+            XCTAssertEqual(try XCTUnwrap(PDFDocument(url: own)?.page(at: 0)).annotations.count, marks + round)
+        }
+        XCTAssertEqual(library.ownFiles.count, count)
+        XCTAssertEqual(model.name, name)
+        XCTAssertEqual(model.toast, String(localized: "Saved"))
+        // What was saved can still be undone, and saved again.
+        model.undo()
+        XCTAssertTrue(model.isChanged)
+        model.saveNow()
+        try await wait { !model.isChanged && !model.busy }
+        XCTAssertEqual(try XCTUnwrap(PDFDocument(url: own)?.page(at: 0)).annotations.count, marks + 1)
+        XCTAssertTrue(Drafts.files.isEmpty)
+    }
+
+    func testSaveOnTheWayOutLeaves() async throws {
+        let model = try open("beta")
+        var left = false
+        model.leave = { left = true }
+        tick(model)
+        model.leaveAfterSaving = true
+        model.saveNow()
+        try await wait { left }
+        XCTAssertTrue(left)
+        XCTAssertFalse(model.isChanged)
+    }
+
+    func testSaveAsksForACopyOfAFileFromAnotherPlace() throws {
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        let file = try AppFolders.newWorkingFolder().appendingPathComponent("beta.pdf")
+        try FileManager.default.copyItem(at: source, to: file)
+        let before = try Data(contentsOf: file)
+        let recent = RecentFile(name: "beta.pdf", place: .elsewhere(Data()))
+        let model = ReaderModel(document: try XCTUnwrap(PDFDocument(url: file)), file: file, recent: recent, password: nil, library: library)
+        tick(model)
+        model.saveNow()
+        XCTAssertEqual(model.sheet?.id, "save")
+        XCTAssertTrue(model.isChanged)
+        model.sheet = nil
+        // The copy is the app's own, so from then on Save goes there.
+        model.save(as: "beta copy", final: false, replacing: false)
+        XCTAssertTrue(model.isOwnFile)
+        XCTAssertFalse(model.changedElsewhere)
+        XCTAssertEqual(try Data(contentsOf: file), before)
+    }
+
+    func testSaveNeverWritesOverWhatAnotherAppDid() throws {
+        let model = try open("beta")
+        let own = try XCTUnwrap(library.url(for: model.recent))
+        XCTAssertFalse(model.changedElsewhere)
+        tick(model)
+        let other = Data("changed by another app".utf8)
+        try other.write(to: own)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: own.path)
+        model.saveNow()
+        XCTAssertEqual(model.sheet?.id, "save")
+        XCTAssertEqual(try Data(contentsOf: own), other)
+        try FileManager.default.removeItem(at: own)
+        XCTAssertTrue(model.changedElsewhere)
+    }
+
     func testSavingPicturesDoesNotCountAsSavingThePDF() throws {
         let model = try open("beta")
         model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))

@@ -141,6 +141,8 @@ final class AppState: ObservableObject {
     @Published var choosingPictures = false
     @Published var busy = false
     @Published var message: String?
+    /// Unsaved work from an earlier time that is now in Files, until the person has seen the message.
+    @Published var recovered: URL?
     private var waiting: (URL, Tool?)?
     private var opening: Task<Void, Never>?
     private var openings = 0
@@ -323,8 +325,7 @@ final class AppState: ObservableObject {
         // What can't be moved stays for the next start.
         let moved = Drafts.leftBehind.compactMap { try? library.move($0) }
         Drafts.removeEmptyFolders()
-        guard let saved = moved.last else { return }
-        message = String(localized: "The app was closed before you saved. Your work is in Files, as “\(saved.lastPathComponent)”.")
+        recovered = moved.last
     }
 
     // MARK: Tools

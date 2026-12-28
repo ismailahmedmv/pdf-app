@@ -140,6 +140,9 @@ private struct SaveView: View {
                 if model.hasCertificate, model.isChanged {
                     Section { Label("This PDF was signed with a certificate. The changed copy no longer counts as signed.", systemImage: "exclamationmark.triangle") }
                 }
+                if model.changedElsewhere, model.isChanged {
+                    Section { Label("This file was changed or moved outside the app since you opened it. Save a copy to keep both.", systemImage: "exclamationmark.triangle") }
+                }
                 Section {
                     Toggle("Make the changes permanent", isOn: $final).disabled(!PDFWork.mayChangeProtection(model.document))
                 } footer: {

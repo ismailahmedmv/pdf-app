@@ -172,8 +172,12 @@ struct SettingsView: View {
                 } footer: { Text("The language changes when you close the app and open it again.") }
                 Section("Privacy") {
                     Text("Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking.")
-                    Text("The app changes a copy. Your original file stays as it is, unless you choose to replace it.")
+                    Text("Save changes a PDF that is kept in this app. A file from another place stays as it is, and your changes go in a copy.")
+                    Link("Privacy policy", destination: AppInfo.privacyPage)
                 }
+                Section {
+                    Link("Contact us", destination: AppInfo.contactPage)
+                } header: { Text("Help") } footer: { Text("Opens a public page on GitHub. Don't put private details or documents there.") }
                 Section("About") {
                     LabeledContent("Version", value: AppInfo.version)
                     Button("Font licences") { licences = true }

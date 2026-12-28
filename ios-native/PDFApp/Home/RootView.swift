@@ -68,6 +68,10 @@ struct RootView: View {
             }
         }
         .problem($app.message)
+        .alert(AppInfo.name, isPresented: Binding(get: { app.recovered != nil }, set: { if !$0 { app.recovered = nil } }), presenting: app.recovered) { work in
+            Button("Open it") { app.open(work) }
+            Button("OK", role: .cancel) {}
+        } message: { Text("The app was closed before you saved. Your work is in Files, as “\($0.lastPathComponent)”.") }
     }
 
     @ViewBuilder private var tabs: some View {

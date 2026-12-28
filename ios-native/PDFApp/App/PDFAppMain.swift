@@ -28,6 +28,9 @@ struct PDFAppMain: App {
 enum AppInfo {
     static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "PDF App"
     static let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    /// The App Store asks for both of these inside the app. They must keep working for as long as anyone has it.
+    static let privacyPage = URL(string: "https://github.com/ismailahmedmv/pdf-app/blob/main/PRIVACY.md")!
+    static let contactPage = URL(string: "https://github.com/ismailahmedmv/pdf-app/issues")!
 }
 
 /// iOS has no Dhivehi in its own list of languages, so the app offers the choice itself.
