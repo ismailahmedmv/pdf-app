@@ -520,7 +520,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       pagePaintCallbacks: [
         if (dark) _lightPages.paint,
         _searcher.pageTextMatchPaintCallback,
-        _spokenMark.paint,
+        (_spokenMark..isDark = dark).paint,
       ],
       linkHandlerParams: PdfLinkHandlerParams(
         onLinkTap: _onLinkTap,

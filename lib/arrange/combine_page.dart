@@ -165,6 +165,7 @@ class _CombinePageState extends State<_CombinePage> {
       text: context.words.leaveCombineText,
       no: context.words.backToList,
       yes: context.words.leave,
+      deletes: true,
     );
     if (leaves && mounted) closePage<void>(context);
   }

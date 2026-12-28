@@ -172,7 +172,7 @@ class _ShrinkPageState extends State<ShrinkPage> {
   }
 
   List<Widget> _buildChoices(Words words) => [
-    if (_problem case final problem?) InfoNote(problem(words), isNews: true),
+    if (_problem case final problem?) InfoNote.problem(problem(words)),
     OptionCards(
       options: [
         (value: PictureQuality.medium, title: words.balanced, description: words.balancedHint),

@@ -32,29 +32,32 @@ class PasswordField extends StatelessWidget {
   final VoidCallback? onSubmitted;
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: controller,
-    focusNode: focusNode,
-    autofocus: autofocus,
-    obscureText: isHidden,
-    keyboardType: isHidden ? null : TextInputType.visiblePassword,
-    // The keyboard should not learn it.
-    autocorrect: false,
-    enableSuggestions: false,
-    enableIMEPersonalizedLearning: false,
-    onChanged: (_) => onChanged?.call(),
-    onSubmitted: (_) => onSubmitted?.call(),
-    decoration: InputDecoration(
-      labelText: label,
-      error: ProblemText.orNull(problem),
-      border: const OutlineInputBorder(),
-      suffixIcon: onHide == null
-          ? null
-          : IconButton(
-              tooltip: isHidden ? context.words.showPassword : context.words.hidePassword,
-              icon: Icon(isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
-              onPressed: () => onHide!(!isHidden),
-            ),
+  Widget build(BuildContext context) => FieldWithProblem(
+    problem: problem,
+    child: TextField(
+      controller: controller,
+      focusNode: focusNode,
+      autofocus: autofocus,
+      obscureText: isHidden,
+      keyboardType: isHidden ? null : TextInputType.visiblePassword,
+      // The keyboard should not learn it.
+      autocorrect: false,
+      enableSuggestions: false,
+      enableIMEPersonalizedLearning: false,
+      onChanged: (_) => onChanged?.call(),
+      onSubmitted: (_) => onSubmitted?.call(),
+      decoration: InputDecoration(
+        labelText: label,
+        error: ProblemText.orNull(problem),
+        border: const OutlineInputBorder(),
+        suffixIcon: onHide == null
+            ? null
+            : IconButton(
+                tooltip: isHidden ? context.words.showPassword : context.words.hidePassword,
+                icon: Icon(isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
+                onPressed: () => onHide!(!isHidden),
+              ),
+      ),
     ),
   );
 }

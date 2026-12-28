@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/change_document.dart';
+import 'package:pdf_app/core/password_field.dart';
 import 'package:pdf_app/core/problem_text.dart';
 import 'package:pdf_app/core/question_buttons.dart';
 import 'package:pdf_app/core/theme.dart';
@@ -24,6 +25,7 @@ void main() {
         (colors.onTertiaryContainer, colors.tertiaryContainer),
         (colors.onInverseSurface, colors.inverseSurface),
         (colors.onError, colors.error),
+        (colors.onErrorContainer, colors.errorContainer),
         for (final surface in [
           colors.surface,
           colors.surfaceContainerLowest,
@@ -91,5 +93,20 @@ void main() {
     expect(find.byIcon(Icons.warning_amber_rounded), findsOneWidget);
     final color = tester.widget<Text>(find.text('Wrong')).style!.color;
     expect(color, isNot(buildTheme(Brightness.light).colorScheme.primary));
+  });
+
+  testWidgets('a screen reader hears what is wrong as part of the field', (tester) async {
+    final controller = TextEditingController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(
+          child: PasswordField(controller: controller, label: 'Password', isHidden: true, problem: 'Wrong'),
+        ),
+      ),
+    );
+    final field = tester.getSemantics(find.byType(EditableText));
+    expect(field.flagsCollection.isTextField, isTrue);
+    expect(field.hint, 'Wrong');
   });
 }

@@ -72,6 +72,8 @@ ColorScheme _colors(Brightness brightness) {
       outlineVariant: const Color(0xFFCBCBD0),
       error: const Color(0xFF8A4B00),
       onError: Colors.white,
+      errorContainer: const Color(0xFFFFE8C7),
+      onErrorContainer: const Color(0xFF5C3200),
     ),
     Brightness.dark => greys.copyWith(
       primary: const Color(0xFFFF8F8A),
@@ -94,6 +96,8 @@ ColorScheme _colors(Brightness brightness) {
       outlineVariant: const Color(0xFF45454A),
       error: const Color(0xFFFFB95C),
       onError: const Color(0xFF462A00),
+      errorContainer: const Color(0xFF5A3A08),
+      onErrorContainer: const Color(0xFFFFE0B5),
     ),
   };
 }
