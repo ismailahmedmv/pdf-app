@@ -1,25 +1,34 @@
 package io.github.ismailahmedmv.pdfapp
 
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Parcelable
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileNotFoundException
-import java.io.IOException
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.util.UUID
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+import kotlin.concurrent.thread
 
 /**
  * Copies PDFs from other apps into the private cache and keeps them until Dart asks for them.
  *
- * Dart deletes each copy once it has read it. Everything except copying runs on the main thread.
+ * Other files can come too, because many apps do not say what they send. Those are not copied, only reported. Dart
+ * deletes each copy once it has read it. Everything except copying runs on the main thread.
  */
 class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "incoming_files")
@@ -38,10 +47,18 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     fun receive(intent: Intent) {
-        val uri = pdfIn(intent) ?: return
+        val files = filesIn(intent) ?: return
         worker.execute {
-            val entry = copy(uri)
-            mainThread.post { deliver(entry) }
+            val roomForAll = roomInMemory()
+            var room = roomForAll
+            val entries = files.mapIndexed { index, file ->
+                val entry = take(file, room, if (room < roomForAll) "tooMuch" else "tooBigForMemory") +
+                    ("more" to (index < files.lastIndex))
+                room -= (entry["path"] as? String)?.let { File(it).length() } ?: 0
+                entry
+            }
+            // An app can also send nothing but words.
+            mainThread.post { deliver(entries.ifEmpty { listOf(mapOf("name" to "")) }) }
         }
     }
 
@@ -53,12 +70,12 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
         waiting.clear()
     }
 
-    private fun deliver(entry: Map<String, Any>) {
+    private fun deliver(entries: List<Map<String, Any>>) {
         if (isClosed) {
-            deleteCopy(entry)
+            entries.forEach(::deleteCopy)
             return
         }
-        waiting.addLast(entry)
+        waiting.addAll(entries)
         channel.invokeMethod("available", null)
     }
 
@@ -66,34 +83,146 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
         (entry["path"] as? String)?.let { File(it).delete() }
     }
 
-    private fun pdfIn(intent: Intent): Uri? = try {
+    /** Null when the intent is about something else, such as starting the app. */
+    private fun filesIn(intent: Intent): List<Uri>? = try {
         when (intent.action) {
-            Intent.ACTION_VIEW -> intent.data
-            Intent.ACTION_SEND -> sharedStream(intent)
+            Intent.ACTION_VIEW -> listOfNotNull(intent.data)
+            Intent.ACTION_SEND -> listOfNotNull(sharedFile(intent))
+            Intent.ACTION_SEND_MULTIPLE -> sharedFiles(intent)
             else -> null
         }
     } catch (_: RuntimeException) {
-        null // Another app can put anything in an intent, including data that does not unpack.
+        emptyList() // Another app can put anything in an intent, including data that does not unpack.
     }
 
-    private fun sharedStream(intent: Intent): Uri? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    // Android 13 has the new functions too, but there they fail for some files.
+
+    private fun sharedFile(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
         } else {
             @Suppress("DEPRECATION")
-            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+            intent.getParcelableExtra<Parcelable>(Intent.EXTRA_STREAM) as? Uri
         }
 
-    private fun copy(uri: Uri): Map<String, Any> {
-        val name = nameOf(uri)
-        val copy = File(folder, "${UUID.randomUUID()}.pdf")
-        return try {
+    private fun sharedFiles(intent: Intent): List<Uri> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra<Parcelable>(Intent.EXTRA_STREAM)
+        }.orEmpty().filterIsInstance<Uri>()
+
+    /**
+     * For all files that come together, because they are held in memory. Opening one takes four times its size for a
+     * moment, and this makes that a third of what the phone has. Phones stop apps that use much more.
+     */
+    private fun roomInMemory(): Long {
+        val memory = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
+        return minOf(memory.totalMem / 12, MAX_SIZE)
+    }
+
+    private fun take(uri: Uri, room: Long, whenOver: String): Map<String, Any> {
+        val copying = Copying(uri, room, whenOver)
+        val problem = copying.finish()
+        if (problem == null) {
+            return mapOf("name" to copying.name, "path" to copying.target.path, "temporary" to true)
+        }
+        copying.target.delete()
+        return mapOf("name" to copying.name, "problem" to problem)
+    }
+
+    /**
+     * One file that is being copied. The app that has the file answers every step, and can let any of them wait for
+     * ever. So the steps have a thread of their own, which is left behind when nothing comes for too long.
+     *
+     * [whenOver] is the problem of a file that is larger than [room].
+     */
+    private inner class Copying(private val uri: Uri, private val room: Long, private val whenOver: String) {
+        val target = File(folder, "${UUID.randomUUID()}.pdf")
+
+        @Volatile
+        var name = ""
+            private set
+
+        @Volatile
+        private var input: InputStream? = null
+
+        /** Until when to wait for the next step. */
+        @Volatile
+        private var patienceEnds = SystemClock.uptimeMillis() + PATIENCE
+
+        /** Returns what is wrong with the file, or null when it is copied. */
+        fun finish(): String? {
+            val work = FutureTask { copy() }
+            // A read that never ends must not keep the app running.
+            thread(isDaemon = true, name = "Copy of a file") { work.run() }
+            try {
+                while (true) {
+                    val patience = patienceEnds - SystemClock.uptimeMillis()
+                    try {
+                        // Looks again after a while, because the next step may have less patience.
+                        return work.get(minOf(patience, PATIENCE), TimeUnit.MILLISECONDS)
+                    } catch (_: TimeoutException) {
+                        if (patience <= 0) break
+                    }
+                }
+            } catch (_: ExecutionException) {
+                // The other app's file provider runs our request and can fail in any way.
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt() // By [close]. The files after this one must not wait either.
+            }
+            work.cancel(true)
+            try {
+                input?.close() // Ends most reads that wait.
+            } catch (_: Exception) {
+                // Nobody needs it any more.
+            }
+            return "unreadable"
+        }
+
+        private fun copy(): String? {
+            name = nameOf(uri)
+            tellNews(PATIENCE_TO_OPEN)
             folder.mkdirs()
-            open(uri).use { input -> copyWithLimit(input, copy) }
-            mapOf("name" to name, "path" to copy.path, "temporary" to true)
-        } catch (_: Exception) { // The other app's file provider runs our request and can fail in any way.
-            copy.delete()
-            mapOf("name" to name)
+            return open(uri).use {
+                input = it
+                tellNews()
+                copyPdf(it)
+            }
+        }
+
+        /** Ends this thread when nobody waits for it any more. The next step may take as long as [patience]. */
+        private fun tellNews(patience: Long = PATIENCE) {
+            if (Thread.currentThread().isInterrupted) throw InterruptedIOException()
+            patienceEnds = SystemClock.uptimeMillis() + patience
+        }
+
+        /** Looks at the start first, so that nobody waits until a film is copied that is not a PDF. */
+        private fun copyPdf(input: InputStream): String? {
+            val start = ByteArray(1024)
+            var total = 0L
+            while (total < start.size) {
+                val count = input.read(start, total.toInt(), start.size - total.toInt())
+                tellNews()
+                if (count <= 0) break
+                total += count
+            }
+            if (total == 0L) return "empty"
+            if ("%PDF-" !in String(start, 0, total.toInt(), Charsets.ISO_8859_1)) return "notPdf"
+            target.outputStream().use { output ->
+                output.write(start, 0, total.toInt())
+                val buffer = ByteArray(256 * 1024)
+                while (true) {
+                    val count = input.read(buffer)
+                    tellNews()
+                    if (count < 0) return null
+                    total += count
+                    if (total > room) return whenOver
+                    output.write(buffer, 0, count)
+                }
+            }
         }
     }
 
@@ -105,21 +234,6 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     /** Another app must not be able to make this one open its private files. */
     private fun isOurOwn(file: File): Boolean =
         file.canonicalFile.startsWith(File(context.applicationInfo.dataDir).canonicalFile)
-
-    private fun copyWithLimit(input: InputStream, target: File) {
-        target.outputStream().use { output ->
-            val buffer = ByteArray(256 * 1024)
-            var total = 0L
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) return
-                total += count
-                if (total > MAX_FILE_SIZE) throw IOException("Too big")
-                if (Thread.currentThread().isInterrupted) throw IOException("Closed")
-                output.write(buffer, 0, count)
-            }
-        }
-    }
 
     private fun nameOf(uri: Uri): String {
         val shownName = try {
@@ -133,7 +247,13 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private companion object {
-        /** The whole file is held in memory while it is open, and phones stop apps that use much more. */
-        const val MAX_FILE_SIZE = 500L * 1024 * 1024
+        /** Also on phones with much memory, because changing a file takes far more than opening it. */
+        const val MAX_SIZE = 500L * 1024 * 1024
+
+        /** How long to wait for the next piece of a file, in milliseconds. */
+        const val PATIENCE = 30_000L
+
+        /** Longer, because an app for files online may first download all of it. */
+        const val PATIENCE_TO_OPEN = 5 * 60_000L
     }
 }

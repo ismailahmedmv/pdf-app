@@ -10,6 +10,7 @@ import '../reader/contents_list.dart';
 import '../reader/dark_pages.dart';
 import '../reader/page_thumbnails.dart';
 import '../reader/reader_dialogs.dart';
+import '../words/words.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
 import 'working_file.dart';
@@ -81,7 +82,8 @@ Future<void> editBookmark(BuildContext context, WorkingFile file, int page) asyn
   final reading = file.reading;
   final answer = await showDialog<Object>(
     context: context,
-    builder: (context) => BookmarkDialog(page: page, name: reading.bookmarkOn(page)?.name),
+    builder: (context) =>
+        BookmarkDialog(page: page, name: reading.bookmarkOn(page)?.name, isKept: reading.isRemembered),
   );
   if (answer == null || !context.mounted) return;
   await _keepBookmark(
@@ -95,7 +97,7 @@ Future<void> _keepBookmark(BuildContext context, Future<void> Function() change)
     await change();
   } on Object {
     if (context.mounted) {
-      showMessage(context, 'This change to your bookmarks could not be kept for next time.');
+      showMessage(context, context.words.bookmarkNotKept);
     }
   }
 }

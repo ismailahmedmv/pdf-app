@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:pdfrx/pdfrx.dart' show PdfPageRawText, PdfRect;
 
+import '../words/words.dart';
 import 'reading_text.dart';
 import 'speaker.dart';
 import 'text_language.dart';
@@ -36,7 +37,7 @@ class ReadAloudSession extends ChangeNotifier {
   double _speed;
   int _startPage = 1;
   _Place? _place;
-  String? _notice;
+  Wording? _notice;
   List<String> _voices = const [];
   Future<_Page>? _loaded;
   int _loadedNumber = 0;
@@ -56,8 +57,8 @@ class ReadAloudSession extends ChangeNotifier {
   /// The boxes around [sentence], one for each line of it.
   List<PdfRect> get lines => _place == null ? const [] : linesOf(_place!.page.text, sentence!);
 
-  /// What could not be read and why, fit to show.
-  String? get notice => _notice;
+  /// What could not be read and why.
+  Wording? get notice => _notice;
 
   /// Reads from the top of [page] on. Pauses at once with a [notice] if nothing there can be read.
   Future<void> start(int page) async {
@@ -73,9 +74,7 @@ class ReadAloudSession extends ChangeNotifier {
     }
     if (turn != _turn) return;
     if (_voices.isEmpty) {
-      _notice =
-          'This device has no voice that works without the internet. '
-          'Look for text-to-speech in its settings.';
+      _notice = (words) => words.noVoice(defaultTargetPlatform.name);
       return _change(ReadAloudState.paused);
     }
     final first = await _load(page);
@@ -163,7 +162,7 @@ class ReadAloudSession extends ChangeNotifier {
       }
     } on Object {
       if (turn != _turn) return;
-      _notice = 'The voice stopped. Press play to try again.';
+      _notice = (words) => words.voiceStopped;
       _change(ReadAloudState.paused);
     }
   }
@@ -174,7 +173,7 @@ class ReadAloudSession extends ChangeNotifier {
     var number = page;
     int? index = _place == null ? null : _place!.index + by;
     if (index == null) number += by;
-    String? skipped;
+    Wording? skipped;
     while (number >= 1 && number <= pageCount) {
       // At once on the same page, so that quick presses all count.
       final page = number == _place?.page.number ? _place!.page : await _load(number);
@@ -215,12 +214,14 @@ class ReadAloudSession extends ChangeNotifier {
   String? _voiceFor(String language) => voiceFor(language, _voices, deviceLanguages: deviceLanguages);
   bool _hasVoice(Sentence sentence) => _voiceFor(sentence.language) != null;
 
-  String? _whatIsMissing(_Page page) {
+  Wording? _whatIsMissing(_Page page) {
     if (page.sentences.isEmpty) {
-      return 'There is no text on page ${page.number}. It may be a scan or a picture.';
+      return (words) => words.noTextOnPage(page.number);
     }
     for (final sentence in page.sentences) {
-      if (!_hasVoice(sentence)) return 'This device has no voice for ${languageNames[sentence.language]}.';
+      if (!_hasVoice(sentence)) {
+        return (words) => words.noVoiceFor(words.languageName(sentence.language));
+      }
     }
     return null;
   }

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/theme.dart';
+import '../words/words.dart';
 
 /// The field to search in, with the way from match to match.
 class ReaderSearchBar extends StatefulWidget {
@@ -88,16 +89,16 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
     }
   }
 
-  String get _status {
+  String _status(Words words) {
     if (_pattern == null) return '';
     final count = _searcher.matches.length;
-    if (_isWaiting) return 'Searching';
+    if (_isWaiting) return words.searching;
     if (count == 0) {
-      if (_searcher.isSearching) return 'Searching';
-      return _searcher.searchError == null ? 'No matches' : 'Search did not work';
+      if (_searcher.isSearching) return words.searching;
+      return _searcher.searchError == null ? words.noMatches : words.searchFailed;
     }
     final index = _searcher.currentIndex;
-    return index == null ? '$count found' : '${index + 1} of $count';
+    return index == null ? words.matchesFound(count) : words.matchOf(index + 1, count);
   }
 
   @override
@@ -148,7 +149,11 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
           const SizedBox(width: 12),
           _buildStatus(),
           ..._buildSteps(),
-          IconButton(tooltip: 'Close search', icon: const Icon(Icons.close), onPressed: widget.onClose),
+          IconButton(
+            tooltip: context.words.closeSearch,
+            icon: const Icon(Icons.close),
+            onPressed: widget.onClose,
+          ),
         ],
       ),
     );
@@ -157,13 +162,13 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
   /// In the place of the bar of the file. Small screens and large letters need a second row.
   Widget _buildNarrow(BuildContext context, BoxConstraints constraints) {
     final close = IconButton(
-      tooltip: 'Close search',
+      tooltip: context.words.closeSearch,
       icon: const Icon(Icons.arrow_back),
       onPressed: widget.onClose,
     );
     final field = Expanded(child: _buildField(const InputDecoration(border: InputBorder.none)));
     final forText = constraints.maxWidth - 4 * kMinInteractiveDimension;
-    final isOneRow = forText >= MediaQuery.textScalerOf(context).scale(150);
+    final isOneRow = forText >= 150 * MediaQuery.textScalerOf(context).scale(1);
     return Column(
       children: [
         ConstrainedBox(
@@ -206,11 +211,11 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
         if (isPhone) widget.focusNode.unfocus();
       },
       decoration: decoration.copyWith(
-        hintText: 'Search this file',
+        hintText: context.words.searchFile,
         suffixIcon: _text.text.isEmpty
             ? null
             : IconButton(
-                tooltip: 'Clear',
+                tooltip: context.words.clear,
                 icon: const Icon(Icons.backspace_outlined),
                 onPressed: () {
                   _text.clear();
@@ -222,18 +227,18 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
     ),
   );
 
-  Widget _buildStatus() => Semantics(container: true, liveRegion: true, child: Text(_status));
+  Widget _buildStatus() => Semantics(container: true, liveRegion: true, child: Text(_status(context.words)));
 
   List<Widget> _buildSteps() {
     final canStep = _searcher.matches.isNotEmpty && !_isWaiting;
     return [
       IconButton(
-        tooltip: 'Previous match',
+        tooltip: context.words.previousMatch,
         icon: const Icon(Icons.keyboard_arrow_up),
         onPressed: canStep ? _previous : null,
       ),
       IconButton(
-        tooltip: 'Next match',
+        tooltip: context.words.nextMatch,
         icon: const Icon(Icons.keyboard_arrow_down),
         onPressed: canStep ? _next : null,
       ),

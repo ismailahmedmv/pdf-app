@@ -24,7 +24,7 @@ Uint8List shrink(PdfiumLibrary pdfium, PdfSource source, String quality) {
   final level = _levels[quality]!;
   final (plain, locked) = using(OpenPdf.open(pdfium, source), (pdf) {
     if (pdf.isDynamicForm) {
-      throw const EngineFailure('The pictures in this kind of form cannot be made smaller.');
+      throw const EngineFailure(PdfEditReason.formPicturesFixed);
     }
     final isLocked = pdfium.securityRevision(pdf.document) >= 0;
     return (SavedFile(pdf.save(withoutSecurity: true)), isLocked ? SavedFile(pdf.save()) : null);
@@ -83,7 +83,7 @@ Uint8List _swapLocked(PdfiumLibrary pdfium, PdfSource source, SavedFile file, Ma
     for (final number in copy.numbers)
       if (number > last && _isPicture(copy[number])) number,
   ]..sort();
-  if (added.length != smaller.length) throw const EngineFailure('The changed PDF could not be written.');
+  if (added.length != smaller.length) throw const EngineFailure(PdfEditReason.notWritten);
 
   final numbers = Map.fromIterables(smaller.keys, added);
   final writer = FileWriter();
@@ -389,27 +389,8 @@ Picture _scale(PdfiumLibrary pdfium, Picture picture, int width, int height) =>
       });
     });
 
-/// Draws a page on nothing, so that what the page leaves open stays clear.
-Picture _drawClear(PdfiumLibrary pdfium, int page, int width, int height) {
-  const bgra = 4;
-  final size = width * height * 4;
-  return pdfium.withMemory(size, (address) {
-    final bitmap = pdfium.newBitmap(width, height, bgra, address, width * 4);
-    if (bitmap == 0) throw const EngineFailure('There is not enough memory.');
-    try {
-      pdfium.renderPage(bitmap, page, 0, 0, width, height, 0, 0);
-    } finally {
-      pdfium.destroyBitmap(bitmap);
-    }
-    final pixels = Uint8List.fromList(pdfium.view(address, size));
-    for (var i = 0; i < size; i += 4) {
-      final blue = pixels[i];
-      pixels[i] = pixels[i + 2];
-      pixels[i + 2] = blue;
-    }
-    return Picture(pixels, width, height);
-  });
-}
+Picture _drawClear(PdfiumLibrary pdfium, int page, int width, int height) =>
+    drawClear(pdfium, width, height, (bitmap) => pdfium.renderPage(bitmap, page, 0, 0, width, height, 0, 0));
 
 bool _isSolid(Picture picture) {
   final pixels = picture.pixels;

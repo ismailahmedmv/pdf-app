@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/read_aloud/read_aloud_session.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'fake_speaker.dart';
@@ -23,6 +24,7 @@ void main() {
   }
 
   Future<void> settle() => FakeSpeaker.settle();
+  String? noticeOf(ReadAloudSession session) => session.notice?.call(englishWords);
   List<String> spoken() => [for (final speech in speaker.spoken) speech.text];
 
   test('reads from the page in view to the end, over all pages', () async {
@@ -36,7 +38,7 @@ void main() {
     await speaker.finishSentence();
     expect(reading.state, ReadAloudState.finished);
     expect(spoken(), ['One.', 'Two.', 'Three.']);
-    expect(reading.notice, isNull);
+    expect(noticeOf(reading), isNull);
   });
 
   test('a pause is silent at once, and the sentence starts again after it', () async {
@@ -128,7 +130,7 @@ void main() {
       final reading = session([empty, empty, 'Text.']);
       await reading.start(1);
       expect(reading.state, ReadAloudState.paused);
-      expect(reading.notice, 'There is no text on page 1. It may be a scan or a picture.');
+      expect(noticeOf(reading), 'There is no text on page 1. It may be a scan or a picture.');
       expect(speaker.spoken, isEmpty);
       reading.play();
       await settle();
@@ -142,9 +144,9 @@ void main() {
     await settle();
     await speaker.finishSentence();
     expect((reading.page, spoken().last), (3, 'Two.'));
-    expect(reading.notice, contains('no text on page 2'));
+    expect(noticeOf(reading), contains('no text on page 2'));
     await speaker.finishSentence();
-    expect((reading.page, reading.notice), (4, null));
+    expect((reading.page, noticeOf(reading)), (4, null));
   });
 
   test('a document that is only a scan ends quietly', () async {
@@ -152,21 +154,21 @@ void main() {
     await reading.start(1);
     await reading.play();
     expect((reading.state, speaker.spoken.length), (ReadAloudState.finished, 0));
-    expect(reading.notice, contains('no text on page 3'));
+    expect(noticeOf(reading), contains('no text on page 3'));
   });
 
   test('says which language has no voice, and reads the rest', () async {
     final only = session(['މިއީ ދިވެހި ބަހެކެވެ.']);
     await only.start(1);
-    expect((only.state, only.notice), (ReadAloudState.paused, 'This device has no voice for Dhivehi.'));
+    expect((only.state, noticeOf(only)), (ReadAloudState.paused, 'This device has no voice for Dhivehi.'));
 
     final mixed = session(['މިއީ ދިވެހި ބަހެކެވެ. This is in English.', 'More.']);
     mixed.start(1);
     await settle();
     expect(spoken(), ['This is in English.']);
-    expect(mixed.notice, contains('Dhivehi'));
+    expect(noticeOf(mixed), contains('Dhivehi'));
     await speaker.finishSentence();
-    expect(mixed.notice, isNull);
+    expect(noticeOf(mixed), isNull);
   });
 
   test('each sentence gets the voice of its language', () async {
@@ -183,11 +185,11 @@ void main() {
     final reading = session(['One.']);
     await reading.start(1);
     expect(reading.state, ReadAloudState.paused);
-    expect(reading.notice, contains('no voice that works without the internet'));
+    expect(noticeOf(reading), contains('no voice that works without the internet'));
     speaker.tags = ['en-US'];
     reading.play();
     await settle();
-    expect((reading.state, reading.notice), (ReadAloudState.reading, null));
+    expect((reading.state, noticeOf(reading)), (ReadAloudState.reading, null));
   });
 
   test('a voice that fails pauses with a message', () async {
@@ -195,13 +197,13 @@ void main() {
     speaker.fails = true;
     await reading.start(1);
     expect(
-      (reading.state, reading.notice),
+      (reading.state, noticeOf(reading)),
       (ReadAloudState.paused, 'The voice stopped. Press play to try again.'),
     );
     speaker.fails = false;
     reading.play();
     await settle();
-    expect((reading.state, reading.notice), (ReadAloudState.reading, null));
+    expect((reading.state, noticeOf(reading)), (ReadAloudState.reading, null));
   });
 
   test('stops speaking when it is disposed, also while a page loads', () async {

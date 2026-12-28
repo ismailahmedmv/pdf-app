@@ -1,5 +1,8 @@
+import 'dart:ui';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/read_aloud/text_language.dart';
+import 'package:pdf_app/words/words.dart';
 
 void main() {
   String guess(String text, [List<String> device = const []]) =>
@@ -62,7 +65,9 @@ void main() {
       'ﺍﻟ',
       '한',
     ]) {
-      expect(languageNames, contains(guess(text)), reason: text);
+      final code = guess(text);
+      expect(englishWords.languageName(code), isNot(code), reason: text);
+      expect(lookupWords(const Locale('dv')).languageName(code), isNot(contains(code)), reason: text);
     }
   });
 

@@ -1,6 +1,8 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'open_pdf.dart';
+import 'page_geometry.dart';
 import 'pdfium_library.dart';
 
 const widgetSubtype = 20;
@@ -26,45 +28,12 @@ class Picture {
 }
 
 /// Puts [picture] on [page], over what is already drawn there. [matrix] maps the unit square to the page.
-void insertPicture(OpenPdf pdf, int page, Picture picture, List<double> matrix) =>
-    _withPicture(pdf, picture, matrix, (image) {
-      pdf.pdfium.insertObject(page, image);
-      return true;
-    });
-
-/// Puts [picture] on [page] as a stamp, which also covers form fields and notes.
-void insertPictureOnTop(OpenPdf pdf, int page, Picture picture, List<double> matrix) {
-  const stamp = 13, print = 0x4, readOnly = 0x40, locked = 0x80;
-  final pdfium = pdf.pdfium;
-  final annotation = pdfium.newAnnotation(page, stamp);
-  if (annotation == 0) throw const EngineFailure('The picture could not be added.');
-  try {
-    final [a, b, c, d, x, y] = matrix;
-    final across = [x, x + a, x + c, x + a + c]..sort();
-    final up = [y, y + b, y + d, y + b + d]..sort();
-    final isPlaced =
-        pdfium.withFloats([
-              across.first,
-              up.last,
-              across.last,
-              up.first,
-            ], (rect) => pdfium.setAnnotationRect(annotation, rect)) !=
-            0 &&
-        pdfium.setAnnotationFlags(annotation, print | readOnly | locked) != 0;
-    if (!isPlaced) throw const EngineFailure('The picture could not be added.');
-    _withPicture(pdf, picture, matrix, (image) => pdfium.appendToAnnotation(annotation, image) != 0);
-  } finally {
-    pdfium.closeAnnotation(annotation);
-  }
-}
-
-/// Makes a picture and hands it to [insert], which says whether it took it over.
-void _withPicture(OpenPdf pdf, Picture picture, List<double> matrix, bool Function(int image) insert) {
+void insertPicture(OpenPdf pdf, int page, Picture picture, List<double> matrix) {
   final pdfium = pdf.pdfium;
   final Picture(:pixels, :width, :height) = picture;
   final size = width * height * 4;
   if (width <= 0 || height <= 0 || pixels.length != size) {
-    throw const EngineFailure('The picture is not valid.');
+    throw const EngineFailure.unexpected('The picture is not valid.');
   }
   final image = pdfium.newImageObject(pdf.document);
   var isInserted = false;
@@ -81,25 +50,80 @@ void _withPicture(OpenPdf pdf, Picture picture, List<double> matrix, bool Functi
       }
       const bgrx = 3, bgra = 4;
       final bitmap = pdfium.newBitmap(width, height, isOpaque ? bgrx : bgra, address, width * 4);
-      if (bitmap == 0) throw const EngineFailure('The picture is too large.');
+      if (bitmap == 0) throw const EngineFailure(PdfEditReason.pictureTooLarge);
       try {
         if (pdfium.setImageBitmap(0, 0, image, bitmap) == 0) {
-          throw const EngineFailure('The picture could not be added.');
+          throw const EngineFailure(PdfEditReason.pictureNotAdded);
         }
       } finally {
         pdfium.destroyBitmap(bitmap);
       }
     });
     pdfium.withFloats(matrix, (address) => pdfium.setObjectMatrix(image, address));
-    isInserted = insert(image);
-    if (!isInserted) throw const EngineFailure('The picture could not be added.');
+    pdfium.insertObject(page, image);
+    isInserted = true;
   } finally {
     if (!isInserted) pdfium.destroyObject(image);
   }
 }
 
+/// Puts [picture] in the file once, to show it in any number of places. Has to be closed with `closeXObject`.
+int newDrawing(OpenPdf pdf, Picture picture) => using(OpenPdf.empty(pdf.pdfium), (pictureOnly) {
+  final pdfium = pdf.pdfium;
+  pdfium.closePage(pdfium.newPage(pictureOnly.document, 0, 1, 1));
+  pictureOnly.withPage(0, (page) {
+    insertPicture(pictureOnly, page, picture, const [1, 0, 0, 1, 0, 0]);
+    writeContent(pdfium, page);
+  });
+  final drawing = pdfium.newXObject(pdf.document, pictureOnly.document, 0);
+  if (drawing == 0) throw const EngineFailure(PdfEditReason.pictureNotAdded);
+  return drawing;
+});
+
+int _newObject(PdfiumLibrary pdfium, int drawing, List<double> matrix) {
+  final object = pdfium.newFormObject(drawing);
+  pdfium.withFloats(matrix, (address) => pdfium.setObjectMatrix(object, address));
+  return object;
+}
+
+/// Like [insertPicture], for what [newDrawing] made. It is in the file after [writeContent].
+void insertDrawing(OpenPdf pdf, int page, int drawing, List<double> matrix) =>
+    pdf.pdfium.insertObject(page, _newObject(pdf.pdfium, drawing, matrix));
+
+/// Puts what [newDrawing] made on [page] as a note that cannot be changed. It also covers fields and other notes, and
+/// the content of the page stays as it is. Many apps on Android do not show notes, so [insertDrawing] is better where
+/// it works.
+void insertDrawingOnTop(OpenPdf pdf, int page, int drawing, List<double> matrix) {
+  const stamp = 13, print = 0x4, readOnly = 0x40, locked = 0x80;
+  final pdfium = pdf.pdfium;
+  final annotation = pdfium.newAnnotation(page, stamp);
+  if (annotation == 0) throw const EngineFailure(PdfEditReason.pictureNotAdded);
+  try {
+    final [a, b, c, d, x, y] = matrix;
+    final across = [x, x + a, x + c, x + a + c]..sort();
+    final up = [y, y + b, y + d, y + b + d]..sort();
+    final isPlaced =
+        pdfium.withFloats([
+              across.first,
+              up.last,
+              across.last,
+              up.first,
+            ], (rect) => pdfium.setAnnotationRect(annotation, rect)) !=
+            0 &&
+        pdfium.setAnnotationFlags(annotation, print | readOnly | locked) != 0;
+    if (!isPlaced) throw const EngineFailure(PdfEditReason.pictureNotAdded);
+    final object = _newObject(pdfium, drawing, matrix);
+    if (pdfium.appendToAnnotation(annotation, object) == 0) {
+      pdfium.destroyObject(object);
+      throw const EngineFailure(PdfEditReason.pictureNotAdded);
+    }
+  } finally {
+    pdfium.closeAnnotation(annotation);
+  }
+}
+
 void writeContent(PdfiumLibrary pdfium, int page) {
-  if (pdfium.generateContent(page) == 0) throw const EngineFailure('The page could not be changed.');
+  if (pdfium.generateContent(page) == 0) throw const EngineFailure(PdfEditReason.pageUnchangeable);
 }
 
 bool isWidget(PdfiumLibrary pdfium, int page, int index) {
@@ -110,6 +134,15 @@ bool isWidget(PdfiumLibrary pdfium, int page, int index) {
   } finally {
     pdfium.closeAnnotation(annotation);
   }
+}
+
+/// Displayed left, top, width and height.
+List<double> annotationRect(PdfiumLibrary pdfium, int annotation, PageGeometry geometry) {
+  final [left, top, right, bottom] = pdfium.withMemory(16, (rect) {
+    pdfium.annotationRect(annotation, rect);
+    return pdfium.readFloats(rect, 4);
+  });
+  return geometry.displayRect(left, bottom, right, top);
 }
 
 bool hasWidgets(PdfiumLibrary pdfium, int page) {
@@ -154,13 +187,13 @@ void flattenFields(OpenPdf pdf, int index, {Set<int>? only}) {
         if (pdfium.removeObject(page, object) != 0) pdfium.destroyObject(object);
       }
       writeContent(pdfium, page);
-      if (pdfium.flattenPage(page, 0) == 0) throw const EngineFailure('The form could not be copied.');
+      if (pdfium.flattenPage(page, 0) == 0) throw const EngineFailure(PdfEditReason.formNotCopied);
       // The drawing made below already has the turn in it.
       pdfium.setRotation(page, 0);
     });
     final box = fieldsOnly.withPage(0, (page) => readGeometry(pdfium, page));
     final drawing = pdfium.newXObject(pdf.document, fieldsOnly.document, 0);
-    if (drawing == 0) throw const EngineFailure('The form could not be copied.');
+    if (drawing == 0) throw const EngineFailure(PdfEditReason.formNotCopied);
     try {
       pdf.withPage(index, (page) {
         if (only == null) {
@@ -187,11 +220,54 @@ void flattenFields(OpenPdf pdf, int index, {Set<int>? only}) {
   });
 }
 
+/// Like [flattenFields], for a page whose content must stay as it is. Pictures of its fields go on top of it.
+///
+/// They are drawn from the page [formPage] of [form], which can be the same page.
+void coverFields(OpenPdf form, int formPage, OpenPdf pdf, int index, {Set<int>? only}) {
+  const pixelsPerPoint = 4, largest = 4000;
+  final pdfium = pdf.pdfium;
+  final pictures = form.withPage(formPage, (page) {
+    final geometry = readGeometry(pdfium, page);
+    pdfium.formPageLoaded(page, form.form);
+    final pictures = <(Picture, List<double>)>[];
+    for (var i = 0; i < pdfium.annotationCount(page); i++) {
+      if (!isWidget(pdfium, page, i) || !(only?.contains(i) ?? true)) continue;
+      final annotation = pdfium.annotationAt(page, i);
+      final [x, y, width, height] = annotationRect(pdfium, annotation, geometry);
+      pdfium.closeAnnotation(annotation);
+      final scale = min(pixelsPerPoint, largest / max(width, height));
+      int pixels(double length) => (length * scale).round();
+      if (pixels(width) < 1 || pixels(height) < 1) continue;
+      final picture = drawClear(pdfium, pixels(width), pixels(height), (bitmap) {
+        final wholeWidth = pixels(geometry.displayWidth), wholeHeight = pixels(geometry.displayHeight);
+        pdfium.drawForm(form.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
+      });
+      if (!picture.isClear) pictures.add((picture, geometry.pictureMatrix(x, y, width, height)));
+    }
+    pdfium.formPageClosing(page, form.form);
+    return pictures;
+  });
+  pdf.withPage(index, (page) {
+    if (only == null) {
+      _removeAnnotations(pdfium, page, (i) => isWidget(pdfium, page, i));
+    } else {
+      _hideAnnotations(pdfium, page, only);
+    }
+    for (final (picture, matrix) in pictures) {
+      final drawing = newDrawing(pdf, picture);
+      try {
+        insertDrawingOnTop(pdf, page, drawing, matrix);
+      } finally {
+        pdfium.closeXObject(drawing);
+      }
+    }
+  });
+}
+
 /// Drops the fonts and drawings that a page lists but does not use. Pages often
 /// share one list, so a copied page can otherwise carry the text of others.
 ///
-/// This spoils old files with drawings or fonts that borrow from the page's
-/// list. That only shows once the page is copied, as PDFium remembers fonts.
+/// This spoils old files with drawings or fonts that borrow from the page's list, which `restoreLists` mends.
 void dropUnusedResources(OpenPdf pdf, int index) {
   final pdfium = pdf.pdfium;
   pdf.withPage(index, (page) {
@@ -207,23 +283,75 @@ void dropUnusedResources(OpenPdf pdf, int index) {
 bool sameBytes(Uint8List a, Uint8List b) =>
     a.length == b.length && Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 
+/// What [draw] draws, on nothing, so that what it leaves open stays clear.
+Picture drawClear(PdfiumLibrary pdfium, int width, int height, void Function(int bitmap) draw) {
+  const bgra = 4;
+  final size = width * height * 4;
+  return pdfium.withMemory(size, (address) {
+    final bitmap = pdfium.newBitmap(width, height, bgra, address, width * 4);
+    if (bitmap == 0) throw const EngineFailure(PdfEditReason.noMemory);
+    try {
+      draw(bitmap);
+    } finally {
+      pdfium.destroyBitmap(bitmap);
+    }
+    final pixels = Uint8List.fromList(pdfium.view(address, size));
+    for (var i = 0; i < size; i += 4) {
+      final blue = pixels[i];
+      pixels[i] = pixels[i + 2];
+      pixels[i + 2] = blue;
+    }
+    return Picture(pixels, width, height);
+  });
+}
+
+/// Whether two drawings made by [drawPage] show the same, apart from edges that are a little different, as they are
+/// when the same thing is drawn in another way.
+bool looksAlike(Uint8List a, Uint8List b) => isLightAlike(lightOf(a), lightOf(b));
+
+const _tile = 6;
+
+/// How light each small square of a drawing is.
+Uint32List lightOf(Uint8List drawing) {
+  const across = drawingSide ~/ _tile;
+  final light = Uint32List(across * across);
+  for (var y = 0; y < drawingSide; y++) {
+    for (var x = 0; x < drawingSide; x++) {
+      final i = (y * drawingSide + x) * 4;
+      light[y ~/ _tile * across + x ~/ _tile] += drawing[i] + drawing[i + 1] + drawing[i + 2];
+    }
+  }
+  return light;
+}
+
+/// See [looksAlike].
+bool isLightAlike(Uint32List a, Uint32List b) {
+  const most = 12 * 3 * _tile * _tile;
+  return Iterable<int>.generate(a.length).every((i) => (a[i] - b[i]).abs() <= most);
+}
+
 /// Draws a page into a square, turned back by [quarterTurns].
 ///
 /// With [showFields], form fields cover the page, as they do in most readers.
-Uint8List drawPage(OpenPdf pdf, int index, {int quarterTurns = 0, bool showFields = false}) =>
-    pdf.withPage(index, (page) {
-      const withAnnotations = 1;
-      final turns = -quarterTurns % 4;
-      return drawSmall(pdf, (bitmap) {
-        final pdfium = pdf.pdfium;
-        pdfium.renderPage(bitmap, page, 0, 0, drawingSide, drawingSide, turns, withAnnotations);
-        if (showFields && pdf.hasForm) {
-          pdfium.formPageLoaded(page, pdf.form);
-          pdfium.drawForm(pdf.form, bitmap, page, 0, 0, drawingSide, drawingSide, turns, 0);
-          pdfium.formPageClosing(page, pdf.form);
-        }
-      });
-    });
+Uint8List drawPage(OpenPdf pdf, int index, {int quarterTurns = 0, bool showFields = false}) => pdf.withPage(
+  index,
+  (page) => drawOpenPage(pdf, page, quarterTurns: quarterTurns, showFields: showFields),
+);
+
+/// Like [drawPage], with changes that are not in the file yet.
+Uint8List drawOpenPage(OpenPdf pdf, int page, {int quarterTurns = 0, bool showFields = false}) {
+  const withAnnotations = 1;
+  final turns = -quarterTurns % 4;
+  return drawSmall(pdf, (bitmap) {
+    final pdfium = pdf.pdfium;
+    pdfium.renderPage(bitmap, page, 0, 0, drawingSide, drawingSide, turns, withAnnotations);
+    if (showFields && pdf.hasForm) {
+      pdfium.formPageLoaded(page, pdf.form);
+      pdfium.drawForm(pdf.form, bitmap, page, 0, 0, drawingSide, drawingSide, turns, 0);
+      pdfium.formPageClosing(page, pdf.form);
+    }
+  });
+}
 
 /// The size of the drawings made to see whether something has changed.
 const drawingSide = 600;
@@ -234,7 +362,7 @@ Uint8List drawSmall(OpenPdf pdf, void Function(int bitmap) draw) {
   return pdfium.withMemory(size, (pixels) {
     pdfium.view(pixels, size).fillRange(0, size, 255);
     final bitmap = pdfium.newBitmap(drawingSide, drawingSide, bgrx, pixels, drawingSide * 4);
-    if (bitmap == 0) throw const EngineFailure('There is not enough memory.');
+    if (bitmap == 0) throw const EngineFailure(PdfEditReason.noMemory);
     try {
       draw(bitmap);
     } finally {

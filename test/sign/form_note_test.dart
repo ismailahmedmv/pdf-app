@@ -72,7 +72,7 @@ void main() {
     await app.picture('form note large');
     await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
     await expectLater(tester, meetsGuideline(textContrastGuideline));
-    await app.tapButton('Close this note');
+    await app.tapButton('Close this message');
     await show(tester, file);
     expect(find.text(_text), findsNothing);
     expect(happened, ['close']);
@@ -107,7 +107,7 @@ void main() {
     });
   }
 
-  testWidgets('does not show when the author does not allow it', (tester) async {
+  testWidgets('does not show when the owner does not allow it', (tester) async {
     final editor = pdfEditor = FakeEditor(fields: formFields, allowsFilling: false);
     await show(tester, await open(tester));
     expect(find.text(_text), findsNothing);

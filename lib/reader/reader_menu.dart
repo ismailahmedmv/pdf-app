@@ -1,19 +1,27 @@
+import '../core/close_page.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../read_aloud/read_aloud_bar.dart';
 import '../tools/document_tools.dart';
+import '../tools/tool_list.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
+import '../workspace/file_limits.dart';
 import '../workspace/side_lists.dart';
 import '../workspace/working_file.dart';
 import 'find_place.dart';
 import 'one_page_view.dart';
-import 'reader_dialogs.dart';
 
 /// Everything about the open file that has no button of its own.
 class MoreButton extends StatelessWidget {
-  const MoreButton({super.key});
+  const MoreButton({super.key, this.hasComments = false, this.hasLimits = false});
+
+  /// Whether the comments, or the lock of a limited file, had no room in the bar.
+  final bool hasComments;
+  final bool hasLimits;
 
   /// Null is a line between two groups.
   List<_Choice?> _choices(BuildContext context) {
@@ -21,73 +29,97 @@ class MoreButton extends StatelessWidget {
     final kind = ScreenKind.of(context);
     final isPhone = kind == ScreenKind.phone;
     final file = controller.file;
+    final words = context.words;
     // There is none while a tool shows its own pages.
     final reader = controller.reader;
-    final allowsPrinting = file.facts?.allowsPrinting ?? true;
+    final facts = file.facts;
+    final limitsPrinting = facts != null && facts.isKnown && !facts.allowsPrinting;
     final look = [
       if (reader != null)
         _Choice(
           Icons.tune,
-          'View settings',
-          () => showViewSettings(context, reader),
-          note: isPhone ? 'Scrolling, dark pages, fit' : 'One page, dark pages, fit',
+          words.viewSettings,
+          () => showViewSettings(reader.context, reader),
+          note: isPhone ? words.viewSettingsHintPhone : words.viewSettingsHint,
         ),
     ];
     final place = [
       if (reader != null) ...[
-        _bookmarkChoice(context, file, reader.pages.page.value),
+        _bookmarkChoice(reader.context, file, reader.pages.page.value),
         _Choice(
           Icons.volume_up_outlined,
-          'Read aloud',
+          words.readAloud,
           reader.toggleReadAloud,
           isPossible: canReadAloud,
           note: canReadAloud
               ? null
               : kIsWeb
-              ? 'Not in this browser'
-              : 'Not on Linux',
+              ? words.notInBrowser
+              : words.notOnLinux,
         ),
       ],
     ];
+    // The star keeps a file in that list.
+    final needsList = controller.canHaveStar && !file.reading.isRemembered;
+    final star = [
+      if (needsList)
+        _Choice(
+          Icons.star_border,
+          words.addStar,
+          () {},
+          isPossible: false,
+          note: words.starNeedsList(words.whatAppKeeps),
+        )
+      else if (controller.canHaveStar && !isPhone)
+        _Choice(
+          controller.isStarred ? Icons.star : Icons.star_border,
+          controller.isStarred ? words.removeStar : words.addStar,
+          controller.toggleStar,
+        ),
+    ];
     return [
+      if (hasLimits && reader != null)
+        _Choice(limitsIcon(file), limitsTitle(words, file), () => showLimits(reader.context, controller)),
       if (kind != ScreenKind.computer) ...[
-        if (file.canUndo) _Choice(Icons.undo, 'Undo the last change', controller.undo),
-        if (file.canRedo) _Choice(Icons.redo, 'Redo', controller.redo),
+        if (file.canUndo) _Choice(Icons.undo, words.undoLast, controller.undo),
+        if (file.canRedo) _Choice(Icons.redo, words.redo, controller.redo),
       ],
       if (isPhone) ...[
         ...look,
         if (reader != null) ...[
           _Choice(
             Icons.format_list_bulleted,
-            'Contents, pages and bookmarks',
-            () => showFindPlace(context, reader),
+            words.contentsPagesBookmarks,
+            () => showFindPlace(reader.context, reader),
           ),
-          if (file.isChanged) _Choice(Icons.forum_outlined, 'Comments', () => showComments(context, reader)),
+          if (hasComments)
+            _Choice(Icons.forum_outlined, words.comments, () => showComments(reader.context, reader)),
         ],
         ...place,
+        ...star,
       ] else ...[
-        if (controller.canHaveStar)
-          _Choice(
-            controller.isStarred ? Icons.star : Icons.star_border,
-            controller.isStarred ? 'Remove star' : 'Add star',
-            controller.toggleStar,
-          ),
+        ...star,
         ...place,
         ...look,
       ],
       if (reader != null || controller.canHaveStar) null,
       if (kind != ScreenKind.computer) ...[
-        if (!file.isChanged) _Choice(Icons.save_alt, 'Save a copy', controller.saveCopy),
+        if (!file.isChanged) _Choice(Icons.save_alt, words.saveCopy, controller.saveCopy),
         _Choice(
           Icons.print_outlined,
-          'Print',
+          words.print,
           controller.print,
-          isPossible: allowsPrinting,
-          note: allowsPrinting ? null : printingNotAllowed,
+          note: limitsPrinting ? words.printingNotAllowed : null,
+          needsOwner: limitsPrinting,
         ),
       ],
       for (final tool in [shrinkTool, protectTool])
-        _Choice(tool.icon, tool.label, () => controller.open(tool)),
+        _Choice(
+          tool.icon,
+          tool.label(words),
+          () => controller.open(tool),
+          needsOwner: needsOwner(facts, tool),
+        ),
     ];
   }
 
@@ -95,7 +127,7 @@ class MoreButton extends StatelessWidget {
     final hasBookmark = file.reading.bookmarkOn(page) != null;
     return _Choice(
       hasBookmark ? Icons.bookmark : Icons.bookmark_border,
-      hasBookmark ? 'Change this bookmark' : 'Bookmark this page',
+      hasBookmark ? context.words.changeBookmark : context.words.bookmarkThisPage,
       () => editBookmark(context, file, page),
     );
   }
@@ -107,6 +139,7 @@ class MoreButton extends StatelessWidget {
     leading: Icon(choice.icon),
     title: Text(choice.label),
     subtitle: choice.note == null ? null : Text(choice.note!),
+    trailing: choice.needsOwner ? const OwnerLock() : null,
     onTap: onTap,
   );
 
@@ -129,12 +162,15 @@ class MoreButton extends StatelessWidget {
                   Expanded(
                     child: Semantics(
                       header: true,
-                      child: Text(controller.file.file.name, style: Theme.of(context).textTheme.titleMedium),
+                      child: Text(
+                        context.words.apart(controller.file.file.name),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                     ),
                   ),
-                  if (controller.canHaveStar) _StarButton(controller),
+                  if (controller.canHaveStar && controller.file.reading.isRemembered) _StarButton(controller),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: context.words.close,
                     icon: const Icon(Icons.close),
                     onPressed: () => Navigator.pop(context),
                   ),
@@ -156,13 +192,13 @@ class MoreButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (ScreenKind.of(context) == ScreenKind.phone) {
       return IconButton(
-        tooltip: 'More',
+        tooltip: context.words.more,
         icon: const Icon(Icons.more_vert),
         onPressed: () => _showSheet(context),
       );
     }
     return PopupMenuButton<VoidCallback>(
-      tooltip: 'More',
+      tooltip: context.words.more,
       position: PopupMenuPosition.under,
       constraints: const BoxConstraints(minWidth: 280, maxWidth: 400),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -183,7 +219,14 @@ class MoreButton extends StatelessWidget {
 }
 
 class _Choice {
-  const _Choice(this.icon, this.label, this.action, {this.note, this.isPossible = true});
+  const _Choice(
+    this.icon,
+    this.label,
+    this.action, {
+    this.note,
+    this.isPossible = true,
+    this.needsOwner = false,
+  });
   final IconData icon;
   final String label;
   final VoidCallback action;
@@ -191,6 +234,9 @@ class _Choice {
   /// What is behind it, or why it is not possible.
   final String? note;
   final bool isPossible;
+
+  /// Whether it asks for the owner password.
+  final bool needsOwner;
 }
 
 /// Gives the open file a star or takes it away, without closing the menu.
@@ -212,14 +258,14 @@ class _StarButtonState extends State<_StarButton> {
     _isBusy = false;
     if (!mounted) return;
     // The reason is below the menu.
-    isDone ? setState(() {}) : Navigator.pop(context);
+    isDone ? setState(() {}) : closePage<void>(context);
   }
 
   @override
   Widget build(BuildContext context) {
     final isStarred = widget.controller.isStarred;
     return IconButton(
-      tooltip: isStarred ? 'Remove star' : 'Add star',
+      tooltip: isStarred ? context.words.removeStar : context.words.addStar,
       icon: Icon(isStarred ? Icons.star : Icons.star_border, color: Theme.of(context).colorScheme.primary),
       onPressed: _toggle,
     );
@@ -244,11 +290,11 @@ Future<void> showViewSettings(BuildContext context, ReaderActions reader) {
                 Expanded(
                   child: Semantics(
                     header: true,
-                    child: Text('View settings', style: Theme.of(context).textTheme.titleMedium),
+                    child: Text(context.words.viewSettings, style: Theme.of(context).textTheme.titleMedium),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Close',
+                  tooltip: context.words.close,
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
                 ),
@@ -263,16 +309,16 @@ Future<void> showViewSettings(BuildContext context, ReaderActions reader) {
               children: [
                 _ViewChoice(
                   onePage: false,
-                  title: 'Scroll all pages',
-                  subtitle: 'Pages follow each other',
+                  title: context.words.scrollPages,
+                  subtitle: context.words.scrollPagesHint,
                   isChosen: !reading.onePage,
                 ),
                 _ViewChoice(
                   onePage: true,
-                  title: 'One page at a time',
+                  title: context.words.onePage,
                   subtitle: pageTurnAxis == Axis.horizontal
-                      ? 'Swipe to turn the page'
-                      : 'Each page fits the window',
+                      ? context.words.onePageSwipe
+                      : context.words.onePageFits,
                   isChosen: reading.onePage,
                 ),
               ],
@@ -281,8 +327,8 @@ Future<void> showViewSettings(BuildContext context, ReaderActions reader) {
           const SizedBox(height: 8),
           SwitchListTile(
             secondary: Icon(Icons.dark_mode_outlined, color: Theme.of(context).colorScheme.primary),
-            title: const Text('Dark pages'),
-            subtitle: const Text('The page and the bars go dark'),
+            title: Text(context.words.darkPages),
+            subtitle: Text(context.words.darkPagesHint),
             contentPadding: const EdgeInsets.symmetric(horizontal: 8),
             value: reading.darkPages,
             onChanged: reading.setDarkPages,
@@ -294,7 +340,7 @@ Future<void> showViewSettings(BuildContext context, ReaderActions reader) {
               reader.fit();
             },
             icon: const Icon(Icons.fit_screen_outlined),
-            label: Text(reading.onePage ? 'Fit the page' : 'Fit to width'),
+            label: Text(reading.onePage ? context.words.fitPage : context.words.fitWidth),
           ),
         ],
       ),

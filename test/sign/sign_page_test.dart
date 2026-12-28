@@ -91,7 +91,7 @@ void main() {
       ['name=Aishath', 'island=Addu', 'no=false', 'ok=true', 'yes=true'],
     );
     expect(editor.stamps, isEmpty);
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
@@ -399,7 +399,7 @@ void main() {
     await app.tapButton('Add ticks');
     await tapPage(tester, const Offset(100, 100));
     await app.tapText('Done');
-    expect(find.text('That does not fit.'), findsOneWidget);
+    expect(find.text('The text does not fit in the field "Name".'), findsOneWidget);
     expect(find.byKey(const ValueKey('item 1')), findsOneWidget);
     editor.fails = false;
     await done();
@@ -420,7 +420,7 @@ void main() {
       await app.settle();
       await app.tapText('Place it');
       await app.tap(find.byTooltip('Larger text'));
-      await app.tapText('Save');
+      await app.saveCopy();
       expect(app.files.done, ['save form filled in.pdf']);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -435,7 +435,7 @@ void main() {
     await app.tapButton('Add ticks');
     await tapPage(tester, const Offset(100, 500));
     await app.tapText('Done');
-    expect(find.text('That does not fit.'), findsOneWidget);
+    expect(find.text('The text does not fit in the field "Name".'), findsOneWidget);
     expect(find.textContaining('1 of 6'), findsOneWidget);
   });
 
@@ -484,12 +484,12 @@ void main() {
     await app.tapText('Place it');
     tester.view.viewInsets = FakeViewPadding.zero;
     await app.settle();
-    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Text: ދިވެހި on page 1,')), findsOneWidget);
     expect(find.byKey(const Key('move')), findsOneWidget);
     expect(tester.widget<EditableText>(fieldBox('name')).controller.text, '');
     await app.tapButton('Undo');
     expect(tester.widget<EditableText>(fieldBox('name')).controller.text, 'ދިވެހި');
-    expect(find.bySemanticsLabel('Text: ދިވެހި'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('^Text: ދިވެހި on page 1,')), findsNothing);
   });
 
   testWidgets('shows a text that is too long for its field before it is in the file', (tester) async {
@@ -521,8 +521,7 @@ void main() {
     await tester.enterText(find.byType(EditableText).first, 'Ali');
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
-    await tester.pump();
-    await tester.pump();
+    await app.until(() => find.textContaining('1 of 6').evaluate().isEmpty);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pump();
@@ -534,9 +533,9 @@ void main() {
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
-  testWidgets('says so when the author does not allow filling in', (tester) async {
+  testWidgets('says so when the owner does not allow filling in', (tester) async {
     await open(tester, FakeEditor(allowsFilling: false));
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
     await app.tapText('Go back');
     expect(find.byType(SignPage), findsNothing);
   });
@@ -610,12 +609,14 @@ void main() {
       await tester.enterText(find.byType(EditableText).last, 'Hello');
       await app.settle();
     }
-    expect(find.bySemanticsLabel('Text: Hello'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('^Text: Hello on page 1,')), findsOneWidget);
     await app.tapButton('Text');
-    await app.tapButton('Fill in and sign');
+    await app.tap(
+      find.descendant(of: find.byType(FloatingQuickBar), matching: find.byTooltip('Fill in and sign')),
+    );
     expect(isOn(QuickTool.fill), isTrue);
     expect(find.text('Tap the page where the text goes'), findsNothing);
-    expect(find.bySemanticsLabel('Text: Hello'), findsNWidgets(2));
+    expect(find.bySemanticsLabel(RegExp('^Text: Hello on page 1,')), findsNWidgets(2));
   });
 
   for (final text in [1.0, 2.0]) {
@@ -628,6 +629,9 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       await tapPage(tester, const Offset(150, 148));
+      // Without room for the name of the field, there is no comma after it either.
+      expect(tester.widget<Text>(find.textContaining('1 of 6')).data, text == 1 ? ', 1 of 6' : '1 of 6');
+      expect(find.bySemanticsLabel(RegExp(r'^name\n?, 1 of 6$')), findsOneWidget);
       await tester.enterText(fieldBox('name'), 'ދިވެހި');
       await app.settle();
       expect(tester.takeException(), isNull);

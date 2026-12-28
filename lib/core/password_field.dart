@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
+
 /// A field for a password, which the person can choose to see.
 class PasswordField extends StatelessWidget {
   const PasswordField({
@@ -34,9 +36,11 @@ class PasswordField extends StatelessWidget {
     focusNode: focusNode,
     autofocus: autofocus,
     obscureText: isHidden,
+    keyboardType: isHidden ? null : TextInputType.visiblePassword,
     // The keyboard should not learn it.
     autocorrect: false,
     enableSuggestions: false,
+    enableIMEPersonalizedLearning: false,
     onChanged: (_) => onChanged?.call(),
     onSubmitted: (_) => onSubmitted?.call(),
     decoration: InputDecoration(
@@ -47,7 +51,7 @@ class PasswordField extends StatelessWidget {
       suffixIcon: onHide == null
           ? null
           : IconButton(
-              tooltip: isHidden ? 'Show password' : 'Hide password',
+              tooltip: isHidden ? context.words.showPassword : context.words.hidePassword,
               icon: Icon(isHidden ? Icons.visibility_outlined : Icons.visibility_off_outlined),
               onPressed: () => onHide!(!isHidden),
             ),

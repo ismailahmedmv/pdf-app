@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -8,6 +9,15 @@ import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 
 import '../app_tester.dart';
+
+/// Files that open without a password and whose pages may be arranged, but whose owner limits something else.
+const limitedFiles = [
+  'engine/limited.pdf',
+  'limits/no_printing.pdf',
+  'limits/low_printing.pdf',
+  'limits/no_comments.pdf',
+  'limits/only_assembly.pdf',
+];
 
 typedef ArrangeCall = ({List<PdfFile> sources, List<PagePick> pages, bool keepDocument});
 
@@ -28,6 +38,15 @@ class WatchedEditor implements PdfEditor {
   final calls = <ArrangeCall>[];
   PdfEditException? error;
 
+  /// Whether it can look at files.
+  bool canInspect = true;
+
+  /// Holds up [arrange] until it completes.
+  Completer<void>? waits;
+
+  /// Holds up [inspect] until it completes.
+  Completer<void>? looks;
+
   /// Said to be in every file, instead of its own.
   List<PdfField>? fields;
 
@@ -35,7 +54,10 @@ class WatchedEditor implements PdfEditor {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 
   @override
-  Future<PdfFacts> inspect(PdfFile file) => _real.inspect(file);
+  Future<PdfFacts> inspect(PdfFile file) async {
+    await looks?.future;
+    return canInspect ? await _real.inspect(file) : throw const PdfEditException(PdfEditReason.unexpected);
+  }
 
   @override
   Future<Uint8List> arrange({
@@ -43,6 +65,7 @@ class WatchedEditor implements PdfEditor {
     required List<PagePick> pages,
     bool keepDocument = true,
   }) async {
+    await waits?.future;
     if (error case final error?) throw error;
     calls.add((sources: sources, pages: pages, keepDocument: keepDocument));
     return _real.arrange(sources: sources, pages: pages, keepDocument: keepDocument);
@@ -77,17 +100,31 @@ extension PressButton on AppTester {
   );
 }
 
+extension OwnerQuestion on AppTester {
+  /// Answers the question about the pages of a limited file with the password of its owner.
+  Future<void> typeAsOwner() async {
+    expect(find.textContaining('its pages cannot go into another file'), findsOneWidget);
+    await press('I have the password');
+    await tester.enterText(find.byType(TextField), 'owner');
+    await press('Continue');
+  }
+}
+
 /// The picture of a page in the grid.
 Finder tile(int number, [String? name]) =>
     find.bySemanticsLabel(name == null ? 'Page $number' : 'Page $number, from $name');
 
 /// A PDF with [pageCount] blank pages.
-PdfFile emptyPdf(String name, {int pageCount = 1}) {
-  final kids = [for (var i = 0; i < pageCount; i++) '${i + 3} 0 R'].join(' ');
+PdfFile emptyPdf(String name, {int pageCount = 1}) =>
+    pdfWithPages(name, List.filled(pageCount, '/MediaBox[0 0 200 300]'));
+
+/// Each of [pages] is what the PDF says about that page.
+PdfFile pdfWithPages(String name, List<String> pages) {
+  final kids = [for (var i = 0; i < pages.length; i++) '${i + 3} 0 R'].join(' ');
   final objects = [
     '<</Type/Catalog/Pages 2 0 R>>',
-    '<</Type/Pages/Count $pageCount/Kids[$kids]>>',
-    for (var i = 0; i < pageCount; i++) '<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 300]>>',
+    '<</Type/Pages/Count ${pages.length}/Kids[$kids]>>',
+    for (final page in pages) '<</Type/Page/Parent 2 0 R$page>>',
   ];
   final text = StringBuffer('%PDF-1.4\n');
   final offsets = <int>[];

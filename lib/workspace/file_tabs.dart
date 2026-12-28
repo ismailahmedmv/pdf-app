@@ -1,5 +1,10 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
+import '../words/name_text.dart';
+import '../words/words.dart';
+import 'file_limits.dart';
 import 'workspace.dart';
 
 /// The open files at the top of a computer's window, with the home screen first.
@@ -30,6 +35,12 @@ class _FileTabsState extends State<FileTabs> {
     });
   }
 
+  void _showLimits(WorkspaceTab tab) {
+    // So that the person sees which file it is about.
+    widget.workspace.show(tab);
+    if (tab.controller case final controller?) unawaited(showLimits(context, controller));
+  }
+
   @override
   Widget build(BuildContext context) {
     _showActive();
@@ -39,7 +50,7 @@ class _FileTabsState extends State<FileTabs> {
       color: colors.surfaceContainerHighest,
       child: SizedBox(
         width: double.infinity,
-        height: MediaQuery.textScalerOf(context).scale(52).clamp(52, 72),
+        height: (52 * MediaQuery.textScalerOf(context).scale(1)).clamp(52, 72),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
@@ -49,7 +60,11 @@ class _FileTabsState extends State<FileTabs> {
                 context,
                 isActive: workspace.active == null,
                 onPressed: () => workspace.show(null),
-                children: const [Icon(Icons.home_outlined, size: 20), SizedBox(width: 8), Text('Home')],
+                children: [
+                  const Icon(Icons.home_outlined, size: 20),
+                  const SizedBox(width: 8),
+                  Text(context.words.homeTab),
+                ],
               ),
               for (final tab in workspace.tabs)
                 ListenableBuilder(
@@ -60,11 +75,12 @@ class _FileTabsState extends State<FileTabs> {
                     isActive: workspace.active == tab,
                     onPressed: () => workspace.show(tab),
                     onClose: () => workspace.close(tab),
-                    closeLabel: 'Close ${tab.file.file.name}',
+                    button: LimitsButton(file: tab.file, size: 18, onPressed: () => _showLimits(tab)),
+                    closeLabel: context.words.closeNamed(context.words.apart(tab.file.file.name)),
                     children: [
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 220),
-                        child: Text(tab.file.file.name, overflow: TextOverflow.ellipsis),
+                        child: NameText(tab.file.file.name),
                       ),
                       if (tab.file.isChanged)
                         Padding(
@@ -73,13 +89,17 @@ class _FileTabsState extends State<FileTabs> {
                             Icons.circle,
                             size: 8,
                             color: colors.primary,
-                            semanticLabel: 'Not saved',
+                            semanticLabel: context.words.notSaved,
                           ),
                         ),
                     ],
                   ),
                 ),
-              IconButton(tooltip: 'Open a PDF', icon: const Icon(Icons.add), onPressed: widget.onOpen),
+              IconButton(
+                tooltip: context.words.openPdf,
+                icon: const Icon(Icons.add),
+                onPressed: widget.onOpen,
+              ),
             ],
           ),
         ),
@@ -92,6 +112,7 @@ class _FileTabsState extends State<FileTabs> {
     required bool isActive,
     required VoidCallback onPressed,
     required List<Widget> children,
+    Widget? button,
     VoidCallback? onClose,
     String? closeLabel,
   }) => Padding(
@@ -114,6 +135,7 @@ class _FileTabsState extends State<FileTabs> {
               ),
             ),
           ),
+          ?button,
           if (onClose != null)
             IconButton(tooltip: closeLabel, iconSize: 18, icon: const Icon(Icons.close), onPressed: onClose),
         ],

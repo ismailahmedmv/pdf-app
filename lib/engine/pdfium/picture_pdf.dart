@@ -12,12 +12,12 @@ import 'page_content.dart';
 /// without photo compression. That makes a photo about ten times as large.
 Uint8List pictureToPdf(Picture picture, {required double width, required double height}) {
   if (!(width > 0 && height > 0 && width.isFinite && height.isFinite)) {
-    throw const EngineFailure('The page size is not valid.');
+    throw const EngineFailure.unexpected('The page size is not valid.');
   }
   final jpeg = encodeJpeg(picture, quality: 88, chroma: img.JpegChroma.yuv444);
   final page = '${width.toStringAsFixed(2)} 0 0 ${height.toStringAsFixed(2)} 0 0';
   final drawing = latin1.encode('q $page cm /P Do Q');
-  final file = BytesBuilder();
+  final file = BytesBuilder(copy: false);
   final offsets = <int>[];
 
   void write(String text) => file.add(latin1.encode(text));
@@ -59,7 +59,7 @@ Uint8List pictureToPdf(Picture picture, {required double width, required double 
 Uint8List encodeJpeg(Picture picture, {required int quality, required img.JpegChroma chroma}) {
   final Picture(:pixels, :width, :height) = picture;
   if (width <= 0 || height <= 0 || pixels.length != width * height * 4) {
-    throw const EngineFailure('The picture is not valid.');
+    throw const EngineFailure.unexpected('The picture is not valid.');
   }
   final rgb = Uint8List(width * height * 3);
   for (var from = 0, to = 0; from < pixels.length; from += 4) {

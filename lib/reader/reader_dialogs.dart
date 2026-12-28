@@ -1,15 +1,19 @@
+import '../core/close_page.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
 import 'bookmark_list.dart';
-
-const printingNotAllowed = 'The author of this file does not allow printing.';
-const copyingNotAllowed = 'The author of this file does not allow copying.';
 
 /// Asks for a page number. Pops with the number, or null.
 class GoToPageDialog extends StatefulWidget {
-  const GoToPageDialog({super.key, required this.pageCount});
+  const GoToPageDialog({super.key, required this.pageCount, this.title, this.action});
   final int pageCount;
+
+  /// For another use of the number.
+  final String? title;
+  final String? action;
 
   @override
   State<GoToPageDialog> createState() => _GoToPageDialogState();
@@ -17,7 +21,7 @@ class GoToPageDialog extends StatefulWidget {
 
 class _GoToPageDialogState extends State<GoToPageDialog> {
   final _controller = TextEditingController();
-  String? _error;
+  bool _isWrong = false;
 
   @override
   void dispose() {
@@ -30,14 +34,14 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
     if (page != null && page >= 1 && page <= widget.pageCount) {
       Navigator.pop(context, page);
     } else {
-      setState(() => _error = 'Enter a number from 1 to ${widget.pageCount}.');
+      setState(() => _isWrong = true);
     }
   }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: const Text('Go to page'),
+    title: Text(widget.title ?? context.words.goToPage),
     content: TextField(
       controller: _controller,
       autofocus: true,
@@ -45,26 +49,29 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       onEditingComplete: _submit,
       decoration: InputDecoration(
-        labelText: 'Page, 1 to ${widget.pageCount}',
-        errorText: _error,
+        labelText: context.words.pageRange(widget.pageCount),
+        errorText: _isWrong ? context.words.pageRangeWrong(widget.pageCount) : null,
         errorMaxLines: 3,
         border: const OutlineInputBorder(),
       ),
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _submit, child: const Text('Go')),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+      FilledButton(onPressed: _submit, child: Text(widget.action ?? context.words.go)),
     ],
   );
 }
 
 /// Asks for the name of a bookmark. Pops with the name, which may be empty, with [remove], or with null.
 class BookmarkDialog extends StatefulWidget {
-  const BookmarkDialog({super.key, required this.page, this.name});
+  const BookmarkDialog({super.key, required this.page, this.name, required this.isKept});
   final int page;
 
   /// Null when there is no bookmark on this page yet.
   final String? name;
+
+  /// Whether it is still there when the file is opened again.
+  final bool isKept;
 
   static const remove = Object();
 
@@ -86,7 +93,7 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text('Bookmark on page ${widget.page}'),
+    title: Text(context.words.bookmarkOnPage(widget.page)),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -97,20 +104,26 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
           textCapitalization: TextCapitalization.sentences,
           inputFormatters: [LengthLimitingTextInputFormatter(100)],
           onEditingComplete: _submit,
-          decoration: const InputDecoration(labelText: 'Name, if you like', border: OutlineInputBorder()),
+          decoration: InputDecoration(
+            labelText: context.words.bookmarkName,
+            border: const OutlineInputBorder(),
+          ),
         ),
         const SizedBox(height: 16),
-        const Text(bookmarksNote),
+        Text(bookmarksNote(context.words, areKept: widget.isKept)),
       ],
     ),
     actions: [
       if (widget.name != null)
         TextButton(
           onPressed: () => Navigator.pop(context, BookmarkDialog.remove),
-          child: const Text('Remove'),
+          child: Text(context.words.remove),
         ),
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-      FilledButton(onPressed: _submit, child: Text(widget.name == null ? 'Add' : 'Save')),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+      FilledButton(
+        onPressed: _submit,
+        child: Text(widget.name == null ? context.words.add : context.words.save),
+      ),
     ],
   );
 }
@@ -123,24 +136,24 @@ class LinkDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: const Text('This link leaves the file'),
+    title: Text(context.words.linkTitle),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SelectableText('$url'),
+        SelectableText('$url', textDirection: TextDirection.ltr),
         const SizedBox(height: 16),
-        const Text('This app works offline and does not open links. Copy it to use in another app.'),
+        Text(context.words.linkText),
       ],
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
       FilledButton(
         onPressed: () async {
           await Clipboard.setData(ClipboardData(text: '$url'));
-          if (context.mounted) Navigator.pop(context, true);
+          if (context.mounted) closePage(context, true);
         },
-        child: const Text('Copy link'),
+        child: Text(context.words.copyLink),
       ),
     ],
   );

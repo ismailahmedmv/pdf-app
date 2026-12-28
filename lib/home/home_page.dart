@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/app_info.dart';
@@ -8,23 +8,46 @@ import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
+import '../drafts/draft_stay.dart';
+import '../drafts/draft_store.dart';
 import '../files/file_service.dart';
 import '../files/recent_files.dart';
 import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
+import '../words/words.dart';
 import '../workspace/workspace.dart';
 import 'file_list.dart';
 import 'file_menu.dart';
 import 'file_previews.dart';
 import 'file_tools.dart';
+import 'first_screen.dart';
+import 'help_view.dart';
+import 'kept_view.dart';
+import 'language_question.dart';
 import 'pick_file.dart';
-import 'recent_dialogs.dart';
 import 'settings_view.dart';
 import 'tool_cards.dart';
+import 'unfinished_card.dart';
 
 /// The parts of the home screen. A computer has no [files] and no [search]: its [home] shows and searches all files.
-enum HomeView { home, files, tools, search, settings }
+enum HomeView {
+  home,
+  files,
+  tools,
+  search,
+  settings,
+
+  /// Behind the settings.
+  kept,
+  help;
+
+  /// Where the way back leads.
+  HomeView get parent => this == kept || this == help ? settings : home;
+
+  /// Whether this is a tab at the bottom of a phone and a tablet.
+  bool get isTab => index < settings.index;
+}
 
 /// Everything outside an open file. A phone and a tablet have tabs at the bottom, a computer has a list at the left.
 class HomePage extends StatefulWidget {
@@ -82,7 +105,7 @@ class _HomePageState extends State<HomePage> {
     try {
       await action();
     } on Object {
-      if (mounted) showMessage(context, 'That file could not be read.');
+      if (mounted) showMessage(context, context.words.fileNotRead);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -107,13 +130,69 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  // Unfinished work
+
+  /// Runs [action], and shows what it says when it does not work.
+  Future<void> _withDraft(Future<void> Function() action) => _run(() async {
+    try {
+      await action();
+    } on DraftException catch (error) {
+      if (mounted) showMessage(context, error.message(context.words));
+    }
+  });
+
+  void _goOn(UnfinishedWork work) => _withDraft(() => widget.workspace.goOn(context, work));
+
+  /// The notice and its button go away with that, so this says what has happened.
+  Future<void> _keep(UnfinishedWork work) => _withDraft(() async {
+    await widget.workspace.drafts.keep(work);
+    if (!mounted) return;
+    final news = context.words.workKept(DraftStay.days);
+    showMessage(context, news);
+    // Only on Android a screen reader says what the message says.
+    if (SemanticsBinding.instance.semanticsEnabled && MediaQuery.supportsAnnounceOf(context)) {
+      unawaited(SemanticsService.sendAnnouncement(View.of(context), news, Directionality.of(context)));
+    }
+  });
+
+  Future<void> _throwAway(UnfinishedWork work) async {
+    final words = context.words;
+    final name = switch (work.name) {
+      null => null,
+      final name => words.apart(name),
+    };
+    final keeps = await askWhich(
+      context,
+      title: words.throwWorkTitle,
+      text: switch (name) {
+        null => words.throwWorkText,
+        _ when work.isNew ?? false => words.throwNewWorkText(name),
+        _ => words.throwChangedWorkText(name),
+      },
+      no: words.throwAway,
+      yes: words.keepIt,
+    );
+    if (keeps == false) await _withDraft(() => widget.workspace.throwAway(work));
+  }
+
+  Widget _buildUnfinished({EdgeInsets margin = const EdgeInsets.fromLTRB(16, 8, 16, 8)}) =>
+      SliverToBoxAdapter(
+        child: UnfinishedCard(
+          drafts: widget.workspace.drafts,
+          onGoOn: _goOn,
+          onKeep: _keep,
+          onThrowAway: _throwAway,
+          margin: margin,
+        ),
+      );
+
   // Recent files
 
   /// Runs [action] with the contents of [recent], or says that it is gone.
   Future<void> _with(RecentFile recent, Future<void> Function(PdfFile file) action) => _run(() async {
     final file = await _recentFiles.open(recent);
     if (file != null) return action(file);
-    if (mounted) showMessage(context, goneText(recent));
+    if (mounted) showMessage(context, context.words.fileGone(context.words.apart(recent.name)));
   });
 
   void _openRecent(RecentFile recent, {DocumentTool? tool}) =>
@@ -123,12 +202,13 @@ class _HomePageState extends State<HomePage> {
     try {
       await fileService.share(file, origin: origin);
     } on Object {
-      if (mounted) showMessage(context, 'Sharing did not work.');
+      if (mounted) showMessage(context, context.words.sharingFailed);
     }
   });
 
   void _showMenu(BuildContext button, RecentFile recent) {
     final origin = placeOf(button);
+    final words = context.words;
     unawaited(
       showFileMenu(
         button,
@@ -137,22 +217,22 @@ class _HomePageState extends State<HomePage> {
         recentFiles: _recentFiles,
         actions: [
           recent.isStarred
-              ? FileAction(Icons.star, 'Remove star', () => _star(recent))
-              : FileAction(Icons.star_border, 'Add star', () => _star(recent)),
+              ? FileAction(Icons.star, words.removeStar, () => _star(recent))
+              : FileAction(Icons.star_border, words.addStar, () => _star(recent)),
           if (fileService.canShare)
             FileAction(
               Icons.share_outlined,
-              'Share',
+              words.share,
               () => _share(recent, origin),
-              note: 'Sends the file itself',
+              note: words.shareHint,
             ),
           for (final tool in [signTool, arrangeTool, shrinkTool])
-            FileAction(tool.icon, tool.label, () => _openRecent(recent, tool: tool)),
+            FileAction(tool.icon, tool.label(words), () => _openRecent(recent, tool: tool)),
           FileAction(
             Icons.close,
-            'Remove from this list',
+            words.removeFromList,
             () => _remove(recent),
-            note: 'The file itself stays',
+            note: words.removeFromListHint,
           ),
         ],
       ),
@@ -164,17 +244,14 @@ class _HomePageState extends State<HomePage> {
     try {
       await change();
     } on Object {
-      if (mounted) showMessage(context, 'The list could not be changed.');
+      if (mounted) showMessage(context, context.words.listNotChanged);
     }
   }
 
   Future<void> _star(RecentFile recent) => _change(() async {
     final hasRoom = await _recentFiles.setStarred(recent, !recent.isStarred);
     if (hasRoom || !mounted) return;
-    showMessage(
-      context,
-      '${_recentFiles.maxStarred} files have a star, which is the most. Take one off first.',
-    );
+    showMessage(context, context.words.mostStars(_recentFiles.maxStarred));
   });
 
   Future<void> _remove(RecentFile recent) => _change(() async {
@@ -183,34 +260,45 @@ class _HomePageState extends State<HomePage> {
     if (recent.isStarred || bookmarks > 0) {
       final confirmed = await askYesOrNo(
         context,
-        title: 'Remove ${recent.name}?',
-        text: removeText(isStarred: recent.isStarred, bookmarks: bookmarks),
-        no: 'Cancel',
-        yes: 'Remove',
+        title: context.words.removeFileTitle(context.words.apart(recent.name)),
+        text: recent.isStarred
+            ? context.words.removeStarredText(bookmarks)
+            : context.words.removeFileText(bookmarks),
+        no: context.words.cancel,
+        yes: context.words.remove,
       );
       if (!confirmed) return;
     }
     await _recentFiles.remove(recent);
   });
 
-  Future<void> _clear() => _change(() async {
-    final starred = _recentFiles.files.where((file) => file.isStarred).length;
-    final keepStarred = await showDialog<bool>(
-      context: context,
-      builder: (context) => ClearRecentDialog(starred: starred),
-    );
-    if (keepStarred == null) return;
-    await _recentFiles.clear(keepStarred: keepStarred);
-    if (mounted) showMessage(context, 'The list was cleared.');
-  });
+  /// Whether the person wants a list at all.
+  bool get _keepsFiles => _recentFiles.memory?.current.value.keepsFiles ?? true;
+
+  /// Whether the app still has to ask for the language.
+  bool get _hasNoLanguage => switch (_recentFiles.memory?.current.value) {
+    null => false,
+    final settings => settings.language == null,
+  };
 
   // Layout
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_recentFiles, widget.view, _search]),
-    builder: (context, _) =>
-        ScreenKind.of(context) == ScreenKind.computer ? _buildForComputer(context) : _buildWithTabs(context),
+    listenable: Listenable.merge([
+      _recentFiles,
+      _recentFiles.memory?.current,
+      widget.workspace.drafts,
+      widget.view,
+      _search,
+    ]),
+    builder: (context, _) => switch (ScreenKind.of(context)) {
+      _ when _hasNoLanguage => LanguageQuestion(
+        onChoose: (language) => changeLanguage(this.context, language),
+      ),
+      ScreenKind.computer => _buildForComputer(context),
+      _ => _buildWithTabs(context),
+    },
   );
 
   List<RecentFile> get _files => [
@@ -230,10 +318,19 @@ class _HomePageState extends State<HomePage> {
   Widget _buildOpenButton() => FilledButton.icon(
     onPressed: _open,
     icon: const Icon(Icons.folder_open),
-    label: const Text('Open a PDF'),
+    label: Text(context.words.openPdf),
   );
 
-  Widget _buildWelcome(BuildContext context) => Padding(
+  /// Whether nothing was opened yet, or the list was cleared.
+  bool get _isFirstTime => _recentFiles.files.isEmpty && _keepsFiles;
+
+  /// Nothing until the list is loaded, so that this does not flash up before it.
+  Widget _buildFirstScreen() => SliverToBoxAdapter(
+    child: _recentFiles.isLoaded ? FirstScreen(onOpen: _open, onUse: _use) : null,
+  );
+
+  /// Where the list would be.
+  Widget _buildListIsOff(BuildContext context) => Padding(
     padding: const EdgeInsets.all(24),
     child: Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -242,17 +339,14 @@ class _HomePageState extends State<HomePage> {
       children: [
         Semantics(
           header: true,
-          // A browser keeps no list, so nobody knows whether it is the first.
-          child: Text(
-            kIsWeb ? 'Read a PDF' : 'Open your first PDF',
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
+          child: Text(context.words.listIsOff, style: Theme.of(context).textTheme.headlineSmall),
         ),
         Text(
-          'Read it, write on it, sign it or change its pages. Your files stay on this device.',
+          context.words.listIsOffText(context.words.whatAppKeeps),
           style: Theme.of(context).textTheme.bodyLarge,
         ),
         _buildOpenButton(),
+        TextButton(onPressed: () => _show(HomeView.kept), child: Text(context.words.whatAppKeeps)),
       ],
     ),
   );
@@ -264,34 +358,42 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
-  static const _noneStarred = 'No file has a star. Tap the star beside a file to keep it here.';
-  static const _noneFound = 'No recent file has this in its name.';
-
   // Phone and tablet
+
+  /// Smaller where the letters are too large for the bar, rather than cut off.
+  Widget _buildTitle(String title) => FittedBox(fit: BoxFit.scaleDown, child: Text(title));
+
+  /// Whether the button to open a file lies over the list. In a low window it would cover the tools, and with unfinished
+  /// work the buttons for that. Then it comes before the list.
+  bool _isButtonOverList(BuildContext context) =>
+      widget.workspace.drafts.unfinished.isEmpty &&
+      MediaQuery.sizeOf(context).height >= 480 * MediaQuery.textScalerOf(context).scale(1);
 
   Widget _buildWithTabs(BuildContext context) {
     final view = widget.view.value;
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        leading: view == HomeView.settings
-            ? IconButton(
-                tooltip: 'Back',
+        leading: view.isTab
+            ? null
+            : IconButton(
+                tooltip: context.words.back,
                 icon: const Icon(Icons.arrow_back),
-                onPressed: () => _show(HomeView.home),
-              )
-            : null,
-        title: Text(switch (view) {
+                onPressed: () => _show(view.parent),
+              ),
+        title: _buildTitle(switch (view) {
           HomeView.home => appName,
-          HomeView.files => 'Files',
-          HomeView.tools => 'Tools',
-          HomeView.search => 'Search',
-          HomeView.settings => 'Settings and about',
+          HomeView.files => context.words.filesTab,
+          HomeView.tools => context.words.toolsTab,
+          HomeView.search => context.words.search,
+          HomeView.settings => context.words.settingsAndAbout,
+          HomeView.kept => context.words.whatAppKeeps,
+          HomeView.help => context.words.helpTitle,
         }),
         actions: [
           if (view == HomeView.home)
             IconButton(
-              tooltip: 'Settings and about',
+              tooltip: context.words.settingsAndAbout,
               icon: const Icon(Icons.settings_outlined),
               onPressed: () => _show(HomeView.settings),
             ),
@@ -307,19 +409,22 @@ class _HomePageState extends State<HomePage> {
           HomeView.files => _buildAllFiles(context),
           HomeView.tools => _buildTools(context),
           HomeView.search => _buildSearch(context),
-          HomeView.settings => SettingsView(onClear: _clear),
+          HomeView.settings => SettingsView(onShow: _show),
+          HomeView.kept => KeptView(workspace: widget.workspace),
+          HomeView.help => const HelpView(),
         },
       ),
-      floatingActionButton: view == HomeView.home && _recentFiles.files.isNotEmpty
+      floatingActionButton:
+          view == HomeView.home && _recentFiles.files.isNotEmpty && _isButtonOverList(context)
           ? FloatingActionButton.extended(
               onPressed: _open,
               backgroundColor: colors.primary,
               foregroundColor: colors.onPrimary,
               icon: const Icon(Icons.folder_open),
-              label: const Text('Open a PDF'),
+              label: Text(context.words.openPdf),
             )
           : null,
-      bottomNavigationBar: view == HomeView.settings
+      bottomNavigationBar: !view.isTab
           ? null
           : ColoredBox(
               color: colors.surfaceContainer,
@@ -330,11 +435,14 @@ class _HomePageState extends State<HomePage> {
                   child: NavigationBar(
                     selectedIndex: view.index,
                     onDestinationSelected: (index) => _show(HomeView.values[index]),
-                    destinations: const [
-                      NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
-                      NavigationDestination(icon: Icon(Icons.folder_outlined), label: 'Files'),
-                      NavigationDestination(icon: Icon(Icons.handyman_outlined), label: 'Tools'),
-                      NavigationDestination(icon: Icon(Icons.search), label: 'Search'),
+                    destinations: [
+                      for (final (icon, label) in [
+                        (Icons.home_outlined, context.words.homeTab),
+                        (Icons.folder_outlined, context.words.filesTab),
+                        (Icons.handyman_outlined, context.words.toolsTab),
+                        (Icons.search, context.words.search),
+                      ])
+                        NavigationDestination(icon: Icon(icon), label: label),
                     ],
                   ),
                 ),
@@ -346,8 +454,18 @@ class _HomePageState extends State<HomePage> {
   bool _isTablet(BuildContext context) => ScreenKind.of(context) == ScreenKind.tablet;
 
   Widget _buildHome(BuildContext context) {
+    if (_isFirstTime) {
+      return CustomScrollView(
+        key: const PageStorageKey(HomeView.home),
+        slivers: [
+          _buildUnfinished(),
+          SliverPadding(padding: const EdgeInsets.all(16), sliver: _buildFirstScreen()),
+        ],
+      );
+    }
     final files = _files;
     final isTablet = _isTablet(context);
+    final isButtonOverList = _isButtonOverList(context);
     final tools = [
       if (canScan) scanTool,
       signTool,
@@ -359,6 +477,14 @@ class _HomePageState extends State<HomePage> {
     return CustomScrollView(
       key: const PageStorageKey(HomeView.home),
       slivers: [
+        _buildUnfinished(),
+        if (_recentFiles.files.isNotEmpty && !isButtonOverList)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+              child: Align(alignment: AlignmentDirectional.centerStart, child: _buildOpenButton()),
+            ),
+          ),
         SliverToBoxAdapter(
           child: ToolShortcuts(
             buttons: [
@@ -366,18 +492,22 @@ class _HomePageState extends State<HomePage> {
                 (
                   icon: tool.icon,
                   label: switch (tool) {
-                    scanTool when !isTablet => 'Scan',
-                    combineTool when !isTablet => 'Combine',
-                    _ => tool.label,
+                    _ when !isTablet && tool == scanTool => context.words.toolScanShort,
+                    _ when !isTablet && tool == combineTool => context.words.toolCombineShort,
+                    _ => tool.label(context.words),
                   },
                   onPressed: () => _use(tool),
                 ),
-              (icon: Icons.handyman_outlined, label: 'All tools', onPressed: () => _show(HomeView.tools)),
+              (
+                icon: Icons.handyman_outlined,
+                label: context.words.allTools,
+                onPressed: () => _show(HomeView.tools),
+              ),
             ],
           ),
         ),
         if (_recentFiles.files.isEmpty)
-          SliverFillRemaining(hasScrollBody: false, child: _buildWelcome(context))
+          SliverFillRemaining(hasScrollBody: false, child: _buildListIsOff(context))
         else ...[
           SliverToBoxAdapter(
             child: Padding(
@@ -387,7 +517,7 @@ class _HomePageState extends State<HomePage> {
                 children: [
                   for (final starred in [false, true])
                     ChoiceChip(
-                      label: Text(starred ? 'Starred' : 'Recent'),
+                      label: Text(starred ? context.words.starred : context.words.recent),
                       selected: _onlyStarred == starred,
                       onSelected: (_) => setState(() => _onlyStarred = starred),
                     ),
@@ -395,10 +525,9 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          if (files.isEmpty) _buildNote(_noneStarred),
+          if (files.isEmpty) _buildNote(context.words.noneStarred),
           _buildFiles(files),
-          // Room for the button over the list.
-          const SliverPadding(padding: EdgeInsets.only(bottom: 88)),
+          SliverPadding(padding: EdgeInsets.only(bottom: isButtonOverList ? 88 : 16)),
         ],
       ],
     );
@@ -408,9 +537,9 @@ class _HomePageState extends State<HomePage> {
     final files = [..._recentFiles.files];
     if (_isByName) files.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
     final starts = [
-      (Icons.folder_open, 'Browse this device', 'In the device\'s own window', _open),
+      (Icons.folder_open, context.words.browseDevice, context.words.browseDeviceHint, _open),
       for (final tool in [picturesTool, if (canScan) scanTool])
-        (tool.icon, tool.label, tool.description, () => _use(tool)),
+        (tool.icon, tool.label(context.words), tool.description(context.words), () => _use(tool)),
     ];
     return CustomScrollView(
       key: const PageStorageKey(HomeView.files),
@@ -443,15 +572,18 @@ class _HomePageState extends State<HomePage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
-              child: Row(
+              // Large letters need a line for each.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  const Expanded(child: SectionTitle('Opened in this app')),
+                  SectionTitle(context.words.openedInApp),
                   TextButton.icon(
                     onPressed: () => setState(() => _isByName = !_isByName),
                     icon: const Icon(Icons.sort),
                     label: Text(
-                      _isByName ? 'By name' : 'Newest first',
-                      semanticsLabel: _isByName ? 'Sorted by name. Change' : 'Newest first. Change',
+                      _isByName ? context.words.byName : context.words.newestFirst,
+                      semanticsLabel: _isByName ? context.words.byNameLabel : context.words.newestFirstLabel,
                     ),
                   ),
                 ],
@@ -491,16 +623,9 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             if (search.isNotEmpty)
-              _buildNote(switch (found.length) {
-                0 => _noneFound,
-                1 => '1 file name matches',
-                final count => '$count file names match',
-              }),
+              _buildNote(found.isEmpty ? context.words.noneNamed : context.words.namesFound(found.length)),
             _buildFiles(found),
-            _buildNote(
-              'This looks through the names of files you opened in this app. To find words inside a PDF, open it '
-              'and use Search there.',
-            ),
+            _buildNote(context.words.nameSearchNote),
           ],
         ),
       ),
@@ -511,20 +636,25 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildForComputer(BuildContext context) {
     final view = widget.view.value;
-    final showsFiles = view != HomeView.tools && view != HomeView.settings;
+    final showsFiles = view.isTab && view != HomeView.tools;
     return Scaffold(
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildSideList(context, [
-            (Icons.history, 'Recent', showsFiles && !_onlyStarred, () => _show(HomeView.home)),
+            (Icons.history, context.words.recent, showsFiles && !_onlyStarred, () => _show(HomeView.home)),
             (
               Icons.star_border,
-              'Starred',
+              context.words.starred,
               showsFiles && _onlyStarred,
               () => _show(HomeView.home, onlyStarred: true),
             ),
-            (Icons.handyman_outlined, 'All tools', view == HomeView.tools, () => _show(HomeView.tools)),
+            (
+              Icons.handyman_outlined,
+              context.words.allTools,
+              view == HomeView.tools,
+              () => _show(HomeView.tools),
+            ),
           ]),
           const VerticalDivider(width: 1),
           Expanded(
@@ -534,13 +664,12 @@ class _HomePageState extends State<HomePage> {
                 Expanded(
                   child: switch (view) {
                     HomeView.tools => _buildComputerTools(),
-                    HomeView.settings => Align(
-                      alignment: AlignmentDirectional.topStart,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 680),
-                        child: SettingsView(onClear: _clear),
-                      ),
+                    HomeView.settings => _buildComputerPage(null, SettingsView(onShow: _show)),
+                    HomeView.kept => _buildComputerPage(
+                      context.words.whatAppKeeps,
+                      KeptView(workspace: widget.workspace),
                     ),
+                    HomeView.help => _buildComputerPage(context.words.helpTitle, const HelpView()),
                     _ => _buildComputerFiles(context),
                   },
                 ),
@@ -569,7 +698,7 @@ class _HomePageState extends State<HomePage> {
     return Material(
       color: theme.colorScheme.surfaceContainerLow,
       child: SizedBox(
-        width: MediaQuery.textScalerOf(context).scale(244).clamp(244, 340),
+        width: (244 * MediaQuery.textScalerOf(context).scale(1)).clamp(244, 340),
         child: Column(
           children: [
             Expanded(
@@ -594,8 +723,8 @@ class _HomePageState extends State<HomePage> {
               padding: const EdgeInsets.all(12),
               child: item(
                 Icons.settings_outlined,
-                'Settings and about',
-                widget.view.value == HomeView.settings,
+                context.words.settingsAndAbout,
+                !widget.view.value.isTab,
                 () => _show(HomeView.settings),
               ),
             ),
@@ -605,6 +734,41 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// One of the pages of the settings, with a [title] and a way back when it lies behind them.
+  Widget _buildComputerPage(String? title, Widget page) => Align(
+    alignment: AlignmentDirectional.topStart,
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 680),
+      child: title == null
+          ? page
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 8, 16, 0),
+                  child: Row(
+                    spacing: 4,
+                    children: [
+                      IconButton(
+                        tooltip: context.words.back,
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () => _show(widget.view.value.parent),
+                      ),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(child: page),
+              ],
+            ),
+    ),
+  );
+
   static const _computerPadding = EdgeInsets.fromLTRB(32, 20, 32, 24);
 
   Widget _buildComputerTools() => SingleChildScrollView(
@@ -613,7 +777,7 @@ class _HomePageState extends State<HomePage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ToolCardGroups(onChoose: _use),
-        const Text('Choosing a tool here asks for a file first.'),
+        Text(context.words.toolNeedsFile),
       ],
     ),
   );
@@ -626,14 +790,16 @@ class _HomePageState extends State<HomePage> {
           padding: _computerPadding,
           sliver: SliverMainAxisGroup(
             slivers: [
-              if (!_onlyStarred)
+              _buildUnfinished(margin: const EdgeInsets.only(bottom: 20)),
+              if (!_isFirstTime && !_onlyStarred)
                 SliverToBoxAdapter(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     spacing: 16,
                     children: [
-                      const SectionTitle('Tools you may want'),
+                      SectionTitle(context.words.toolsYouMayWant),
                       ToolCards.of(
+                        context.words,
                         [signTool, arrangeTool, combineTool, shrinkTool],
                         onChoose: _use,
                         maxColumns: 4,
@@ -642,8 +808,10 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                 ),
-              if (_recentFiles.files.isEmpty)
-                SliverToBoxAdapter(child: _buildWelcome(context))
+              if (_isFirstTime)
+                _buildFirstScreen()
+              else if (_recentFiles.files.isEmpty)
+                SliverToBoxAdapter(child: _buildListIsOff(context))
               else ...[
                 SliverToBoxAdapter(
                   child: Padding(
@@ -653,9 +821,11 @@ class _HomePageState extends State<HomePage> {
                       crossAxisAlignment: WrapCrossAlignment.center,
                       runSpacing: 8,
                       children: [
-                        SectionTitle(_onlyStarred ? 'Starred' : 'Recent'),
+                        SectionTitle(_onlyStarred ? context.words.starred : context.words.recent),
                         ConstrainedBox(
-                          constraints: BoxConstraints(maxWidth: MediaQuery.textScalerOf(context).scale(320)),
+                          constraints: BoxConstraints(
+                            maxWidth: 320 * MediaQuery.textScalerOf(context).scale(1),
+                          ),
                           child: FileSearchField(controller: _search),
                         ),
                       ],
@@ -663,13 +833,15 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 if (files.isEmpty)
-                  _buildNote(_search.text.trim().isEmpty ? _noneStarred : _noneFound)
+                  _buildNote(
+                    _search.text.trim().isEmpty ? context.words.noneStarred : context.words.noneNamed,
+                  )
                 else
                   _buildFiles(files, isTable: true),
-                const SliverToBoxAdapter(
+                SliverToBoxAdapter(
                   child: Padding(
-                    padding: EdgeInsets.only(top: 20),
-                    child: Text('Your files stay on this computer.'),
+                    padding: const EdgeInsets.only(top: 20),
+                    child: Text(context.words.filesStayOnComputer),
                   ),
                 ),
               ],

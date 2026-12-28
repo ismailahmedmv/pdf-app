@@ -149,9 +149,9 @@ void main() {
     expect(app.controller.file.document.pages, hasLength(3));
   });
 
-  testWidgets('does not lift the limits of an author', (tester) async {
+  testWidgets('does not lift the limits of an owner', (tester) async {
     await start(tester, file: 'engine/limited.pdf');
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
   });
 
   testWidgets('stays open when the copy cannot be saved', (tester) async {
@@ -168,15 +168,13 @@ void main() {
   testWidgets('a computer never saves or shares without the password', variant: onComputer, (tester) async {
     final app = await start(tester, size: computer);
     await type(app, 'x');
-    for (final label in ['Save', 'Share']) {
-      final button = find.widgetWithText(
-        find.text(label).evaluate().isEmpty ? IconButton : TextButton,
-        label,
-      );
-      if (button.evaluate().isNotEmpty) {
-        expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull, reason: label);
-      }
-    }
+    final save = find.widgetWithIcon(OutlinedButton, Icons.save_alt);
+    expect(tester.widget<OutlinedButton>(save).onPressed, isNull);
+    expect(find.descendant(of: save, matching: find.text('Save a copy')), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.widgetWithIcon(IconButton, Icons.share_outlined)).onPressed,
+      isNull,
+    );
     await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);

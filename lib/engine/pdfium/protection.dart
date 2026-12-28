@@ -8,34 +8,45 @@ import 'aes.dart';
 
 /// Locks a PDF with a password the way PDF 2.0 describes: AES with a key of 256 bits, "revision 6".
 class Protection {
-  factory Protection(String password) {
-    final fileKey = _randomBytes(32), secret = utf8.encode(password);
+  /// Whoever opens the file with [password] may do what [permissions] say, and with the password of its [owner]
+  /// everything.
+  factory Protection(String password, {String? owner, int permissions = allowsAll}) {
+    final fileKey = _randomBytes(32);
 
     // Each entry proves a password, and its companion holds the file's key, locked with that password.
-    (Uint8List, Uint8List) makeEntries([List<int> userEntry = const []]) {
+    (Uint8List, Uint8List) makeEntries(String password, [List<int> userEntry = const []]) {
+      final secret = utf8.encode(password);
       final salt = _randomBytes(8), keySalt = _randomBytes(8);
       final entry = Uint8List.fromList([..._hash(secret, salt, userEntry), ...salt, ...keySalt]);
       final keyLock = AesEncrypter(_hash(secret, keySalt, userEntry));
       return (entry, _encrypted(keyLock, Uint8List(16), fileKey));
     }
 
-    final (user, userKey) = makeEntries();
-    // The owner password is the same one, so that whoever can open the file can also change or remove its
+    final (user, userKey) = makeEntries(password);
+    // Usually the owner password is the same one, so that whoever can open the file can also change or remove its
     // password in any app. Another one would have to be shown, or nobody would ever know it.
-    final (owner, ownerKey) = makeEntries(user);
+    final (ownerEntry, ownerKey) = makeEntries(owner ?? password, user);
     final cipher = AesEncrypter(fileKey);
-    // Everything is allowed: -4 has all the bits that mean something. The rest is fixed by the standard.
-    final permissions = [0xFC, for (var i = 1; i < 8; i++) 0xFF, ...'Tadb'.codeUnits, ..._randomBytes(4)];
+    // The same once more, so that nobody can change it unseen. The rest is fixed by the standard.
+    final proof = [
+      for (var i = 0; i < 4; i++) permissions >> 8 * i & 0xFF,
+      for (var i = 4; i < 8; i++) 0xFF,
+      ...'Tadb'.codeUnits,
+      ..._randomBytes(4),
+    ];
     return Protection._(
       cipher,
-      '<</Filter/Standard/V 5/R 6/Length 256/P -4'
+      '<</Filter/Standard/V 5/R 6/Length 256/P $permissions'
       '/CF<</StdCF<</AuthEvent/DocOpen/CFM/AESV3/Length 32>>>>/StmF/StdCF/StrF/StdCF'
-      '/U${hexString(user)}/UE${hexString(userKey)}/O${hexString(owner)}/OE${hexString(ownerKey)}'
-      '/Perms${hexString(_encrypted(cipher, Uint8List(16), permissions))}>>',
+      '/U${hexString(user)}/UE${hexString(userKey)}/O${hexString(ownerEntry)}/OE${hexString(ownerKey)}'
+      '/Perms${hexString(_encrypted(cipher, Uint8List(16), proof))}>>',
     );
   }
 
   Protection._(this._cipher, this.dictionary);
+
+  /// Has all the bits that mean something.
+  static const allowsAll = -4;
 
   final AesEncrypter _cipher;
 

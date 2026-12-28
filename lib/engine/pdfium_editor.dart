@@ -24,11 +24,16 @@ class PdfiumEditor implements PdfEditor {
       isDynamicForm: facts['isDynamicForm']! as bool,
       certificateSignatures: _int(facts['certificateSignatures']),
       allowsArranging: facts['allowsArranging']! as bool,
+      allowsChanging: facts['allowsChanging']! as bool,
       allowsFilling: facts['allowsFilling']! as bool,
       allowsPrinting: facts['allowsPrinting']! as bool,
       allowsCopying: facts['allowsCopying']! as bool,
       allowsNewPassword: facts['allowsNewPassword']! as bool,
       allowsCommenting: facts['allowsCommenting']! as bool,
+      limitsReaders: facts['limitsReaders']! as bool,
+      needsPassword: facts['needsPassword']! as bool,
+      damagedPages: [for (final page in facts['damagedPages']! as List) _int(page)],
+      isIncomplete: facts['isIncomplete']! as bool,
     );
   }
 
@@ -46,6 +51,9 @@ class PdfiumEditor implements PdfEditor {
   });
 
   @override
+  Future<Uint8List> copyForPrinter(PdfFile file) => _ask('copyForPrinter', {'file': _file(file)});
+
+  @override
   Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>
       _ask('pictureToPdf', {'picture': _picture(picture), 'width': width, 'height': height});
 
@@ -60,15 +68,23 @@ class PdfiumEditor implements PdfEditor {
     PdfFile file, {
     List<FieldValue> values = const [],
     List<PictureStamp> stamps = const [],
-  }) => _ask('fill', {
-    'file': _file(file),
-    'values': [
-      for (final value in values) [value.fieldId, value.text, value.isChecked],
-    ],
-    'stamps': [
-      for (final PictureStamp(:page, :rect, :picture) in stamps) [page, _numbers(rect), _picture(picture)],
-    ],
-  });
+  }) {
+    // Each picture is sent once, however many pages it goes on.
+    final numbers = <RgbaPicture, int>{};
+    for (final stamp in stamps) {
+      numbers[stamp.picture] ??= numbers.length;
+    }
+    return _ask('fill', {
+      'file': _file(file),
+      'values': [
+        for (final value in values) [value.fieldId, value.text, value.isChecked],
+      ],
+      'pictures': [for (final picture in numbers.keys) _picture(picture)],
+      'stamps': [
+        for (final PictureStamp(:page, :rect, :picture) in stamps) [page, _numbers(rect), numbers[picture]],
+      ],
+    });
+  }
 
   @override
   Future<List<PdfComment>> readComments(PdfFile file) async {
@@ -121,8 +137,8 @@ class PdfiumEditor implements PdfEditor {
   });
 
   @override
-  Future<Uint8List> setPassword(PdfFile file, String? password) =>
-      _ask('setPassword', {'file': _file(file), 'password': password});
+  Future<Uint8List> setPassword(PdfFile file, String? password, {bool onlyForThisApp = false}) =>
+      _ask('setPassword', {'file': _file(file), 'password': password, 'onlyForThisApp': onlyForThisApp});
 
   Future<T> _ask<T>(String method, Map<String, Object?> request) async {
     final Map<Object?, Object?> answer;
@@ -130,14 +146,18 @@ class PdfiumEditor implements PdfEditor {
       answer = await _run(method, request);
     } catch (error) {
       debugPrint('$method failed: $error');
-      throw const PdfEditException('Something went wrong while working on this PDF.');
+      throw const PdfEditException(PdfEditReason.unexpected);
     }
     final error = answer['error'];
     if (error != null) {
-      final reason = answer['reason'] as String?;
+      final detail = answer['detail'];
+      if (detail != null) debugPrint('$method failed: $detail');
+      final page = answer['page'], limit = answer['limit'];
       throw PdfEditException(
-        error as String,
-        reason: reason == null ? null : PdfEditReason.values.byName(reason),
+        PdfEditReason.values.byName(error as String),
+        page: page == null ? null : _int(page),
+        field: answer['field'] as String?,
+        limit: limit == null ? null : _int(limit),
         fieldIds: [for (final id in answer['fieldIds']! as List) id! as String],
       );
     }

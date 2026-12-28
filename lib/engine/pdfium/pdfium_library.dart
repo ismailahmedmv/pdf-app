@@ -7,7 +7,7 @@ import 'dart:typed_data';
 /// WebAssembly build. Names follow PDFium's own; see its public headers for
 /// what each one does.
 abstract class PdfiumLibrary {
-  /// Reserves [size] zeroed bytes of PDFium's memory. Release it with [free].
+  /// Reserves [size] zeroed bytes of PDFium's memory. Release it with [free]. Throws when there is not that much.
   int allocate(int size);
   void free(int address);
 
@@ -29,11 +29,13 @@ abstract class PdfiumLibrary {
   int pageCount(int document);
   int securityRevision(int document);
   int permissions(int document);
+  int userPermissions(int document);
   int signatureCount(int document);
   int formType(int document);
   int importPages(int target, int source, int indices, int count, int at);
   int movePages(int document, int indices, int count, int to);
   void deletePage(int document, int index);
+  int pageSize(int document, int index, int size);
   int loadPage(int document, int index);
   void closePage(int page);
   int pageBounds(int page, int rect);

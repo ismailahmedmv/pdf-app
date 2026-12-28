@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/files/app_storage_native.dart';
 import 'package:pdf_app/files/content_key.dart';
 import 'package:pdf_app/files/reading_memory.dart';
+import 'package:pdf_app/words/words.dart';
 
 void main() {
   late Directory dir;
@@ -54,6 +55,65 @@ void main() {
     expect(notes.page, 7);
     expect(marks(notes), [(2, ''), (9, 'Rent')]);
     expect((await open().notesOf('b')).isEmpty, isTrue);
+  });
+
+  test('knows whether a language was chosen, also from older settings', () async {
+    final file = File('${dir.path}/reading_settings.json');
+    final memory = open();
+    expect((await memory.settings()).language, isNull);
+    // Another choice does not make one for the language.
+    await memory.changeSettings((old) => old.copyWith(darkPages: true));
+    expect(jsonDecode(file.readAsStringSync()), {'darkPages': true, 'onePage': false, 'keepsFiles': true});
+    expect((await open().settings()).language, isNull);
+    await memory.changeSettings((old) => old.copyWith(language: AppLanguage.english));
+    expect((await open().settings()).language, AppLanguage.english);
+
+    // Every file of an older version has a language, and a later one may have a language that this one does not know.
+    for (final (kept, language) in [
+      ('device', AppLanguage.device),
+      ('dhivehi', AppLanguage.dhivehi),
+      ('x', null),
+    ]) {
+      file.writeAsStringSync('{"darkPages":true,"onePage":false,"language":"$kept","keepsFiles":false}');
+      final settings = await open().settings();
+      expect((settings.language, settings.darkPages, settings.keepsFiles), (language, true, false));
+    }
+  });
+
+  test('a language that could not be written stays until the app is closed, and is written later', () async {
+    final memory = open();
+    final block = Directory('${dir.path}/reading_settings.json.new')..createSync();
+    await expectLater(
+      memory.changeSettings((old) => old.copyWith(language: AppLanguage.dhivehi)),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect((await memory.settings()).language, AppLanguage.dhivehi);
+    expect(memory.current.value.language, AppLanguage.dhivehi);
+    expect((await open().settings()).language, isNull);
+    block.deleteSync();
+    await memory.changeSettings((old) => old.copyWith(onePage: true));
+    expect((await open().settings()).language, AppLanguage.dhivehi);
+  });
+
+  test('so does one that was chosen after another, and only the language does', () async {
+    final memory = open();
+    await memory.changeSettings((old) => old.copyWith(language: AppLanguage.english));
+    final block = Directory('${dir.path}/reading_settings.json.new')..createSync();
+    for (final change in <ReadingSettings Function(ReadingSettings)>[
+      (old) => old.copyWith(language: AppLanguage.dhivehi),
+      (old) => old.copyWith(darkPages: true),
+    ]) {
+      await expectLater(memory.changeSettings(change), throwsA(isA<FileSystemException>()));
+    }
+    final settings = await memory.settings();
+    expect((settings.language, settings.darkPages), (AppLanguage.dhivehi, false));
+    expect((await open().settings()).language, AppLanguage.english);
+    block.deleteSync();
+    await memory.changeSettings((old) => old.copyWith(onePage: true));
+    expect((await open().settings()).language, AppLanguage.dhivehi);
+    // From then on, what is stored counts again. Another window may have changed it.
+    await open().changeSettings((old) => old.copyWith(language: AppLanguage.english));
+    expect((await memory.settings()).language, AppLanguage.english);
   });
 
   test('a page has one bookmark, which can be renamed and removed', () {
@@ -111,6 +171,21 @@ void main() {
     expect((await memory.notesOf('a')).isEmpty, isTrue);
     await memory.forgetAll(except: {'c'});
     expect(((await memory.notesOf('b')).page, (await memory.notesOf('c')).page), (1, 2));
+  });
+
+  test('says for how many files it remembers something, and how much room that takes', () async {
+    final memory = open();
+    expect(await memory.extent(), (files: 0, bookmarks: 0, size: 0));
+    await memory.changeNotes('a', (old) => old.withPage(3));
+    await memory.changeNotes(
+      'b',
+      (old) => old.withBookmark(const Bookmark(1, 'ކުލި')).withBookmark(const Bookmark(2)),
+    );
+    final (:files, :bookmarks, :size) = await memory.extent();
+    expect((files, bookmarks), (2, 2));
+    expect(size, notesFile().lengthSync());
+    await memory.forgetAll();
+    expect(await memory.extent(), (files: 0, bookmarks: 0, size: 0));
   });
 
   test('damage costs only what is damaged', () async {

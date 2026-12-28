@@ -23,18 +23,16 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
         [for (final pick in request['pages']! as List) PageChoice.fromRequest(pick)],
         keepDocument: request['keepDocument']! as bool,
       ),
+      'copyForPrinter' => copyForPrinter(pdfium, PdfSource.fromRequest(request['file'])),
       'pictureToPdf' => pictureToPdf(
         Picture.fromRequest(request['picture']),
         width: (request['width']! as num).toDouble(),
         height: (request['height']! as num).toDouble(),
       ),
       'readFields' => readFields(pdfium, PdfSource.fromRequest(request['file'])),
-      'fill' => fill(
-        pdfium,
-        PdfSource.fromRequest(request['file']),
-        [for (final value in request['values']! as List) FieldChange.fromRequest(value)],
-        [for (final stamp in request['stamps']! as List) Stamp.fromRequest(stamp)],
-      ),
+      'fill' => fill(pdfium, PdfSource.fromRequest(request['file']), [
+        for (final value in request['values']! as List) FieldChange.fromRequest(value),
+      ], Stamp.fromRequests(request['stamps']! as List, request['pictures']! as List)),
       'readComments' => readComments(pdfium, PdfSource.fromRequest(request['file'])),
       'changeComments' => changeComments(
         pdfium,
@@ -54,11 +52,12 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
         pdfium,
         PdfSource.fromRequest(request['file']),
         request['password'] as String?,
+        onlyForThisApp: request['onlyForThisApp']! as bool,
       ),
       _ => throw ArgumentError.value(method, 'method'),
     };
     return {'value': value};
   } on EngineFailure catch (failure) {
-    return {'error': failure.message, 'reason': failure.reason, 'fieldIds': failure.fieldIds};
+    return failure.toAnswer();
   }
 }

@@ -11,7 +11,15 @@ import zlib
 
 from PIL import Image, ImageCms, ImageDraw, ImageFilter
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import BooleanObject, DecodedStreamObject, NameObject, RectangleObject
+from pypdf.generic import (
+    ArrayObject,
+    BooleanObject,
+    ByteStringObject,
+    DecodedStreamObject,
+    NameObject,
+    RectangleObject,
+)
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(os.path.abspath(__file__))
@@ -132,6 +140,103 @@ def borrowed():
             "<< /Font << /F1 3 0 R >> /XObject << /X1 8 0 R /X2 9 0 R >> >>",
         ],
         "borrowed.pdf",
+    )
+
+
+def borrowers():
+    """Pages that draw something, each in another way, with fonts and pictures that only the page's list has.
+
+    1 and 2: each page's own list leads to one list of fonts for both. 3 and 4: one list, which stands in the group of
+    the pages. 5: a soft mask. 6: the look of a note. 7: a form that borrows how clear it is. 8: a form in a form, on a
+    page that is turned and cropped and ends with only a corner open for drawing. 9: a form, and a field with a solid
+    background that borrows its font. 10: a form in a layer that is on, and one in a layer that is off. 11: a form that
+    borrows the font which PDFium takes when one is missing.
+    """
+    form = "/Type /XObject /Subtype /Form /BBox [0 0 600 600] "
+    words = "BT /F1 30 Tf 30 200 Td ({}) Tj ET"
+    objects = ["", "", HELVETICA, "<< /Type /Font /Subtype /Type1 /BaseFont /Times-BoldItalic >>", ""]
+    pages, group = [], []
+
+    def add(body):
+        objects.append(body)
+        return len(objects)
+
+    def page(content, resources, rest="", kids=pages):
+        text = add(stream(content))
+        resources = f"/Resources << {resources} >>" if resources else ""
+        parent = 2 if kids is pages else 5
+        kids.append(add(f"<< /Type /Page /Parent {parent} 0 R /Contents {text} 0 R {resources} {rest} >>"))
+
+    font = "/Font << /F1 4 0 R >>"
+    fonts = add("<< /F1 3 0 R /F2 4 0 R >>")
+    page(words.format("First font"), f"/Font {fonts} 0 R")
+    page(words.format("Second font").replace("F1", "F2"), f"/Font {fonts} 0 R")
+    page(words.format("Third font"), "", kids=group)
+    page(words.format("Fourth font").replace("F1", "F2"), "", kids=group)
+    pages.append(5)
+
+    mask = add(stream("1 g " + words.format("Masked"), form + "/Group << /S /Transparency /CS /DeviceGray >> "))
+    state = add(f"<< /Type /ExtGState /SMask << /S /Luminosity /G {mask} 0 R >> >>")
+    page("/G1 gs 0 0 0 rg 0 100 300 200 re f", f"{font} /ExtGState << /G1 {state} 0 R >>")
+
+    look = add(stream(words.format("Note"), "/Type /XObject /Subtype /Form /BBox [30 190 200 240] "))
+    note = add(f"<< /Type /Annot /Subtype /Stamp /Rect [30 190 200 240] /F 4 /AP << /N {look} 0 R >> >>")
+    page("", font, f"/Annots [{note} 0 R]")
+
+    clear = add(stream("/G1 gs 50 150 200 100 re f", form))
+    half = add("<< /Type /ExtGState /ca 0.5 >>")
+    page("/X1 Do", f"/XObject << /X1 {clear} 0 R >> /ExtGState << /G1 {half} 0 R >>")
+
+    inner = add(stream(words.format("Inside"), form))
+    outer = add(stream("/X2 Do", form))
+    page("/X1 Do 0 0 1 1 re W n", f"{font} /XObject << /X1 {outer} 0 R /X2 {inner} 0 R >>",
+         "/Rotate 90 /CropBox [20 120 260 320]")
+
+    below = add(stream(words.format("Below"), form))
+    look = add(stream("1 1 0 rg 0 0 200 30 re f 0 g BT /F1 20 Tf 5 8 Td (Answer) Tj ET",
+                      "/Type /XObject /Subtype /Form /BBox [0 0 200 30] "))
+    field = add("<< /Type /Annot /Subtype /Widget /FT /Tx /T (name) /V (Answer) /DA (/F1 20 Tf 0 g) "
+                f"/Rect [50 300 250 330] /F 4 /MK << /BG [1 1 0] >> /AP << /N {look} 0 R >> >>")
+    page("/X1 Do", f"{font} /XObject << /X1 {below} 0 R >>", f"/Annots [{field} 0 R]")
+
+    layers = [add(f"<< /Type /OCG /Name ({name}) >>") for name in ("On", "Off")]
+    drawings = [add(stream(f"BT /F1 30 Tf 30 {y} Td ({word}) Tj ET", form)) for word, y in [("Seen", 250), ("Hidden", 150)]]
+    page("/OC /L1 BDC /X1 Do EMC /OC /L2 BDC /X2 Do EMC",
+         f"{font} /XObject << /X1 {drawings[0]} 0 R /X2 {drawings[1]} 0 R >> "
+         f"/Properties << /L1 {layers[0]} 0 R /L2 {layers[1]} 0 R >>")
+
+    plain = add(stream(words.format("Plain"), form))
+    page("/X1 Do", f"/Font << /F1 3 0 R >> /XObject << /X1 {plain} 0 R >>")
+
+    objects[0] = (f"<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [{field} 0 R] /DR << {font} >> >> "
+                  f"/OCProperties << /OCGs [{layers[0]} 0 R {layers[1]} 0 R] /D << /OFF [{layers[1]} 0 R] >> >> >>")
+    objects[1] = (f"<< /Type /Pages /Kids [{' '.join(f'{kid} 0 R' for kid in pages)}] /Count {len(pages) + 1} "
+                  "/MediaBox [0 0 300 400] >>")
+    objects[4] = (f"<< /Type /Pages /Parent 2 0 R /Kids [{' '.join(f'{kid} 0 R' for kid in group)}] /Count 2 "
+                  "/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>")
+    raw_pdf(objects, "borrowers.pdf")
+
+
+def missing():
+    """Refers to objects that it does not have: among the parts of what page 1 shows, and among the notes of page 2.
+
+    Page 1 is also turned and cropped.
+    """
+    raw_pdf(
+        [
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 /MediaBox [0 0 300 400] "
+            "/Resources << /Font << /F1 3 0 R >> >> >>",
+            HELVETICA,
+            "<< /Type /Page /Parent 2 0 R /Contents [6 0 R 99 0 R 7 0 R] "
+            "/Rotate 90 /CropBox [20 40 290 390] >>",
+            "<< /Type /Page /Parent 2 0 R /Contents 6 0 R /Annots [98 0 R 8 0 R] >>",
+            stream("BT /F1 18 Tf 50 350 Td (First part) Tj ET"),
+            stream("BT /F1 18 Tf 50 250 Td (Last part) Tj ET"),
+            "<< /Type /Annot /Subtype /Square /Rect [50 100 150 200] /F 4 /AP << /N 9 0 R >> >>",
+            stream("0 0 1 rg 0 0 100 100 re f", "/Type /XObject /Subtype /Form /BBox [0 0 100 100] "),
+        ],
+        "missing.pdf",
     )
 
 
@@ -623,10 +728,97 @@ def comments_only():
     writer.write(os.path.join(OUT, "comments_only.pdf"))
 
 
+def limits():
+    """A form with a large picture that its author does not allow to print, change or copy, with each kind of lock.
+
+    Its readers need the password "open", but not for the files called unlocked. The owner has the password "owner".
+    """
+    folder = os.path.join(OUT, "..", "limits")
+    os.makedirs(folder, exist_ok=True)
+    photo = io.BytesIO()
+    Image.radial_gradient("L").resize((500, 500)).convert("RGB").save(photo, "JPEG", quality=85)
+    page = io.BytesIO()
+    pdf = canvas.Canvas(page, pagesize=(300, 400))
+    pdf.drawString(40, 350, "Limits page 1")
+    pdf.acroForm.textfield(name="name", x=40, y=300, width=200, height=24)
+    pdf.drawImage(ImageReader(photo), 40, 100, 100, 100)
+    pdf.showPage()
+    pdf.drawString(40, 350, "Limits page 2")
+    pdf.save()
+    plain = os.path.join(folder, "plain.pdf")
+    with open(plain, "wb") as file:
+        file.write(page.getvalue())
+    kinds = {
+        "rc4_40": ["40", "--print=n", "--modify=n", "--extract=n"],
+        "rc4_128": ["128", "--use-aes=n", "--print=none", "--modify=none", "--extract=n"],
+        "aes_128": ["128", "--use-aes=y", "--print=none", "--modify=none", "--extract=n"],
+        "aes_256": ["256", "--print=none", "--modify=none", "--extract=n"],
+    }
+    for name, kind in kinds.items():
+        for user, start in [("open", ""), ("", "unlocked_")]:
+            subprocess.run(
+                ["qpdf", "--allow-weak-crypto", "--static-id", "--static-aes-iv", "--encrypt", user, "owner", *kind]
+                + ["--", plain, os.path.join(folder, f"{start}{name}.pdf")],
+                check=True,
+            )
+    # A lock is made from the ID of the file, or from an empty one when it has none, which the standard forbids.
+    writer = PdfWriter(clone_from=PdfReader(plain))
+    writer._ID = ArrayObject([ByteStringObject(b""), ByteStringObject(b"")])
+    writer.encrypt("open", "owner", algorithm="AES-128", permissions_flag=0xFFFFF0C0)
+    out = io.BytesIO()
+    writer.write(out)
+    before, after = out.getvalue().rsplit(b"/ID", 1)
+    with open(os.path.join(folder, "no_id.pdf"), "wb") as file:
+        file.write(before + b"/XD" + after)
+    os.remove(plain)
+
+
+
+def one_limit():
+    """Files that open without a password, whose owner limits only one thing or allows only one."""
+    only_fields = ["--annotate=n", "--form=y", "--modify-other=n", "--assemble=n"]
+    kinds = {
+        "no_printing": ("beta", ["--print=none"]),
+        "low_printing": ("beta", ["--print=low"]),
+        "no_comments": ("beta", ["--annotate=n", "--form=n"]),
+        "only_assembly": ("beta", ["--modify=assembly"]),
+        "only_fields": ("form", only_fields),
+        "only_fields_empty": ("beta", only_fields),
+    }
+    for name, (source, kind) in kinds.items():
+        subprocess.run(
+            ["qpdf", "--static-id", "--static-aes-iv", "--encrypt", "", "owner", "256", *kind, "--"]
+            + [os.path.join(OUT, "..", f"{source}.pdf"), os.path.join(OUT, "..", "limits", f"{name}.pdf")],
+            check=True,
+        )
+
+
+def linear():
+    """What readers need first stands at the start of the file, so it still opens when its end is missing."""
+    page = io.BytesIO()
+    pdf = canvas.Canvas(page, pagesize=(300, 400), pageCompression=0)
+    for number in range(1, 7):
+        for line in range(40):
+            pdf.drawString(20, 380 - line * 9, f"Linear page {number}, line {line + 1}")
+        pdf.showPage()
+    pdf.save()
+    plain = os.path.join(OUT, "plain.pdf")
+    with open(plain, "wb") as file:
+        file.write(page.getvalue())
+    subprocess.run(
+        ["qpdf", "--linearize", "--object-streams=generate", "--stream-data=preserve", "--static-id", plain]
+        + [os.path.join(OUT, "linear.pdf")],
+        check=True,
+    )
+    os.remove(plain)
+
+
 turned()
 offset_box()
 nested()
 borrowed()
+borrowers()
+missing()
 fields()
 shared_field()
 signed()
@@ -644,3 +836,6 @@ pictures()
 locked_pictures()
 commented()
 comments_only()
+limits()
+one_limit()
+linear()

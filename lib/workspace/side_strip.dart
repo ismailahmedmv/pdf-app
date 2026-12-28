@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../words/words.dart';
 import 'button_in_use.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
@@ -31,7 +32,7 @@ class SideStrip extends StatelessWidget {
                       const SizedBox(height: 4),
                       for (final list in SideList.values)
                         IconButton(
-                          tooltip: list.label,
+                          tooltip: list.label(context.words),
                           icon: Icon(list.icon),
                           isSelected: controller.sideList == list,
                           style: styleInUse(context, isInUse: controller.sideList == list),
@@ -58,10 +59,11 @@ class SideStrip extends StatelessWidget {
   Widget _buildPlace(BuildContext context) {
     final text = Theme.of(context).textTheme.labelMedium;
     final page = pages.page.value;
+    final words = context.words;
     return Column(
       children: [
         Tooltip(
-          message: 'Go to a page',
+          message: words.goToAPage,
           excludeFromSemantics: true,
           child: OutlinedButton(
             style: OutlinedButton.styleFrom(
@@ -70,27 +72,32 @@ class SideStrip extends StatelessWidget {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: onAskForPage,
-            child: _fit(Text('$page', semanticsLabel: 'Page $page of ${pages.pageCount}. Go to a page')),
+            child: _fit(Text('$page', semanticsLabel: words.pageOfGoTo(page, pages.pageCount))),
           ),
         ),
         const SizedBox(height: 4),
-        ExcludeSemantics(child: _fit(Text('of ${pages.pageCount}', style: text))),
-        IconButton(
-          tooltip: 'Previous page',
-          icon: const Icon(Icons.keyboard_arrow_up),
-          onPressed: page > 1 ? () => pages.goToPage(page - 1) : null,
+        ExcludeSemantics(
+          child: _fit(
+            // Numbers go from left to right in both languages.
+            Text(words.ofPages(pages.pageCount), style: text, textDirection: TextDirection.ltr),
+          ),
         ),
         IconButton(
-          tooltip: 'Next page',
+          tooltip: words.previousPage,
+          icon: const Icon(Icons.keyboard_arrow_up),
+          onPressed: page > 1 ? () => pages.turn(-1) : null,
+        ),
+        IconButton(
+          tooltip: words.nextPage,
           icon: const Icon(Icons.keyboard_arrow_down),
-          onPressed: page < pages.pageCount ? () => pages.goToPage(page + 1) : null,
+          onPressed: page < pages.pageCount ? () => pages.turn(1) : null,
         ),
         const Divider(indent: 12, endIndent: 12, height: 8),
-        IconButton(tooltip: 'Zoom in', icon: const Icon(Icons.add), onPressed: pages.zoomIn),
+        IconButton(tooltip: words.zoomIn, icon: const Icon(Icons.add), onPressed: pages.zoomIn),
         if (pages.percent case final percent?) _fit(Text('$percent%', style: text)),
-        IconButton(tooltip: 'Zoom out', icon: const Icon(Icons.remove), onPressed: pages.zoomOut),
+        IconButton(tooltip: words.zoomOut, icon: const Icon(Icons.remove), onPressed: pages.zoomOut),
         IconButton(
-          tooltip: 'Fit to width',
+          tooltip: words.fitWidth,
           icon: const Icon(Icons.fit_screen_outlined),
           onPressed: pages.fit,
         ),

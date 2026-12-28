@@ -10,13 +10,20 @@ PdfFile fixture(String name, {String? password}) =>
     PdfFile(name: name, bytes: File('test/fixtures/$name').readAsBytesSync(), password: password);
 
 PdfFile result(Uint8List bytes, {String? password}) {
-  // Kept so the results can also be looked at with other PDF tools.
+  // Kept for tool/check_saved_files.py. The tests of several files run at the same time, so the name has the time in it.
   final keep = Platform.environment['ENGINE_TEST_OUTPUT'];
-  if (keep != null) File('$keep/${_count++}.pdf').writeAsBytesSync(bytes);
+  if (keep != null && isSound) {
+    final name = '$keep/${DateTime.now().microsecondsSinceEpoch}-${_count++}';
+    File('$name.pdf').writeAsBytesSync(bytes);
+    if (password != null) File('$name.password').writeAsStringSync(password);
+  }
   return PdfFile(name: 'result.pdf', bytes: bytes, password: password);
 }
 
 var _count = 0;
+
+/// False in a test whose file is damaged on purpose, so that other programs need not open it.
+var isSound = true;
 
 Future<T> withDocument<T>(PdfFile file, Future<T> Function(PdfDocument document) action) async {
   final document = await PdfDocument.openData(
@@ -60,6 +67,15 @@ class Drawing {
     return Color.fromARGB(255, _bgra[i + 2], _bgra[i + 1], _bgra[i]);
   }
 
+  /// Whether a pixel has the colour that [other] has at [otherX], [otherY], or nearly.
+  bool isLike(int x, int y, Drawing other, int otherX, int otherY, {int tolerance = 8}) {
+    final i = (y * width + x) * 4, j = (otherY * other.width + otherX) * 4;
+    for (var channel = 0; channel < 4; channel++) {
+      if ((_bgra[i + channel] - other._bgra[j + channel]).abs() >= tolerance) return false;
+    }
+    return true;
+  }
+
   /// How many pixels in [area] are darker than middle grey.
   int ink([Rect? area]) {
     final Rect(:left, :top, :right, :bottom) =
@@ -79,14 +95,32 @@ class Drawing {
       Iterable<int>.generate(_bgra.length).every((i) => (_bgra[i] - other._bgra[i]).abs() < 8);
 }
 
-Future<Drawing> draw(PdfFile file, [int page = 0]) => withDocument(file, (document) async {
-  final image = (await document.pages[page].render(backgroundColor: 0xffffffff))!;
+Future<Drawing> draw(PdfFile file, [int page = 0]) =>
+    withDocument(file, (document) => _draw(document.pages[page]));
+
+/// All pages, each turned back by the quarter [turns] that it has been turned since.
+Future<List<Drawing>> drawAll(PdfFile file, {List<int>? turns}) => withDocument(
+  file,
+  (document) async => [
+    for (final (index, page) in document.pages.indexed)
+      await _draw(page, turns: turns?.elementAtOrNull(index) ?? 0),
+  ],
+);
+
+Future<Drawing> _draw(PdfPage page, {int turns = 0}) async {
+  final PdfPage(:width, :height, :rotation) = page;
+  final image = (await page.render(
+    backgroundColor: 0xffffffff,
+    fullWidth: turns.isEven ? width : height,
+    fullHeight: turns.isEven ? height : width,
+    rotationOverride: PdfPageRotation.values[(rotation.index - turns) % 4],
+  ))!;
   try {
     return Drawing(image.width, image.height, Uint8List.fromList(image.pixels));
   } finally {
     image.dispose();
   }
-});
+}
 
 /// A picture with a different colour in each quarter: red and green above blue and clear.
 RgbaPicture quarters({int size = 20}) {

@@ -3,9 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
+import '../words/words.dart';
 import 'file_controller.dart';
 import 'pages_frame.dart';
 import 'pages_handle.dart';
+import 'room_below.dart';
 import 'side_panel.dart';
 import 'tool_work.dart';
 
@@ -21,6 +23,8 @@ class ToolFrame extends StatefulWidget {
     required this.child,
     required this.bar,
     required this.panel,
+    this.belowPanel,
+    this.insteadBelow,
     this.pages,
     this.comments,
     this.right,
@@ -37,6 +41,12 @@ class ToolFrame extends StatefulWidget {
 
   /// Scrolls when it does not fit.
   final Widget panel;
+
+  /// Something to know, below [panel] when there is room for all of it.
+  final Widget? belowPanel;
+
+  /// Takes the place of [belowPanel] when there is not.
+  final Widget? insteadBelow;
   final PagesHandle? pages;
 
   /// See [PagesFrame.comments].
@@ -57,13 +67,14 @@ class _ToolFrameState extends State<ToolFrame> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_controller != null) return;
-    _controller = FileController.of(context);
+    _controller = FileController.of(context)..toolPages = widget.pages;
     if (widget.work case final work?) _controller!.attach(work);
   }
 
   @override
   void didUpdateWidget(ToolFrame old) {
     super.didUpdateWidget(old);
+    if (old.pages != widget.pages) _controller!.toolPages = widget.pages;
     if (old.work == widget.work) return;
     if (old.work case final work?) _controller!.detach(work);
     if (widget.work case final work?) _controller!.attach(work);
@@ -72,6 +83,8 @@ class _ToolFrameState extends State<ToolFrame> {
   @override
   void dispose() {
     if (widget.work case final work?) _controller?.detach(work);
+    // Another tool may have taken its place.
+    if (_controller?.toolPages == widget.pages) _controller?.toolPages = null;
     super.dispose();
   }
 
@@ -81,13 +94,13 @@ class _ToolFrameState extends State<ToolFrame> {
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
     final title = _FittingTitle(widget.title);
     // Beside the buttons, which grow with the letters.
-    final hasRoom = MediaQuery.sizeOf(context).width >= 200 + MediaQuery.textScalerOf(context).scale(150);
+    final hasRoom = MediaQuery.sizeOf(context).width >= 200 + 150 * MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: isComputer
           ? null
           : AppBar(
               leading: IconButton(
-                tooltip: 'Close without keeping',
+                tooltip: context.words.closeWithoutKeeping,
                 icon: const Icon(Icons.close),
                 onPressed: controller.dropTool,
               ),
@@ -96,19 +109,19 @@ class _ToolFrameState extends State<ToolFrame> {
               bottom: hasRoom ? null : _TitleLine(title: title),
               actions: [
                 IconButton(
-                  tooltip: 'Undo',
+                  tooltip: context.words.undo,
                   icon: const Icon(Icons.undo),
                   onPressed: controller.canUndo ? controller.undo : null,
                 ),
                 IconButton(
-                  tooltip: 'Redo',
+                  tooltip: context.words.redo,
                   icon: const Icon(Icons.redo),
                   onPressed: controller.canRedo ? controller.redo : null,
                 ),
                 const SizedBox(width: 4),
                 FilledButton(
                   onPressed: widget.work == null ? null : controller.finishTool,
-                  child: const Text('Done'),
+                  child: Text(context.words.done),
                 ),
                 const SizedBox(width: 12),
               ],
@@ -126,7 +139,16 @@ class _ToolFrameState extends State<ToolFrame> {
                   title: widget.title,
                   onBack: controller.toggleAllTools,
                   onClose: controller.finishTool,
-                  child: PanelScroll(child: widget.panel),
+                  child: LayoutBuilder(
+                    builder: (context, room) => PanelScroll(
+                      child: RoomBelow(
+                        height: room.maxHeight,
+                        below: widget.belowPanel,
+                        instead: widget.insteadBelow,
+                        child: widget.panel,
+                      ),
+                    ),
+                  ),
                 )
               : null,
           child: widget.child,
@@ -208,7 +230,7 @@ class PanelTool extends StatelessWidget {
     if (kind == ScreenKind.phone) {
       return Scaffold(
         appBar: AppBar(
-          leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: close),
+          leading: IconButton(tooltip: context.words.close, icon: const Icon(Icons.close), onPressed: close),
           title: _FittingTitle(title),
         ),
         body: body,
@@ -228,7 +250,11 @@ class PanelTool extends StatelessWidget {
       backgroundColor: Colors.transparent,
       body: Stack(
         children: [
-          ModalBarrier(color: Colors.black54, onDismiss: close, semanticsLabel: 'Close $title'),
+          ModalBarrier(
+            color: Colors.black54,
+            onDismiss: close,
+            semanticsLabel: context.words.closeNamed(title),
+          ),
           SafeArea(
             child: Center(
               child: Padding(
@@ -244,7 +270,7 @@ class PanelTool extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(24, 12, 12, 0),
+                          padding: const EdgeInsetsDirectional.fromSTEB(24, 12, 12, 0),
                           child: Row(
                             children: [
                               Expanded(
@@ -253,7 +279,11 @@ class PanelTool extends StatelessWidget {
                                   child: Text(title, style: Theme.of(context).textTheme.titleLarge),
                                 ),
                               ),
-                              IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: close),
+                              IconButton(
+                                tooltip: context.words.close,
+                                icon: const Icon(Icons.close),
+                                onPressed: close,
+                              ),
                             ],
                           ),
                         ),

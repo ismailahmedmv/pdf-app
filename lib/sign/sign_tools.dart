@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'field_text.dart';
 import 'ink_color.dart';
 import 'placed_item.dart';
@@ -14,6 +15,10 @@ class SignActions {
     required this.stepField,
     required this.placeText,
     required this.changeSignature,
+    required this.moveToPage,
+    required this.repeat,
+    required this.toolFocus,
+    required this.itemFocus,
   });
   final void Function(SignTool tool) chooseTool;
   final void Function(int step) stepField;
@@ -21,15 +26,23 @@ class SignActions {
   /// Moves what is typed in a field onto the page.
   final void Function(PdfField field) placeText;
   final VoidCallback changeSignature;
+
+  /// These ask where to. Null in a file with one page.
+  final VoidCallback? moveToPage;
+  final VoidCallback? repeat;
+
+  /// For the button of each tool, and around the buttons for what is selected. So the keys can go there from the pages.
+  final Map<SignTool, FocusNode> toolFocus;
+  final FocusNode itemFocus;
 }
 
 extension SignToolLook on SignTool {
-  String get label => switch (this) {
-    SignTool.text => 'Text',
-    SignTool.tick => 'Tick',
-    SignTool.cross => 'Cross',
-    SignTool.date => 'Date',
-    SignTool.signature => 'Sign',
+  String label(Words words) => switch (this) {
+    SignTool.text => words.quickText,
+    SignTool.tick => words.signTick,
+    SignTool.cross => words.signCross,
+    SignTool.date => words.signDate,
+    SignTool.signature => words.signSignature,
   };
 
   IconData get icon => switch (this) {
@@ -40,22 +53,30 @@ extension SignToolLook on SignTool {
     SignTool.signature => Icons.draw_outlined,
   };
 
-  String get tooltip => switch (this) {
-    SignTool.text => 'Add text',
-    SignTool.tick => 'Add ticks',
-    SignTool.cross => 'Add crosses',
-    SignTool.date => 'Add the date',
-    SignTool.signature => 'Add a signature',
+  String tooltip(Words words) => switch (this) {
+    SignTool.text => words.addText,
+    SignTool.tick => words.addTicks,
+    SignTool.cross => words.addCrosses,
+    SignTool.date => words.addDate,
+    SignTool.signature => words.addSignature,
   };
 
-  String get hint => switch (this) {
-    SignTool.text => 'Tap the page where the text goes',
-    SignTool.tick => 'Tap the page to add ticks',
-    SignTool.cross => 'Tap the page to add crosses',
-    SignTool.date => 'Tap the page where the date goes',
-    SignTool.signature => 'Tap the page where the signature goes',
+  String hint(Words words) => switch (this) {
+    SignTool.text => words.textHint,
+    SignTool.tick => words.ticksHint,
+    SignTool.cross => words.crossesHint,
+    SignTool.date => words.dateHint,
+    SignTool.signature => words.signatureHint,
   };
 }
+
+/// Around the button that has the keys. The light colour that a system button gets then does not show on a chosen one.
+BorderSide _focusRing(BuildContext context, {required bool hasFocus}) =>
+    hasFocus ? BorderSide(color: Theme.of(context).colorScheme.primary, width: 2.5) : BorderSide.none;
+
+WidgetStateProperty<BorderSide> _focusRings(BuildContext context) => WidgetStateProperty.resolveWith(
+  (states) => _focusRing(context, hasFocus: states.contains(WidgetState.focused)),
+);
 
 /// The bar at the bottom of a phone and a tablet.
 class SignBar extends StatelessWidget {
@@ -90,7 +111,10 @@ class SignBar extends StatelessWidget {
                   ),
               FieldSteps(session: session, actions: actions, isInBar: true, isTyping: isTyping),
             ] else if (hasStyle)
-              _StyleRow(session: session, actions: actions),
+              _ItemButtons(
+                focus: actions.itemFocus,
+                child: _StyleRow(session: session, actions: actions),
+              ),
             if (!isTyping) ...[
               if (field != null || hasStyle) const Divider(height: 1),
               if (isPhone)
@@ -101,6 +125,7 @@ class SignBar extends StatelessWidget {
                         child: _ToolButton(
                           tool: tool,
                           isChosen: session.shownTool == tool,
+                          focus: actions.toolFocus[tool]!,
                           onPressed: () => actions.chooseTool(tool),
                         ),
                       ),
@@ -117,6 +142,7 @@ class SignBar extends StatelessWidget {
                         _WideToolButton(
                           tool: tool,
                           isChosen: session.shownTool == tool,
+                          focus: actions.toolFocus[tool]!,
                           onPressed: () => actions.chooseTool(tool),
                         ),
                     ],
@@ -130,10 +156,32 @@ class SignBar extends StatelessWidget {
   }
 }
 
+/// Around the buttons for what is selected or placed next. The keys go to the first of them.
+class _ItemButtons extends StatelessWidget {
+  const _ItemButtons({required this.focus, required this.child});
+  final FocusNode focus;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: focus,
+    canRequestFocus: false,
+    skipTraversal: true,
+    includeSemantics: false,
+    child: child,
+  );
+}
+
 class _ToolButton extends StatelessWidget {
-  const _ToolButton({required this.tool, required this.isChosen, required this.onPressed});
+  const _ToolButton({
+    required this.tool,
+    required this.isChosen,
+    required this.focus,
+    required this.onPressed,
+  });
   final SignTool tool;
   final bool isChosen;
+  final FocusNode focus;
   final VoidCallback onPressed;
 
   @override
@@ -143,12 +191,13 @@ class _ToolButton extends StatelessWidget {
     return Semantics(
       button: true,
       selected: isChosen,
-      label: tool.tooltip,
+      label: tool.tooltip(context.words),
       excludeSemantics: true,
       onTap: onPressed,
       child: Tooltip(
-        message: tool.tooltip,
+        message: tool.tooltip(context.words),
         child: InkWell(
+          focusNode: focus,
           onTap: onPressed,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -167,7 +216,7 @@ class _ToolButton extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
-                    tool.label,
+                    tool.label(context.words),
                     maxLines: 1,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
                   ),
@@ -183,9 +232,15 @@ class _ToolButton extends StatelessWidget {
 
 /// With its name beside the picture, where a tablet has the room.
 class _WideToolButton extends StatelessWidget {
-  const _WideToolButton({required this.tool, required this.isChosen, required this.onPressed});
+  const _WideToolButton({
+    required this.tool,
+    required this.isChosen,
+    required this.focus,
+    required this.onPressed,
+  });
   final SignTool tool;
   final bool isChosen;
+  final FocusNode focus;
   final VoidCallback onPressed;
 
   @override
@@ -194,15 +249,16 @@ class _WideToolButton extends StatelessWidget {
     return Semantics(
       selected: isChosen,
       child: Tooltip(
-        message: tool.tooltip,
+        message: tool.tooltip(context.words),
         child: TextButton.icon(
+          focusNode: focus,
           onPressed: onPressed,
           style: TextButton.styleFrom(
             foregroundColor: isChosen ? colors.onSecondaryContainer : colors.onSurface,
             backgroundColor: isChosen ? colors.secondaryContainer : null,
-          ),
+          ).copyWith(side: _focusRings(context)),
           icon: Icon(tool.icon),
-          label: Text(tool.label),
+          label: Text(tool.label(context.words)),
         ),
       ),
     );
@@ -230,16 +286,29 @@ class SignPanel extends StatelessWidget {
             // Its own surface, or else the colour of the chosen one would stay in sight while the panel scrolls.
             child: Material(
               type: MaterialType.transparency,
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                minTileHeight: 48,
-                shape: const StadiumBorder(),
-                selected: session.shownTool == tool,
-                selectedTileColor: colors.secondaryContainer,
-                selectedColor: colors.onSecondaryContainer,
-                leading: Icon(tool.icon),
-                title: Text(tool.label),
-                onTap: () => actions.chooseTool(tool),
+              child: ListenableBuilder(
+                listenable: actions.toolFocus[tool]!,
+                builder: (context, child) => DecoratedBox(
+                  position: DecorationPosition.foreground,
+                  decoration: ShapeDecoration(
+                    shape: StadiumBorder(
+                      side: _focusRing(context, hasFocus: actions.toolFocus[tool]!.hasFocus),
+                    ),
+                  ),
+                  child: child,
+                ),
+                child: ListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                  minTileHeight: 48,
+                  shape: const StadiumBorder(),
+                  selected: session.shownTool == tool,
+                  selectedTileColor: colors.secondaryContainer,
+                  selectedColor: colors.onSecondaryContainer,
+                  leading: Icon(tool.icon),
+                  title: Text(tool.label(context.words)),
+                  focusNode: actions.toolFocus[tool],
+                  onTap: () => actions.chooseTool(tool),
+                ),
               ),
             ),
           ),
@@ -252,7 +321,10 @@ class SignPanel extends StatelessWidget {
         ],
         if (hasStyle) ...[
           const Divider(height: 32, indent: 16, endIndent: 16),
-          _StyleSection(session: session, actions: actions),
+          _ItemButtons(
+            focus: actions.itemFocus,
+            child: _StyleSection(session: session, actions: actions),
+          ),
         ],
         if (session.editableFields.isNotEmpty) ...[
           const Divider(height: 32, indent: 16, endIndent: 16),
@@ -263,9 +335,6 @@ class SignPanel extends StatelessWidget {
     );
   }
 }
-
-String _scriptTitle(String script) =>
-    script.isEmpty ? 'This text goes on top of the field' : '$script goes on top of this field';
 
 /// Says that a field cannot show what is typed in it, with a way to put it on the page.
 class _ScriptNote extends StatelessWidget {
@@ -281,29 +350,27 @@ class _ScriptNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final letters = script.isEmpty ? 'these' : script;
-    final words = Column(
+    final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(_scriptTitle(script), style: theme.textTheme.titleSmall),
+        Text(context.words.overFieldTitle(script), style: theme.textTheme.titleSmall),
         const SizedBox(height: 4),
         Text(
-          'This form field cannot show $letters letters, so your words are placed over it. '
-          'The field under them stays empty.',
+          context.words.overFieldText(script),
           style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
       ],
     );
-    final button = FilledButton(onPressed: onPlace, child: const Text('Place it'));
+    final button = FilledButton(onPressed: onPlace, child: Text(context.words.placeIt));
     if (!isInBar) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [words, const SizedBox(height: 12), button],
+        children: [text, const SizedBox(height: 12), button],
       );
     }
     final short = ConstrainedBox(
       constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.3),
-      child: SingleChildScrollView(child: words),
+      child: SingleChildScrollView(child: text),
     );
     return ScreenKind.of(context) != ScreenKind.phone
         ? Row(
@@ -338,6 +405,7 @@ class FieldSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final words = context.words;
     final field = session.activeField;
     final number = session.activeFieldNumber;
     final count = session.editableFields.length;
@@ -345,18 +413,18 @@ class FieldSteps extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         // The button matters more than the words where not both fit.
-        final hasRoom = constraints.maxWidth > MediaQuery.textScalerOf(context).scale(220) + 100;
+        final hasRoom = constraints.maxWidth > 220 * MediaQuery.textScalerOf(context).scale(1) + 100;
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Row(
             children: [
               IconButton(
-                tooltip: 'Previous field',
+                tooltip: words.previousField,
                 onPressed: number != null && number > 1 ? () => actions.stepField(-1) : null,
                 icon: const Icon(Icons.keyboard_arrow_up),
               ),
               IconButton(
-                tooltip: 'Next field',
+                tooltip: words.nextField,
                 onPressed: number == null || number < count ? () => actions.stepField(1) : null,
                 icon: const Icon(Icons.keyboard_arrow_down),
               ),
@@ -364,12 +432,14 @@ class FieldSteps extends StatelessWidget {
               if (script == null)
                 Expanded(
                   child: _FieldPlace(
-                    label: field == null ? '' : fieldLabel(field),
-                    place: number == null ? '$count to fill in' : '$number of $count',
+                    label: field == null ? '' : words.apart(fieldLabel(field)),
+                    place: number == null ? words.fieldsToFill(count) : words.fieldOf(number, count),
                   ),
                 )
               else if (hasRoom)
-                Expanded(child: Text(_scriptTitle(script), maxLines: 2, overflow: TextOverflow.ellipsis)),
+                Expanded(
+                  child: Text(words.overFieldTitle(script), maxLines: 2, overflow: TextOverflow.ellipsis),
+                ),
               if (script != null)
                 Flexible(
                   flex: hasRoom ? 0 : 1,
@@ -377,13 +447,13 @@ class FieldSteps extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     child: FilledButton(
                       onPressed: () => actions.placeText(field!),
-                      child: const FittedBox(fit: BoxFit.scaleDown, child: Text('Place it')),
+                      child: FittedBox(fit: BoxFit.scaleDown, child: Text(words.placeIt)),
                     ),
                   ),
                 )
               else if (isInBar && field?.kind == PdfFieldKind.text)
                 IconButton(
-                  tooltip: 'Hide the keyboard',
+                  tooltip: words.hideKeyboard,
                   onPressed: () => session.activateField(null),
                   icon: const Icon(Icons.keyboard_hide_outlined),
                 ),
@@ -395,7 +465,8 @@ class FieldSteps extends StatelessWidget {
   }
 }
 
-/// `Full name, 1 of 6`, where a long name gives way to the numbers.
+/// `Full name, 1 of 6`, where a long name gives way to the numbers. When only a letter or two of it would be left, there
+/// are only the numbers.
 class _FieldPlace extends StatelessWidget {
   const _FieldPlace({required this.label, required this.place});
   final String label;
@@ -404,15 +475,31 @@ class _FieldPlace extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: LayoutBuilder(
-      builder: (context, constraints) => Row(
-        children: [
-          if (label.isNotEmpty) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: constraints.maxWidth),
-            child: Text(label.isEmpty ? place : ', $place', maxLines: 1, overflow: TextOverflow.ellipsis),
-          ),
-        ],
-      ),
+      builder: (context, constraints) {
+        final scaler = MediaQuery.textScalerOf(context);
+        final ending = '${context.words.listGap}$place';
+        final numbers = TextPainter(
+          text: TextSpan(text: ending, style: DefaultTextStyle.of(context).style),
+          textDirection: Directionality.of(context),
+          textScaler: scaler,
+        )..layout();
+        final hasName = label.isNotEmpty && constraints.maxWidth - numbers.width > 36 * scaler.scale(1);
+        numbers.dispose();
+        return Row(
+          children: [
+            if (hasName) Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: constraints.maxWidth),
+              child: Text(
+                hasName ? ending : place,
+                semanticsLabel: hasName || label.isEmpty ? null : '$label$ending',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        );
+      },
     ),
   );
 }
@@ -427,21 +514,21 @@ class _FieldPlace extends StatelessWidget {
   );
 }
 
-List<Widget> _sizeButtons(SignSession session) => [
+List<Widget> _sizeButtons(Words words, SignSession session) => [
   IconButton(
-    tooltip: 'Smaller text',
+    tooltip: words.smallerText,
     onPressed: session.fontSize > TextItem.minFontSize
         ? () => session.setFontSize(session.fontSize - 1)
         : null,
     icon: const Icon(Icons.text_decrease),
   ),
   Semantics(
-    label: 'Text size ${session.fontSize.round()}',
+    label: words.textSizeOf(session.fontSize.round()),
     excludeSemantics: true,
     child: Text('${session.fontSize.round()}'),
   ),
   IconButton(
-    tooltip: 'Larger text',
+    tooltip: words.largerText,
     onPressed: session.fontSize < TextItem.maxFontSize
         ? () => session.setFontSize(session.fontSize + 1)
         : null,
@@ -449,33 +536,49 @@ List<Widget> _sizeButtons(SignSession session) => [
   ),
 ];
 
+/// What can be done with the selected item on other pages.
+List<({IconData icon, String label, VoidCallback action})> _pageActions(
+  Words words,
+  SignSession session,
+  SignActions actions,
+) => [
+  if (session.selected != null && session.editing == null) ...[
+    if (actions.moveToPage case final move?)
+      (icon: Icons.drive_file_move_outlined, label: '${words.moveToPage}…', action: move),
+    if (actions.repeat case final repeat?)
+      (icon: Icons.copy_all_outlined, label: '${words.repeatOnPages}…', action: repeat),
+  ],
+];
+
 /// What can be done with the selected item, or the way to stop adding more.
-List<Widget> _itemButtons(SignSession session, SignActions actions) {
+///
+/// Another tap on a text also edits it, so [canEditText] is off where there is too little room.
+List<Widget> _itemButtons(Words words, SignSession session, SignActions actions, {bool canEditText = true}) {
   final item = session.selected;
   return [
-    if (item is TextItem)
-      session.editing != null
-          ? IconButton(
-              tooltip: 'Finish typing',
-              onPressed: session.finishEditing,
-              icon: const Icon(Icons.check),
-            )
-          : IconButton(
-              tooltip: 'Edit text',
-              onPressed: () => session.startEditing(item.id),
-              icon: const Icon(Icons.edit_outlined),
-            ),
+    if (item is TextItem && session.editing != null)
+      IconButton(tooltip: words.finishTyping, onPressed: session.finishEditing, icon: const Icon(Icons.check))
+    else if (item is TextItem && canEditText)
+      IconButton(
+        tooltip: words.editText,
+        onPressed: () => session.startEditing(item.id),
+        icon: const Icon(Icons.edit_outlined),
+      ),
     if (item is SignatureItem)
       IconButton(
-        tooltip: 'Change the signature',
+        tooltip: words.changeSignature,
         onPressed: actions.changeSignature,
         icon: const Icon(Icons.edit_outlined),
       ),
     if (item != null)
-      IconButton(tooltip: 'Delete', onPressed: session.deleteSelected, icon: const Icon(Icons.delete_outline))
+      IconButton(
+        tooltip: words.delete,
+        onPressed: session.deleteSelected,
+        icon: const Icon(Icons.delete_outline),
+      )
     else
       IconButton(
-        tooltip: 'Stop adding',
+        tooltip: words.stopAdding,
         onPressed: () => session.chooseTool(null),
         icon: const Icon(Icons.check),
       ),
@@ -492,20 +595,52 @@ class _StyleRow extends StatelessWidget {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final (:ink, :size) = _stylesOf(session);
-      final buttons = _itemButtons(session, actions);
-      final number = MediaQuery.textScalerOf(context).scale(28);
-      final needed = 48 * (InkColor.values.length + (size ? 2 : 0) + buttons.length) + (size ? number : 0);
+      final buttons = _itemButtons(context.words, session, actions);
+      final number = 28 * MediaQuery.textScalerOf(context).scale(1);
+      final others = _pageActions(context.words, session, actions);
+      bool fits({required int colors}) {
+        final count = (ink ? colors : 0) + (size ? 2 : 0) + buttons.length + (others.isEmpty ? 0 : 1);
+        return 48 * count + (size ? number : 0) + 8 <= constraints.maxWidth;
+      }
+
+      final canEditText = fits(colors: 1);
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 4),
         child: Row(
           children: [
             if (ink)
-              needed + 8 <= constraints.maxWidth
+              fits(colors: InkColor.values.length)
                   ? InkRow(chosen: session.ink, onChosen: session.setInk)
                   : _InkMenu(session: session),
             const Spacer(),
-            if (size) ..._sizeButtons(session),
-            ...buttons,
+            if (size) ..._sizeButtons(context.words, session),
+            ...canEditText ? buttons : _itemButtons(context.words, session, actions, canEditText: false),
+            if (others.isNotEmpty)
+              PopupMenuButton<VoidCallback>(
+                tooltip: context.words.itemMore,
+                onSelected: (action) => action(),
+                itemBuilder: (context) => [
+                  for (final (:icon, :label, :action) in [
+                    if (!canEditText)
+                      (
+                        icon: Icons.edit_outlined,
+                        label: context.words.editText,
+                        action: () => session.startEditing(session.selected!.id),
+                      ),
+                    ...others,
+                  ])
+                    PopupMenuItem(
+                      value: action,
+                      child: Row(
+                        spacing: 12,
+                        children: [
+                          Icon(icon),
+                          Expanded(child: Text(label)),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
           ],
         ),
       );
@@ -531,15 +666,23 @@ class _StyleSection extends StatelessWidget {
             alignment: WrapAlignment.spaceBetween,
             children: [
               if (ink) InkRow(chosen: session.ink, onChosen: session.setInk),
-              Row(mainAxisSize: MainAxisSize.min, children: _itemButtons(session, actions)),
+              Row(mainAxisSize: MainAxisSize.min, children: _itemButtons(context.words, session, actions)),
             ],
           ),
           if (size)
             Row(
               children: [
-                const Expanded(child: Text('Text size')),
-                ..._sizeButtons(session),
+                Expanded(child: Text(context.words.textSize)),
+                ..._sizeButtons(context.words, session),
               ],
+            ),
+          for (final (:icon, :label, :action) in _pageActions(context.words, session, actions))
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 8, end: 8),
+              child: SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(onPressed: action, icon: Icon(icon), label: Text(label)),
+              ),
             ),
         ],
       ),
@@ -586,8 +729,12 @@ class InkRow extends StatelessWidget {
     children: [
       for (final ink in InkColor.values)
         IconButton(
-          tooltip: '${ink.label} ink',
-          padding: EdgeInsets.zero,
+          tooltip: context.words.inkNamed(ink.name),
+          // Large enough for the ring around the one that has the keys to stay clear of the ring of the chosen one.
+          style: const ButtonStyle(
+            padding: WidgetStatePropertyAll(EdgeInsets.zero),
+            fixedSize: WidgetStatePropertyAll(Size.square(48)),
+          ).copyWith(side: _focusRings(context)),
           isSelected: ink == chosen,
           onPressed: () => onChosen(ink),
           icon: InkDot(ink: ink, isChosen: ink == chosen),
@@ -602,7 +749,7 @@ class _InkMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => PopupMenuButton<InkColor>(
-    tooltip: 'Ink colour',
+    tooltip: context.words.inkColour,
     padding: EdgeInsets.zero,
     icon: InkDot(ink: session.ink),
     // Keeps the keyboard up while typing.
@@ -616,7 +763,7 @@ class _InkMenu extends StatelessWidget {
             children: [
               InkDot(ink: ink, isChosen: ink == session.ink),
               const SizedBox(width: 12),
-              Text(ink.label),
+              Text(context.words.colourName(ink.name)),
             ],
           ),
         ),

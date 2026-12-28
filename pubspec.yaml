@@ -30,11 +30,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  intl: ^0.20.3
   material_ui: ^1.1.0
-
-  # The following adds the Cupertino Icons font to your application.
-  # Use with the CupertinoIcons class for iOS style icons.
-  cupertino_icons: ^1.0.8
+  cupertino_ui: ^1.1.1
   pdfrx: ^3.9.1
   file_picker: ^13.6.3
   share_plus: ^13.3.1
@@ -47,6 +45,11 @@ dependencies:
   image: ^4.14.0
   crypto: ^3.0.7
   flutter_tts: ^4.2.5
+
+# A copy with a newer PDFium. Its README says when to go back to the normal package.
+dependency_overrides:
+  pdfium_dart:
+    path: third_party/pdfium_dart
 
 dev_dependencies:
   flutter_test:
@@ -66,6 +69,9 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+
+  # Makes the code for the texts in lib/words from the .arb files. See l10n.yaml.
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -104,6 +110,12 @@ flutter:
   # see https://flutter.dev/to/font-from-package
   assets:
     - assets/fonts/OFL.txt
+    - assets/licences/android/
+    - assets/licences/flutter_tts/
+    - assets/licences/material_icons/
+    - assets/licences/pdfium/
+    - assets/licences/printing/
+    - assets/licences/roboto/
   fonts:
     - family: Noto Sans Thaana
       fonts:

@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/theme.dart';
+import '../words/name_text.dart';
+import '../words/words.dart';
 import 'arrange_model.dart';
 import 'grid_geometry.dart';
 import 'source_files.dart';
@@ -133,12 +135,12 @@ class PageGridState extends State<PageGrid> with SingleTickerProviderStateMixin 
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final scaler = MediaQuery.textScalerOf(context);
-      final growth = (scaler.scale(14) / 14).clamp(1.0, 1.5);
+      final growth = scaler.scale(1).clamp(1.0, 1.5);
       _geometry = GridGeometry(
         width: constraints.maxWidth,
         count: _pages.length,
         minTileWidth: (isWideLayout(context) ? 150 : 104) * growth,
-        captionHeight: scaler.scale(widget.showNames ? 44 : 24) + 4,
+        captionHeight: (widget.showNames ? 44 : 24) * scaler.scale(1) + 4,
         isRightToLeft: Directionality.of(context) == TextDirection.rtl,
       );
       // The dragged pages may be scrolled out of sight, so gestures belong to
@@ -299,12 +301,14 @@ class _PageTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final words = context.words;
+    final name = this.name;
     final textColor = isSelected ? colors.onSecondaryContainer : colors.onSurface;
     return Semantics(
       container: true,
       button: true,
       selected: isSelected,
-      label: name == null ? 'Page $number' : 'Page $number, from $name',
+      label: name == null ? words.pageNumber(number) : words.pageFrom(number, words.apart(name)),
       child: Material(
         color: isSelected ? colors.secondaryContainer : colors.surfaceContainerHigh,
         clipBehavior: Clip.antiAlias,
@@ -332,10 +336,8 @@ class _PageTile extends StatelessWidget {
                     if (name != null)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
-                        child: Text(
-                          name!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: NameText(
+                          name,
                           style: theme.textTheme.bodySmall?.copyWith(color: textColor, height: 1.3),
                         ),
                       ),

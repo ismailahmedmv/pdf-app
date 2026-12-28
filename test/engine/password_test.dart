@@ -9,6 +9,7 @@ import 'package:pdf_app/engine/pdfium/aes.dart';
 import 'package:pdf_app/engine/pdfium/open_pdf.dart' show EngineFailure;
 import 'package:pdf_app/engine/pdfium/pdf_rewriter.dart';
 import 'package:pdf_app/engine/pdfium/protection.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -24,7 +25,7 @@ Future<PdfFile> withPassword(PdfFile file, String? password) async =>
     result(await pdfEditor.setPassword(file, password), password: password);
 
 Matcher refusedWith(String part) =>
-    throwsA(isA<PdfEditException>().having((error) => error.message, 'message', contains(part)));
+    throwsA(isA<PdfEditException>().having(englishWords.problem, 'message', contains(part)));
 
 /// A file laid out as PDFium saves one. The first object is the catalog.
 Uint8List plainFile(List<String> objects) {
@@ -107,8 +108,11 @@ void main() {
   });
 
   for (final name in fixtures) {
-    if (name == 'broken.pdf' || limited.contains(name)) continue;
+    // Those in the folder have a test of their own.
+    if (name == 'broken.pdf' || limited.contains(name) || name.startsWith('limits/')) continue;
     test('$name comes back whole from a copy with a password', () async {
+      isSound = name != 'engine/missing.pdf';
+      addTearDown(() => isSound = true);
       final original = fixture(name, password: passwords[name]);
       final locked = await withPassword(original, 'Open sesame 1');
       for (final wrong in [null, 'Open sesame 2', 'open sesame 1']) {
@@ -177,16 +181,25 @@ void main() {
     }
   });
 
-  test('packed metadata still says that it is packed', () async {
-    final start = RegExp(r'<</Filter/FlateDecode/Length (\d+)/Subtype/XML/Type/Metadata>>stream\r\n');
+  test('metadata can still be read, and says so when it is packed', () async {
+    final start = RegExp(r'<</Length (\d+)/Subtype/XML/Type/Metadata>>stream\r\n');
     for (final file in [fixture('engine/everything.pdf'), fixture('engine/packed.pdf', password: 'open')]) {
       final text = raw(await withPassword(file, null)), match = start.firstMatch(text)!;
-      final packed = text.substring(match.end, match.end + int.parse(match[1]!));
-      expect(String.fromCharCodes(zlib.decode(packed.codeUnits)), contains('Title in the metadata'));
+      expect(
+        text.substring(match.end, match.end + int.parse(match[1]!)),
+        allOf(startsWith('<x:xmpmeta'), contains('Title in the metadata'), endsWith('</x:xmpmeta>')),
+      );
     }
-    const hexMetadata = '<</Length 5/Subtype/XML/Type/Metadata>>stream\r\n3C3F>\r\nendstream';
-    final plain = plainFile(['<</Metadata 2 0 R /Type/Catalog>>', hexMetadata]);
-    expect(String.fromCharCodes(rewritePdf(plain, null)), contains('/Filter/ASCIIHexDecode/Length 5'));
+    // As the PDFium of the web leaves it.
+    final packed = String.fromCharCodes(zlib.encode('<x:xmpmeta/>'.codeUnits));
+    for (final (data, filter) in [(packed, 'FlateDecode'), ('3C3F>', 'ASCIIHexDecode')]) {
+      final metadata = '<</Length ${data.length}/Subtype/XML/Type/Metadata>>stream\r\n$data\r\nendstream';
+      final plain = plainFile(['<</Metadata 2 0 R /Type/Catalog>>', metadata]);
+      expect(
+        String.fromCharCodes(rewritePdf(plain, null)),
+        contains('/Filter/$filter/Length ${data.length}'),
+      );
+    }
   });
 
   test('locking twice never gives the same bytes', () async {
@@ -205,14 +218,21 @@ void main() {
         for (final password in [null, 'x']) {
           await expectLater(
             pdfEditor.setPassword(file, password),
-            refusedWith('The author of this PDF limits'),
+            refusedWith('The owner of this PDF limits'),
           );
         }
         final owned = fixture(name, password: 'owner');
         expect((await pdfEditor.inspect(owned)).allowsNewPassword, isTrue);
         expect((await pdfEditor.inspect(await withPassword(owned, null))).isEncrypted, isFalse);
-        final facts = await pdfEditor.inspect(await withPassword(owned, 'x'));
-        expect((facts.allowsPrinting, facts.allowsCopying, facts.allowsArranging), (true, true, true));
+        // A new password for the readers does not lift them without a word.
+        final locked = await withPassword(owned, 'x');
+        for (final (now, before) in [(locked, file), (locked.withPassword('owner'), owned)]) {
+          final (facts, old) = (await pdfEditor.inspect(now), await pdfEditor.inspect(before));
+          expect(
+            (facts.allowsPrinting, facts.allowsCopying, facts.allowsArranging, facts.allowsNewPassword),
+            (old.allowsPrinting, old.allowsCopying, old.allowsArranging, old.allowsNewPassword),
+          );
+        }
       });
     }
   });
@@ -237,12 +257,35 @@ void main() {
         await expectLater(pdfEditor.setPassword(beta, password), refusedWith('too long'));
       }
     });
+
+    test('of any kind lock a copy that only this app will open', () async {
+      isSound = false;
+      addTearDown(() => isSound = true);
+      for (final password in ['ދިވެހި ބަސް', 'e\u0301', '😀', 'a' * 128, 'ދިވެހި' * 60, 'x' * 1000]) {
+        final bytes = await pdfEditor.setPassword(beta, password, onlyForThisApp: true);
+        final locked = result(bytes, password: password);
+        expect(await titles(locked), ['Beta page 1', 'Beta page 2'], reason: password);
+        // The end of a long one counts too.
+        final other = '${password.substring(0, password.length - 1)}?';
+        for (final wrong in [null, other]) {
+          await expectLater(
+            pdfEditor.inspect(locked.withPassword(wrong)),
+            refusedWith(wrong == null ? 'needs a password' : 'not correct'),
+          );
+        }
+        final open = await pdfEditor.setPassword(locked, null);
+        expect((await pdfEditor.inspect(result(open))).isEncrypted, isFalse);
+      }
+    });
   });
 
   group('rewriting', () {
     const pages = '<</Kids[]/Count 0/Type/Pages>>';
 
     test('reads every way to write a string', () async {
+      // It has no pages.
+      isSound = false;
+      addTearDown(() => isSound = true);
       const catalog =
           r'<</Pages 2 0 R /Type/Catalog/S[(\101\60\7x)(a\'
           '\r\n'
@@ -266,7 +309,11 @@ void main() {
         expect(
           () => rewritePdf(plainFile(['<</Pages 2 0 R /Type/Catalog>>', pages, object]), null),
           throwsA(
-            isA<EngineFailure>().having((failure) => failure.message, 'message', contains('not supported')),
+            isA<EngineFailure>().having(
+              (failure) => failure.reason,
+              'reason',
+              PdfEditReason.unknownProtection,
+            ),
           ),
         );
       }

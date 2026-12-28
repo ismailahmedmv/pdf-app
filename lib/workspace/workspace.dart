@@ -4,14 +4,20 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/pdf_file.dart';
+import '../drafts/draft.dart';
+import '../drafts/draft_store.dart';
 import '../files/recent_files.dart';
 import '../tools/document_tools.dart';
+import 'file_controller.dart';
 import 'working_file.dart';
 
 /// An open file with its view. The key lets the view keep its state wherever it is put.
 class WorkspaceTab {
-  WorkspaceTab(this.file, {this.firstTool});
+  WorkspaceTab(this.file, {this.firstTool, this.draft});
   final WorkingFile file;
+
+  /// What the person goes on with. The view brings back the tool that was open.
+  Draft? draft;
 
   /// Opened as soon as the file is in sight.
   DocumentTool? firstTool;
@@ -27,12 +33,21 @@ class WorkspaceTab {
 
   /// The system's way back. False when there is nothing left to go back from.
   bool Function()? goBack;
+
+  /// What can be done with the file, for the menu of a Mac.
+  FileController? controller;
+
+  /// Another number whenever the view has changed, for what is around it.
+  final news = ValueNotifier(0);
 }
 
 /// All open files, and which one is in sight. A phone and a tablet have one at a time, a computer shows them as tabs.
 class Workspace extends ChangeNotifier {
-  Workspace({required this.recentFiles});
+  Workspace({required this.recentFiles, DraftStore? drafts}) : drafts = drafts ?? DraftStore();
   final RecentFiles recentFiles;
+
+  /// Keeps the work on the open files, and has what was left when the app was stopped.
+  final DraftStore drafts;
 
   final _tabs = <WorkspaceTab>[];
   List<WorkspaceTab> get tabs => List.unmodifiable(_tabs);
@@ -56,7 +71,7 @@ class Workspace extends ChangeNotifier {
     bool isNew = false,
     bool closesOthers = false,
   }) async {
-    if (_tabs.where((tab) => tab.file.isFrom(file)).firstOrNull case final known?) {
+    if (await _tabOf(file) case final known?) {
       show(known);
       if (tool != null) await known.openTool?.call(tool);
       return;
@@ -66,11 +81,11 @@ class Workspace extends ChangeNotifier {
     try {
       final others = closesOthers ? tabs : const <WorkspaceTab>[];
       if (!await mayClose(others) || !context.mounted) return;
-      final opened = await WorkingFile.open(context, file, isNew: isNew);
+      final opened = await WorkingFile.open(context, file, isNew: isNew, folder: drafts.newFolder());
       if (opened == null) return;
       if (!context.mounted) return opened.dispose();
       // Only files that can be opened go in the list.
-      unawaited(remember(file));
+      unawaited(remember(file, isLimited: opened.isLimited));
       _tabs.add(_active = WorkspaceTab(opened, firstTool: tool));
       others.forEach(_remove);
       notifyListeners();
@@ -79,30 +94,79 @@ class Workspace extends ChangeNotifier {
     }
   }
 
-  /// Reading matters more than the shortcut, for example when storage is full.
-  Future<void> remember(PdfFile file) async {
+  Future<WorkspaceTab?> _tabOf(PdfFile file) async {
+    for (final tab in tabs) {
+      if (await tab.file.isFrom(file)) return tab;
+    }
+    return null;
+  }
+
+  /// Opens the file of [work] as it was when the app was stopped. It stays on the list when the person turns back.
+  /// Throws a [DraftException] when that does not work.
+  Future<void> goOn(BuildContext context, UnfinishedWork work) async {
+    final (:draft, :folder) = await drafts.take(work);
+    WorkingFile? opened;
     try {
-      await recentFiles.add(file);
+      if (context.mounted) opened = await WorkingFile.goOn(context, draft, folder);
+    } on Object {
+      throw DraftException((words) => words.workNotOpened);
+    } finally {
+      if (opened == null) await drafts.giveBack(folder);
+    }
+    if (opened == null) return;
+    _tabs.add(_active = WorkspaceTab(opened, draft: draft));
+    notifyListeners();
+  }
+
+  /// Deletes unfinished work.
+  Future<void> throwAway(UnfinishedWork work) async {
+    await drafts.throwAway(work);
+    if (work.name case final name? when work.isNew ?? false) await _forget((name: name, content: work.made));
+  }
+
+  /// Closes [tab], whose work cannot be brought back, and leaves that work on the list.
+  void giveBack(WorkspaceTab tab) {
+    _remove(tab, keepsDraft: true);
+    notifyListeners();
+  }
+
+  /// Before the app ends, when the person has agreed to that.
+  Future<void> discardDrafts() => Future.wait([
+    for (final tab in _tabs)
+      if (tab.file.folder case final folder?) drafts.discard(folder),
+  ]);
+
+  /// Reading matters more than the shortcut, for example when storage is full. See [RecentFiles.add].
+  Future<void> remember(PdfFile file, {bool? isLimited, String? older}) async {
+    try {
+      await recentFiles.add(file, isLimited: isLimited, older: older);
     } on Object {
       // See above.
     }
   }
 
   /// Browsers keep no files, and very large ones are not kept either.
-  bool canHaveStar(PdfFile file) => !kIsWeb && file.bytes.length <= recentFiles.maxFileSize;
+  bool canHaveStar(WorkingFile file) => !kIsWeb && file.listedSize <= recentFiles.maxFileSize;
 
   /// False when too many files have a star already.
-  Future<bool> setStarred(PdfFile file, bool isStarred) async {
-    // Newer files may have pushed it out of the list.
-    if (recentFiles.find(file) == null) await recentFiles.add(file);
-    return recentFiles.setStarred(recentFiles.find(file)!, isStarred);
+  Future<bool> setStarred(WorkingFile file, bool isStarred) async {
+    var listed = recentFiles.findMarked(file.mark);
+    if (listed == null) {
+      // Newer files may have pushed it out of the list.
+      final added = await file.readListed();
+      await recentFiles.add(added, isLimited: file.isLimited);
+      listed = recentFiles.find(added)!;
+      if (file.isNew) file.made = listed.content;
+    }
+    return recentFiles.setStarred(listed, isStarred);
   }
 
-  /// Takes a new file out of the list, because the person has thrown it away. One with a star stays.
-  Future<void> _forget(PdfFile file) async {
+  /// Takes a new file out of the list, because the person has thrown it away. One with a star stays, and so does another
+  /// file with the same name.
+  Future<void> _forget(FileMark file) async {
     try {
-      final listed = recentFiles.files.where((recent) => recent.name == file.name && !recent.isStarred);
-      await Future.wait(listed.map(recentFiles.remove));
+      final listed = recentFiles.findMarked(file);
+      if (listed != null && !listed.isStarred) await recentFiles.remove(listed);
     } on Object {
       // It can still be removed from the list by hand.
     }
@@ -112,6 +176,12 @@ class Workspace extends ChangeNotifier {
   void show(WorkspaceTab? tab) {
     _active = tab;
     notifyListeners();
+  }
+
+  /// Shows the file beside the one in sight. The home screen is before the first one, as in the tabs.
+  void showNext({bool back = false}) {
+    final places = [null, ..._tabs];
+    show(places[(places.indexOf(_active) + (back ? -1 : 1)) % places.length]);
   }
 
   /// Asks about the changes in each of [tabs]. False when the person wants to keep one of them open.
@@ -132,12 +202,15 @@ class Workspace extends ChangeNotifier {
     return true;
   }
 
-  void _remove(WorkspaceTab tab) {
+  void _remove(WorkspaceTab tab, {bool keepsDraft = false}) {
     final index = _tabs.indexOf(tab);
     if (index < 0) return;
     _tabs.removeAt(index);
     if (_active == tab) _active = _tabs.isEmpty ? null : _tabs[index == 0 ? 0 : index - 1];
-    if (tab.file.isNew) unawaited(_forget(tab.file.file));
+    if (tab.file.folder case final folder?) {
+      unawaited(keepsDraft ? drafts.giveBack(folder) : drafts.discard(folder));
+    }
+    if (tab.file.isNew && !keepsDraft) unawaited(_forget(tab.file.mark));
     // After its view is gone.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) => tab.file.dispose())

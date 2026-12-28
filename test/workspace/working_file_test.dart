@@ -19,10 +19,10 @@ void main() {
   WorkingFile file() => app.controller.file;
 
   Future<T> run<T>(Future<T> action) async {
-    T? result;
-    action.then((value) => result = value).ignore();
-    await app.settle();
-    return result as T;
+    var isDone = false;
+    action.whenComplete(() => isDone = true).ignore();
+    await app.until(() => isDone);
+    return action;
   }
 
   /// The file with its first page turned.
@@ -45,6 +45,11 @@ void main() {
     // A dot is not always the start of an ending, and a long number is not always one of ours.
     expect(name('minutes 3.12', {'signed'}), 'minutes 3.12 signed.pdf');
     expect(name('scan signed 20261226093000123456.pdf', {'signed'}), endsWith(' signed.pdf'));
+    // So does a name that has to be cut.
+    final long = '${'ކުއްޔަށް ދިނުމުގެ އެއްބަސްވުން ' * 9}.pdf';
+    final signed = name(long, {'signed'});
+    expect(signed, endsWith(' signed.pdf'));
+    expect(name(signed, {'signed'}), endsWith(' signed 2.pdf'));
   });
 
   testWidgets('goes back and forward, and a new change ends the way forward', (tester) async {
@@ -54,6 +59,7 @@ void main() {
     await run(file().keep(await turned(), 'turned'));
     await run(file().keep(await turned(), 'turned'));
     expect((turns(), file().copy.name), (2, 'beta turned.pdf'));
+    expect(file().file, same(file().file), reason: 'tools tell by that whether something has changed');
     await run(file().undo());
     expect((turns(), file().canUndo, file().canRedo), (1, true, true));
     await run(file().undo());
@@ -75,7 +81,8 @@ void main() {
     final copy = file().copy;
     await run(file().markSaved(copy));
     expect((file().file.name, file().isChanged, file().canUndo), ('beta turned.pdf', false, true));
-    expect(file().isFrom(copy), isTrue);
+    expect(await run(file().isFrom(copy)), isTrue);
+    expect(await run(file().isFrom(copy.copyWith(name: 'other.pdf'))), isFalse);
     await run(file().keep(await turned(), 'turned'));
     expect(file().copy.name, 'beta turned 2.pdf');
     await run(file().undo());
@@ -130,7 +137,7 @@ void main() {
         .keep(PdfFile(name: 'x.pdf', bytes: Uint8List.fromList([1, 2, 3])), 'broken')
         .catchError((Object e) => error = e)
         .ignore();
-    await app.settle();
+    await app.until(() => error != null);
     expect(error, isNotNull);
     expect(file().document, same(document));
     expect((file().canUndo, file().isChanged), (false, false));

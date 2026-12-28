@@ -6,10 +6,10 @@
 // because a test cannot press their buttons.
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,11 +20,15 @@ import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/open_with.dart';
+import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+import '../test/reader/memory_storage.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -34,9 +38,10 @@ void main() {
   setUpAll(pdfrxFlutterInitialize);
   setUp(() async {
     fileService = files = _Files(PdfFile(name: 'lease.pdf', bytes: _lease()));
-    // Beside the app's own list, which stays as it is.
+    // Beside the app's own list and settings, which stay as they are.
     final folder = Directory(p.join((await getApplicationSupportDirectory()).path, 'try_out'));
-    recentFiles = RecentFiles(directory: await folder.create(recursive: true));
+    readingMemory = ReadingMemory(storage: MemoryStorage());
+    recentFiles = RecentFiles(directory: await folder.create(recursive: true), memory: readingMemory);
     addTearDown(() => folder.delete(recursive: true));
   });
 
@@ -104,7 +109,53 @@ void main() {
     expect([for (final page in document.pages) page.size], [const Size(500, 400)]);
     await document.dispose();
   });
+
+  testWidgets('the window refuses a title that is not a text', skip: !_canRefuseTitle, (tester) async {
+    const window = MethodChannel('app_window');
+    for (final arguments in [
+      null,
+      {'title': null},
+      {'title': 1},
+      {'name': 'lease.pdf'},
+    ]) {
+      await expectLater(window.invokeMethod<void>('setTitle', arguments), throwsA(isA<PlatformException>()));
+    }
+  });
+
+  testWidgets('Windows offers the app for PDFs until that is turned off', skip: !Platform.isWindows, (
+    tester,
+  ) async {
+    Future<String> registry(String key) async =>
+        '${(await Process.run('reg', ['query', 'HKCU\\Software\\$key', '/s'])).stdout}';
+    const list = r'Classes\.pdf\OpenWithProgids';
+    const id = 'io.github.ismailahmedmv.pdfapp';
+
+    // Whoever runs this may use the app too.
+    final before = await OpenWith.read();
+    addTearDown(() => OpenWith.turn(on: before!.isOn));
+    await OpenWith.turn(on: false);
+    final others = await registry(list);
+    expect(others, isNot(contains(id)));
+
+    await OpenWith.turn(on: true);
+    expect((await OpenWith.read())!.isOn, isTrue);
+    expect(await registry(list), contains(id));
+    expect(
+      await registry('Classes\\$id.pdf.1'),
+      contains('${p.basename(Platform.resolvedExecutable)}" "%1"'),
+    );
+    expect(await registry('RegisteredApplications'), contains(id));
+
+    await OpenWith.turn(on: false);
+    expect((await OpenWith.read())!.isOn, isFalse);
+    expect(await registry(list), others);
+    expect(await registry('RegisteredApplications'), isNot(contains(id)));
+    expect(await registry(id), isNot(contains(id)));
+  });
 }
+
+/// A Mac shows no name then, and a phone has no such window.
+final _canRefuseTitle = Platform.isWindows || Platform.isLinux;
 
 class _Files extends FileService {
   _Files(this.toOpen);
@@ -131,6 +182,8 @@ Future<void> _openFile(WidgetTester tester, RecentFiles recentFiles) async {
     ),
   );
   await tester.pumpAndSettle();
+  // Every test is the first start of the app.
+  await _tap(tester, find.text('English'));
   await _tap(tester, find.text('Open a PDF'));
 }
 
@@ -156,7 +209,7 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
 /// Puts the work into the file, where that is a step of its own, and saves the file.
 Future<PdfFile> _save(WidgetTester tester, _Files files) async {
   if (find.text('Done').hitTestable().evaluate().isNotEmpty) await _tap(tester, find.text('Done'));
-  await _tap(tester, find.text('Save'), orElse: find.text('Save a copy'));
+  await _tap(tester, find.text('Save a copy'));
   await _until(tester, 'the copy is saved', () async => files.saved != null);
   return files.saved!;
 }

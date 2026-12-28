@@ -30,7 +30,7 @@ Future<void> runFieldChecks(
     check('fields in the way', problem.fieldIds, ['0:0', '0:2']);
     check('text fits its fields', session.moveToPage(problem.fieldIds), null);
   }
-  final stamps = [for (final item in session.items) await drawStamp(item)];
+  final stamps = await drawStamps(session.items);
   final moved = result('moved', await pdfEditor.fill(file, values: values(), stamps: stamps));
   check('other fields after moving', (await pdfEditor.readFields(moved)).last.value, 'plain');
 }

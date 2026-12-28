@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import '../reader/dark_pages.dart';
 import '../reader/find_place.dart';
+import '../words/words.dart';
 import 'file_controller.dart';
 import 'pages_handle.dart';
 import 'quick_bar.dart';
@@ -11,6 +12,8 @@ import 'side_panel.dart';
 import 'side_strip.dart';
 
 /// Puts panels, the quick bar and the page controls around the pages on a wide screen. Only the pages on a phone.
+///
+/// The Tab key goes through each of them before it goes to the next one.
 class PagesFrame extends StatelessWidget {
   const PagesFrame({
     super.key,
@@ -57,7 +60,7 @@ class PagesFrame extends StatelessWidget {
         (list == null
             ? null
             : SidePanel(
-                title: hasTabs ? FindPlace.title : list.label,
+                title: hasTabs ? context.words.findPlace : list.label(context.words),
                 onClose: () => controller.showSideList(null),
                 child: list == SideList.comments && comments != null
                     ? comments!
@@ -75,7 +78,7 @@ class PagesFrame extends StatelessWidget {
         : DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(border: BorderDirectional(start: border)),
-            child: panel,
+            child: FocusTraversalGroup(child: panel),
           );
     final left = kind == ScreenKind.phone ? null : this.left;
     final panels = SidePanel.widthOf(context) * (left == null ? 1 : 2);
@@ -88,35 +91,43 @@ class PagesFrame extends StatelessWidget {
           DecoratedBox(
             position: DecorationPosition.foreground,
             decoration: BoxDecoration(border: BorderDirectional(end: border)),
-            child: left,
+            child: FocusTraversalGroup(child: left),
           ),
         Expanded(
           // Keeps its state while panels come and go.
           key: const ValueKey('pages'),
-          child: Stack(
-            children: [
-              Positioned.fill(child: child),
-              if (hasQuickBar && kind != ScreenKind.phone)
-                const PositionedDirectional(
-                  start: 12,
-                  top: 12,
-                  bottom: 12,
-                  child: Align(alignment: Alignment.topCenter, widthFactor: 1, child: FloatingQuickBar()),
-                ),
-              if (side != null && !isBeside)
-                Positioned.fill(
-                  // Narrower than usual when the panel at the left leaves no more.
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Material(elevation: 6, child: side),
+          child: FocusTraversalGroup(
+            child: Stack(
+              children: [
+                Positioned.fill(child: child),
+                if (hasQuickBar && kind != ScreenKind.phone)
+                  PositionedDirectional(
+                    start: 12,
+                    top: 12,
+                    bottom: 12,
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      widthFactor: 1,
+                      child: FocusTraversalGroup(child: FloatingQuickBar()),
+                    ),
                   ),
-                ),
-            ],
+                if (side != null && !isBeside)
+                  Positioned.fill(
+                    // Narrower than usual when the panel at the left leaves no more.
+                    child: Align(
+                      alignment: AlignmentDirectional.centerEnd,
+                      child: Material(elevation: 6, child: side),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         if (isBeside) ?side,
         if (kind == ScreenKind.computer && pages != null)
-          SideStrip(pages: pages, onAskForPage: () => askForPage(context, pages)),
+          FocusTraversalGroup(
+            child: SideStrip(pages: pages, onAskForPage: () => askForPage(context, pages)),
+          ),
       ],
     );
   }

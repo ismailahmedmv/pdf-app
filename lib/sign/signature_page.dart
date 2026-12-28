@@ -1,12 +1,15 @@
 import 'dart:math';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
+import '../core/close_page.dart';
 import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
+import '../words/words.dart';
 import 'ink_color.dart';
 import 'sign_tools.dart';
 import 'signature_art.dart';
@@ -14,12 +17,15 @@ import 'signature_store.dart';
 import 'text_direction.dart';
 
 enum _Way {
-  draw('Draw'),
-  type('Type'),
-  picture('Picture');
+  draw,
+  type,
+  picture;
 
-  const _Way(this.label);
-  final String label;
+  String label(Words words) => switch (this) {
+    draw => words.quickDraw,
+    type => words.wayType,
+    picture => words.wayPicture,
+  };
 }
 
 /// Null when the person goes back. [lastUsed] was made earlier while working on this file.
@@ -56,6 +62,8 @@ class SignaturePage extends StatefulWidget {
 
 class _SignaturePageState extends State<SignaturePage> {
   final _typed = TextEditingController();
+  final _nameFocus = FocusNode(debugLabel: 'Name');
+  final _addFocus = FocusNode(debugLabel: 'Add to the page');
   final _strokes = <List<Offset>>[];
   _Way _way = _Way.draw;
   InkColor _ink = InkColor.black;
@@ -87,6 +95,8 @@ class _SignaturePageState extends State<SignaturePage> {
   @override
   void dispose() {
     _typed.dispose();
+    _nameFocus.dispose();
+    _addFocus.dispose();
     super.dispose();
   }
 
@@ -98,15 +108,31 @@ class _SignaturePageState extends State<SignaturePage> {
 
   bool get _isBegun => _strokes.isNotEmpty || _typed.text.trim().isNotEmpty;
 
+  /// The next thing to do for the way to type is typing, also when it was chosen with a key.
+  void _choose(_Way way) {
+    setState(() => _way = way);
+    if (way != _Way.type) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nameFocus.requestFocus();
+    });
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final isEscape = event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.escape;
+    if (!isEscape) return KeyEventResult.ignored;
+    Navigator.maybePop(context);
+    return KeyEventResult.handled;
+  }
+
   Future<void> _askToLeave() async {
     final leaves = await askYesOrNo(
       context,
-      title: 'Throw this signature away?',
-      text: 'It is not on the page yet.',
-      no: 'Go back to it',
-      yes: 'Throw away',
+      title: context.words.throwSignatureTitle,
+      text: context.words.throwSignatureText,
+      no: context.words.backToSignature,
+      yes: context.words.throwAway,
     );
-    if (leaves && mounted) Navigator.pop(context);
+    if (leaves && mounted) closePage<void>(context);
   }
 
   Future<void> _use(SignatureArt art) async {
@@ -116,10 +142,10 @@ class _SignaturePageState extends State<SignaturePage> {
       try {
         await signatureStore.save(art);
       } on Object {
-        if (mounted) showMessage(context, 'Your signature could not be remembered this time.');
+        if (mounted) showMessage(context, context.words.signatureNotKept);
       }
     }
-    if (mounted) Navigator.pop(context, art);
+    if (mounted) closePage(context, art);
   }
 
   Future<void> _forget() async {
@@ -127,9 +153,9 @@ class _SignaturePageState extends State<SignaturePage> {
       await signatureStore.delete();
       if (!mounted) return;
       setState(() => _remembered = null);
-      showMessage(context, 'Your signature was deleted from this device.');
+      showMessage(context, context.words.signatureDeleted);
     } on Object {
-      if (mounted) showMessage(context, 'Your signature could not be deleted. Please try again.');
+      if (mounted) showMessage(context, context.words.signatureNotDeleted);
     }
   }
 
@@ -140,7 +166,7 @@ class _SignaturePageState extends State<SignaturePage> {
       final picture = await PictureSignature.decode(files.first.bytes);
       if (mounted) setState(() => _picture = picture);
     } on Object {
-      if (mounted) showMessage(context, 'That picture could not be opened. Try another one.');
+      if (mounted) showMessage(context, context.words.pictureNotOpened);
     }
   }
 
@@ -154,64 +180,74 @@ class _SignaturePageState extends State<SignaturePage> {
         if (didPop || _isStoring) return;
         _earlier == null ? _askToLeave() : setState(() => _makesNew = false);
       },
-      child: Scaffold(
-        appBar: AppBar(title: const Text('Add a signature')),
-        body: !_isReady
-            ? null
-            : SafeArea(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 600),
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: earlier == null ? _making() : _choosing(earlier),
+      // Esc goes back, wherever the focus is.
+      child: Focus(
+        autofocus: true,
+        skipTraversal: true,
+        onKeyEvent: _onKey,
+        child: Scaffold(
+          appBar: AppBar(title: Text(context.words.addSignature)),
+          body: !_isReady
+              ? null
+              : SafeArea(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 600),
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: earlier == null ? _making() : _choosing(earlier),
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-        // Outside the list, so that the keyboard cannot cover it.
-        bottomNavigationBar: !_isReady || earlier != null
-            ? null
-            : Material(
-                color: Theme.of(context).colorScheme.surfaceContainer,
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                    child: FilledButton(
-                      onPressed: art == null || _isStoring ? null : () => _use(art),
-                      child: const Text('Add to the page'),
+          // Outside the list, so that the keyboard cannot cover it.
+          bottomNavigationBar: !_isReady || earlier != null
+              ? null
+              : Material(
+                  color: Theme.of(context).colorScheme.surfaceContainer,
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      child: FilledButton(
+                        focusNode: _addFocus,
+                        onPressed: art == null || _isStoring ? null : () => _use(art),
+                        child: Text(context.words.addToPage),
+                      ),
                     ),
                   ),
                 ),
-              ),
+        ),
       ),
     );
   }
 
   List<Widget> _choosing(SignatureArt earlier) => [
-    Semantics(header: true, child: Text('Your signature', style: Theme.of(context).textTheme.titleMedium)),
+    Semantics(
+      header: true,
+      child: Text(context.words.yourSignature, style: Theme.of(context).textTheme.titleMedium),
+    ),
     const SizedBox(height: 12),
     _Paper(height: 150, child: _Preview(art: earlier)),
     const SizedBox(height: 12),
     FilledButton.icon(
       onPressed: () => Navigator.pop(context, earlier),
       icon: const Icon(Icons.check),
-      label: const Text('Use it again'),
+      label: Text(context.words.useSignatureAgain),
     ),
     const SizedBox(height: 8),
     if (_remembered != null)
       TextButton(
         onPressed: _forget,
-        child: const Text('Delete from this device', textAlign: TextAlign.center),
+        child: Text(context.words.deleteSignature, textAlign: TextAlign.center),
       ),
     const SizedBox(height: 8),
     Text(
-      _remembered == null ? 'Used just now. It is not kept.' : 'Kept only inside this app.',
+      _remembered == null ? context.words.usedJustNow : context.words.signatureKeptText,
       textAlign: TextAlign.center,
       style: Theme.of(context).textTheme.bodyMedium,
     ),
@@ -219,21 +255,23 @@ class _SignaturePageState extends State<SignaturePage> {
     OutlinedButton.icon(
       onPressed: () => setState(() => _makesNew = true),
       icon: const Icon(Icons.draw_outlined),
-      label: const Text('Or make a new one'),
+      label: Text(context.words.makeNewSignature),
     ),
   ];
 
   List<Widget> _making() => [
     LayoutBuilder(
       builder: (context, constraints) => SegmentedButton<_Way>(
-        segments: [for (final way in _Way.values) ButtonSegment(value: way, label: Text(way.label))],
+        segments: [
+          for (final way in _Way.values) ButtonSegment(value: way, label: Text(way.label(context.words))),
+        ],
         selected: {_way},
         showSelectedIcon: false,
         // One below the other when large letters leave no room.
-        direction: constraints.maxWidth < MediaQuery.textScalerOf(context).scale(260)
+        direction: constraints.maxWidth < 260 * MediaQuery.textScalerOf(context).scale(1)
             ? Axis.vertical
             : Axis.horizontal,
-        onSelectionChanged: (chosen) => setState(() => _way = chosen.single),
+        onSelectionChanged: (chosen) => _choose(chosen.single),
       ),
     ),
     const SizedBox(height: 16),
@@ -246,8 +284,8 @@ class _SignaturePageState extends State<SignaturePage> {
     if (signatureStore.isAvailable)
       SwitchListTile(
         contentPadding: EdgeInsets.zero,
-        title: const Text('Remember on this device'),
-        subtitle: const Text('Kept only inside this app. You can delete it later.'),
+        title: Text(context.words.rememberSignature),
+        subtitle: Text(context.words.rememberSignatureHint),
         value: _remember,
         onChanged: (value) => setState(() => _remember = value),
       ),
@@ -262,7 +300,7 @@ class _SignaturePageState extends State<SignaturePage> {
       // As a whole in sight, also on a phone that is turned, because a finger on it does not scroll.
       height: min(200, MediaQuery.sizeOf(context).height * 0.4),
       child: Semantics(
-        label: 'Draw your signature here',
+        label: context.words.drawSignatureHere,
         child: SignaturePad(strokes: _strokes, ink: _ink, onChanged: () => setState(() {})),
       ),
     ),
@@ -275,13 +313,13 @@ class _SignaturePageState extends State<SignaturePage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             IconButton(
-              tooltip: 'Undo stroke',
+              tooltip: context.words.undoStroke,
               onPressed: _strokes.isEmpty ? null : () => setState(_strokes.removeLast),
               icon: const Icon(Icons.undo),
             ),
             TextButton(
               onPressed: _strokes.isEmpty ? null : () => setState(_strokes.clear),
-              child: const Text('Clear'),
+              child: Text(context.words.clear),
             ),
           ],
         ),
@@ -292,27 +330,28 @@ class _SignaturePageState extends State<SignaturePage> {
   List<Widget> _typing() => [
     TextField(
       controller: _typed,
-      autofocus: true,
+      focusNode: _nameFocus,
       maxLength: 60,
       textCapitalization: TextCapitalization.words,
       textDirection: directionOf(_typed.text),
-      decoration: const InputDecoration(
-        labelText: 'Your name',
-        border: OutlineInputBorder(),
+      decoration: InputDecoration(
+        labelText: context.words.yourName,
+        border: const OutlineInputBorder(),
         counterText: '',
       ),
       onChanged: (_) => setState(() {}),
+      onSubmitted: (_) => _addFocus.requestFocus(),
     ),
     const SizedBox(height: 12),
     _Paper(
-      child: _Preview(art: _art, emptyText: 'Your signature shows here'),
+      child: _Preview(art: _art, emptyText: context.words.signatureShowsHere),
     ),
     _inks(),
   ];
 
   List<Widget> _pictureChoice() => [
     _Paper(
-      child: _Preview(art: _picture, emptyText: 'No picture chosen'),
+      child: _Preview(art: _picture, emptyText: context.words.noPictureChosen),
     ),
     const SizedBox(height: 8),
     Align(
@@ -320,7 +359,7 @@ class _SignaturePageState extends State<SignaturePage> {
       child: OutlinedButton.icon(
         onPressed: _choosePicture,
         icon: const Icon(Icons.image_outlined),
-        label: Text(_picture == null ? 'Choose a picture' : 'Choose another picture'),
+        label: Text(_picture == null ? context.words.choosePicture : context.words.chooseOtherPicture),
       ),
     ),
   ];
@@ -369,7 +408,7 @@ class _Preview extends StatelessWidget {
       padding: const EdgeInsets.all(12),
       child: Semantics(
         image: true,
-        label: 'Your signature',
+        label: context.words.yourSignature,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: CustomPaint(size: art.size, painter: _ArtPainter(art)),
@@ -404,9 +443,7 @@ class _AboutSignatures extends StatelessWidget {
           children: [
             Icon(Icons.info_outline, size: 20, color: colors.primary),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text('This adds a picture of your signature. It is not a certificate signature.'),
-            ),
+            Expanded(child: Text(context.words.aboutSignature)),
           ],
         ),
       ),
@@ -476,13 +513,13 @@ class _SignaturePadState extends State<SignaturePad> {
             child: CustomPaint(
               painter: _PadPainter(widget.strokes, widget.ink.color),
               child: widget.strokes.isEmpty
-                  ? const Center(
+                  ? Center(
                       child: Padding(
-                        padding: EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(12),
                         child: Text(
-                          'Draw your signature here',
+                          context.words.drawSignatureHere,
                           textAlign: TextAlign.center,
-                          style: TextStyle(color: Color(0xFF666666)),
+                          style: const TextStyle(color: Color(0xFF666666)),
                         ),
                       ),
                     )

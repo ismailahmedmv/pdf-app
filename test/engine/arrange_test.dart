@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -263,14 +264,36 @@ void main() {
     expect((await draw(one)).sameAs(await draw(borrowed)), isTrue);
   });
 
+  test('layers that are out of sight stay so in every copy of a page', () async {
+    final borrowers = fixture('engine/borrowers.pdf');
+    const last = 9;
+    final before = await draw(borrowers, last);
+    final locked = result(await pdfEditor.setPassword(borrowers, 'open'), password: 'open');
+    // Once more in a file that has layers, in one without, and again from there.
+    final twice = await arrange([locked], picks([last, last, 0]));
+    final joined = await arrange(
+      [beta, twice],
+      [
+        ...picks([0]),
+        ...picks([1, 0], source: 1),
+      ],
+    );
+    final again = await arrange([joined], picks([2]), keep: false);
+    for (final (file, page) in [(twice, 0), (twice, 1), (joined, 1), (joined, 2), (again, 0)]) {
+      expect((await draw(file, page)).sameAs(before), isTrue, reason: 'page $page');
+    }
+  });
+
   test('a page that cannot be read stops nothing but the changes around it', () async {
     // PDFium crashes when it moves or deletes pages beside such a page.
     final file = _withBrokenPage();
+    isSound = false;
+    addTearDown(() => isSound = true);
     final all = [for (var page = 0; page < 5; page++) page];
     Future<int> pagesAfter(List<PagePick> pages, {bool keep = true}) async =>
         withDocument(await arrange([file], pages, keep: keep), (document) async => document.pages.length);
     final tellsWhich = throwsA(
-      isA<PdfEditException>().having((error) => error.message, 'message', startsWith('Page 2 is damaged.')),
+      isA<PdfEditException>().having(englishWords.problem, 'message', startsWith('Page 2 is damaged.')),
     );
 
     await expectLater(pagesAfter(picks([0, 1, 2, 4])), tellsWhich);

@@ -1,9 +1,10 @@
-import 'dart:convert';
 import 'dart:typed_data';
 
+import 'layers.dart';
 import 'open_pdf.dart';
 import 'page_content.dart';
 import 'page_geometry.dart';
+import 'page_lists.dart';
 import 'pdfium_library.dart';
 
 export 'page_content.dart' show Picture;
@@ -27,13 +28,27 @@ Uint8List arrange(
   List<PageChoice> choices, {
   required bool keepDocument,
 }) {
-  if (choices.isEmpty) throw const EngineFailure('A PDF needs at least one page.');
+  if (choices.isEmpty) throw const EngineFailure(PdfEditReason.noPages);
   final opened = _Sources(pdfium, sources);
   try {
-    for (final choice in choices) {
-      opened[choice.source].checkPage(choice.page);
+    for (final PageChoice(:source, :page) in choices) {
+      final pdf = opened[source]..checkPage(page);
+      final staysInFile = keepDocument && source == 0;
+      if (!staysInFile && hasLimits(pdf)) throw const EngineFailure(PdfEditReason.notAllowed);
     }
     return keepDocument ? _rearrange(opened, choices) : _extract(opened, choices);
+  } finally {
+    opened.close();
+  }
+}
+
+/// All pages without the password, as far as the author allows to print them.
+Uint8List copyForPrinter(PdfiumLibrary pdfium, PdfSource source) {
+  final opened = _Sources(pdfium, [source]);
+  try {
+    final pdf = opened[0];
+    if (!allowsPrinting(pdf)) throw const EngineFailure(PdfEditReason.notAllowed);
+    return _extract(opened, [for (var page = 0; page < pdf.pageCount; page++) PageChoice(0, page, 0)]);
   } finally {
     opened.close();
   }
@@ -46,16 +61,41 @@ class _Sources {
   final PdfiumLibrary pdfium;
   final List<PdfSource> _sources;
   final _opened = <int, OpenPdf>{};
+  final _others = <OpenPdf>[];
+  final _pages = <(int, int), PageGeometry>{};
+
+  Iterable<OpenPdf> get opened => _opened.values;
 
   OpenPdf operator [](int index) {
-    if (index < 0 || index >= _sources.length) throw const EngineFailure('A chosen page has no file.');
+    if (index < 0 || index >= _sources.length) {
+      throw const EngineFailure.unexpected('A chosen page has no file.');
+    }
     return _opened[index] ??= OpenPdf.open(pdfium, _sources[index]);
   }
 
+  /// The box and turn of a page, which is ready to be copied after this.
+  PageGeometry geometryOf(int source, int page) =>
+      _pages[(source, page)] ??= this[source].withPage(page, (open) {
+        // PDFium copies no notes, links and fields at all when the file does not have one of those that the page lists.
+        for (var i = pdfium.annotationCount(open) - 1; i >= 0; i--) {
+          final annotation = pdfium.annotationAt(open, i);
+          annotation == 0 ? pdfium.removeAnnotation(open, i) : pdfium.closeAnnotation(annotation);
+        }
+        return readGeometry(pdfium, open);
+      });
+
   OpenPdf openFirstAgain() => OpenPdf.open(pdfium, _sources.first);
 
+  /// Opens a file to copy from. It stays open for as long as the sources, because some of what PDFium copies, like the
+  /// link from a popup to its note, still leads to the document that it is from. PDFium follows that when it saves.
+  OpenPdf openToo(Uint8List file) {
+    final pdf = OpenPdf.open(pdfium, PdfSource(file, null));
+    _others.add(pdf);
+    return pdf;
+  }
+
   void close() {
-    for (final pdf in _opened.values) {
+    for (final pdf in [..._opened.values, ..._others]) {
       pdf.close();
     }
   }
@@ -82,18 +122,21 @@ List<int> _copyPages(
   final added = <int>[];
   for (final MapEntry(key: (source, _), value: batch) in batches.entries) {
     final from = sources[source];
+    for (final page in batch.keys) {
+      sources.geometryOf(source, page);
+    }
     final formPages = from.hasForm ? _drawFields(from, batch.keys) : const <int>{};
-    void copy(List<int> pages, void Function(OpenPdf copies)? change) {
+    void copy(List<int> pages) {
       if (pages.isEmpty) return;
-      if (change == null) {
-        _import(from, pages, target);
-      } else {
-        using(OpenPdf.empty(sources.pdfium), (copies) {
-          _import(from, pages, copies);
-          change(copies);
-          _import(copies, [for (var i = 0; i < pages.length; i++) i], target);
-        });
-      }
+      _import(from, pages, target);
+      added.addAll(pages.map((page) => batch[page]!));
+    }
+
+    void copyFlat(List<int> pages, {bool isTidy = false}) {
+      if (pages.isEmpty) return;
+      _withFlatCopies(sources, from, pages, isTidy: isTidy, (copies) {
+        _import(copies, [for (var i = 0; i < pages.length; i++) i], target);
+      });
       added.addAll(pages.map((page) => batch[page]!));
     }
 
@@ -117,10 +160,8 @@ List<int> _copyPages(
       copy([
         for (final page in pages)
           if (!formPages.contains(page)) page,
-      ], null);
-      copyInParts(pages.where(formPages.contains), (part) {
-        copy(part, (copies) => _flattenAll(copies, part.length));
-      });
+      ]);
+      copyInParts(pages.where(formPages.contains), copyFlat);
     }
 
     if (!nothingElse || !leavesPagesOut) {
@@ -131,22 +172,55 @@ List<int> _copyPages(
     copyInParts(batch.keys, (part) {
       final tidy = _withoutOtherDrawings(from, part);
       untouched.addAll(part.where((page) => !tidy.contains(page)));
-      copy(tidy, (copies) {
-        for (var i = 0; i < tidy.length; i++) {
-          dropUnusedResources(copies, i);
-        }
-        _flattenAll(copies, tidy.length);
-      });
+      copyFlat(tidy, isTidy: true);
     });
     copyKeepingAll(untouched);
   }
   return added;
 }
 
-void _flattenAll(OpenPdf pdf, int count) {
-  for (var i = 0; i < count; i++) {
-    flattenFields(pdf, i);
-  }
+/// Calls [action] with a new document that has [pages] of [from], and their fields as content.
+///
+/// With [isTidy], without the drawings that they list but do not draw.
+void _withFlatCopies(
+  _Sources sources,
+  OpenPdf from,
+  List<int> pages,
+  void Function(OpenPdf copies) action, {
+  required bool isTidy,
+}) {
+  final pdfium = sources.pdfium;
+  T copied<T>(OpenPdf from, List<int> pages, T Function(OpenPdf copies) action) =>
+      using(OpenPdf.empty(pdfium), (copies) {
+        _import(from, pages, copies);
+        return action(copies);
+      });
+  copied(from, pages, (copies) {
+    final withFields = <int>[];
+    for (var i = 0; i < pages.length; i++) {
+      if (isTidy) dropUnusedResources(copies, i);
+      if (copies.withPage(i, (page) => hasWidgets(pdfium, page))) withFields.add(i);
+      flattenFields(copies, i);
+    }
+    final flat = copies.save();
+    final whole = restoreLists(flat, () => copied(from, pages, (copies) => copies.save()), fontsOnly: isTidy);
+    final result = identical(flat, whole) ? copies : sources.openToo(whole);
+    if (withFields.isEmpty) return action(result);
+
+    // Some pages end with an area outside of which nothing more is drawn.
+    final spoiled = copied(result, withFields, (fresh) {
+      return [
+        for (final (at, i) in withFields.indexed)
+          if (!looksAlike(drawPage(fresh, at), drawPage(from, pages[i], showFields: true))) i,
+      ];
+    });
+    for (final i in spoiled) {
+      _import(from, [pages[i]], result, at: i);
+      pdfium.deletePage(result.document, i + 1);
+      coverFields(from, pages[i], result, i);
+    }
+    action(result);
+  });
 }
 
 /// Which of [pages] to rid of forms and pictures that they list but do not
@@ -156,6 +230,7 @@ List<int> _withoutOtherDrawings(OpenPdf from, List<int> pages) => using(OpenPdf.
   _import(from, pages, copy);
   final all = _countDrawings(copy);
   if (all == 0) return const [];
+  final before = [for (var i = 0; i < pages.length; i++) drawPage(copy, i)];
   for (var i = 0; i < pages.length; i++) {
     dropUnusedResources(copy, i);
   }
@@ -164,7 +239,7 @@ List<int> _withoutOtherDrawings(OpenPdf from, List<int> pages) => using(OpenPdf.
     if (_countDrawings(tidied) == all) return const [];
     return [
       for (final (i, page) in pages.indexed)
-        if (sameBytes(drawPage(tidied, i), drawPage(from, page))) page,
+        if (sameBytes(drawPage(tidied, i), before[i])) page,
     ];
   });
 });
@@ -180,17 +255,42 @@ int _countDrawings(OpenPdf pdf) {
   return count;
 }
 
-void _import(OpenPdf from, List<int> pages, OpenPdf target) {
+/// Copies [pages] into [target], to its end or to come before the page [at].
+void _import(OpenPdf from, List<int> pages, OpenPdf target, {int? at}) {
   final pdfium = target.pdfium;
-  final count = target.pageCount;
+  final count = target.pageCount, start = at ?? count;
   final result = pdfium.withInts(
     pages,
-    (indices) => pdfium.importPages(target.document, from.document, indices, pages.length, count),
+    (indices) => pdfium.importPages(target.document, from.document, indices, pages.length, start),
   );
   if (result == 0 || target.pageCount != count + pages.length) {
-    throw const EngineFailure('A page is damaged and could not be copied.');
+    throw const EngineFailure(PdfEditReason.pageNotCopied);
+  }
+  for (final (i, page) in pages.indexed) {
+    _restoreContent(from, page, target, start + i);
   }
 }
+
+/// PDFium copies nothing of what is on a page when the file does not have one of its parts. A drawing of the page has
+/// the others.
+void _restoreContent(OpenPdf from, int page, OpenPdf target, int index) => target.withPage(index, (copy) {
+  final pdfium = target.pdfium;
+  if (pdfium.objectCount(copy) > 0) return;
+  final geometry = from.withPage(
+    page,
+    (page) => pdfium.objectCount(page) == 0 ? null : readGeometry(pdfium, page),
+  );
+  if (geometry == null) return;
+  final drawing = pdfium.newXObject(target.document, from.document, page);
+  if (drawing == 0) throw const EngineFailure(PdfEditReason.pageNotCopied);
+  try {
+    // A drawing of a page is upright, with its corner at 0,0.
+    insertDrawing(target, copy, drawing, geometry.pictureMatrix(0, geometry.displayHeight - 1, 1, 1));
+    writeContent(pdfium, copy);
+  } finally {
+    pdfium.closeXObject(drawing);
+  }
+});
 
 /// Makes PDFium draw fields whose look is missing from the file. Returns the pages that have fields.
 Set<int> _drawFields(OpenPdf pdf, Iterable<int> pages) {
@@ -222,12 +322,9 @@ void _fixGeometry(OpenPdf pdf, int index, PageGeometry geometry, int extraTurns)
       pdfium.setRotation(page, (geometry.quarterTurns + extraTurns) % 4);
     });
 
-PageGeometry _geometryOf(OpenPdf pdf, int index) =>
-    pdf.withPage(index, (page) => readGeometry(pdf.pdfium, page));
-
 /// Changes the pages of the first source, keeping everything else in it.
 Uint8List _rearrange(_Sources sources, List<PageChoice> choices) => using(sources.openFirstAgain(), (target) {
-  if (target.isDynamicForm) throw const EngineFailure('The pages of this kind of form cannot be changed.');
+  if (target.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
   final pdfium = sources.pdfium;
   final originalCount = target.pageCount;
   final originals = <int, int>{};
@@ -250,12 +347,10 @@ Uint8List _rearrange(_Sources sources, List<PageChoice> choices) => using(source
     // PDFium cannot delete a page that it cannot read, and crashes when it changes the pages beside one. So the good
     // pages go into a new document.
     if (damaged.where(originals.containsKey).firstOrNull case final page?) {
-      throw EngineFailure('Page ${page + 1} is damaged. Delete it too, and then the others can be changed.');
+      throw EngineFailure(PdfEditReason.deleteDamagedPageToo, page: page + 1);
     }
     if (damaged.isNotEmpty && target.isEncrypted) {
-      throw EngineFailure(
-        'Page ${damaged.first + 1} is damaged, so the pages of this file cannot be changed.',
-      );
+      throw EngineFailure(PdfEditReason.pagesFixedByDamage, page: damaged.first + 1);
     }
     if (damaged.isNotEmpty) return _extract(sources, choices);
   }
@@ -266,37 +361,19 @@ Uint8List _rearrange(_Sources sources, List<PageChoice> choices) => using(source
   }
 
   final order = [for (var page = 0; page < originalCount; page++) ?originals[page], ...added];
-  final isInOrder = Iterable<int>.generate(order.length).every((i) => order[i] == i);
-  final mayLoseResources = !isInOrder && _hasGroupResources(target);
   final moved = _putInOrder(target, order);
 
-  final isCopy = copies.toSet();
+  final changed = {...copies, ...moved};
   for (final (index, choice) in choices.indexed) {
     final PageChoice(:page, :quarterTurns) = choice;
-    final wasCopied = isCopy.contains(index);
-    if (!wasCopied && !moved.contains(index) && quarterTurns % 4 == 0) continue;
-    final source = sources[choice.source];
-    final geometry = _geometryOf(source, page);
-    _fixGeometry(target, index, geometry, quarterTurns);
-    if (wasCopied || !moved.contains(index) || !mayLoseResources) continue;
-    if (!sameBytes(drawPage(target, index, quarterTurns: quarterTurns), drawPage(source, page))) {
-      _replaceWithCopy(sources, choices, index, target);
-      _fixGeometry(target, index, geometry, quarterTurns);
-    }
+    if (!changed.contains(index) && quarterTurns % 4 == 0) continue;
+    _fixGeometry(target, index, sources.geometryOf(choice.source, page), quarterTurns);
   }
-  return target.save();
+  final file = moved.isEmpty
+      ? target.save()
+      : restoreGroupLists(target.save(), () => using(sources.openFirstAgain(), (pdf) => pdf.save()));
+  return withLayers(file, target, sources.opened);
 });
-
-/// Whether a group of pages inside the document has its own list of fonts and
-/// pictures. Few files do. PDFium offers no way to ask, but it always writes
-/// these lists in the same plain form.
-bool _hasGroupResources(OpenPdf pdf) {
-  final text = latin1.decode(pdf.save());
-  return RegExp('/Type/Pages(?![A-Za-z])').allMatches(text).any((match) {
-    final group = text.substring(text.lastIndexOf(' obj', match.start), match.start);
-    return group.contains('/Parent') && group.contains('/Resources');
-  });
-}
 
 /// Sorts the pages of [target], where [order] says where each page belongs. Returns those that were moved.
 ///
@@ -313,7 +390,7 @@ Set<int> _putInOrder(OpenPdf target, List<int> order) {
     order.insert(to, position);
     if (from == to) continue;
     final result = pdfium.withInts([from], (indices) => pdfium.movePages(target.document, indices, 1, to));
-    if (result == 0) throw const EngineFailure('The pages could not be put in this order.');
+    if (result == 0) throw const EngineFailure(PdfEditReason.orderFailed);
   }
   return moving.toSet();
 }
@@ -337,15 +414,6 @@ Set<int> _longestIncreasing(List<int> values) {
   return result;
 }
 
-/// Swaps a page that lost its inherited fonts or pictures for a complete copy from the source.
-void _replaceWithCopy(_Sources sources, List<PageChoice> choices, int index, OpenPdf target) {
-  final pdfium = sources.pdfium;
-  final last = target.pageCount;
-  _copyPages(sources, choices, [index], target);
-  pdfium.withInts([last], (indices) => pdfium.movePages(target.document, indices, 1, index));
-  pdfium.deletePage(target.document, index + 1);
-}
-
 /// Makes a new document that holds only the chosen pages.
 Uint8List _extract(_Sources sources, List<PageChoice> choices) {
   return using(OpenPdf.empty(sources.pdfium), (result) {
@@ -354,8 +422,8 @@ Uint8List _extract(_Sources sources, List<PageChoice> choices) {
       _copyPages(sources, choices, Iterable.generate(choices.length), result, nothingElse: true),
     );
     for (final (index, choice) in choices.indexed) {
-      _fixGeometry(result, index, _geometryOf(sources[choice.source], choice.page), choice.quarterTurns);
+      _fixGeometry(result, index, sources.geometryOf(choice.source, choice.page), choice.quarterTurns);
     }
-    return result.save();
+    return withLayers(result.save(), result, sources.opened);
   });
 }

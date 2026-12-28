@@ -1,13 +1,16 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/change_document.dart';
 import '../core/copy_buttons.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/page_order.dart';
 import '../workspace/tool_frame.dart';
@@ -31,7 +34,13 @@ enum _Destination { save, share }
 
 class _ArrangePageState extends State<ArrangePage> {
   final _model = ArrangeModel();
-  late final _work = _ArrangeWork(_model, _finish, pageCount: widget.file.document.pages.length);
+  late final _work = _ArrangeWork(
+    _model,
+    pageCount: widget.file.document.pages.length,
+    onFinish: _finish,
+    onDraft: _makeDraft,
+    onGoOn: _goOn,
+  );
 
   /// The open file, and then every file that was added. They stay open until the tool closes, because undo can
   /// bring back any page.
@@ -63,9 +72,13 @@ class _ArrangePageState extends State<ArrangePage> {
 
   PdfFile _file(int source) => _sources[source].file;
 
-  /// Whether the pages of the open file have to stay in it, because its author does not allow copying or printing.
-  bool get _isLimited =>
-      widget.file.facts != null && !(widget.file.facts!.allowsCopying && widget.file.facts!.allowsPrinting);
+  /// Whether the person has given the password of the owner of the open file here.
+  bool _isOwner = false;
+
+  /// Whether the pages of the open file have to stay in it, because a file made of them would not have its limits.
+  bool get _isLimited => !_isOwner && !(widget.file.facts?.allowsNewPassword ?? true);
+
+  bool get _limitsReaders => widget.file.facts?.limitsReaders ?? false;
 
   // Adding files
 
@@ -78,7 +91,7 @@ class _ArrangePageState extends State<ArrangePage> {
     try {
       final picked = await pick();
       if (picked.isEmpty || !mounted) return;
-      setState(() => _busy = 'Adding…');
+      setState(() => _busy = context.words.adding);
       final added = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
       if (!mounted) {
         for (final source in added) {
@@ -90,7 +103,7 @@ class _ArrangePageState extends State<ArrangePage> {
         for (final source in added)
           if (source.file.password != null) source.file.name,
       ];
-      if (locked.isNotEmpty && _file(0).password == null) notes.add(lostPasswordNote(locked));
+      if (locked.isNotEmpty && _file(0).password == null) notes.add(lostPasswordNote(context.words, locked));
       final first = _sources.length;
       _sources.addAll(added);
       final index = _model.add([
@@ -98,7 +111,7 @@ class _ArrangePageState extends State<ArrangePage> {
       ]);
       if (index != null) _gridKey.currentState?.reveal(index);
     } on Object {
-      if (mounted) showMessage(context, 'Those files could not be added.');
+      if (mounted) showMessage(context, context.words.filesNotAdded);
     } finally {
       if (mounted) setState(() => _busy = null);
     }
@@ -117,7 +130,7 @@ class _ArrangePageState extends State<ArrangePage> {
 
   void _delete() {
     if (_model.isAllSelected) {
-      showMessage(context, 'A PDF needs at least one page, so you cannot delete all of them.');
+      showMessage(context, context.words.cannotDeleteAll);
     } else {
       _model.deleteSelected();
     }
@@ -161,7 +174,7 @@ class _ArrangePageState extends State<ArrangePage> {
         keepDocument: base != null,
       );
     } on PdfEditException catch (problem) {
-      if (mounted) showMessage(context, '${problem.message} Your pages are still here.');
+      if (mounted) showMessage(context, context.words.pagesStillHere(context.words.problem(problem)));
       return null;
     }
   }
@@ -192,23 +205,30 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<bool?> _askAboutAnswers(int source) {
     final canCopy = source != 0 || !_isLimited;
     final hasPassword = _file(source).password != null;
+    final losesLimits = source == 0 && _limitsReaders;
     return showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Deleted pages had answers'),
+        title: Text(context.words.answersTitle),
         content: Text(
-          'What was filled in on the deleted pages stays hidden inside the form, where others could find it.'
-          '${canCopy ? '\n\nLeaving it out also means that the copy can no longer be filled in, '
-                    'and has no contents list${hasPassword ? ' or password' : ''}.' : ''}',
+          [
+            context.words.answersText,
+            if (canCopy)
+              losesLimits
+                  ? context.words.answersLeaveOutLimits
+                  : hasPassword
+                  ? context.words.answersLeaveOutPassword
+                  : context.words.answersLeaveOut,
+          ].join('\n\n'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Keep the form')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+          TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.keepForm)),
           if (canCopy)
             FilledButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Leave answers out'),
+              child: Text(context.words.leaveAnswersOut),
             ),
         ],
       ),
@@ -219,36 +239,54 @@ class _ArrangePageState extends State<ArrangePage> {
   Future<void> _makeNewFile() async {
     final pages = _model.selectedPages;
     if (_isLimited && pages.any((page) => page.source == 0)) {
-      showMessage(
+      final password = await askOwnerPassword(
         context,
-        'The author of ${_file(0).name} does not allow it to be copied or printed, '
-        'so its pages cannot go into a new file.',
+        _file(0),
+        problem: context.words.pagesMustStay(context.words.apart(_file(0).name)),
       );
-      return;
+      if (password == null || !mounted) return;
+      // For the pages here. To open the whole file again would lose what was done with them.
+      setState(() {
+        _isOwner = true;
+        _sources[0] = (
+          document: _sources[0].document,
+          file: _file(0).withPassword(password),
+          isPicture: false,
+        );
+      });
     }
     final hasPassword = pages.any((page) => _file(page.source).password != null);
+    final losesLimits = _limitsReaders && pages.any((page) => page.source == 0);
     final destination = await showDialog<_Destination>(
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: Text('New file with ${pages.length == 1 ? '1 page' : '${pages.length} pages'}'),
+        title: Text(context.words.newFileTitle(pages.length)),
         content: Text(
-          'The selected pages are copied into a file of their own. The pages here stay as they are.'
-          '${hasPassword ? '\n\nThe new file will not be protected with a password.' : ''}',
+          [
+            context.words.newFileText,
+            if (losesLimits)
+              context.words.newFileNoLimits
+            else if (hasPassword)
+              context.words.newFileNoPassword,
+          ].join('\n\n'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
           if (fileService.canShare)
             TextButton(
               onPressed: () => Navigator.pop(context, _Destination.share),
-              child: const Text('Share'),
+              child: Text(context.words.share),
             ),
-          FilledButton(onPressed: () => Navigator.pop(context, _Destination.save), child: const Text('Save')),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, _Destination.save),
+            child: Text(context.words.save),
+          ),
         ],
       ),
     );
     if (destination == null || !mounted) return;
-    setState(() => _busy = 'Making your PDF…');
+    setState(() => _busy = context.words.makingPdf);
     // Lets the cover show before the work starts.
     await WidgetsBinding.instance.endOfFrame;
     final bytes = await _make(pages);
@@ -269,6 +307,84 @@ class _ArrangePageState extends State<ArrangePage> {
     }
   }
 
+  // Unfinished work
+
+  ToolDraft _makeDraft() {
+    // Without the files whose pages are all deleted.
+    final used = {0, ..._model.usedSources}.toList();
+    return (
+      content: {
+        'pages': [
+          for (final page in _model.pages) [used.indexOf(page.source), page.page, page.quarterTurns],
+        ],
+        'pictures': [for (final source in used.skip(1)) _sources[source].isPicture],
+      },
+      files: [for (final source in used.skip(1)) _file(source)],
+    );
+  }
+
+  Future<void> _goOn(ToolDraft draft) async {
+    final notes = <String>[];
+    // Where the files are now. One that cannot be opened is missing here.
+    final places = {0: 0};
+    final pictures = draft.content['pictures'];
+    for (final (index, file) in draft.files.indexed) {
+      final source = await _openAgain(file, notes);
+      if (!mounted) return source?.document.dispose();
+      if (source == null) continue;
+      final isPicture = pictures is List<Object?> && index < pictures.length && pictures[index] == true;
+      places[index + 1] = _sources.length;
+      _sources.add((document: source.document, file: source.file, isPicture: isPicture));
+    }
+    final pages = [
+      for (final item in draft.content['pages']! as List<Object?>)
+        if (item case [final int from, final int page, final int turns])
+          if (places[from] case final source? when page < _sources[source].document.pages.length)
+            (source: source, page: page, quarterTurns: turns),
+    ];
+    if (pages.isNotEmpty) _model.goOnWith(pages);
+    if (notes.isNotEmpty) await showNotes(context, notes);
+  }
+
+  /// Opens a [file] that was added before. Its password is not in the draft, and without it, its pages would be gone.
+  Future<OpenDocument?> _openAgain(PdfFile file, List<String> notes) async {
+    while (true) {
+      final problems = <String>[];
+      final opened = await openDocument(context, file, onFailure: problems.add);
+      final owned = opened == null || !mounted ? null : await _withOwner(opened, problems);
+      if (!mounted || owned != null || problems.isNotEmpty) {
+        notes.addAll(problems);
+        return owned;
+      }
+      final leavesOut = await askYesOrNo(
+        context,
+        title: context.words.goOnWithoutTitle(context.words.apart(file.name)),
+        text: context.words.goOnWithoutText,
+        no: context.words.typePassword,
+        yes: context.words.leaveThemOut,
+      );
+      if (leavesOut || !mounted) return null;
+    }
+  }
+
+  /// Asks for the password of the owner when that limits what others may do with the file. Closes it without that.
+  Future<OpenDocument?> _withOwner(OpenDocument opened, List<String> problems) async {
+    final (:document, :file) = opened;
+    try {
+      if ((await pdfEditor.inspect(file)).allowsNewPassword) return opened;
+      if (mounted) {
+        final words = context.words;
+        final problem = '${words.pagesMustStay(words.apart(file.name))} ${words.workNeedsOwner}';
+        final password = await askOwnerPassword(context, file, problem: problem, hasLifted: true);
+        if (password != null) return (document: document, file: file.withPassword(password));
+      }
+    } on PdfEditException {
+      problems.add(currentWords.fileNotPrepared(currentWords.apart(file.name)));
+    }
+    document.dispose().ignore();
+    return null;
+  }
+
   // Screen
 
   /// Null, which greys out the button, unless pages are selected.
@@ -277,7 +393,8 @@ class _ArrangePageState extends State<ArrangePage> {
   @override
   Widget build(BuildContext context) {
     final kind = ScreenKind.of(context);
-    final selection = '${_model.selectedCount} selected';
+    final words = context.words;
+    final selection = words.selectedCount(_model.selectedCount);
     final isSelecting = _model.hasSelection;
     return CallbackShortcuts(
       bindings: _shortcuts,
@@ -288,13 +405,13 @@ class _ArrangePageState extends State<ArrangePage> {
             ToolFrame(
               title: switch (kind) {
                 ScreenKind.phone when isSelecting => selection,
-                ScreenKind.tablet when isSelecting => 'Arrange pages, $selection',
-                _ => 'Arrange pages',
+                ScreenKind.tablet when isSelecting => words.arrangeSelected(_model.selectedCount),
+                _ => words.toolArrange,
               },
               work: _work,
               hasQuickBar: false,
               bar: _buildBar(kind),
-              panel: _buildPanel(isSelecting ? selection : 'No pages selected'),
+              panel: _buildPanel(isSelecting ? selection : words.noneSelected),
               child: Column(
                 children: [
                   if (kind == ScreenKind.phone && isSelecting)
@@ -345,53 +462,65 @@ class _ArrangePageState extends State<ArrangePage> {
 
   List<PageAction> get _addActions => [
     PageAction(
-      label: 'Add PDF files',
-      shortLabel: 'Add PDF',
+      label: context.words.addPdfFiles,
+      shortLabel: context.words.addPdfShort,
       icon: Icons.note_add_outlined,
       onPressed: _addPdfs,
     ),
-    PageAction(label: 'Add pictures', icon: Icons.add_photo_alternate_outlined, onPressed: _addPictures),
+    PageAction(
+      label: context.words.addPictures,
+      shortLabel: context.words.addPicturesShort,
+      icon: Icons.add_photo_alternate_outlined,
+      onPressed: _addPictures,
+    ),
   ];
 
   PageAction get _selectAllAction => PageAction(
-    label: 'Select all',
+    label: context.words.selectAll,
+    shortLabel: context.words.selectAllShort,
     icon: Icons.select_all,
     onPressed: _model.isAllSelected ? null : _model.selectAll,
   );
 
-  PageAction get _selectNoneAction =>
-      PageAction(label: 'Select none', icon: Icons.deselect, onPressed: _whenSelected(_model.clearSelection));
+  PageAction get _selectNoneAction => PageAction(
+    label: context.words.selectNone,
+    shortLabel: context.words.selectNoneShort,
+    icon: Icons.deselect,
+    onPressed: _whenSelected(_model.clearSelection),
+  );
 
   List<PageAction> get _pageActions => [
     PageAction(
-      label: 'Move earlier',
-      shortLabel: 'Earlier',
+      label: context.words.moveEarlier,
+      shortLabel: context.words.moveEarlierShort,
       icon: Icons.arrow_back,
       onPressed: _model.canMoveEarlier ? () => _move(_model.moveSelectedEarlier, later: false) : null,
     ),
     PageAction(
-      label: 'Move later',
-      shortLabel: 'Later',
+      label: context.words.moveLater,
+      shortLabel: context.words.moveLaterShort,
       icon: Icons.arrow_forward,
       onPressed: _model.canMoveLater ? () => _move(_model.moveSelectedLater, later: true) : null,
     ),
     PageAction(
-      label: 'Turn left',
+      label: context.words.turnLeft,
+      shortLabel: context.words.turnLeftShort,
       icon: Icons.rotate_left,
       onPressed: _whenSelected(() => _model.turnSelected(-1)),
     ),
     PageAction(
-      label: 'Turn right',
+      label: context.words.turnRight,
+      shortLabel: context.words.turnRightShort,
       icon: Icons.rotate_right,
       onPressed: _whenSelected(() => _model.turnSelected(1)),
     ),
     PageAction(
-      label: 'New file',
+      label: context.words.newFile,
       icon: Icons.open_in_new,
       onPressed: _whenSelected(_makeNewFile),
       buttonKey: _newFileKey,
     ),
-    PageAction(label: 'Delete', icon: Icons.delete_outline, onPressed: _whenSelected(_delete)),
+    PageAction(label: context.words.delete, icon: Icons.delete_outline, onPressed: _whenSelected(_delete)),
   ];
 
   /// Narrower than this, the bar has shorter labels.
@@ -399,7 +528,7 @@ class _ArrangePageState extends State<ArrangePage> {
 
   Widget _buildBar(ScreenKind kind) => ActionBar(
     hasShortLabels: MediaQuery.sizeOf(context).width < _roomForLabels,
-    hint: _model.hasSelection ? null : 'Tap pages to select them. Hold and drag to move them.',
+    hint: _model.hasSelection ? null : context.words.arrangeHint,
     actions: switch (kind) {
       ScreenKind.phone when _model.hasSelection => _pageActions,
       ScreenKind.phone => [..._addActions, _selectAllAction],
@@ -437,10 +566,7 @@ class _ArrangePageState extends State<ArrangePage> {
         ActionList(actions: _pageActions),
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Text(
-            'Click pages to select them. Drag to move them.',
-            style: Theme.of(context).textTheme.bodyMedium,
-          ),
+          child: Text(context.words.arrangeHintMouse, style: Theme.of(context).textTheme.bodyMedium),
         ),
       ],
     ),
@@ -449,12 +575,20 @@ class _ArrangePageState extends State<ArrangePage> {
 
 /// The arrangement, as the bars around the tool see it.
 class _ArrangeWork implements PageWork {
-  _ArrangeWork(this._model, this._finish, {required this.pageCount});
+  _ArrangeWork(
+    this._model, {
+    required this.pageCount,
+    required this.onFinish,
+    required this.onDraft,
+    required this.onGoOn,
+  });
   final ArrangeModel _model;
 
   /// Of the open file.
   final int pageCount;
-  final Future<PdfFile?> Function() _finish;
+  final Future<PdfFile?> Function() onFinish;
+  final ToolDraft Function() onDraft;
+  final Future<void> Function(ToolDraft draft) onGoOn;
 
   @override
   void addListener(VoidCallback listener) => _model.addListener(listener);
@@ -482,5 +616,11 @@ class _ArrangeWork implements PageWork {
   }
 
   @override
-  Future<PdfFile?> finish() => _finish();
+  Future<PdfFile?> finish() => onFinish();
+
+  @override
+  ToolDraft? get draft => hasChanges ? onDraft() : null;
+
+  @override
+  Future<void> goOnWith(ToolDraft draft) => onGoOn(draft);
 }

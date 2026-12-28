@@ -1,0 +1,4093 @@
+{
+  "@@locale": "dv",
+  "@_common": {
+    "description": "Used in many places"
+  },
+  "close": "ބަންދުކުރޭ",
+  "@close": {
+    "source_text": "Close"
+  },
+  "cancel": "ކެންސަލް",
+  "@cancel": {
+    "source_text": "Cancel"
+  },
+  "ok": "އޯކޭ",
+  "@ok": {
+    "source_text": "OK"
+  },
+  "back": "ފަހަތަށް",
+  "@back": {
+    "source_text": "Back",
+    "description": "To the screen before"
+  },
+  "goBack": "ފަހަތަށް ދޭ",
+  "@goBack": {
+    "source_text": "Go back",
+    "description": "Button in a question. Nothing is done then"
+  },
+  "goOn": "ކުރިއަށް ދޭ",
+  "@goOn": {
+    "source_text": "Continue",
+    "description": "Button in a question. The change is made then"
+  },
+  "open": "ހުޅުވާ",
+  "@open": {
+    "source_text": "Open",
+    "description": "Button"
+  },
+  "add": "އިތުރުކުރޭ",
+  "@add": {
+    "source_text": "Add",
+    "description": "Button"
+  },
+  "remove": "ނައްޓާ",
+  "@remove": {
+    "source_text": "Remove",
+    "description": "Button. Takes something out of a list"
+  },
+  "delete": "ފޮހެލާ",
+  "@delete": {
+    "source_text": "Delete",
+    "description": "Button"
+  },
+  "change": "ބަދަލުކުރޭ",
+  "@change": {
+    "source_text": "Change",
+    "description": "Button beside the chosen pages, to choose others"
+  },
+  "rename": "ނަން ބަދަލުކުރޭ",
+  "@rename": {
+    "source_text": "Rename",
+    "description": "Button"
+  },
+  "save": "ސޭވްކުރޭ",
+  "@save": {
+    "source_text": "Save",
+    "description": "Button"
+  },
+  "saveCopy": "ކޮޕީއެއް ސޭވްކުރޭ",
+  "@saveCopy": {
+    "source_text": "Save a copy",
+    "description": "Button"
+  },
+  "share": "ޝެއަރކުރޭ",
+  "@share": {
+    "source_text": "Share",
+    "description": "Button. Sends the file with another app"
+  },
+  "print": "ޕްރިންޓްކުރޭ",
+  "@print": {
+    "source_text": "Print",
+    "description": "Button"
+  },
+  "undo": "އަނބުރާ ގެންދޭ",
+  "@undo": {
+    "source_text": "Undo",
+    "description": "Button. Takes the last change back"
+  },
+  "redo": "އަލުން ކުރޭ",
+  "@redo": {
+    "source_text": "Redo",
+    "description": "Button. Makes the change again that was taken back"
+  },
+  "stop": "ހުއްޓާ",
+  "@stop": {
+    "source_text": "Stop",
+    "description": "Button. Ends work that takes long"
+  },
+  "more": "އިތުރަށް",
+  "@more": {
+    "source_text": "More",
+    "description": "Button with three dots, which opens a menu"
+  },
+  "search": "ހޯދާ",
+  "@search": {
+    "source_text": "Search",
+    "description": "Button and title"
+  },
+  "addStar": "ތަރި ޖަހާ",
+  "@addStar": {
+    "source_text": "Add star",
+    "description": "A file with a star stays in the list of recent files"
+  },
+  "removeStar": "ތަރި ނައްޓާ",
+  "@removeStar": {
+    "source_text": "Remove star"
+  },
+  "allTools": "ހުރިހާ ޓޫލެއް",
+  "@allTools": {
+    "source_text": "All tools"
+  },
+  "pages": "ޞަފްޙާތައް",
+  "@pages": {
+    "source_text": "Pages",
+    "description": "Title"
+  },
+  "comments": "ކޮމެންޓްތައް",
+  "@comments": {
+    "source_text": "Comments",
+    "description": "Title and button"
+  },
+  "contentsPagesBookmarks": "ފިހުރިސްތާއި ޞަފްޙާތަކާއި ބުކްމާކުތައް",
+  "@contentsPagesBookmarks": {
+    "source_text": "Contents, pages and bookmarks",
+    "description": "Button. Contents is the list of chapters in the PDF"
+  },
+  "oneMoment": "މަޑުކޮށްލައްވާ…",
+  "@oneMoment": {
+    "source_text": "One moment…",
+    "description": "While the app is busy"
+  },
+  "makingCopy": "ކޮޕީ ހަދަނީ…",
+  "@makingCopy": {
+    "source_text": "Making your copy…",
+    "description": "While the app is busy"
+  },
+  "makingPdf": "ޕީޑީއެފް ހަދަނީ…",
+  "@makingPdf": {
+    "source_text": "Making your PDF…",
+    "description": "While the app is busy"
+  },
+  "adding": "އިތުރުކުރަނީ…",
+  "@adding": {
+    "source_text": "Adding…",
+    "description": "While the app is busy"
+  },
+  "goodToKnow": "އެނގިލައްވަންވީ ކަންތައްތައް",
+  "@goodToKnow": {
+    "source_text": "Good to know",
+    "description": "Title above notes about the chosen files"
+  },
+  "progress": "ކުރިއަށްދާ މިންވަރު",
+  "@progress": {
+    "source_text": "Progress",
+    "description": "For screen readers, on a bar that fills up"
+  },
+  "pageNumber": "ޞަފްޙާ {page}",
+  "@pageNumber": {
+    "source_text": "Page {page}"
+  },
+  "pageOf": "{count} ޞަފްޙާގެ ތެރެއިން ޞަފްޙާ {page}",
+  "@pageOf": {
+    "source_text": "Page {page} of {count}"
+  },
+  "pageCount": "{count, plural, =1{1 ޞަފްޙާ} other{{count} ޞަފްޙާ}}",
+  "@pageCount": {
+    "source_text": "{count, plural, =1{1 page} other{{count} pages}}"
+  },
+  "previousPage": "ކުރީގެ ޞަފްޙާ",
+  "@previousPage": {
+    "source_text": "Previous page",
+    "description": "Button"
+  },
+  "nextPage": "ދެން އޮތް ޞަފްޙާ",
+  "@nextPage": {
+    "source_text": "Next page",
+    "description": "Button"
+  },
+  "listGap": "، ",
+  "@listGap": {
+    "source_text": ", ",
+    "description": "Between the things of a list, such as names of files"
+  },
+  "listEnd": "{start} އަދި {last}",
+  "@listEnd": {
+    "source_text": "{start} and {last}",
+    "description": "The end of a list. {start} is everything before the last one"
+  },
+  "fileNotRead": "އެ ފައިލެއް ނުކިޔުނެވެ.",
+  "@fileNotRead": {
+    "source_text": "That file could not be read."
+  },
+  "sharingFailed": "ޝެއަރެއް ނުކުރެވުނެވެ.",
+  "@sharingFailed": {
+    "source_text": "Sharing did not work."
+  },
+  "@_open": {
+    "description": "Opening files and passwords"
+  },
+  "fileNotOpened": "{name} ނުހުޅުވުނެވެ. އެއީ ހަލާކުވެފައިވާ ފައިލަކަށް ނުވަތަ ޕީޑީއެފް އެއް ނޫން އެއްޗަކަށް ވެދާނެއެވެ.",
+  "@fileNotOpened": {
+    "source_text": "{name} could not be opened. It may be damaged or not a PDF.",
+    "description": "{name} is the name of the file"
+  },
+  "damageInBrowser": "{name} ގެ {pages} ނުކިޔޭނެއެވެ. އެފަދަ ފައިލެއް ބްރައުޒަރަކުން ނުހުޅުވޭނެއެވެ. ފޯނުގައި ނުވަތަ ކޮމްޕިއުޓަރުގައިވާ މި އެޕުން އެ ހުޅުވޭނެއެވެ.",
+  "@damageInBrowser": {
+    "source_text": "{pages} of {name} cannot be read, and a browser does not open such a file. This app on a phone or computer does.",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8"
+  },
+  "damageMissingPart": "މި ފައިލުގެ ބައެއް ގެއްލިފައިވެއެވެ. ބައެއް ޞަފްޙާތައް ހުސްކޮށް ނުވަތަ ރަނގަޅު ނޫން ގޮތަކަށް ފެނިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، މި ފައިލް އަލުން ހޯއްދަވާށެވެ.",
+  "@damageMissingPart": {
+    "source_text": "Part of this file is missing. Pages may look empty or wrong. If you can, get the file again."
+  },
+  "damageMissingPages": "މި ފައިލުގެ ބައެއް ގެއްލިފައިވެއެވެ. {pages} ނުކިޔޭނެއެވެ. އަދި އެހެން ޞަފްޙާތައް ވެސް ރަނގަޅު ނޫން ގޮތަކަށް ފެނިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، މި ފައިލް އަލުން ހޯއްދަވާށެވެ.",
+  "@damageMissingPages": {
+    "source_text": "Part of this file is missing. {pages} cannot be read, and others may look wrong. If you can, get the file again.",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8"
+  },
+  "damageAllPages": "މި ފައިލުގެ ޞަފްޙާތައް ވަނީ ހަލާކުވެފައެވެ. އެ ޞަފްޙާތައް ހުސްކޮށް ފެނިދާނެއެވެ.",
+  "@damageAllPages": {
+    "source_text": "The pages of this file are damaged and may look empty."
+  },
+  "damageSomePages": "{count, plural, =1{މި ފައިލުގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެ ޞަފްޙާ ހުސްކޮށް ފެނިދާނެއެވެ. ބާކީ ޞަފްޙާތައް ކިޔޭނެއެވެ.} other{މި ފައިލުގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެ ޞަފްޙާތައް ހުސްކޮށް ފެނިދާނެއެވެ. ބާކީ ޞަފްޙާތައް ކިޔޭނެއެވެ.}}",
+  "@damageSomePages": {
+    "source_text": "{count, plural, =1{{pages} of this file is damaged and may look empty. The rest can be read.} other{{pages} of this file are damaged and may look empty. The rest can be read.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
+  "damagedTitle": "މި ފައިލް ވަނީ ހަލާކުވެފައި",
+  "@damagedTitle": {
+    "source_text": "This file is damaged",
+    "description": "Title of a question before the first change"
+  },
+  "damagedText": "ނުކިޔޭ ބައިތައް ތިޔަބޭފުޅާގެ ކޮޕީއަކުން ވެސް ނުފެންނާނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@damagedText": {
+    "source_text": "What cannot be read will be missing from your copy too. The original file stays as it is.",
+    "description": "Below a sentence such as damageSomePages"
+  },
+  "passwordTitle": "މި ފައިލަށް ޕާސްވޯޑެއް ޖަހާފައި އެބައޮތް",
+  "@passwordTitle": {
+    "source_text": "This file has a password",
+    "description": "Title. A field for the password is below"
+  },
+  "password": "ޕާސްވޯޑް",
+  "@password": {
+    "source_text": "Password",
+    "description": "On a field, and the name of a tool"
+  },
+  "passwordWrong": "އެ ޕާސްވޯޑަކުން މި ފައިލެއް ނުހުޅުވުނެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@passwordWrong": {
+    "source_text": "That password did not work. Try again."
+  },
+  "showPassword": "ޕާސްވޯޑް ދައްކާ",
+  "@showPassword": {
+    "source_text": "Show password",
+    "description": "Button with an eye"
+  },
+  "hidePassword": "ޕާސްވޯޑް ފޮރުވާ",
+  "@hidePassword": {
+    "source_text": "Hide password",
+    "description": "Button with an eye"
+  },
+  "formNotUsableTitle": "މި އެޕުން މި ފޯމެއް ބޭނުމެއް ނުކުރެވޭނެ",
+  "@formNotUsableTitle": {
+    "source_text": "This form cannot be used here",
+    "description": "Title"
+  },
+  "formNotUsable": "މިއީ XFA ކިޔާ ބާވަތެއްގެ ބާ ފޯމެކެވެ. ގިނަ އެޕްތަކަކުން މިފަދަ ފޯމެއް ދެއްކުމެއް ނުވަތަ ބަދަލުކުރުމެއް ނުކުރެވެއެވެ. އާދައިގެ ޕީޑީއެފް އެއް ދެއްވުމަށް ފޯމު ފޮނުއްވި ފަރާތަކާ ވާހަކަދައްކަވާށެވެ.",
+  "@formNotUsable": {
+    "source_text": "It is an old kind of form, called XFA, that most apps cannot show or change. Ask whoever sent it for an ordinary PDF."
+  },
+  "notAllowedTitle": "މި ފައިލުގެ ވެރިފަރާތުން ވަނީ ހައްދުތަކެއް ކަނޑައަޅާފައި",
+  "@notAllowedTitle": {
+    "source_text": "The owner has limited this file",
+    "description": "Title"
+  },
+  "changeNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން މި ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
+  "@changeNotAllowed": {
+    "source_text": "The owner of this file does not allow this change."
+  },
+  "ownerCanLift": "އެ ހައްދުތައް ނެގޭނެ ޕާސްވޯޑެއް މި ފައިލުގެ ވެރިފަރާތުގެ އަތުގައި އެބައޮތެވެ.",
+  "@ownerCanLift": {
+    "source_text": "Its owner has a password that lifts the limits.",
+    "description": "Below a sentence such as changeNotAllowed. The limits are what the owner does not allow"
+  },
+  "haveOwnerPassword": "އެ ޕާސްވޯޑް އެބައޮތް",
+  "@haveOwnerPassword": {
+    "source_text": "I have the password",
+    "description": "Button, below ownerCanLift"
+  },
+  "ownerPassword": "ވެރިފަރާތުގެ ޕާސްވޯޑް",
+  "@ownerPassword": {
+    "source_text": "Owner password",
+    "description": "Title. A field for the password is below"
+  },
+  "ownerPasswordText": "މި ޕާސްވޯޑުން، ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހައްދުތައް ނެގޭނެއެވެ. އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ.",
+  "@ownerPasswordText": {
+    "source_text": "It lifts the limits while the file is open. This app does not keep it.",
+    "description": "Below ownerPassword"
+  },
+  "onlyOpensFile": "މި ޕާސްވޯޑުން ކުރެވެނީ ހަމައެކަނި ފައިލް ހުޅުވުމެވެ. ވެރިފަރާތުގެ ޕާސްވޯޑަކީ އެހެން ޕާސްވޯޑެކެވެ.",
+  "@onlyOpensFile": {
+    "source_text": "This password only opens the file. The owner has another one.",
+    "description": "After the person has typed a password"
+  },
+  "didNotWork": "އެކަމެއް ނުކުރެވުނެވެ. ފައިލް އެބައޮތީ ކުރިން އޮތް ގޮތަށެވެ.",
+  "@didNotWork": {
+    "source_text": "That did not work. The file is as it was."
+  },
+  "alreadySignedTitle": "މި ފައިލުގައި މިހާރު ވެސް ސޮއިކޮށްފައި އެބައޮތް",
+  "@alreadySignedTitle": {
+    "source_text": "This file is already signed",
+    "description": "Title"
+  },
+  "alreadySigned": "މި ފައިލުގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. ބަދަލުގެނެވޭ ކޮޕީއެއް އެ ސެޓްފިކެޓަކުން ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@alreadySigned": {
+    "source_text": "It has a certificate signature. Your copy will no longer count as signed by that certificate. The original file stays as it is.",
+    "description": "A certificate signature is a digital one, not a picture of a signature"
+  },
+  "memoryMayLackTitle": "މެމޮރީ ނުފުދިދާނެ",
+  "@memoryMayLackTitle": {
+    "source_text": "This may need too much memory",
+    "description": "Title. The person wants to change a very large file"
+  },
+  "memoryMayLackText": "މި ސައިޒުގެ ފައިލަކަށް ބަދަލުގެނައުމަށް މި ޑިވައިސްގައި މިހާރު ހުސްކޮށްހުރި މެމޮރީއަށްވުރެ ގިނަ މެމޮރީ ބޭނުންވެދާނެއެވެ. އެހެންކަމުން މަސައްކަތުގެ މެދުން ސިސްޓަމުން މި އެޕް ބަންދުކޮށްފާނެއެވެ. އެހެން އެޕްތައް ބަންދުކުރެއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. ނުވަތަ މެމޮރީ ބޮޑު ޑިވައިހެއް ބޭނުންކުރައްވާށެވެ. މި ފައިލް މިތަނުން އަދިވެސް ކިޔުއްވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@memoryMayLackText": {
+    "source_text": "Changing a file of this size may take more memory than is free on this device now. The system may close the app in the middle of it. Close other apps and try again, or use a device with more memory. You can still read the file here, and the original stays as it is."
+  },
+  "@_page_choice": {
+    "description": "Choosing pages"
+  },
+  "allPages": "ހުރިހާ ޞަފްޙާއެއް",
+  "@allPages": {
+    "source_text": "All pages",
+    "description": "One of three buttons beside each other"
+  },
+  "allPagesShort": "ހުރިހާ",
+  "@allPagesShort": {
+    "source_text": "All",
+    "description": "The same button where there is little room"
+  },
+  "thisPage": "މި ޞަފްޙާ",
+  "@thisPage": {
+    "source_text": "This page",
+    "description": "One of three buttons beside each other"
+  },
+  "thisPageShort": "މި",
+  "@thisPageShort": {
+    "source_text": "This",
+    "description": "The same button where there is little room"
+  },
+  "somePages": "ވަކި ޞަފްޙާތަކެއް",
+  "@somePages": {
+    "source_text": "Some pages",
+    "description": "One of three buttons beside each other, and the title of the list to choose from"
+  },
+  "somePagesShort": "ވަކި",
+  "@somePagesShort": {
+    "source_text": "Some",
+    "description": "The same button where there is little room"
+  },
+  "chosenPages": "{count, plural, =1{ޞަފްޙާ {numbers}} other{ޞަފްޙާ {numbers}}}",
+  "@chosenPages": {
+    "source_text": "{count, plural, =1{Page {numbers}} other{Pages {numbers}}}",
+    "description": "{numbers} are page numbers, such as 1-4, 8"
+  },
+  "choosePages": "ޞަފްޙާތައް އިޚްތިޔާރުކުރޭ",
+  "@choosePages": {
+    "source_text": "Choose pages",
+    "description": "On a button that is grey until a page is chosen"
+  },
+  "usePages": "{count, plural, =1{1 ޞަފްޙާ ބޭނުންކުރޭ} other{{count} ޞަފްޙާ ބޭނުންކުރޭ}}",
+  "@usePages": {
+    "source_text": "{count, plural, =1{Use 1 page} other{Use {count} pages}}",
+    "description": "Button"
+  },
+  "pagesExample": "މިގޮތަށް: {example}",
+  "@pagesExample": {
+    "source_text": "Such as {example}",
+    "description": "Below a field for page numbers. {example} is 1-4, 8"
+  },
+  "pagesNotUnderstood": "ޞަފްޙާތަކުގެ ނަންބަރު ލިޔުއްވާނީ މިގޮތަށެވެ: {example}",
+  "@pagesNotUnderstood": {
+    "source_text": "Type pages such as {example}.",
+    "description": "{example} is 1-4, 8"
+  },
+  "onlyPageOne": "މި ފައިލުގައި އޮތީ ހަމައެކަނި އެއް ޞަފްޙާއެވެ.",
+  "@onlyPageOne": {
+    "source_text": "This file has only page 1."
+  },
+  "pagesUpTo": "މި ފައިލުގައި ހުރީ 1 އިން {count} އަށް ޞަފްޙާއެވެ.",
+  "@pagesUpTo": {
+    "source_text": "This file has pages 1 to {count}."
+  },
+  "@_tools": {
+    "description": "The tools"
+  },
+  "groupWrite": "ލިޔުމާއި ފާހަގަކުރުން",
+  "@groupWrite": {
+    "source_text": "Write and mark",
+    "description": "Title above some tools"
+  },
+  "groupSave": "ސޭވްކުރުމާއި ރައްކާތެރިކުރުން",
+  "@groupSave": {
+    "source_text": "Save and protect",
+    "description": "Title above some tools"
+  },
+  "toolComment": "ކޮމެންޓް",
+  "@toolComment": {
+    "source_text": "Comment",
+    "description": "The name of a tool"
+  },
+  "toolCommentHint": "ނޯޓާއި ހައިލައިޓާއި ކުރެހުން",
+  "@toolCommentHint": {
+    "source_text": "Notes, highlights and drawings"
+  },
+  "toolSign": "ފުރިހަމަކޮށް ސޮއިކުރޭ",
+  "@toolSign": {
+    "source_text": "Fill in and sign",
+    "description": "The name of a tool. It fills in forms"
+  },
+  "toolSignHint": "ލިޔެ، ފާހަގަޖަހައި، ސޮއިކުރޭ",
+  "@toolSignHint": {
+    "source_text": "Type, tick and sign"
+  },
+  "toolArrange": "ޞަފްޙާތައް ތަރުތީބުކުރޭ",
+  "@toolArrange": {
+    "source_text": "Arrange pages",
+    "description": "The name of a tool"
+  },
+  "toolArrangeHint": "ތަން ބަދަލުކޮށް، އަނބުރައި، ނުވަތަ ފޮހެލާ",
+  "@toolArrangeHint": {
+    "source_text": "Move, turn or delete",
+    "description": "About pages"
+  },
+  "toolCombine": "ފައިލްތައް އެއްކުރޭ",
+  "@toolCombine": {
+    "source_text": "Combine files",
+    "description": "The name of a tool"
+  },
+  "toolCombineShort": "އެއްކުރޭ",
+  "@toolCombineShort": {
+    "source_text": "Combine",
+    "description": "The same tool where there is little room, and its main button"
+  },
+  "toolCombineHint": "އެތައް ފައިލެއް އެއް ފައިލަކަށް ގުޅުވާ",
+  "@toolCombineHint": {
+    "source_text": "Join several into one",
+    "description": "About files"
+  },
+  "toolCrop": "ޞަފްޙާގެ ކައިރިތައް ކަނޑާ",
+  "@toolCrop": {
+    "source_text": "Crop pages",
+    "description": "The name of a tool"
+  },
+  "toolCropHint": "ފުޅާ ކައިރިތައް ކަނޑާ",
+  "@toolCropHint": {
+    "source_text": "Cut away wide margins"
+  },
+  "toolScan": "ކަރުދާސް ސްކޭންކުރޭ",
+  "@toolScan": {
+    "source_text": "Scan paper",
+    "description": "The name of a tool"
+  },
+  "toolScanShort": "ސްކޭންކުރޭ",
+  "@toolScanShort": {
+    "source_text": "Scan",
+    "description": "The same tool where there is little room"
+  },
+  "toolScanHint": "ކެމެރާ ބޭނުންކުރޭ",
+  "@toolScanHint": {
+    "source_text": "Use the camera"
+  },
+  "toolPictures": "ފޮޓޯތަކުން ޕީޑީއެފް އެއް ހަދާ",
+  "@toolPictures": {
+    "source_text": "Make a PDF from pictures",
+    "description": "The name of a tool"
+  },
+  "toolPicturesHint": "އެއަށްފަހު ފޮޓޯތައް ތަރުތީބުކުރޭ",
+  "@toolPicturesHint": {
+    "source_text": "Then put them in order",
+    "description": "About pictures"
+  },
+  "toolShrink": "ސައިޒު ކުޑަކުރޭ",
+  "@toolShrink": {
+    "source_text": "Make smaller",
+    "description": "The name of a tool, and its main button"
+  },
+  "toolShrinkHint": "ފޮނުވަން ފަސޭހަވާނެ",
+  "@toolShrinkHint": {
+    "source_text": "Easier to send"
+  },
+  "toolProtectHint": "ޕާސްވޯޑް ޖަހާ ނުވަތަ ނައްޓާ",
+  "@toolProtectHint": {
+    "source_text": "Add one or remove it",
+    "description": "About a password"
+  },
+  "toolExport": "ފޮޓޯ ނުވަތަ ލިޔުމެއްގެ ގޮތުގައި ސޭވްކުރޭ",
+  "@toolExport": {
+    "source_text": "Save as pictures or text",
+    "description": "The name of a tool"
+  },
+  "toolExportHint": "އެހެން އެޕްތަކުގައި ބޭނުންކުރުމަށް",
+  "@toolExportHint": {
+    "source_text": "For other apps"
+  },
+  "quickHighlight": "ހައިލައިޓް",
+  "@quickHighlight": {
+    "source_text": "Highlight",
+    "description": "Button. Marks words"
+  },
+  "quickDraw": "ކުރަހާ",
+  "@quickDraw": {
+    "source_text": "Draw",
+    "description": "Button"
+  },
+  "quickText": "ލިޔުން",
+  "@quickText": {
+    "source_text": "Text",
+    "description": "Button. Puts typed text on the page"
+  },
+  "quickFill": "ފުރިހަމަކުރޭ",
+  "@quickFill": {
+    "source_text": "Fill in",
+    "description": "Button. Fills in a form"
+  },
+  "@_home": {
+    "description": "The first screen"
+  },
+  "homeTab": "ހޯމް",
+  "@homeTab": {
+    "source_text": "Home",
+    "description": "Tab at the bottom"
+  },
+  "filesTab": "ފައިލްތައް",
+  "@filesTab": {
+    "source_text": "Files",
+    "description": "Tab at the bottom"
+  },
+  "toolsTab": "ޓޫލްސް",
+  "@toolsTab": {
+    "source_text": "Tools",
+    "description": "Tab at the bottom"
+  },
+  "settingsAndAbout": "ސެޓިންގްސް",
+  "@settingsAndAbout": {
+    "source_text": "Settings and about",
+    "description": "Title. About is what there is to know about the app. In Dhivehi it says only \"Settings\", because there is little room on a small phone"
+  },
+  "openPdf": "ޕީޑީއެފް އެއް ހުޅުވާ",
+  "@openPdf": {
+    "source_text": "Open a PDF",
+    "description": "The main button"
+  },
+  "recent": "އެންމެ ފަހުގެ ފައިލްތައް",
+  "@recent": {
+    "source_text": "Recent",
+    "description": "Title and button: the files that were opened last"
+  },
+  "starred": "ތަރި ޖަހާފައިވާ",
+  "@starred": {
+    "source_text": "Starred",
+    "description": "Title and button: the files with a star"
+  },
+  "noneStarred": "ތަރި ޖަހާފައިވާ ފައިލެއް ނެތެވެ. ފައިލެއް މިތަނުގައި ބެހެއްޓެވުމަށް އެ ފައިލުގެ ކައިރީގައިވާ ތަރީގައި ޖައްސަވާށެވެ.",
+  "@noneStarred": {
+    "source_text": "No file has a star. Tap the star beside a file to keep it here."
+  },
+  "noneNamed": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ތެރޭގައި މި ނަމެއް އޮތް ފައިލެއް ނެތެވެ.",
+  "@noneNamed": {
+    "source_text": "No recent file has this in its name."
+  },
+  "browseDevice": "މި ޑިވައިހުން ހޯދާ",
+  "@browseDevice": {
+    "source_text": "Browse this device",
+    "description": "Button. Opens the window of the system to choose a file"
+  },
+  "browseDeviceHint": "ޑިވައިސްގެ އަމިއްލަ ވިންޑޯއަކުން",
+  "@browseDeviceHint": {
+    "source_text": "In the device's own window"
+  },
+  "openedInApp": "މި އެޕުން ހުޅުއްވާފައިވާ",
+  "@openedInApp": {
+    "source_text": "Opened in this app",
+    "description": "Title above a list of files"
+  },
+  "byName": "ނަމުގެ ތަރުތީބުން",
+  "@byName": {
+    "source_text": "By name",
+    "description": "Button that shows how the files are sorted"
+  },
+  "newestFirst": "އެންމެ އާ ފައިލް ފުރަތަމަ",
+  "@newestFirst": {
+    "source_text": "Newest first",
+    "description": "Button that shows how the files are sorted"
+  },
+  "byNameLabel": "މިހުރީ ނަމުގެ ތަރުތީބުން. ބަދަލުކުރޭ",
+  "@byNameLabel": {
+    "source_text": "Sorted by name. Change",
+    "description": "The same button for screen readers"
+  },
+  "newestFirstLabel": "މިހުރީ އެންމެ އާ ފައިލް ފުރަތަމައަށް. ބަދަލުކުރޭ",
+  "@newestFirstLabel": {
+    "source_text": "Newest first. Change",
+    "description": "The same button for screen readers"
+  },
+  "namesFound": "{count, plural, =1{1 ފައިލެއްގެ ނަން ދިމާވޭ} other{{count} ފައިލެއްގެ ނަން ދިމާވޭ}}",
+  "@namesFound": {
+    "source_text": "{count, plural, =1{1 file name matches} other{{count} file names match}}",
+    "description": "The result of a search"
+  },
+  "nameSearchNote": "މިއިން ހޯދަނީ މި އެޕުން ހުޅުއްވާފައިވާ ފައިލްތަކުގެ ނަންތަކުންނެވެ. ޕީޑީއެފް އެއްގެ ތެރޭގައިވާ ބަސްތައް ހޯއްދެވުމަށް އެ ފައިލް ހުޅުއްވައިގެން އެތަނުން ހޯއްދަވާށެވެ.",
+  "@nameSearchNote": {
+    "source_text": "This looks through the names of files you opened in this app. To find words inside a PDF, open it and use Search there."
+  },
+  "searchNames": "ފައިލުގެ ނަން",
+  "@searchNames": {
+    "source_text": "Search file names",
+    "description": "In an empty field. In Dhivehi it says only \"File name\", because there is little room"
+  },
+  "clearSearch": "ހޯދަން ލިޔުނު އެއްޗެހި ފޮހެލާ",
+  "@clearSearch": {
+    "source_text": "Clear the search",
+    "description": "Button. Empties the field"
+  },
+  "toolsYouMayWant": "ބޭނުންފުޅުވެދާނެ ޓޫލްސް",
+  "@toolsYouMayWant": {
+    "source_text": "Tools you may want",
+    "description": "Title"
+  },
+  "toolNeedsFile": "މިތަނުން ޓޫލެއް އިޚްތިޔާރުކުރެއްވުމުން ފުރަތަމަ ފައިލެއް އިޚްތިޔާރުކުރައްވަން ޖެހޭނެއެވެ.",
+  "@toolNeedsFile": {
+    "source_text": "Choosing a tool here asks for a file first."
+  },
+  "filesStayOnComputer": "ފައިލްތައް ހުންނާނީ މި ކޮމްޕިއުޓަރުގައެވެ.",
+  "@filesStayOnComputer": {
+    "source_text": "Your files stay on this computer."
+  },
+  "nameColumn": "ނަން",
+  "@nameColumn": {
+    "source_text": "Name",
+    "description": "Above a column: the name of the file"
+  },
+  "openedColumn": "ހުޅުއްވި ދުވަސް",
+  "@openedColumn": {
+    "source_text": "Opened",
+    "description": "Above a column: the day when the file was opened"
+  },
+  "sizeColumn": "ސައިޒު",
+  "@sizeColumn": {
+    "source_text": "Size",
+    "description": "Above a column: how large the file is"
+  },
+  "today": "މިއަދު",
+  "@today": {
+    "source_text": "Today"
+  },
+  "yesterday": "އިއްޔެ",
+  "@yesterday": {
+    "source_text": "Yesterday"
+  },
+  "starFile": "{name} އަށް ތަރި ޖަހާ",
+  "@starFile": {
+    "source_text": "Star {name}",
+    "description": "Button with a star. {name} is the name of the file"
+  },
+  "unstarFile": "{name} ގެ ތަރި ނައްޓާ",
+  "@unstarFile": {
+    "source_text": "Take the star off {name}",
+    "description": "Button with a star. {name} is the name of the file"
+  },
+  "moreFor": "{name} އާ ބެހޭ އިތުރު ކަންތައްތައް",
+  "@moreFor": {
+    "source_text": "More for {name}",
+    "description": "Button with three dots. {name} is the name of the file"
+  },
+  "lastReadAt": "އެންމެ ފަހުން ކިޔުއްވީ ޞަފްޙާ {page}",
+  "@lastReadAt": {
+    "source_text": "last read at page {page}",
+    "description": "In a list after the size of the file, so it does not start with a capital letter"
+  },
+  "shareHint": "ފޮނުވޭނީ ހަމަ އެ ފައިލެވެ",
+  "@shareHint": {
+    "source_text": "Sends the file itself",
+    "description": "Below Share"
+  },
+  "removeFromList": "މި ލިސްޓުން ނައްޓާ",
+  "@removeFromList": {
+    "source_text": "Remove from this list",
+    "description": "Button"
+  },
+  "removeFromListHint": "އަސްލު ފައިލެއް ނުފޮހެވޭނެ",
+  "@removeFromListHint": {
+    "source_text": "The file itself stays",
+    "description": "Below Remove from this list"
+  },
+  "fileGone": "{name} މިހާރު މިތަނަކު ނެތެވެ.",
+  "@fileGone": {
+    "source_text": "{name} is no longer here."
+  },
+  "listNotChanged": "ލިސްޓަކަށް ބަދަލެއް ނުގެނެވުނެވެ.",
+  "@listNotChanged": {
+    "source_text": "The list could not be changed."
+  },
+  "mostStars": "މިހާރު {count} ފައިލެއްގައި ތަރި ޖަހާފައި އެބަހުއްޓެވެ. އެއީ އެންމެ ގިނަވެގެން ޖެހޭނެ އަދަދެވެ. ފުރަތަމަ އެއް ތަރި ނައްޓަވާށެވެ.",
+  "@mostStars": {
+    "source_text": "{count} files have a star, which is the most. Take one off first."
+  },
+  "chooseFile": "ފައިލެއް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseFile": {
+    "source_text": "Choose a file",
+    "description": "Title"
+  },
+  "promiseComment": "ކޮޕީއެއްގައި ނޯޓާއި ހައިލައިޓާއި ކުރެހުން އިތުރުކުރައްވާށެވެ.",
+  "@promiseComment": {
+    "source_text": "Add notes, highlights and drawings to a copy."
+  },
+  "promiseSign": "ކޮޕީއެއްގައި ލިޔުއްވައި، ފާހަގަޖައްސަވައި، ސޮއިކުރައްވާށެވެ.",
+  "@promiseSign": {
+    "source_text": "Type, tick and sign on a copy."
+  },
+  "promiseArrange": "ކޮޕީއެއްގެ ޞަފްޙާތަކުގެ ތަން ބަދަލުކުރައްވައި، އަނބުރުއްވައި، ނުވަތަ ފޮހެލައްވާށެވެ.",
+  "@promiseArrange": {
+    "source_text": "Move, turn or delete pages in a copy."
+  },
+  "promiseCrop": "ކޮޕީއެއްގެ ޞަފްޙާތަކުގެ ފުޅާ ކައިރިތައް ކަނޑުއްވާށެވެ.",
+  "@promiseCrop": {
+    "source_text": "Cut away wide margins in a copy."
+  },
+  "promiseShrink": "ލިބިވަޑައިގަންނަވާނީ ކުޑަ ކޮޕީއެކެވެ. އަސްލު ފައިލަކަށް ބަދަލެއް ނާންނާނެއެވެ.",
+  "@promiseShrink": {
+    "source_text": "You get a smaller copy. The original is not changed."
+  },
+  "promiseProtect": "ޕާސްވޯޑެއް ޖައްސަވާށެވެ. ނުވަތަ ތަޅުލެވިފައިވާ ފައިލެއްގެ ޕާސްވޯޑް ނައްޓަވާށެވެ.",
+  "@promiseProtect": {
+    "source_text": "Add a password, or remove one from a locked file."
+  },
+  "promiseExport": "އެހެން އެޕްތަކުގައި ބޭނުންކުރެއްވުމަށެވެ.",
+  "@promiseExport": {
+    "source_text": "For use in other apps."
+  },
+  "picturesLeftOut": "މި ފައިލްތައް ހިމަނާފައެއް ނުވެއެވެ. އެއީ ހަލާކުވެފައިވާ ފައިލްތަކަކަށް ނުވަތަ ފޮޓޯ ނޫން އެއްޗެއްސަކަށް ވެދާނެއެވެ: {names}",
+  "@picturesLeftOut": {
+    "source_text": "Left out, because they may be damaged or not pictures: {names}.",
+    "description": "{names} are the names of files"
+  },
+  "@_recent": {
+    "description": "The list of recent files"
+  },
+  "removeFileTitle": "{name} ލިސްޓުން ނައްޓަންވީތަ؟",
+  "@removeFileTitle": {
+    "source_text": "Remove {name}?",
+    "description": "Title. {name} is the name of the file"
+  },
+  "removeFileText": "{bookmarks, plural, =0{މިކަމުން މި އެޕުގައިވާ ކޮޕީއާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާން ފޮހެވޭނެއެވެ. އަސްލު ފައިލެއް ނުފޮހެވޭނެއެވެ.} =1{މިކަމުން މި އެޕުގައިވާ ކޮޕީއާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި، ބުކްމާކް ފޮހެވޭނެއެވެ. އަސްލު ފައިލެއް ނުފޮހެވޭނެއެވެ.} other{މިކަމުން މި އެޕުގައިވާ ކޮޕީއާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި، {bookmarks} ބުކްމާކް ފޮހެވޭނެއެވެ. އަސްލު ފައިލެއް ނުފޮހެވޭނެއެވެ.}}",
+  "@removeFileText": {
+    "source_text": "{bookmarks, plural, =0{This removes the copy in this app and the page where you stopped. Your own file stays.} =1{This removes the copy in this app, the page where you stopped and your bookmark. Your own file stays.} other{This removes the copy in this app, the page where you stopped and your {bookmarks} bookmarks. Your own file stays.}}",
+    "description": "The app forgets the page where the person stopped reading"
+  },
+  "removeStarredText": "{bookmarks, plural, =0{މިކަމުން މި އެޕުގައިވާ ކޮޕީއާއި، ތަރިއާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާން ފޮހެވޭނެއެވެ. އަސްލު ފައިލެއް ނުފޮހެވޭނެއެވެ.} =1{މިކަމުން މި އެޕުގައިވާ ކޮޕީއާއި، ތަރިއާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި، ބުކްމާކް ފޮހެވޭނެއެވެ. އަސްލު ފައިލެއް ނުފޮހެވޭނެއެވެ.} other{މިކަމުން މި އެޕުގައިވާ ކޮޕީއާއި، ތަރިއާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި، {bookmarks} ބުކްމާކް ފޮހެވޭނެއެވެ. އަސްލު ފައިލެއް ނުފޮހެވޭނެއެވެ.}}",
+  "@removeStarredText": {
+    "source_text": "{bookmarks, plural, =0{This removes the copy in this app, its star and the page where you stopped. Your own file stays.} =1{This removes the copy in this app, its star, the page where you stopped and your bookmark. Your own file stays.} other{This removes the copy in this app, its star, the page where you stopped and your {bookmarks} bookmarks. Your own file stays.}}",
+    "description": "The same for a file with a star"
+  },
+  "clearRecentTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ކޮޕީތައް ފޮހެލަންވީތަ؟",
+  "@clearRecentTitle": {
+    "source_text": "Delete the copies of recent files?",
+    "description": "Title"
+  },
+  "clearRecentText": "އަސްލު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ. ފޮހެވޭނީ މި އެޕުގައިވާ ކޮޕީތަކާއި، އެޕުގެ ހަނދާނުގައިވާ ޞަފްޙާތަކާއި ބުކްމާކުތަކެވެ.",
+  "@clearRecentText": {
+    "source_text": "Your own files are not deleted. The copies in this app go, and so do the pages and bookmarks it remembers."
+  },
+  "clearRecentStarred": "{count, plural, =1{އެއް ފައިލެއްގައި ތަރި ޖަހާފައި އެބައޮތެވެ. އެ ފައިލާއި އޭގެ ބުކްމާކުތައް ބެހެއްޓެވިދާނެއެވެ.} other{{count} ފައިލެއްގައި ތަރި ޖަހާފައި އެބަހުއްޓެވެ. އެ ފައިލްތަކާއި އޭގެ ބުކްމާކުތައް ބެހެއްޓެވިދާނެއެވެ.}}",
+  "@clearRecentStarred": {
+    "source_text": "{count, plural, =1{One file has a star. You can keep it, with its bookmarks.} other{{count} files have a star. You can keep them, with their bookmarks.}}"
+  },
+  "keepStarred": "ތަރި ޖަހާފައިވާ ފައިލް ބަހައްޓާ",
+  "@keepStarred": {
+    "source_text": "Keep starred",
+    "description": "Button. Clears the list, but not the files with a star"
+  },
+  "stopKeepingTitle": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯފްކުރަންވީތަ؟",
+  "@stopKeepingTitle": {
+    "source_text": "Keep no list of recent files?",
+    "description": "Title"
+  },
+  "stopKeepingText": "{starred, plural, =0{މިކަމުން މި ލިސްޓު ހުސްވާނެއެވެ. ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި ބުކްމާކުތައް ވެސް ފޮހެވޭނެއެވެ. މިއަށްފަހު މިއިން އެއްޗެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ. އަސްލު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ.} =1{މިކަމުން މި ލިސްޓު ހުސްވާނެއެވެ. ތަރި ޖަހާފައިވާ ފައިލް ވެސް ލިސްޓުން ނެއްޓޭނެއެވެ. ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި ބުކްމާކުތައް ވެސް ފޮހެވޭނެއެވެ. މިއަށްފަހު މިއިން އެއްޗެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ. އަސްލު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ.} other{މިކަމުން މި ލިސްޓު ހުސްވާނެއެވެ. ތަރި ޖަހާފައިވާ {starred} ފައިލް ވެސް ލިސްޓުން ނެއްޓޭނެއެވެ. ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނާއި ބުކްމާކުތައް ވެސް ފޮހެވޭނެއެވެ. މިއަށްފަހު މިއިން އެއްޗެއް މި އެޕަކު ރައްކައެއް ނުކުރާނެއެވެ. އަސްލު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ.}}",
+  "@stopKeepingText": {
+    "source_text": "{starred, plural, =0{This empties the list. The app also forgets the page where you stopped in each file, and your bookmarks. From now on it keeps none of these. Your own files are not deleted.} =1{This empties the list, and takes out the file with a star too. The app also forgets the page where you stopped in each file, and your bookmarks. From now on it keeps none of these. Your own files are not deleted.} other{This empties the list, and takes out the {starred} files with a star too. The app also forgets the page where you stopped in each file, and your bookmarks. From now on it keeps none of these. Your own files are not deleted.}}"
+  },
+  "stopKeeping": "ލިސްޓު ހުސްކުރޭ",
+  "@stopKeeping": {
+    "source_text": "Empty the list",
+    "description": "Button. Empties the list and turns it off"
+  },
+  "listIsOff": "މި އެޕަކު އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓެއް ނުބަހައްޓާ",
+  "@listIsOff": {
+    "source_text": "The app keeps no list of recent files",
+    "description": "Title, on the first screen when the person has turned the list off"
+  },
+  "listIsOffText": "މި ލިސްޓު ވަނީ އޯފްކުރައްވާފައެވެ. އެހެންކަމުން މިތަނަކުން ފައިލެއް ނުފެންނާނެއެވެ. އަލުން އޯންކުރެއްވޭނީ ސެޓިންގްސްގެ \"{page}\" އިންނެވެ.",
+  "@listIsOffText": {
+    "source_text": "You turned it off, so files are not listed here. You can turn it on again in the settings, under “{page}”.",
+    "description": "The page is whatAppKeeps"
+  },
+  "starNeedsList": "ތަރި ޖެހޭނީ އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯންކޮށްފައި އޮންނަނިކޮށެވެ. އެ އޯންކުރައްވާނީ އެޕުގެ ސެޓިންގްސްގެ \"{page}\" އިންނެވެ.",
+  "@starNeedsList": {
+    "source_text": "A star needs the list of recent files. Turn it on in the settings of the app, under “{page}”.",
+    "description": "The page is whatAppKeeps"
+  },
+  "@_settings": {
+    "description": "Settings"
+  },
+  "language": "ބަސް",
+  "@language": {
+    "source_text": "Language",
+    "description": "Title"
+  },
+  "whatAppKeeps": "މި އެޕުގައި ރައްކާކުރެވޭ ތަކެތި",
+  "@whatAppKeeps": {
+    "source_text": "What this app keeps",
+    "description": "Title of a page behind the settings"
+  },
+  "whatAppKeepsHint": "ސައިޒުތަކާއި، ފޮހެލުމުގެ ބަޓަންތައް",
+  "@whatAppKeepsHint": {
+    "source_text": "How much it is, and buttons to delete it"
+  },
+  "helpTitle": "އެނގިލައްވަން ޖެހޭ ކަންކަން",
+  "@helpTitle": {
+    "source_text": "Good to know",
+    "description": "Title of the help page behind the settings"
+  },
+  "helpHint": "އާންމު ސުވާލުތަކުގެ ކުރު ޖަވާބުތައް",
+  "@helpHint": {
+    "source_text": "Short answers to common questions"
+  },
+  "languageOfDevice": "ޑިވައިސްގައިވާ ގޮތަށް",
+  "@languageOfDevice": {
+    "source_text": "Same as this device",
+    "description": "The first choice below Language"
+  },
+  "keepRecent": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓެއް ބަހައްޓާ",
+  "@keepRecent": {
+    "source_text": "Keep a list of recent files",
+    "description": "A switch"
+  },
+  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ",
+  "@keepRecentOn": {
+    "source_text": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
+    "description": "Below the switch while it is on"
+  },
+  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއި، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
+  "@keepRecentOff": {
+    "source_text": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
+    "description": "Below the switch while it is off"
+  },
+  "settingNotKept": "މި އިޚްތިޔާރެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "@settingNotKept": {
+    "source_text": "The app could not remember this choice for next time."
+  },
+  "savedSignatureNone": "އަދި ސޮއެއް ނެތެވެ. ފައިލެއްގައި ސޮއިކުރައްވާއިރު ސޮއި ރައްކާކުރެވިދާނެއެވެ.",
+  "@savedSignatureNone": {
+    "source_text": "None yet. You can keep one when you sign a file."
+  },
+  "savedSignatureKept": "ތިޔަބޭފުޅާގެ އެދިވަޑައިގަތުމުން ރައްކާކޮށްފައިވާ",
+  "@savedSignatureKept": {
+    "source_text": "Kept because you asked for it"
+  },
+  "yourSignature": "ތިޔަބޭފުޅާގެ ސޮއި",
+  "@yourSignature": {
+    "source_text": "Your signature",
+    "description": "Title, and for screen readers on the picture of the signature"
+  },
+  "signatureKeptText": "މި ސޮއި ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ.",
+  "@signatureKeptText": {
+    "source_text": "Kept only inside this app."
+  },
+  "deleteSignature": "މި ޑިވައިހުން ފޮހެލާ",
+  "@deleteSignature": {
+    "source_text": "Delete from this device",
+    "description": "Button. Deletes the saved signature"
+  },
+  "signatureDeleted": "ސޮއި މި ޑިވައިހުން ފޮހެވިއްޖެއެވެ.",
+  "@signatureDeleted": {
+    "source_text": "Your signature was deleted from this device."
+  },
+  "signatureNotDeleted": "ސޮއެއް ނުފޮހެވުނެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@signatureNotDeleted": {
+    "source_text": "Your signature could not be deleted. Please try again."
+  },
+  "licences": "ލައިސަންސްތައް",
+  "@licences": {
+    "source_text": "Licences",
+    "description": "Button"
+  },
+  "licencesHint": "މި އެޕް ހެދުމުގައި ބޭނުންކޮށްފައިވާ ހިލޭ ސޮފްޓްވެއަރ",
+  "@licencesHint": {
+    "source_text": "The free software used to make this app"
+  },
+  "version": "ވާޝަން {version}",
+  "@version": {
+    "source_text": "Version {version}"
+  },
+  "aboutPrivacy": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް ނުވަތަ އިޝްތިހާރެއް ނެތެވެ. އަދި މި އެޕަކުން ޓްރެކެއް ނުކުރެއެވެ.",
+  "@aboutPrivacy": {
+    "source_text": "Your files stay on this device. There are no accounts and no adverts, and this app does no tracking."
+  },
+  "aboutScanner": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ.",
+  "@aboutScanner": {
+    "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google may count how often it is used."
+  },
+  "@_arrange": {
+    "description": "Arranging pages"
+  },
+  "filesNotAdded": "އެ ފައިލްތަކެއް އިތުރެއް ނުކުރެވުނެވެ.",
+  "@filesNotAdded": {
+    "source_text": "Those files could not be added."
+  },
+  "cannotDeleteAll": "ޕީޑީއެފް އެއްގައި މަދުވެގެން އެއް ޞަފްޙާ އޮންނަން ޖެހެއެވެ. އެހެންކަމުން ހުރިހާ ޞަފްޙާއެއް ފޮހެއެއް ނުލެވޭނެއެވެ.",
+  "@cannotDeleteAll": {
+    "source_text": "A PDF needs at least one page, so you cannot delete all of them."
+  },
+  "pagesStillHere": "{problem} ޞަފްޙާތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@pagesStillHere": {
+    "source_text": "{problem} Your pages are still here.",
+    "description": "{problem} is a sentence that says what went wrong"
+  },
+  "answersTitle": "ފޮހެލެއްވި ޞަފްޙާތަކުގައި ޖަވާބުތަކެއް އެބަހުރި",
+  "@answersTitle": {
+    "source_text": "Deleted pages had answers",
+    "description": "Title. The answers were typed into a form"
+  },
+  "answersText": "ފޮހެލެއްވި ޞަފްޙާތަކުގައި ފުރިހަމަކުރެއްވި މަޢުލޫމާތު ފޯމުގެ ތެރޭގައި ފޮރުވިފައި އެބަހުރެއެވެ. އެއީ އެހެން މީހުންނަށް ހޯދިދާނެ މަޢުލޫމާތެކެވެ.",
+  "@answersText": {
+    "source_text": "What was filled in on the deleted pages stays hidden inside the form, where others could find it."
+  },
+  "answersLeaveOut": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް ނުވެސް އޮންނާނެއެވެ.",
+  "@answersLeaveOut": {
+    "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list."
+  },
+  "answersLeaveOutPassword": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް ނުވަތަ ޕާސްވޯޑެއް ނުވެސް އޮންނާނެއެވެ.",
+  "@answersLeaveOutPassword": {
+    "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list or password."
+  },
+  "answersLeaveOutLimits": "އެ މަޢުލޫމާތު ނުހިމަނުއްވައިފިނަމަ، އެ ކޮޕީއެއްގެ ފޯމެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ. އަދި އެ ކޮޕީއެއްގައި ފިހުރިސްތެއް، ޕާސްވޯޑެއް ނުވަތަ ހައްދެއް ނުވެސް އޮންނާނެއެވެ.",
+  "@answersLeaveOutLimits": {
+    "source_text": "Leaving it out also means that the copy can no longer be filled in, and has no contents list, password or limits.",
+    "description": "The limits are what the owner does not allow"
+  },
+  "keepForm": "ފޯމު ބަހައްޓާ",
+  "@keepForm": {
+    "source_text": "Keep the form",
+    "description": "Button"
+  },
+  "leaveAnswersOut": "ޖަވާބުތައް ނުހިމަނާ",
+  "@leaveAnswersOut": {
+    "source_text": "Leave answers out",
+    "description": "Button"
+  },
+  "pagesMustStay": "{name} ބޭނުންކުރެވޭނެ ގޮތްތަކަށް އޭގެ ވެރިފަރާތުން ވަކި ހައްދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތަކެއް އެހެން ފައިލަކަށް ނުލެވޭނެއެވެ.",
+  "@pagesMustStay": {
+    "source_text": "The owner of {name} limits what others may do with it, so its pages cannot go into another file."
+  },
+  "newFileTitle": "{count, plural, =1{1 ޞަފްޙާގެ އާ ފައިލެއް} other{{count} ޞަފްޙާގެ އާ ފައިލެއް}}",
+  "@newFileTitle": {
+    "source_text": "{count, plural, =1{New file with 1 page} other{New file with {count} pages}}",
+    "description": "Title"
+  },
+  "newFileText": "އިޚްތިޔާރުކުރެއްވި ޞަފްޙާތައް ވަކި ފައިލަކަށް ކޮޕީކުރެވޭނެއެވެ. މިތަނުގައި ހުރި ޞަފްޙާތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@newFileText": {
+    "source_text": "The selected pages are copied into a file of their own. The pages here stay as they are."
+  },
+  "newFileNoPassword": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުޖެހޭނެއެވެ.",
+  "@newFileNoPassword": {
+    "source_text": "The new file will not be protected with a password."
+  },
+  "newFileNoLimits": "އާ ފައިލުގައި ޕާސްވޯޑެއް ނުވަތަ އެއްވެސް ހައްދެއް ނޯންނާނެއެވެ.",
+  "@newFileNoLimits": {
+    "source_text": "The new file will have no password and no limits.",
+    "description": "The limits are what the owner does not allow"
+  },
+  "goOnWithoutTitle": "{name} އާ ނުލައި ކުރިއަށް ދަންވީތަ؟",
+  "@goOnWithoutTitle": {
+    "source_text": "Go on without {name}?",
+    "description": "Title. {name} is the name of a file with a password"
+  },
+  "goOnWithoutText": "އެ ފައިލުގެ ޞަފްޙާތައް ކުރިން އިތުރުކުރައްވާފައިވެއެވެ. ޕާސްވޯޑާ ނުލައި އެ ޞަފްޙާތަކެއް ނުހިމެނޭނެއެވެ.",
+  "@goOnWithoutText": {
+    "source_text": "You added its pages before. Without the password they are left out."
+  },
+  "typePassword": "ޕާސްވޯޑް ޖަހާ",
+  "@typePassword": {
+    "source_text": "Type the password",
+    "description": "Button"
+  },
+  "leaveThemOut": "ނުހިމަނާ",
+  "@leaveThemOut": {
+    "source_text": "Leave them out",
+    "description": "Button. About pages"
+  },
+  "selectedCount": "{count} އިޚްތިޔާރުކުރެވިއްޖެ",
+  "@selectedCount": {
+    "source_text": "{count} selected",
+    "description": "How many pages are chosen"
+  },
+  "arrangeSelected": "ޞަފްޙާތައް ތަރުތީބުކުރުން: {count} އިޚްތިޔާރުކުރެވިއްޖެ",
+  "@arrangeSelected": {
+    "source_text": "Arrange pages, {count} selected",
+    "description": "Title while pages are chosen"
+  },
+  "noneSelected": "ޞަފްޙާއެއް އިޚްތިޔާރުކޮށްފައެއް ނެތް",
+  "@noneSelected": {
+    "source_text": "No pages selected"
+  },
+  "addPdfFiles": "ޕީޑީއެފް އިތުރުކުރޭ",
+  "@addPdfFiles": {
+    "source_text": "Add PDF files",
+    "description": "Button"
+  },
+  "addPdf": "ޕީޑީއެފް އިތުރުކުރޭ",
+  "@addPdf": {
+    "source_text": "Add PDF",
+    "description": "The same button above a list of files"
+  },
+  "addPdfShort": "ޕީޑީއެފް",
+  "@addPdfShort": {
+    "source_text": "Add PDF",
+    "description": "The same button where there is little room. It has a picture of a sheet with a plus sign"
+  },
+  "addPictures": "ފޮޓޯ އިތުރުކުރޭ",
+  "@addPictures": {
+    "source_text": "Add pictures",
+    "description": "Button"
+  },
+  "addPicturesShort": "ފޮޓޯ",
+  "@addPicturesShort": {
+    "source_text": "Add pictures",
+    "description": "The same button where there is little room. It has a picture of a photo with a plus sign"
+  },
+  "selectAll": "ހުރިހާ އެއްޗެއް ހޮވާ",
+  "@selectAll": {
+    "source_text": "Select all",
+    "description": "Button. Chooses all pages, or all of a text"
+  },
+  "selectNone": "އެއްވެސް އެއްޗެއް ނުހޮވާ",
+  "@selectNone": {
+    "source_text": "Select none",
+    "description": "Button. Then no page is chosen any more"
+  },
+  "selectAllShort": "ހުރިހާ",
+  "@selectAllShort": {
+    "source_text": "Select all",
+    "description": "The button Select all where there is little room. One short word"
+  },
+  "selectNoneShort": "ނުހޮވާ",
+  "@selectNoneShort": {
+    "source_text": "Select none",
+    "description": "The button Select none where there is little room. One short word"
+  },
+  "moveEarlier": "ކުރިއަށް ގެންދޭ",
+  "@moveEarlier": {
+    "source_text": "Move earlier",
+    "description": "Button. Moves a page towards the first one"
+  },
+  "moveEarlierShort": "ކުރިއަށް",
+  "@moveEarlierShort": {
+    "source_text": "Earlier",
+    "description": "The same button where there is little room"
+  },
+  "moveLater": "ފަހަތަށް ގެންދޭ",
+  "@moveLater": {
+    "source_text": "Move later",
+    "description": "Button. Moves a page towards the last one"
+  },
+  "moveLaterShort": "ފަހަތަށް",
+  "@moveLaterShort": {
+    "source_text": "Later",
+    "description": "The same button where there is little room"
+  },
+  "turnLeft": "ވާތަށް އަނބުރާ",
+  "@turnLeft": {
+    "source_text": "Turn left",
+    "description": "Button. Turns a page"
+  },
+  "turnRight": "ކަނާތަށް އަނބުރާ",
+  "@turnRight": {
+    "source_text": "Turn right",
+    "description": "Button. Turns a page"
+  },
+  "turnLeftShort": "ވާތަށް",
+  "@turnLeftShort": {
+    "source_text": "Turn left",
+    "description": "The button Turn left where there is little room. One short word"
+  },
+  "turnRightShort": "ކަނާތަށް",
+  "@turnRightShort": {
+    "source_text": "Turn right",
+    "description": "The button Turn right where there is little room. One short word"
+  },
+  "newFile": "އާ ފައިލެއް",
+  "@newFile": {
+    "source_text": "New file",
+    "description": "Button. Copies the chosen pages into a file of their own"
+  },
+  "arrangeHint": "އިޚްތިޔާރުކުރުމަށް ޞަފްޙާތަކަށް ޖައްސަވާ. ތަން ބަދަލުކުރުމަށް ފިއްތާ ހިފަހައްޓަވައިގެން ދައްމަވާ.",
+  "@arrangeHint": {
+    "source_text": "Tap pages to select them. Hold and drag to move them."
+  },
+  "arrangeHintMouse": "އިޚްތިޔާރުކުރުމަށް ޞަފްޙާތަކަށް ކްލިކްކުރައްވާ. ތަން ބަދަލުކުރުމަށް ދައްމަވާ.",
+  "@arrangeHintMouse": {
+    "source_text": "Click pages to select them. Drag to move them."
+  },
+  "pageFrom": "ޞަފްޙާ {page}، {name} އިން",
+  "@pageFrom": {
+    "source_text": "Page {page}, from {name}",
+    "description": "For screen readers. {name} is the name of the file"
+  },
+  "@_combine": {
+    "description": "Combining files"
+  },
+  "opening": "ހުޅުވަނީ…",
+  "@opening": {
+    "source_text": "Opening…",
+    "description": "While the app is busy"
+  },
+  "joining": "ފައިލްތައް އެއްކުރަނީ…",
+  "@joining": {
+    "source_text": "Joining your files…",
+    "description": "While the app is busy"
+  },
+  "filesStillHere": "{problem} ފައިލްތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@filesStillHere": {
+    "source_text": "{problem} Your files are still here.",
+    "description": "{problem} is a sentence that says what went wrong"
+  },
+  "joinFailed": "ފައިލްތަކެއް އެއްނުކުރެވުނެވެ. އެ ފައިލްތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@joinFailed": {
+    "source_text": "Your files could not be joined. They are still here."
+  },
+  "leaveCombineTitle": "އެއްނުކޮށް ނިކުންނަންވީތަ؟",
+  "@leaveCombineTitle": {
+    "source_text": "Leave without combining?",
+    "description": "Title"
+  },
+  "leaveCombineText": "މި ލިސްޓު ފޮހެވޭނެއެވެ. އެކަމަކު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@leaveCombineText": {
+    "source_text": "This list will be gone. The files themselves stay as they are."
+  },
+  "backToList": "ލިސްޓަށް އެނބުރި ދޭ",
+  "@backToList": {
+    "source_text": "Go back to the list",
+    "description": "Button"
+  },
+  "leave": "ނިކުންނާ",
+  "@leave": {
+    "source_text": "Leave",
+    "description": "Button"
+  },
+  "combineHint": "ފައިލްތައް ގުޅުވޭނީ މަތިން ތިރިއަށެވެ. ތަން ބަދަލުކުރުމަށް ފައިލް ދައްމަވާށެވެ.",
+  "@combineHint": {
+    "source_text": "They are joined from top to bottom. Drag a file to move it."
+  },
+  "combineHintArrows": "ފައިލްތައް ގުޅުވޭނީ މަތިން ތިރިއަށެވެ. ފައިލް ދައްމަވާށެވެ. ނުވަތަ އެރޯތައް ބޭނުންކުރައްވާށެވެ.",
+  "@combineHintArrows": {
+    "source_text": "They are joined from top to bottom. Drag a file, or use the arrows."
+  },
+  "lockedLike": "އާ ފައިލް ތަޅުލެވޭނީ {name} ތަޅުލާފައިވާ ގޮތަކަށެވެ.",
+  "@lockedLike": {
+    "source_text": "The new file will be locked in the same way as {name}."
+  },
+  "oneFilePages": "އެއް ފައިލް، {count} ޞަފްޙާ",
+  "@oneFilePages": {
+    "source_text": "One file, {count} pages",
+    "description": "What the joined file will be"
+  },
+  "addFilesToJoin": "އެއްކުރަންވީ ފައިލްތައް އިތުރުކުރައްވާ.",
+  "@addFilesToJoin": {
+    "source_text": "Add the files to join."
+  },
+  "addAnotherToJoin": "އެއްކުރުމަށް އިތުރު ފައިލެއް ނަންގަވާ.",
+  "@addAnotherToJoin": {
+    "source_text": "Add another file to join."
+  },
+  "arrangeItsPages": "ޞަފްޙާތައް ތަރުތީބުކުރޭ",
+  "@arrangeItsPages": {
+    "source_text": "Arrange its pages",
+    "description": "Button. Joins the files, and then opens the tool to arrange pages"
+  },
+  "moveNameUp": "{name} މައްޗަށް ގެންދޭ",
+  "@moveNameUp": {
+    "source_text": "Move {name} up",
+    "description": "Button with an arrow. {name} is the name of the file"
+  },
+  "moveNameDown": "{name} ތިރިއަށް ގެންދޭ",
+  "@moveNameDown": {
+    "source_text": "Move {name} down",
+    "description": "Button with an arrow. {name} is the name of the file"
+  },
+  "removeName": "{name} ނައްޓާ",
+  "@removeName": {
+    "source_text": "Remove {name}",
+    "description": "Button with a cross. {name} is the name of the file"
+  },
+  "picturesNotAdded": "{count, plural, =1{{names} އިތުރެއް ނުކުރެވުނެވެ. އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ނުވަތަ ފޮޓޯއެއް ނޫން އެއްޗަކަށް ވެދާނެއެވެ.} other{{names} އިތުރެއް ނުކުރެވުނެވެ. އެއީ ހަލާކުވެފައިވާ އެއްޗެއްސަކަށް ނުވަތަ ފޮޓޯ ނޫން އެއްޗެއްސަކަށް ވެދާނެއެވެ.}}",
+  "@picturesNotAdded": {
+    "source_text": "{count, plural, =1{{names} could not be added. It may be damaged or not a picture.} other{{names} could not be added. They may be damaged or not pictures.}}",
+    "description": "{names} are the names of files"
+  },
+  "fileNotPrepared": "{name} އަކަށް ބަދަލު ގެންނާކަށް ތައްޔާރެއް ނުކުރެވުނެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
+  "@fileNotPrepared": {
+    "source_text": "{name} could not be prepared for changes, so it was left out."
+  },
+  "fileIsOldForm": "{name} އަކީ މި އެޕުން ބަދަލު ނުގެނެވޭނެ ބާވަތެއްގެ ބާ ފޯމެކެވެ (XFA). އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.",
+  "@fileIsOldForm": {
+    "source_text": "{name} is an old kind of form (XFA) that cannot be changed here, so it was left out."
+  },
+  "fileIsSigned": "{name} ގައި އޮތީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައެވެ. އާ ފައިލެއް ސޮއިކޮށްފައިވާ އެއްޗެއްގެ ގޮތުގައެއް ނުބެލެވޭނެއެވެ.",
+  "@fileIsSigned": {
+    "source_text": "{name} is signed with a certificate. The new file will not count as signed."
+  },
+  "fileIncomplete": "{name} ގެ ބައެއް ގެއްލިފައިވެއެވެ. އެހެންކަމުން އޭގެ ޞަފްޙާތައް ހުސްކޮށް ނުވަތަ ރަނގަޅު ނޫން ގޮތަކަށް ފެނިދާނެއެވެ.",
+  "@fileIncomplete": {
+    "source_text": "Part of {name} is missing, so its pages may look empty or wrong."
+  },
+  "damagedFileLeftOut": "{count, plural, =1{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.} other{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ފައިލެއް ހިމަނާފައެއް ނުވެއެވެ.}}",
+  "@damagedFileLeftOut": {
+    "source_text": "{count, plural, =1{{pages} of {name} is damaged, so the file was left out.} other{{pages} of {name} are damaged, so the file was left out.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
+  "damagedPagesLeftOut": "{count, plural, =1{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ޞަފްޙާއެއް ހިމަނާފައެއް ނުވެއެވެ.} other{{name} ގެ {pages} ވަނީ ހަލާކުވެފައެވެ. އެހެންކަމުން އެ ޞަފްޙާތަކެއް ހިމަނާފައެއް ނުވެއެވެ.}}",
+  "@damagedPagesLeftOut": {
+    "source_text": "{count, plural, =1{{pages} of {name} is damaged and was left out.} other{{pages} of {name} are damaged and were left out.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
+  "passwordGetsLost": "{count, plural, =1{{names} ގައި ޕާސްވޯޑެއް އެބައޮތެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.} other{{names} ގައި ޕާސްވޯޑް ޖަހާފައި އެބަހުއްޓެވެ. އެކަމަކު އާ ފައިލުގައި ޕާސްވޯޑެއް ނޯންނާނެއެވެ.}}",
+  "@passwordGetsLost": {
+    "source_text": "{count, plural, =1{{names} has a password, but the new file will not be protected.} other{{names} have a password, but the new file will not be protected.}}",
+    "description": "{names} are the names of files"
+  },
+  "@_crop": {
+    "description": "Cropping pages"
+  },
+  "topLeftCorner": "މަތީ ވާތް ކަން",
+  "@topLeftCorner": {
+    "source_text": "Top left corner",
+    "description": "For screen readers"
+  },
+  "topRightCorner": "މަތީ ކަނާތް ކަން",
+  "@topRightCorner": {
+    "source_text": "Top right corner",
+    "description": "For screen readers"
+  },
+  "bottomLeftCorner": "ތިރީ ވާތް ކަން",
+  "@bottomLeftCorner": {
+    "source_text": "Bottom left corner",
+    "description": "For screen readers"
+  },
+  "bottomRightCorner": "ތިރީ ކަނާތް ކަން",
+  "@bottomRightCorner": {
+    "source_text": "Bottom right corner",
+    "description": "For screen readers"
+  },
+  "cornerHint": "ކީބޯޑުގެ އެރޯތަކުން ގެންގުޅުއްވާ",
+  "@cornerHint": {
+    "source_text": "Move it with the arrow keys",
+    "description": "For screen readers"
+  },
+  "cropDrag": "ޞަފްޙާގެ ކަންކަން ދައްމަވާށެވެ.",
+  "@cropDrag": {
+    "source_text": "Drag the corners on the page."
+  },
+  "startAgain": "އަލުން ފަށާ",
+  "@startAgain": {
+    "source_text": "Start again",
+    "description": "Button. Shows all pages whole again"
+  },
+  "cropCount": "{count, plural, =1{1 ޞަފްޙާގެ ކައިރި ކަނޑާ} other{{count} ޞަފްޙާގެ ކައިރި ކަނޑާ}}",
+  "@cropCount": {
+    "source_text": "{count, plural, =1{Crop 1 page} other{Crop {count} pages}}",
+    "description": "Button"
+  },
+  "cropNote": "މިކަމުން ކުރެވެނީ ކައިރިތައް ފޮރުވުމެވެ. ފޮރުވޭ ބައި އަދިވެސް ފައިލުގެ ތެރޭގައި ހުންނާނެއެވެ. އެހެންކަމުން ސިއްރު މަޢުލޫމާތު ނެގުމަށް މި ބޭނުންނުކުރައްވާށެވެ.",
+  "@cropNote": {
+    "source_text": "Cropping hides the edges. The hidden part stays in the file, so do not use it to remove private details."
+  },
+  "pageNotCropped": "ޞަފްޙާ {page} އަކީ އޭގެ ތެރެއިން ޞަފްޙާއެއް ނޫނެވެ. އެހެންކަމުން އެ ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@pageNotCropped": {
+    "source_text": "Page {page} is not one of them and stays as it is."
+  },
+  "hideButtons": "ބަޓަންތައް ފޮރުވާ",
+  "@hideButtons": {
+    "source_text": "Hide the buttons",
+    "description": "Button"
+  },
+  "useButtons": "ބަޓަންތައް ބޭނުންކުރޭ",
+  "@useButtons": {
+    "source_text": "Use buttons instead",
+    "description": "Button. Shows plus and minus buttons, for whoever does not want to drag"
+  },
+  "edgeName": "{edge, select, top{މަތި} bottom{ތިރި} left{ވާތް} other{ކަނާތް}}",
+  "@edgeName": {
+    "source_text": "{edge, select, top{Top} bottom{Bottom} left{Left} other{Right}}",
+    "description": "The edges of a page"
+  },
+  "cutLess": "{edge, select, top{މަތިން ކެނޑުން ކުޑަކުރޭ} bottom{ތިރިން ކެނޑުން ކުޑަކުރޭ} left{ވާތުން ކެނޑުން ކުޑަކުރޭ} other{ކަނާތުން ކެނޑުން ކުޑަކުރޭ}}",
+  "@cutLess": {
+    "source_text": "{edge, select, top{Cut less off at the top} bottom{Cut less off at the bottom} left{Cut less off at the left} other{Cut less off at the right}}",
+    "description": "Button with a minus sign"
+  },
+  "cutMore": "{edge, select, top{މަތިން ކެނޑުން އިތުރުކުރޭ} bottom{ތިރިން ކެނޑުން އިތުރުކުރޭ} left{ވާތުން ކެނޑުން އިތުރުކުރޭ} other{ކަނާތުން ކެނޑުން އިތުރުކުރޭ}}",
+  "@cutMore": {
+    "source_text": "{edge, select, top{Cut more off at the top} bottom{Cut more off at the bottom} left{Cut more off at the left} other{Cut more off at the right}}",
+    "description": "Button with a plus sign"
+  },
+  "cutOff": "{edge, select, top{މަތިން {percent} ކަނޑާފައި} bottom{ތިރިން {percent} ކަނޑާފައި} left{ވާތުން {percent} ކަނޑާފައި} other{ކަނާތުން {percent} ކަނޑާފައި}}",
+  "@cutOff": {
+    "source_text": "{edge, select, top{{percent} cut off at the top} bottom{{percent} cut off at the bottom} left{{percent} cut off at the left} other{{percent} cut off at the right}}",
+    "description": "For screen readers. {percent} is such as 12%"
+  },
+  "@_shrink": {
+    "description": "Making a file smaller"
+  },
+  "noGain": "މި ގޮތަކުން މި ފައިލެއްގެ ސައިޒެއް ކުޑައެއް ނުކުރެވޭނެއެވެ. އެއީ މި ފައިލުގައި ބޮޑެތި ފޮޓޯ ނެތީމަ، ނުވަތަ ފޮޓޯތައް މިހާރުވެސް ކުޑަކޮށް ހުރީމައެވެ. ސޭވްކުރަން ބޭނުންވާ އެއްޗެއް ނެތެވެ.",
+  "@noGain": {
+    "source_text": "The file does not get smaller this way. It has no large pictures, or they are small already. There is nothing to save."
+  },
+  "keepSmallerTitle": "ސައިޒު ކުޑަކޮށްފައިވާ ފޮޓޯތައް ބަހައްޓަންވީތަ؟",
+  "@keepSmallerTitle": {
+    "source_text": "Keep the smaller pictures?",
+    "description": "Title"
+  },
+  "keepSmallerText": "އެ ފޮޓޯތައް ކުރިއަކަށްވުރެ ސާފުކަން ކުޑައެވެ. އަދި އެއްޗެއް ސޭވެއް ނުކުރެވެއެވެ.",
+  "@keepSmallerText": {
+    "source_text": "They are less sharp than before. Nothing is saved yet."
+  },
+  "backToOld": "ކުރީގެ ފޮޓޯތައް ބަހައްޓާ",
+  "@backToOld": {
+    "source_text": "Go back to the old ones",
+    "description": "Button"
+  },
+  "keepThem": "މި ފޮޓޯތައް ބަހައްޓާ",
+  "@keepThem": {
+    "source_text": "Keep them",
+    "description": "Button. Keeps the smaller pictures"
+  },
+  "shrinking": "ފޮޓޯތަކުގެ ސައިޒު ކުޑަކުރަނީއެވެ. ބޮޑު ފައިލަކަށް މަދު މިނެޓެއް ނަގާފާނެއެވެ.",
+  "@shrinking": {
+    "source_text": "Making the pictures smaller. This can take some minutes for a large file."
+  },
+  "balanced": "މެދުމިން",
+  "@balanced": {
+    "source_text": "Balanced",
+    "description": "A choice between smallest and sharpest"
+  },
+  "balancedHint": "ސްކްރީނުން ބެލުމަށާއި ޕްރިންޓްކުރުމަށް އެކަށީގެންވޭ",
+  "@balancedHint": {
+    "source_text": "Good on screens and for printing"
+  },
+  "smallest": "އެންމެ ކުޑަ",
+  "@smallest": {
+    "source_text": "Smallest",
+    "description": "A choice: the smallest file"
+  },
+  "smallestHint": "ފޮނުވުމަށް. ފޮޓޯތަކުގެ ސާފުކަން ކުޑަވާނެ. އަދި ސްކޭންތަކުގައިވާ ވަރަށް ކުދި އަކުރު ނުކިޔޭ ވަރުވެދާނެ",
+  "@smallestHint": {
+    "source_text": "For sending. Pictures look softer, and very small print in scans can become unreadable"
+  },
+  "sharpest": "އެންމެ ސާފު",
+  "@sharpest": {
+    "source_text": "Sharpest",
+    "description": "A choice: the clearest pictures"
+  },
+  "sharpestHint": "ފޮޓޯ ޕްރިންޓްކުރުމަށް",
+  "@sharpestHint": {
+    "source_text": "For printing pictures"
+  },
+  "shrinkNote": "ކުޑަކުރެވޭނީ ހަމައެކަނި ފޮޓޯތަކެވެ. ސްކޭންކޮށްފައިވާ ޞަފްޙާތައް ފިޔަވައި، ލިޔުންތައް ހުންނާނީ ސާފުކޮށެވެ. ސްކޭންކޮށްފައިވާ ޞަފްޙާއަކީ ވެސް ފޮޓޯއެކެވެ. ސޭވްކުރެއްވުމުގެ ކުރިން އާ ސައިޒު ފެންނާނެއެވެ.",
+  "@shrinkNote": {
+    "source_text": "Only pictures are made smaller. Words stay sharp, except on scanned pages, which are pictures too. You see the new size before you save."
+  },
+  "sizeBefore": "ކުރިން",
+  "@sizeBefore": {
+    "source_text": "Before",
+    "description": "Beside the size of the file"
+  },
+  "sizeAfter": "ފަހުން",
+  "@sizeAfter": {
+    "source_text": "After",
+    "description": "Beside the size of the file"
+  },
+  "smallerIsOpen": "ސައިޒު ކުޑަކޮށްފައިވާ ކޮޕީ ވާތްފަރާތުގައި އެބައޮތެވެ. ސޭވްކުރެއްވުމުގެ ކުރިން އެ ބައްލަވާށެވެ.",
+  "@smallerIsOpen": {
+    "source_text": "The smaller copy is open at the right. Look through it before you save.",
+    "description": "The screens in Dhivehi go the other way, so the copy is at the left there"
+  },
+  "smallerLookThrough": "އަސްލު ފައިލް އަދިވެސް އެބައޮތެވެ. ފޮނުއްވުމުގެ ކުރިން ޞަފްޙާތައް ބައްލަވާށެވެ.",
+  "@smallerLookThrough": {
+    "source_text": "The original is still there. Look through the pages before you send it."
+  },
+  "lookAtPages": "ޞަފްޙާތައް ބަލާ",
+  "@lookAtPages": {
+    "source_text": "Look at the pages",
+    "description": "Button"
+  },
+  "tryAnotherSize": "އެހެން ސައިޒަކަށް ހަދާ",
+  "@tryAnotherSize": {
+    "source_text": "Try another size",
+    "description": "Button"
+  },
+  "smallerCopy": "ކުޑަ ކޮޕީ، {size}",
+  "@smallerCopy": {
+    "source_text": "Smaller copy, {size}",
+    "description": "Title. {size} is such as 7.9 MB"
+  },
+  "@_export": {
+    "description": "Saving pages as pictures or text"
+  },
+  "noWordsToSave": "މި ޞަފްޙާތަކުގައި ލިޔުމެއް ނެތެވެ. އެއީ ސްކޭންފަދަ ފޮޓޯތަކަކަށް ވެދާނެއެވެ.",
+  "@noWordsToSave": {
+    "source_text": "There are no words on these pages. They may be pictures, such as scans."
+  },
+  "savedName": "{name} ސޭވްކުރެވިއްޖެއެވެ.",
+  "@savedName": {
+    "source_text": "Saved {name}."
+  },
+  "picturesSaved": "{count} ފޮޓޯ ސޭވްކުރެވިއްޖެއެވެ.",
+  "@picturesSaved": {
+    "source_text": "{count} pictures are saved."
+  },
+  "picturesSavedStopped": "ހުއްޓުނީއެވެ. {count} ފޮޓޯގެ ތެރެއިން {done} ފޮޓޯ ސޭވްކުރެވިއްޖެއެވެ.",
+  "@picturesSavedStopped": {
+    "source_text": "Stopped. {done} of {count} pictures are saved."
+  },
+  "exportFailed": "އެއެއް ސޭވެއް ނުކުރެވުނެވެ. އެކަށީގެންވާ ވަރަށް ހުސްޖާގަ ހުރިތޯ ބައްލަވާށެވެ. ނުވަތަ އެހެން ފޯލްޑަރެއްގައި ސޭވްކުރައްވާށެވެ.",
+  "@exportFailed": {
+    "source_text": "That could not be saved. Check that there is enough space, or try another folder."
+  },
+  "exportNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. އެހެންކަމުން މީގެ ޞަފްޙާތަކެއް ފޮޓޯ ނުވަތަ ލިޔުމެއްގެ ގޮތުގައެއް ސޭވެއް ނުކުރެވޭނެއެވެ.",
+  "@exportNotAllowed": {
+    "source_text": "The owner of this file does not allow copying. Its pages cannot be saved as pictures or text."
+  },
+  "unreadablePagesLeftOut": "{count, plural, =1{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާއެއް ނުހިމެނެއެވެ.} other{{pages} ނުކިޔޭތީ، އެ ޞަފްޙާތަކެއް ނުހިމެނެއެވެ.}}",
+  "@unreadablePagesLeftOut": {
+    "source_text": "{count, plural, =1{{pages} cannot be read and is left out.} other{{pages} cannot be read and are left out.}}",
+    "description": "{pages} is such as Page 3, or Pages 3 and 5-8. {count} is how many they are"
+  },
+  "stopping": "ހުއްޓަނީ…",
+  "@stopping": {
+    "source_text": "Stopping…",
+    "description": "On the button, after it was pressed"
+  },
+  "makingPage": "ޞަފްޙާ {page} ހަދަނީ…",
+  "@makingPage": {
+    "source_text": "Making page {page}…",
+    "description": "While the app is busy"
+  },
+  "makingPageOf": "{count} ޞަފްޙާގެ ތެރެއިން {page} ވަނަ ޞަފްޙާ ހަދަނީ…",
+  "@makingPageOf": {
+    "source_text": "Making page {page} of {count}…",
+    "description": "While the app is busy"
+  },
+  "pictures": "ފޮޓޯތައް",
+  "@pictures": {
+    "source_text": "Pictures",
+    "description": "A choice"
+  },
+  "picturesHint": "ކޮންމެ ޞަފްޙާއަކުން އެއް ފޮޓޯ",
+  "@picturesHint": {
+    "source_text": "One picture for each page"
+  },
+  "plainText": "ހަމައެކަނި ލިޔުން",
+  "@plainText": {
+    "source_text": "Plain text",
+    "description": "A choice"
+  },
+  "plainTextHint": "ޞަފްޙާގެ ފޯމެޓެއް ނުލެވޭނެ",
+  "@plainTextHint": {
+    "source_text": "Only the words, without the layout"
+  },
+  "plainTextNote": "ސްކޭންފަދަ، ހަމައެކަނި ފޮޓޯއެއް ހުންނަ ޞަފްޙާތަކުގައި ސޭވްކުރެވޭނެ ލިޔުމެއް ނުހުންނާނެއެވެ.",
+  "@plainTextNote": {
+    "source_text": "Pages that are only a picture, such as scans, have no words to save."
+  },
+  "pictureType": "ފޮޓޯގެ ބާވަތް",
+  "@pictureType": {
+    "source_text": "Picture type",
+    "description": "Title"
+  },
+  "jpegSmaller": "JPEG، ކުޑަ",
+  "@jpegSmaller": {
+    "source_text": "JPEG, smaller",
+    "description": "A choice. JPEG is the name of a kind of picture"
+  },
+  "pngSharper": "PNG، ސާފު",
+  "@pngSharper": {
+    "source_text": "PNG, sharper",
+    "description": "A choice. PNG is the name of a kind of picture"
+  },
+  "shareToKeep": "އެއް ފޮޓޯއަށްވުރެ ގިނަ ފޮޓޯ މި ޑިވައިސްގައި ރައްކާކުރެއްވުމަށް، ފޮޓޯގެ ނުވަތަ ފައިލުގެ އެޕަކަށް ޝެއަރކުރައްވާށެވެ.",
+  "@shareToKeep": {
+    "source_text": "To keep several pictures on this device, share them to your pictures or files app."
+  },
+  "sharePictures": "{count} ފޮޓޯ ޝެއަރކުރޭ",
+  "@sharePictures": {
+    "source_text": "Share {count} pictures",
+    "description": "Button"
+  },
+  "saveText": "ލިޔުން ސޭވްކުރޭ",
+  "@saveText": {
+    "source_text": "Save the text",
+    "description": "Button"
+  },
+  "savePictures": "{count, plural, =1{ފޮޓޯ ސޭވްކުރޭ} other{{count} ފޮޓޯ ސޭވްކުރޭ}}",
+  "@savePictures": {
+    "source_text": "{count, plural, =1{Save the picture} other{Save {count} pictures}}",
+    "description": "Button"
+  },
+  "@_protect": {
+    "description": "Passwords"
+  },
+  "passwordsDiffer": "މި ދެ ޕާސްވޯޑް އެއްގޮތެއް ނުވެއެވެ. އަލުން ޖައްސަވާށެވެ.",
+  "@passwordsDiffer": {
+    "source_text": "This is not the same password. Type it again."
+  },
+  "isLocked": "ޕާސްވޯޑަކުން ތަޅުލާފައި",
+  "@isLocked": {
+    "source_text": "Locked with a password"
+  },
+  "hasNoPassword": "އަދި ޕާސްވޯޑެއް ނެތް",
+  "@hasNoPassword": {
+    "source_text": "No password yet"
+  },
+  "isLockedAndLimited": "ޕާސްވޯޑަކުން ތަޅުލާ، ހައްދުތަކެއް ކަނޑައަޅާފައި",
+  "@isLockedAndLimited": {
+    "source_text": "Locked with a password, and limited",
+    "description": "The limits are what the owner does not allow"
+  },
+  "isLimited": "ހައްދުތަކެއް ކަނޑައަޅާފައި، އެކަމަކު ޕާސްވޯޑާ ނުލައި ހުޅުވޭ",
+  "@isLimited": {
+    "source_text": "Limited, but opens without a password"
+  },
+  "saveLockedCopy": "ތަޅުލެވިފައިވާ ކޮޕީއެއް ސޭވްކުރޭ",
+  "@saveLockedCopy": {
+    "source_text": "Save a locked copy",
+    "description": "Button"
+  },
+  "removePassword": "ޕާސްވޯޑް ނައްޓާ",
+  "@removePassword": {
+    "source_text": "Remove the password",
+    "description": "A choice"
+  },
+  "removePasswordHint": "އެ ކޮޕީ ލިބޭ ކޮންމެ މީހަކަށް އެ ހުޅުވޭނެ",
+  "@removePasswordHint": {
+    "source_text": "Anyone who has the copy can open it"
+  },
+  "removePasswordAndLimits": "ޕާސްވޯޑާއި ހައްދުތައް ނައްޓާ",
+  "@removePasswordAndLimits": {
+    "source_text": "Remove the password and the limits",
+    "description": "A choice"
+  },
+  "removeLimits": "ހައްދުތައް ނައްޓާ",
+  "@removeLimits": {
+    "source_text": "Remove the limits",
+    "description": "A choice"
+  },
+  "removeLimitsHint": "އެ ކޮޕީ ލިބޭ ކޮންމެ މީހަކަށް އެ ހުޅުވުމާއި، ޕްރިންޓްކުރުމާއި، ކޮޕީކުރުމާއި، ބަދަލުކުރުން ކުރެވޭނެ",
+  "@removeLimitsHint": {
+    "source_text": "Anyone who has the copy can open, print, copy and change it"
+  },
+  "addPassword": "ޕާސްވޯޑެއް އިތުރުކުރޭ",
+  "@addPassword": {
+    "source_text": "Add a password",
+    "description": "A choice"
+  },
+  "changePassword": "ޕާސްވޯޑް ބަދަލުކުރޭ",
+  "@changePassword": {
+    "source_text": "Change the password",
+    "description": "A choice"
+  },
+  "changePasswordHint": "ކޮޕީއަށް އާ ޕާސްވޯޑެއް ޖައްސަވާ",
+  "@changePasswordHint": {
+    "source_text": "Choose a new one for the copy"
+  },
+  "limitsStayHint": "ކޮޕީ ހުޅުވާނެ އާ ޕާސްވޯޑެއް. ހައްދުތަކާއި ވެރިފަރާތުގެ ޕާސްވޯޑް ހުންނާނީ ހުރި ގޮތަކަށް",
+  "@limitsStayHint": {
+    "source_text": "A new one to open the copy. The limits and the owner password stay as they are",
+    "description": "Below addPassword or changePassword"
+  },
+  "newPassword": "އާ ޕާސްވޯޑް",
+  "@newPassword": {
+    "source_text": "New password",
+    "description": "On a field"
+  },
+  "newPasswordAgain": "އަލުން ޖައްސަވާ",
+  "@newPasswordAgain": {
+    "source_text": "Type it again",
+    "description": "On the field below New password"
+  },
+  "passwordNote": "މި ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. އެ ނެތި އެއްވެސް މީހަކަށް މި ފައިލެއް ނުހުޅުވޭނެއެވެ. އަދި މި އެޕަކަށް އެ ޕާސްވޯޑެއް ހޯދައެއް ނުދެވޭނެއެވެ.",
+  "@passwordNote": {
+    "source_text": "Write this password down. Nobody can open the file without it, and this app cannot find it for you."
+  },
+  "passwordNoteLimited": "މި ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. އެ ނެތި ފައިލް ކިޔާ ފަރާތްތަކަކަށް އެއެއް ނުހުޅުވޭނެއެވެ. އަދި މި އެޕަކަށް އެ ޕާސްވޯޑެއް ހޯދައެއް ނުދެވޭނެއެވެ.",
+  "@passwordNoteLimited": {
+    "source_text": "Write this password down. Readers cannot open the file without it, and this app cannot find it for you.",
+    "description": "The same where the owner has another password"
+  },
+  "lockedOriginalStays": "ތަޅުލެވިފައިވާ އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ލިބިވަޑައިގަންނަވާނީ ކޮޕީއެކެވެ.",
+  "@lockedOriginalStays": {
+    "source_text": "The locked original stays as it is. You get a copy."
+  },
+  "@_read_aloud": {
+    "description": "Reading aloud"
+  },
+  "speedSlow": "މަޑުމަޑުން",
+  "@speedSlow": {
+    "source_text": "Slow",
+    "description": "How fast the voice reads"
+  },
+  "speedNormal": "އާދައިގެ މިނުގައި",
+  "@speedNormal": {
+    "source_text": "Normal"
+  },
+  "speedFaster": "ކުޑަކޮށް އަވަހަށް",
+  "@speedFaster": {
+    "source_text": "A little faster"
+  },
+  "speedFast": "އަވަހަށް",
+  "@speedFast": {
+    "source_text": "Fast"
+  },
+  "speedVeryFast": "ވަރަށް އަވަހަށް",
+  "@speedVeryFast": {
+    "source_text": "Very fast"
+  },
+  "voiceHint": "ބޭނުންކުރަނީ ޑިވައިސްގެ އަމިއްލަ އަޑެވެ. މި ބަހުން ކިޔައިދޭނެ އަޑެއް ޑިވައިހަކު ނެތްނަމަ، އެކަން އެންގޭނެއެވެ.",
+  "@voiceHint": {
+    "source_text": "Uses your device's own voice. If it has none for this language, the app tells you."
+  },
+  "readAloudPreparing": "ކިޔުމަށް ތައްޔާރުވަނީ…",
+  "@readAloudPreparing": {
+    "source_text": "Getting ready to read…"
+  },
+  "readAloudPage": "ޞަފްޙާ {page} އަޑުން ކިޔަނީ",
+  "@readAloudPage": {
+    "source_text": "Reading page {page} aloud"
+  },
+  "readAloudPaused": "ޞަފްޙާ {page} ގައި މަޑުޖައްސާފައި",
+  "@readAloudPaused": {
+    "source_text": "Paused on page {page}"
+  },
+  "readAloudFinished": "ކިޔާ ނިމިއްޖެ",
+  "@readAloudFinished": {
+    "source_text": "Finished reading"
+  },
+  "stopReadingAloud": "އަޑުން ކިޔުން ހުއްޓާ",
+  "@stopReadingAloud": {
+    "source_text": "Stop reading aloud",
+    "description": "Button with a cross"
+  },
+  "speed": "ސްޕީޑް",
+  "@speed": {
+    "source_text": "Speed",
+    "description": "Button. How fast the voice reads"
+  },
+  "speedOf": "ސްޕީޑް {speed}",
+  "@speedOf": {
+    "source_text": "Speed {speed}",
+    "description": "For screen readers. {speed} is such as 1.25"
+  },
+  "sentenceBack": "އެއް ޖުމްލަ ފަހަތަށް",
+  "@sentenceBack": {
+    "source_text": "Back one sentence",
+    "description": "Button"
+  },
+  "sentenceForward": "އެއް ޖުމްލަ ކުރިއަށް",
+  "@sentenceForward": {
+    "source_text": "Forward one sentence",
+    "description": "Button"
+  },
+  "pause": "މަޑުޖައްސާ",
+  "@pause": {
+    "source_text": "Pause",
+    "description": "Button"
+  },
+  "play": "ކިޔާ",
+  "@play": {
+    "source_text": "Play",
+    "description": "Button. The voice starts to read"
+  },
+  "noVoice": "އިންޓަނެޓާ ނުލައި ކިޔައިދޭނެ އަޑެއް މި ޑިވައިހަކު ނެތެވެ. {system, select, android{ޑިވައިސްގެ ސެޓިންގްސްއިން text-to-speech ހޯއްދަވާށެވެ.} other{ޑިވައިސްގެ ސެޓިންގްސްއިން އަޑުން ކިޔައިދިނުމާ ބެހޭ ބައި ބައްލަވާށެވެ.}}",
+  "@noVoice": {
+    "source_text": "This device has no voice that works without the internet. {system, select, android{Look for text-to-speech in its settings.} other{Look in its settings, in the part about speech.}}",
+    "description": "As in helpVoiceText"
+  },
+  "voiceStopped": "އަޑު ހުއްޓިއްޖެއެވެ. އަލުން މަސައްކަތްކުރެއްވުމަށް \"ކިޔާ\" ބަޓަނަށް ޖައްސަވާށެވެ.",
+  "@voiceStopped": {
+    "source_text": "The voice stopped. Press play to try again."
+  },
+  "noTextOnPage": "ޞަފްޙާ {page} ގައި ލިޔުމެއް ނެތެވެ. އެއީ ސްކޭނެއް ނުވަތަ ފޮޓޯއަކަށް ވެދާނެއެވެ.",
+  "@noTextOnPage": {
+    "source_text": "There is no text on page {page}. It may be a scan or a picture."
+  },
+  "noVoiceFor": "{language} ކިޔައިދޭނެ އަޑެއް މި ޑިވައިހަކު ނެތެވެ.",
+  "@noVoiceFor": {
+    "source_text": "This device has no voice for {language}.",
+    "description": "{language} is one of the names below"
+  },
+  "languageName": "{code, select, ar{ޢަރަބި ބަސް} bn{ބަންގާޅި ބަސް} de{ޖަރުމަން ބަސް} dv{ދިވެހި ބަސް} el{ގްރީކް ބަސް} en{އިނގިރޭސި ބަސް} es{ސްޕެނިޝް ބަސް} fa{ފާރިސީ ބަސް} fr{ފްރެންޗް ބަސް} gu{ގުޖުރާތީ ބަސް} he{ޢިބްރާނީ ބަސް} hi{ހިންދީ ބަސް} id{އިންޑޮނީޝިއާ ބަސް} it{އިޓަލީ ބަސް} ja{ޖަޕާން ބަސް} kn{ކަންނަޑަ ބަސް} ko{ކޮރެއާ ބަސް} ml{މަލަޔާޅަމް ބަސް} mr{މަރާޓީ ބަސް} ne{ނޭޕާލު ބަސް} nl{ޑަޗް ބަސް} pa{ޕަންޖާބީ ބަސް} pt{ޕޯޗުގީޒް ބަސް} ru{ރަޝިއާ ބަސް} si{ސިންހަޅަ ބަސް} ta{ތަމަޅަ ބަސް} te{ތެލުގު ބަސް} th{ތައި ބަސް} tr{ތުރުކީ ބަސް} uk{ޔޫކްރެއިން ބަސް} ur{އުރުދޫ ބަސް} zh{ޗައިނާ ބަސް} other{{code}}}",
+  "@languageName": {
+    "source_text": "{code, select, ar{Arabic} bn{Bengali} de{German} dv{Dhivehi} el{Greek} en{English} es{Spanish} fa{Persian} fr{French} gu{Gujarati} he{Hebrew} hi{Hindi} id{Indonesian} it{Italian} ja{Japanese} kn{Kannada} ko{Korean} ml{Malayalam} mr{Marathi} ne{Nepali} nl{Dutch} pa{Punjabi} pt{Portuguese} ru{Russian} si{Sinhala} ta{Tamil} te{Telugu} th{Thai} tr{Turkish} uk{Ukrainian} ur{Urdu} zh{Chinese} other{{code}}}",
+    "description": "Change only the names, not the letters before them"
+  },
+  "@_scan": {
+    "description": "Scanning paper"
+  },
+  "scannerFailed": "ސްކޭނަރެއް މަސައްކަތެއް ނުކުރި",
+  "@scannerFailed": {
+    "source_text": "The scanner did not work",
+    "description": "Title"
+  },
+  "noScanner": "މި އެޕަށް ބޭނުންކުރެވޭނެ ސްކޭނަރެއް މި ޑިވައިހަކު ނެތް",
+  "@noScanner": {
+    "source_text": "This device has no scanner that this app can use",
+    "description": "Title"
+  },
+  "photosInstead": "ކެމެރާ އެޕުން ފޮޓޯ ނަންގަވައި، އެ ފޮޓޯތައް މިތަނަށް އިތުރުކުރެއްވިދާނެއެވެ. އެއީ ޕީޑީއެފްގެ ޞަފްޙާތަކަކަށް ވާނެއެވެ.",
+  "@photosInstead": {
+    "source_text": "You can also take pictures with your camera app, then add them here. They become pages of a PDF."
+  },
+  "checkScan": "ސްކޭން ބަލާ",
+  "@checkScan": {
+    "source_text": "Check the scan",
+    "description": "Title"
+  },
+  "checkScanHint": "ޞަފްޙާ އިތުރުކޮށް، އަނބުރައި، ނުވަތަ ފޮހެލާ",
+  "@checkScanHint": {
+    "source_text": "Add, turn or delete pages"
+  },
+  "notUndone": "އެކަމެއް އަނބުރާ ނުގެނެވުނެވެ.",
+  "@notUndone": {
+    "source_text": "That could not be undone."
+  },
+  "onlyScannedPage": "މިއީ ހަމައެކަނި އޮތް ޞަފްޙާއެވެ. ދޫކޮށްލެއްވުމަށް މި ސްކޭން ބަންދުކުރައްވާށެވެ.",
+  "@onlyScannedPage": {
+    "source_text": "This is the only page. Close the scan to throw it away."
+  },
+  "pagesScanned": "{count, plural, =1{1 ޞަފްޙާ ސްކޭންކުރެވިއްޖެ} other{{count} ޞަފްޙާ ސްކޭންކުރެވިއްޖެ}}",
+  "@pagesScanned": {
+    "source_text": "{count, plural, =1{1 page scanned} other{{count} pages scanned}}",
+    "description": "Title"
+  },
+  "saveAsPdf": "ޕީޑީއެފްގެ ގޮތުގައި ސޭވްކުރޭ",
+  "@saveAsPdf": {
+    "source_text": "Save as PDF",
+    "description": "Button"
+  },
+  "addPage": "ޞަފްޙާއެއް އިތުރުކުރޭ",
+  "@addPage": {
+    "source_text": "Add a page",
+    "description": "Button. Opens the camera"
+  },
+  "turn": "އަނބުރާ",
+  "@turn": {
+    "source_text": "Turn",
+    "description": "Button. Turns the page"
+  },
+  "scanNotPdf": "މި ސްކޭނަކުން ޕީޑީއެފް އެއް ނުހެދުނެވެ. މަދު ޞަފްޙާކޮޅަކާއިގެން އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@scanNotPdf": {
+    "source_text": "The scan could not be turned into a PDF. Try again with fewer pages."
+  },
+  "scanNeedsPlay": "ސްކޭންކުރުމަށް ގޫގުލް ޕްލޭ ސާވިސަސް ބޭނުންވެއެވެ. އެއެއް މި ޑިވައިހަކު ނެތެވެ.",
+  "@scanNeedsPlay": {
+    "source_text": "Scanning needs Google Play services, which this device does not have.",
+    "description": "Google Play services is a part of most Android phones"
+  },
+  "scanNoCamera": "ކަރުދާސް ސްކޭންކުރެވޭނެ ކެމެރާއެއް މި ޑިވައިހަކު ނެތެވެ.",
+  "@scanNoCamera": {
+    "source_text": "This device has no camera that can scan paper."
+  },
+  "scanCameraNotAllowed": "މި އެޕަކަށް ކެމެރާއެއް ބޭނުމެއް ނުކުރެވެއެވެ. ޑިވައިސްގެ ސެޓިންގްސްއިން ކެމެރާގެ ހުއްދަ ދެއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@scanCameraNotAllowed": {
+    "source_text": "This app may not use the camera. Allow it in the settings of your device, then try again."
+  },
+  "scanNotStarted": "ސްކޭނަރެއް ނުފެށުނެވެ. ފުރަތަމަ ފަހަރު ގޫގުލް ޕްލޭ ސާވިސަސްއިން އެ ގެންނަނީ އިންޓަނެޓުންނެވެ. އެހެންކަމުން އިންޓަނެޓާ ގުޅުއްވުމަށްފަހު އަލުން މަސައްކަތްކުރައްވާށެވެ. މެމޮރީ ކުޑަ ފޯނުތަކުގައި މިއެއް މަސައްކަތެއް ނުކުރާނެއެވެ.",
+  "@scanNotStarted": {
+    "source_text": "The scanner could not start. Google Play services gets it from the internet the first time, so connect and try again. It does not work on phones with little memory."
+  },
+  "scanFailed": "ސްކޭނެއް ނުކުރެވުނެވެ. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@scanFailed": {
+    "source_text": "Scanning did not work. Try again."
+  },
+  "lateScanLost": "އެންމެ ފަހުން ސްކޭންކުރެއްވި ޞަފްޙާތައް ރައްކައެއް ނުކުރެވުނެވެ. އެ ޞަފްޙާތައް އަލުން ސްކޭންކުރައްވާށެވެ.",
+  "@lateScanLost": {
+    "source_text": "The pages that you scanned last could not be kept. Scan them again."
+  },
+  "@_reader": {
+    "description": "Reading a file"
+  },
+  "contents": "ފިހުރިސްތު",
+  "@contents": {
+    "source_text": "Contents",
+    "description": "Title: the list of chapters in the PDF"
+  },
+  "bookmarks": "ބުކްމާކުތައް",
+  "@bookmarks": {
+    "source_text": "Bookmarks",
+    "description": "Title"
+  },
+  "findPlace": "ބޭނުންވާ ތަން ހޯދާ",
+  "@findPlace": {
+    "source_text": "Find your place",
+    "description": "Title above contents, pages and bookmarks"
+  },
+  "addComment": "ކޮމެންޓެއް އިތުރުކުރޭ",
+  "@addComment": {
+    "source_text": "Add a comment",
+    "description": "Button"
+  },
+  "bookmarksNote": "ބުކްމާކުތައް ރައްކާކުރެވެނީ މި އެޕުގައެވެ. ފައިލާއެކު އެއެއްޗެއް ނުދާނެއެވެ.",
+  "@bookmarksNote": {
+    "source_text": "Bookmarks are kept in this app. They do not travel with the file."
+  },
+  "bookmarksNoteBrowser": "ބުކްމާކުތައް ރައްކާކުރެވެނީ މި ބްރައުޒަރުގައެވެ. ފައިލާއެކު އެއެއްޗެއް ނުދާނެއެވެ.",
+  "@bookmarksNoteBrowser": {
+    "source_text": "Bookmarks are kept in this browser. They do not travel with the file."
+  },
+  "bookmarksNoteOff": "އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓު އޯފްކޮށްފައި އޮތުމުން، ބުކްމާކުތައް ހުންނާނީ މި ފައިލް ބަންދުކުރައްވަންދެންނެވެ.",
+  "@bookmarksNoteOff": {
+    "source_text": "The list of recent files is turned off, so bookmarks last only until you close the file."
+  },
+  "changeBookmark": "މި ބުކްމާކް ބަދަލުކުރޭ",
+  "@changeBookmark": {
+    "source_text": "Change this bookmark",
+    "description": "Button"
+  },
+  "bookmarkPage": "ޞަފްޙާ {page} ބުކްމާކްކުރޭ",
+  "@bookmarkPage": {
+    "source_text": "Bookmark page {page}",
+    "description": "Button"
+  },
+  "bookmarkThisPage": "މި ޞަފްޙާ ބުކްމާކްކުރޭ",
+  "@bookmarkThisPage": {
+    "source_text": "Bookmark this page",
+    "description": "Button"
+  },
+  "changeBookmarkOn": "ޞަފްޙާ {page} ގެ ބުކްމާކް ބަދަލުކުރޭ",
+  "@changeBookmarkOn": {
+    "source_text": "Change bookmark on page {page}",
+    "description": "Button with three dots"
+  },
+  "bookmarkOnPage": "ޞަފްޙާ {page} ގެ ބުކްމާކް",
+  "@bookmarkOnPage": {
+    "source_text": "Bookmark on page {page}",
+    "description": "Title"
+  },
+  "bookmarkName": "ބޭނުންފުޅުނަމަ، ނަމެއް",
+  "@bookmarkName": {
+    "source_text": "Name, if you like",
+    "description": "On a field. The name may be left empty"
+  },
+  "contentsFailed": "ފިހުރިސްތެއް ނުކިޔުނެވެ.",
+  "@contentsFailed": {
+    "source_text": "The contents list could not be read."
+  },
+  "contentsLoading": "ފިހުރިސްތު ގެންނަނީ",
+  "@contentsLoading": {
+    "source_text": "Loading the contents list",
+    "description": "For screen readers"
+  },
+  "contentsNone": "މި ފައިލުގައި ފިހުރިސްތެއް ނެތެވެ.",
+  "@contentsNone": {
+    "source_text": "This file has no contents list."
+  },
+  "untitled": "ނަމެއް ނެތް",
+  "@untitled": {
+    "source_text": "Untitled",
+    "description": "In place of a chapter title that is empty"
+  },
+  "hideParts": "ބައިތައް ފޮރުވާ",
+  "@hideParts": {
+    "source_text": "Hide parts",
+    "description": "Button. The smaller chapters inside a chapter"
+  },
+  "showParts": "ބައިތައް ދައްކާ",
+  "@showParts": {
+    "source_text": "Show parts",
+    "description": "Button. The smaller chapters inside a chapter"
+  },
+  "goToAPage": "ޞަފްޙާއަކަށް ދޭ",
+  "@goToAPage": {
+    "source_text": "Go to a page",
+    "description": "Button"
+  },
+  "pageOfGoTo": "{count} ޞަފްޙާގެ ތެރެއިން ޞަފްޙާ {page}. ޞަފްޙާއަކަށް ދޭ",
+  "@pageOfGoTo": {
+    "source_text": "Page {page} of {count}. Go to a page",
+    "description": "The same button for screen readers"
+  },
+  "ofPages": "/ {count}",
+  "@ofPages": {
+    "source_text": "of {count}",
+    "description": "Below the number of the page in a narrow strip, so that both together say 3 of 8. Dhivehi has only room for a sign"
+  },
+  "goToPage": "ޞަފްޙާއަކަށް ދޭ",
+  "@goToPage": {
+    "source_text": "Go to page",
+    "description": "Title. A field for the number is below"
+  },
+  "go": "ދޭ",
+  "@go": {
+    "source_text": "Go",
+    "description": "Button. Goes to the page"
+  },
+  "pageRange": "ޞަފްޙާ، 1 އިން {count} އަށް",
+  "@pageRange": {
+    "source_text": "Page, 1 to {count}",
+    "description": "On the field for a page number"
+  },
+  "pageRangeWrong": "1 އާއި {count} އާ ދެމެދުގެ ނަންބަރެއް ޖައްސަވާށެވެ.",
+  "@pageRangeWrong": {
+    "source_text": "Enter a number from 1 to {count}."
+  },
+  "linkTitle": "މި ލިންކް ދަނީ ފައިލުން ބޭރަށް",
+  "@linkTitle": {
+    "source_text": "This link leaves the file",
+    "description": "Title"
+  },
+  "linkText": "މިއީ އިންޓަނެޓާ ނުލައި މަސައްކަތްކުރާ އެޕަކަށްވާތީ، މި އެޕަކުން ލިންކެއް ނުހުޅުވޭނެއެވެ. އެހެން އެޕެއްގައި ބޭނުންކުރެއްވުމަށް ލިންކް ކޮޕީކުރައްވާށެވެ.",
+  "@linkText": {
+    "source_text": "This app works offline and does not open links. Copy it to use in another app."
+  },
+  "copyLink": "ލިންކް ކޮޕީކުރޭ",
+  "@copyLink": {
+    "source_text": "Copy link",
+    "description": "Button"
+  },
+  "linkCopied": "ލިންކް ކޮޕީކުރެވިއްޖެ",
+  "@linkCopied": {
+    "source_text": "Link copied"
+  },
+  "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. ނުވަތަ ހުއްދަދެނީ ހަމައެކަނި ސާފުކަން ކުޑަކޮށެވެ.",
+  "@printingNotAllowed": {
+    "source_text": "The owner of this file does not allow printing, or only in low quality."
+  },
+  "copyingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
+  "@copyingNotAllowed": {
+    "source_text": "The owner of this file does not allow copying."
+  },
+  "copyingNotAllowedShort": "ކޮޕީކުރުމުގެ ހުއްދައެއް ނެތް",
+  "@copyingNotAllowedShort": {
+    "source_text": "Copying is not allowed",
+    "description": "In a small menu"
+  },
+  "canCopyNow": "މިހާރު ކޮޕީކުރެވޭނެއެވެ. ބަސްތައް އަލުން އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@canCopyNow": {
+    "source_text": "You can copy now. Select the words again."
+  },
+  "undoLast": "އެންމެ ފަހުގެ ބަދަލު އަނބުރާ ގެންދޭ",
+  "@undoLast": {
+    "source_text": "Undo the last change",
+    "description": "Button"
+  },
+  "viewSettings": "ފެންނަ ގޮތް",
+  "@viewSettings": {
+    "source_text": "View settings",
+    "description": "Button and title: how the pages are shown"
+  },
+  "viewSettingsHintPhone": "ސްކްރޯލްކުރުން، އަނދިރި ޞަފްޙާ، ފެތުން",
+  "@viewSettingsHintPhone": {
+    "source_text": "Scrolling, dark pages, fit",
+    "description": "What is behind View settings"
+  },
+  "viewSettingsHint": "އެއް ޞަފްޙާ، އަނދިރި ޞަފްޙާ، ފެތުން",
+  "@viewSettingsHint": {
+    "source_text": "One page, dark pages, fit",
+    "description": "What is behind View settings"
+  },
+  "readAloud": "އަޑުން ކިޔައިދޭ",
+  "@readAloud": {
+    "source_text": "Read aloud",
+    "description": "Button. A voice reads the text"
+  },
+  "notInBrowser": "މި ބްރައުޒަރަކުން ނުވޭ",
+  "@notInBrowser": {
+    "source_text": "Not in this browser",
+    "description": "Below a button that cannot be used"
+  },
+  "notOnLinux": "ލިނަކްސްގައެއް ނުވޭ",
+  "@notOnLinux": {
+    "source_text": "Not on Linux",
+    "description": "Below a button that cannot be used. Linux is a computer system"
+  },
+  "scrollPages": "ހުރިހާ ޞަފްޙާއެއް ސްކްރޯލްކުރޭ",
+  "@scrollPages": {
+    "source_text": "Scroll all pages",
+    "description": "A choice"
+  },
+  "scrollPagesHint": "ޞަފްޙާތައް އެއްކޮށް ގުޅިފައި ހުންނާނެ",
+  "@scrollPagesHint": {
+    "source_text": "Pages follow each other"
+  },
+  "onePage": "އެއްފަހަރާ އެއް ޞަފްޙާ",
+  "@onePage": {
+    "source_text": "One page at a time",
+    "description": "A choice"
+  },
+  "onePageSwipe": "އެހެން ޞަފްޙާއަކަށް ދިއުމަށް ސްވައިޕްކުރައްވާ",
+  "@onePageSwipe": {
+    "source_text": "Swipe to turn the page"
+  },
+  "onePageFits": "ކޮންމެ ޞަފްޙާއެއް ވެސް ވިންޑޯގައި އެއްކޮށް ފެންނާނެ",
+  "@onePageFits": {
+    "source_text": "Each page fits the window"
+  },
+  "darkPages": "އަނދިރި ޞަފްޙާތައް",
+  "@darkPages": {
+    "source_text": "Dark pages",
+    "description": "A switch"
+  },
+  "darkPagesHint": "ޞަފްޙާއާއި ބަޓަންތައް ހުންނަ ތަންތަން އަނދިރިވާނެ",
+  "@darkPagesHint": {
+    "source_text": "The page and the bars go dark"
+  },
+  "fitPage": "މުޅި ޞަފްޙާ ދައްކާ",
+  "@fitPage": {
+    "source_text": "Fit the page",
+    "description": "Button. The whole page is in sight then"
+  },
+  "fitWidth": "ފުޅާމިނަށް ފައްތާ",
+  "@fitWidth": {
+    "source_text": "Fit to width",
+    "description": "Button. The page is as wide as the screen then"
+  },
+  "barsHint": "ބަޓަންތައް އަލުން ދެއްކުމަށް ޞަފްޙާގައި ޖައްސަވާ.",
+  "@barsHint": {
+    "source_text": "Tap the page to bring the bars back."
+  },
+  "searching": "ހޯދަނީ",
+  "@searching": {
+    "source_text": "Searching"
+  },
+  "noMatches": "އެއްޗެއް ނުފެނުނު",
+  "@noMatches": {
+    "source_text": "No matches",
+    "description": "The result of a search"
+  },
+  "searchFailed": "ހޯދުމެއް ނުކުރެވުނު",
+  "@searchFailed": {
+    "source_text": "Search did not work"
+  },
+  "matchesFound": "{count} ތަނެއް ފެނިއްޖެ",
+  "@matchesFound": {
+    "source_text": "{count} found",
+    "description": "The result of a search"
+  },
+  "matchOf": "{count} ގެ ތެރެއިން {index}",
+  "@matchOf": {
+    "source_text": "{index} of {count}",
+    "description": "Which result of the search is in sight"
+  },
+  "closeSearch": "ހޯދުން ބަންދުކުރޭ",
+  "@closeSearch": {
+    "source_text": "Close search",
+    "description": "Button"
+  },
+  "searchFile": "މި ފައިލުން ހޯދާ",
+  "@searchFile": {
+    "source_text": "Search this file",
+    "description": "In an empty field"
+  },
+  "clear": "ސާފުކުރޭ",
+  "@clear": {
+    "source_text": "Clear",
+    "description": "Button. Empties a field"
+  },
+  "previousMatch": "ކުރިން ފެނުނު ތަން",
+  "@previousMatch": {
+    "source_text": "Previous match",
+    "description": "Button"
+  },
+  "nextMatch": "ދެން ފެނުނު ތަން",
+  "@nextMatch": {
+    "source_text": "Next match",
+    "description": "Button"
+  },
+  "@_problems": {
+    "description": "What can go wrong with a PDF"
+  },
+  "problemUnexpected": "މި ޕީޑީއެފްގެ މަސައްކަތް ކުރަނިކޮށް މައްސަލައެއް ދިމާވެއްޖެއެވެ.",
+  "@problemUnexpected": {
+    "source_text": "Something went wrong while working on this PDF."
+  },
+  "problemEmptyFile": "މި ފައިލަކީ ހުސް ފައިލެކެވެ.",
+  "@problemEmptyFile": {
+    "source_text": "This file is empty."
+  },
+  "problemNeedsPassword": "މި ޕީޑީއެފް ހުޅުވުމަށް ޕާސްވޯޑެއް ބޭނުންވެއެވެ.",
+  "@problemNeedsPassword": {
+    "source_text": "This PDF needs a password."
+  },
+  "problemWrongPassword": "މި ޕާސްވޯޑަކީ ރަނގަޅު ޕާސްވޯޑެއް ނޫނެވެ.",
+  "@problemWrongPassword": {
+    "source_text": "The password is not correct."
+  },
+  "problemProtection": "މި ޕީޑީއެފް ރައްކާތެރިކޮށްފައިވަނީ މި އެޕުން ނުހުޅުވޭ ގޮތަކަށެވެ.",
+  "@problemProtection": {
+    "source_text": "This PDF uses a kind of protection that is not supported."
+  },
+  "problemNotPdf": "މިއީ ޕީޑީއެފް އެއް ނޫނެވެ. ނުވަތަ ހަލާކުވެފައިވާ ފައިލެކެވެ.",
+  "@problemNotPdf": {
+    "source_text": "This file is not a PDF, or it is damaged."
+  },
+  "problemFormNotOpened": "މި ޕީޑީއެފްގައިވާ ފޯމެއް ނުހުޅުވުނެވެ.",
+  "@problemFormNotOpened": {
+    "source_text": "The form in this PDF could not be opened."
+  },
+  "problemPageDamaged": "ޞަފްޙާ {page} އަކީ ހަލާކުވެފައިވާ ޞަފްޙާއެކެވެ.",
+  "@problemPageDamaged": {
+    "source_text": "Page {page} is damaged."
+  },
+  "problemPageWithoutSize": "މި ޕީޑީއެފްގެ ޞަފްޙާއެއްގެ ސައިޒެއް ނެތެވެ.",
+  "@problemPageWithoutSize": {
+    "source_text": "A page has no size.",
+    "description": "Something is wrong inside the file"
+  },
+  "problemNotWritten": "ބަދަލުގެނެވުނު ޕީޑީއެފް އެއް ސޭވެއް ނުކުރެވުނެވެ.",
+  "@problemNotWritten": {
+    "source_text": "The changed PDF could not be written."
+  },
+  "problemFormUnchangeable": "މި ޕީޑީއެފްގައިވަނީ ބަދަލު ނުގެނެވޭ ބާވަތެއްގެ ފޯމެކެވެ.",
+  "@problemFormUnchangeable": {
+    "source_text": "The form in this PDF is of a kind that cannot be changed."
+  },
+  "problemFieldNotFillable": "\"{field}\" މި ފީލްޑެއް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ.",
+  "@problemFieldNotFillable": {
+    "source_text": "The field \"{field}\" cannot be filled in.",
+    "description": "A field of a form. {field} is its name in the file"
+  },
+  "problemFieldReadOnly": "\"{field}\" މި ފީލްޑަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ.",
+  "@problemFieldReadOnly": {
+    "source_text": "The field \"{field}\" is read-only."
+  },
+  "problemChoiceStays": "\"{field}\" ގެ އެއް އިޚްތިޔާރު ފާހަގަކޮށްފައި އޮންނަން ޖެހެއެވެ.",
+  "@problemChoiceStays": {
+    "source_text": "One choice of \"{field}\" has to stay selected."
+  },
+  "problemFieldUnchangeable": "\"{field}\" މި ފީލްޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "@problemFieldUnchangeable": {
+    "source_text": "The field \"{field}\" cannot be changed."
+  },
+  "problemLetters": "\"{field}\" މި ފީލްޑަކުން މި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އޭގެ ބަދަލުގައި ޞަފްޙާގެ މައްޗަށް ލިޔުއްވާށެވެ.",
+  "@problemLetters": {
+    "source_text": "The field \"{field}\" cannot show these letters. Put the text on the page instead."
+  },
+  "problemTooManyLetters": "\"{field}\" މި ފީލްޑުގައި ޖާގަ އޮތީ ހަމައެކަނި {limit} އަކުރަށެވެ.",
+  "@problemTooManyLetters": {
+    "source_text": "The field \"{field}\" has room for only {limit} characters."
+  },
+  "problemTextTooLong": "މި ލިޔުމެއް \"{field}\" މި ފީލްޑަކަށް ނުފެތޭނެއެވެ.",
+  "@problemTextTooLong": {
+    "source_text": "The text does not fit in the field \"{field}\"."
+  },
+  "problemFormNotFillable": "މި ބާވަތުގެ ފޯމެއް މި އެޕަކަށް ފުރިހަމައެއް ނުކުރެވޭނެއެވެ.",
+  "@problemFormNotFillable": {
+    "source_text": "This kind of form cannot be filled in here."
+  },
+  "problemNoFields": "މި ޕީޑީއެފްގައި ފުރިހަމަކުރަންޖެހޭ ފީލްޑެއް ނެތެވެ.",
+  "@problemNoFields": {
+    "source_text": "This PDF has no fields to fill in."
+  },
+  "problemStampHidden": "ޞަފްޙާ {page} އަށް އިތުރުކުރެއްވި އެއްޗެއް އެތަނަކުން ނުފެންނާނެއެވެ. އެތަނުން ގެންގޮސްފައި އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@problemStampHidden": {
+    "source_text": "Something added to page {page} cannot be seen there. Move it, then try again."
+  },
+  "problemNoCommentsInForm": "މި ބާވަތުގެ ފޯމެއްގައި ކޮމެންޓެއް ރައްކައެއް ނުކުރެވޭނެއެވެ.",
+  "@problemNoCommentsInForm": {
+    "source_text": "Comments cannot be kept in this kind of form."
+  },
+  "problemCommentMissing": "ބަދަލުކުރަން އުޅުއްވި ކޮމެންޓެއް މި ޕީޑީއެފްގައެއް ނެތެވެ.",
+  "@problemCommentMissing": {
+    "source_text": "A comment to change is not in this PDF."
+  },
+  "problemCommentLocked": "މިއީ ތަޅުލެވިފައިވާ ކޮމެންޓެކެވެ. އެހެންކަމުން މި ކޮމެންޓެއް ނުނެއްޓޭނެއެވެ.",
+  "@problemCommentLocked": {
+    "source_text": "This comment is locked and cannot be removed."
+  },
+  "problemCommentTextLocked": "މި ކޮމެންޓުގެ ލިޔުމެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "@problemCommentTextLocked": {
+    "source_text": "The text of this comment cannot be changed."
+  },
+  "problemCommentTextFailed": "މި ކޮމެންޓުގެ ލިޔުމެއް ބަދަލެއް ނުކުރެވުނެވެ.",
+  "@problemCommentTextFailed": {
+    "source_text": "The text of this comment could not be changed."
+  },
+  "problemCommentNotRemoved": "މި ކޮމެންޓެއް ނުނެއްޓުނެވެ.",
+  "@problemCommentNotRemoved": {
+    "source_text": "The comment could not be removed."
+  },
+  "problemCommentNotAdded": "މި ކޮމެންޓެއް އިތުރެއް ނުކުރެވުނެވެ.",
+  "@problemCommentNotAdded": {
+    "source_text": "The comment could not be added."
+  },
+  "problemNoPages": "ޕީޑީއެފް އެއްގައި މަދުވެގެން އެއް ޞަފްޙާ އޮންނަން ޖެހެއެވެ.",
+  "@problemNoPages": {
+    "source_text": "A PDF needs at least one page."
+  },
+  "problemPageNotCopied": "އެއް ޞަފްޙާއަކީ ހަލާކުވެފައިވާ ޞަފްޙާއަކަށްވުމުން، އެ ޞަފްޙާއެއް ކޮޕީއެއް ނުކުރެވުނެވެ.",
+  "@problemPageNotCopied": {
+    "source_text": "A page is damaged and could not be copied."
+  },
+  "problemFormPages": "މި ބާވަތުގެ ފޯމެއްގެ ޞަފްޙާއެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "@problemFormPages": {
+    "source_text": "The pages of this kind of form cannot be changed."
+  },
+  "problemDeletePageToo": "ޞަފްޙާ {page} އަކީ ހަލާކުވެފައިވާ ޞަފްޙާއެކެވެ. އެ ޞަފްޙާ ވެސް ފޮހެލެއްވުމުން، އެހެން ޞަފްޙާތައް ބަދަލުކުރެވޭނެއެވެ.",
+  "@problemDeletePageToo": {
+    "source_text": "Page {page} is damaged. Delete it too, and then the others can be changed."
+  },
+  "problemPagesUnchangeable": "ޞަފްޙާ {page} އަކީ ހަލާކުވެފައިވާ ޞަފްޙާއަކަށްވާތީ، މި ފައިލުގެ ޞަފްޙާތަކެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "@problemPagesUnchangeable": {
+    "source_text": "Page {page} is damaged, so the pages of this file cannot be changed."
+  },
+  "problemOrder": "ޞަފްޙާތައް މި ތަރުތީބަކުން ނުބެހެއްޓުނެވެ.",
+  "@problemOrder": {
+    "source_text": "The pages could not be put in this order."
+  },
+  "problemLimits": "މި ޕީޑީއެފް ބޭނުންކުރެވޭނެ ގޮތްތަކަށް ވެރިފަރާތުން ވަކި ހައްދުތަކެއް ކަނޑައަޅާފައިވެއެވެ. އެހެންކަމުން މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ. އެފަދަ ހައްދުތަކެއް ނެތް ކޮޕީއެއް ވެރިފަރާތުގެ ކިބައިން ހޯއްދަވާށެވެ.",
+  "@problemLimits": {
+    "source_text": "The owner of this PDF limits what can be done with it, so its password cannot be changed. Ask the owner for a copy without limits."
+  },
+  "problemUnusualLock": "މި ޕީޑީއެފް ތަޅުލާފައިވަނީ އާންމު ގޮތަކަށް ނޫނެވެ. އެހެންކަމުން ބަދަލުގެނެވޭ ކޮޕީއެއް އަލުން ނުހުޅުވިދާނެއެވެ. ކުރެވެން އޮތްނަމަ، ފުރަތަމަ މީގެ ޕާސްވޯޑް ނައްޓަވާށެވެ.",
+  "@problemUnusualLock": {
+    "source_text": "This PDF is locked in an unusual way, and a changed copy could not be opened again. Take its password away first, if you can."
+  },
+  "problemIsOwnerPassword": "މިއީ ވެރިފަރާތުގެ ޕާސްވޯޑެވެ. އެހެން ޕާސްވޯޑެއް ޖައްސަވާށެވެ. ނޫންނަމަ، ކޮޕީ ހުޅުވޭ ކޮންމެ މީހަކަށް އޭގެ ހައްދުތައް ނެގިދާނެއެވެ.",
+  "@problemIsOwnerPassword": {
+    "source_text": "This is the owner password. Choose another one, or everyone who can open the copy could lift its limits."
+  },
+  "problemLimitsWouldGetLost": "މި ފައިލުގެ ވެރިފަރާތުގެ ޕާސްވޯޑެއް ބައެއް އެޕްތަކުން ޤަބޫލެއް ނުކުރާނެއެވެ. އެހެންކަމުން، ކަނޑައަޅާފައިވާ ހައްދުތައް ގެއްލުމަކާ ނުލައި މީގެ ޕާސްވޯޑެއް ބަދަލެއް ނުކުރެވޭނެއެވެ.",
+  "@problemLimitsWouldGetLost": {
+    "source_text": "Some PDF apps would no longer accept the owner password of this file, so its password cannot be changed without losing the limits."
+  },
+  "problemPasswordMissing": "ފުރަތަމަ ޕާސްވޯޑެއް ޖައްސަވާށެވެ.",
+  "@problemPasswordMissing": {
+    "source_text": "Type a password first."
+  },
+  "problemPasswordLetters": "ބައެއް އެޕްތަކުން މި ޕާސްވޯޑެއް ޤަބޫލެއް ނުކުރާނެއެވެ. އިނގިރޭސި އަކުރާއި ނަންބަރާއި އާންމު ނިޝާންތައް ބޭނުންކުރައްވާށެވެ.",
+  "@problemPasswordLetters": {
+    "source_text": "Some PDF apps would not accept this password. Use letters from A to Z, numbers and common signs."
+  },
+  "problemPasswordTooLong": "މި ޕާސްވޯޑް މާ ދިގެވެ. ގިނަވެގެން 60 އަކުރު ބޭނުންކުރައްވާށެވެ.",
+  "@problemPasswordTooLong": {
+    "source_text": "This password is too long. Use 60 characters or fewer."
+  },
+  "problemFormPictures": "މި ބާވަތުގެ ފޯމެއްގައިވާ ފޮޓޯއެއްގެ ސައިޒެއް ކުޑައެއް ނުކުރެވޭނެއެވެ.",
+  "@problemFormPictures": {
+    "source_text": "The pictures in this kind of form cannot be made smaller."
+  },
+  "problemMemory": "އެކަށީގެންވާ ވަރަކަށް މެމޮރީއެއް ނެތެވެ.",
+  "@problemMemory": {
+    "source_text": "There is not enough memory."
+  },
+  "problemCropTooSmall": "ޞަފްޙާ {page} އިން ބާކީކުރެއްވި ބައި މާ ކުޑައެވެ.",
+  "@problemCropTooSmall": {
+    "source_text": "The part to keep of page {page} is too small."
+  },
+  "problemPictureNotAdded": "މި ފޮޓޯއެއް އިތުރެއް ނުކުރެވުނެވެ.",
+  "@problemPictureNotAdded": {
+    "source_text": "The picture could not be added."
+  },
+  "problemPictureTooLarge": "މި ފޮޓޯ މާ ބޮޑެވެ.",
+  "@problemPictureTooLarge": {
+    "source_text": "The picture is too large."
+  },
+  "problemPageUnchangeable": "މި ޞަފްޙާއެއް ބަދަލެއް ނުކުރެވުނެވެ.",
+  "@problemPageUnchangeable": {
+    "source_text": "The page could not be changed."
+  },
+  "problemFormNotCopied": "މި ފޯމެއް ކޮޕީއެއް ނުކުރެވުނެވެ.",
+  "@problemFormNotCopied": {
+    "source_text": "The form could not be copied."
+  },
+  "@_system": {
+    "description": "Texts of windows and menus that come with Flutter. In English they are its own"
+  },
+  "dialog": "ވިންޑޯ",
+  "@dialog": {
+    "source_text": "Dialog",
+    "description": "For screen readers, when a window opens over the screen"
+  },
+  "alert": "އެންގުން",
+  "@alert": {
+    "source_text": "Alert",
+    "description": "For screen readers, when a question opens over the screen"
+  },
+  "sheet": "ތިރިން ހުޅުވޭ ވިންޑޯ",
+  "@sheet": {
+    "source_text": "Bottom Sheet",
+    "description": "For screen readers, on what comes up from the bottom of the screen"
+  },
+  "menu": "މެނޫ",
+  "@menu": {
+    "source_text": "Popup menu",
+    "description": "For screen readers"
+  },
+  "showMenu": "މެނޫ ދައްކާ",
+  "@showMenu": {
+    "source_text": "Show menu",
+    "description": "Button"
+  },
+  "dismiss": "ބަންދުކުރޭ",
+  "@dismiss": {
+    "source_text": "Dismiss",
+    "description": "For screen readers, on what is beside an open window"
+  },
+  "closeNamed": "{name} ބަންދުކުރޭ",
+  "@closeNamed": {
+    "source_text": "Close {name}",
+    "description": "For screen readers. {name} is a word such as menu"
+  },
+  "copy": "ކޮޕީކުރޭ",
+  "@copy": {
+    "source_text": "Copy",
+    "description": "In the small menu over a chosen text"
+  },
+  "cut": "ކަނޑާ",
+  "@cut": {
+    "source_text": "Cut",
+    "description": "In the small menu over a chosen text"
+  },
+  "paste": "ޕޭސްޓްކުރޭ",
+  "@paste": {
+    "source_text": "Paste",
+    "description": "In the small menu of a field"
+  },
+  "notSelected": "އިޚްތިޔާރުކޮށްފައެއް ނެތް",
+  "@notSelected": {
+    "source_text": "Not selected",
+    "description": "For screen readers, on one of several choices"
+  },
+  "selected": "އިޚްތިޔާރުކޮށްފައި",
+  "@selected": {
+    "source_text": "Selected",
+    "description": "For screen readers, on one of several choices"
+  },
+  "tabOf": "{count} ޓެބުގެ ތެރެއިން {index} ވަނަ ޓެބު",
+  "@tabOf": {
+    "source_text": "Tab {index} of {count}",
+    "description": "For screen readers"
+  },
+  "moveUp": "މައްޗަށް ގެންދޭ",
+  "@moveUp": {
+    "source_text": "Move up",
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveDown": "ތިރިއަށް ގެންދޭ",
+  "@moveDown": {
+    "source_text": "Move down",
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveLeft": "ވާތަށް ގެންދޭ",
+  "@moveLeft": {
+    "source_text": "Move left",
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveRight": "ކަނާތަށް ގެންދޭ",
+  "@moveRight": {
+    "source_text": "Move right",
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveToStart": "އެންމެ ކުރިއަށް ގެންދޭ",
+  "@moveToStart": {
+    "source_text": "Move to the start",
+    "description": "For screen readers, to move something in a list"
+  },
+  "moveToEnd": "އެންމެ ފަހަތަށް ގެންދޭ",
+  "@moveToEnd": {
+    "source_text": "Move to the end",
+    "description": "For screen readers, to move something in a list"
+  },
+  "licenceCount": "{count, plural, =1{1 ލައިސަންސް} other{{count} ލައިސަންސް}}",
+  "@licenceCount": {
+    "source_text": "{count, plural, =1{1 licence} other{{count} licences}}",
+    "description": "Below the name of a part of the app"
+  },
+  "dateShort": "{day} {month}",
+  "@dateShort": {
+    "source_text": "{day} {month}",
+    "description": "A date of this year, such as 27 December"
+  },
+  "dateLong": "{day} {month} {year}",
+  "@dateLong": {
+    "source_text": "{day} {month} {year}",
+    "description": "A date, such as 27 December 2026"
+  },
+  "monthName": "{number, select, 1{ޖަނަވަރީ} 2{ފެބްރުއަރީ} 3{މާރިޗު} 4{އެޕްރީލް} 5{މޭ} 6{ޖޫން} 7{ޖުލައި} 8{އޮގަސްޓު} 9{ސެޕްޓެންބަރު} 10{އޮކްޓޯބަރު} 11{ނޮވެންބަރު} other{ޑިސެންބަރު}}",
+  "@monthName": {
+    "source_text": "{number, select, 1{January} 2{February} 3{March} 4{April} 5{May} 6{June} 7{July} 8{August} 9{September} 10{October} 11{November} other{December}}",
+    "description": "Change only the names of the months"
+  },
+  "@_arrivals": {
+    "description": "Files that other apps send, or that are dropped on the window"
+  },
+  "notNow": "މިހާރަކު ނޫން",
+  "@notNow": {
+    "source_text": "Not now",
+    "description": "Button in a question"
+  },
+  "thatFile": "އެ ފައިލް",
+  "@thatFile": {
+    "source_text": "That file",
+    "description": "Takes the place of a name that nobody knows, such as in refusedNotPdf"
+  },
+  "refusedTitle": "{count, plural, =1{މި ފައިލެއް ނުހުޅުވޭނެ} other{ބައެއް ފައިލްތައް ނުހުޅުވޭނެ}}",
+  "@refusedTitle": {
+    "source_text": "{count, plural, =1{This file cannot be opened} other{Some files cannot be opened}}"
+  },
+  "refusedNotPdf": "{name} އަކީ ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފައިލް ހެއްދެވި އެޕުން ހުޅުއްވާފައި، އެތަނުން ޕީޑީއެފް އެއްގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ. އެއަށްފަހު އެ ޕީޑީއެފް މިތަނުން ހުޅުއްވާށެވެ.",
+  "@refusedNotPdf": {
+    "source_text": "{name} is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here."
+  },
+  "refusedPicture": "{name} އަކީ ފޮޓޯއެކެވެ. ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފޮޓޯއިން ޕީޑީއެފް އެއް ހެއްދެވުމަށް، މި އެޕުން \"{tool}\" އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@refusedPicture": {
+    "source_text": "{name} is a picture, not a PDF. To make a PDF from it, choose “{tool}” in this app.",
+    "description": "The tool is toolPictures"
+  },
+  "refusedEmpty": "{name} އަކީ ހުސް ފައިލެކެވެ. އަލުން ޑައުންލޯޑުކުރައްވާށެވެ. ނުވަތަ އެ ފައިލް އަލުން ފޮނުވަން އެދިލައްވާށެވެ.",
+  "@refusedEmpty": {
+    "source_text": "{name} is empty. Download it again, or ask for it again."
+  },
+  "refusedTooBig": "މި އެޕުން ހުޅުވޭނެ ވަރަށްވުރެ {name} ގެ ސައިޒު ބޮޑެވެ. މިއަށްވުރެ ކުޑަ ފައިލަކަށް އެދިލައްވާށެވެ.",
+  "@refusedTooBig": {
+    "source_text": "{name} is too big for this app. Ask for a smaller file."
+  },
+  "refusedTooBigForMemory": "{name} ހުޅުވޭނެ ވަރަކަށް މި ޑިވައިސްގައި މެމޮރީ ނެތިދާނެއެވެ. އެހެންވެސް ހުޅުއްވަން ތަޖުރިބާކުރައްވާނަމަ، ފުރަތަމަ މި ޑިވައިސްގައި ސޭވްކުރެއްވުމަށްފަހު މިތަނުން ހުޅުއްވާށެވެ.",
+  "@refusedTooBigForMemory": {
+    "source_text": "{name} may be too big for the memory of this device. To try anyway, save it on this device first, then open it here."
+  },
+  "refusedTooMuch": "{name} އާއި އެހެން ފައިލްތައް އެއްފަހަރާ ހުޅުވޭނެ ވަރަކަށް މި ޑިވައިސްގައި މެމޮރީއެއް ނެތެވެ. އެ ފައިލް ވަކިން ހުޅުއްވާށެވެ.",
+  "@refusedTooMuch": {
+    "source_text": "{name} does not fit in the memory of this device together with the others. Open it by itself."
+  },
+  "refusedFolder": "{name} އަކީ ފޯލްޑަރެކެވެ. އެ ފޯލްޑަރު ހުޅުއްވާފައި، އޭގެ ތެރެއިން ޕީޑީއެފްތައް އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@refusedFolder": {
+    "source_text": "{name} is a folder. Open it, and choose the PDFs in it."
+  },
+  "refusedUnreadable": "{name} ނުކިޔުނެވެ. އެއީ އެހެން ތަނަކަށް ގެންގޮސްފައި ނުވަތަ ފޮހެފައިވާ ފައިލަކަށް ވެދާނެއެވެ. ފުރަތަމަ މި ޑިވައިސްގައި ސޭވްކުރެއްވުމަށްފަހު މިތަނުން ހުޅުއްވާށެވެ.",
+  "@refusedUnreadable": {
+    "source_text": "{name} could not be read. It may have been moved or deleted. Save it on this device first, then open it here."
+  },
+  "refusedMore": "{count, plural, =1{އިތުރު އެއް ފައިލެއް ވެސް ނުހުޅުވޭނެއެވެ.} other{އިތުރު {count} ފައިލެއް ވެސް ނުހުޅުވޭނެއެވެ.}}",
+  "@refusedMore": {
+    "source_text": "{count, plural, =1{One more file cannot be opened.} other{{count} more files cannot be opened.}}",
+    "description": "Below the reasons for the first five files"
+  },
+  "cameTogetherTitle": "{count} ޕީޑީއެފް އެއްފަހަރާ ލިބިއްޖެ",
+  "@cameTogetherTitle": {
+    "source_text": "{count} PDFs came together",
+    "description": "Question on a phone or a tablet"
+  },
+  "cameTogetherText": "މި އެޕުން އެއްފަހަރާ ދައްކަނީ އެއް ފައިލެވެ. ފުރަތަމަ ފައިލް ކަމަށްވާ {name} ހުޅުއްވިދާނެއެވެ. ނުވަތަ އެ ހުރިހާ ފައިލެއް އެއްކުރައްވައިގެން އެއް އާ ފައިލެއް ހެއްދެވިދާނެއެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@cameTogetherText": {
+    "source_text": "This app shows one file at a time. You can open the first one, {name}, or combine them all into one new file. The files themselves stay as they are."
+  },
+  "openFirst": "ފުރަތަމަ ފައިލް ހުޅުވާ",
+  "@openFirst": {
+    "source_text": "Open the first",
+    "description": "Button. See cameTogetherText"
+  },
+  "combineThem": "އެއްކުރޭ",
+  "@combineThem": {
+    "source_text": "Combine them",
+    "description": "Button. See cameTogetherText"
+  },
+  "usePicturesTitle": "{count, plural, =1{މި ފޮޓޯއިން ޕީޑީއެފް އެއް ހަދަންވީތަ؟} other{މި {count} ފޮޓޯއިން ޕީޑީއެފް އެއް ހަދަންވީތަ؟}}",
+  "@usePicturesTitle": {
+    "source_text": "{count, plural, =1{Make a PDF from this picture?} other{Make a PDF from these {count} pictures?}}"
+  },
+  "usePicturesText": "މި އެޕުން ހުޅުވޭނީ ހަމައެކަނި ޕީޑީއެފް ފައިލްތަކެވެ. އެކަމަކު ކޮންމެ ފޮޓޯއަކަށް ޞަފްޙާއެއް ލާފައި، އާ ޕީޑީއެފް އެއް މި އެޕުން ހެދިދާނެއެވެ. ފޮޓޯތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@usePicturesText": {
+    "source_text": "This app opens only PDFs. It can make a new one with a page for each picture. The pictures stay as they are."
+  },
+  "usePictures": "ޕީޑީއެފް އެއް ހަދާ",
+  "@usePictures": {
+    "source_text": "Make a PDF",
+    "description": "Button. See usePicturesText"
+  },
+  "dropHere": "ހުޅުއްވުމަށް ޕީޑީއެފްތައް މިތަނަށް ދޫކޮށްލައްވާ",
+  "@dropHere": {
+    "source_text": "Drop your PDFs here to open them",
+    "description": "Shown while files are dragged over the window with the mouse"
+  },
+  "dropPictures": "ފޮޓޯތަކުން އާ ޕީޑީއެފް އެއް ހެދިދާނެއެވެ.",
+  "@dropPictures": {
+    "source_text": "Pictures can become a new PDF.",
+    "description": "Below dropHere"
+  },
+  "@_menu": {
+    "description": "The menu at the top of the screen of a Mac"
+  },
+  "menuFile": "ފައިލް",
+  "@menuFile": {
+    "source_text": "File"
+  },
+  "menuRecent": "އެންމެ ފަހުގެ ފައިލް ހުޅުވާ",
+  "@menuRecent": {
+    "source_text": "Open recent",
+    "description": "Opens a list of recent files"
+  },
+  "menuEdit": "އެޑިޓް",
+  "@menuEdit": {
+    "source_text": "Edit",
+    "description": "Undo, copy, paste and search"
+  },
+  "menuView": "ފެންނަ ގޮތް",
+  "@menuView": {
+    "source_text": "View",
+    "description": "How the pages are shown"
+  },
+  "menuWindow": "ވިންޑޯ",
+  "@menuWindow": {
+    "source_text": "Window"
+  },
+  "menuHelp": "އެހީ",
+  "@menuHelp": {
+    "source_text": "Help"
+  },
+  "zoomIn": "ބޮޑުކޮށް ދައްކާ",
+  "@zoomIn": {
+    "source_text": "Zoom in"
+  },
+  "zoomOut": "ކުޑަކޮށް ދައްކާ",
+  "@zoomOut": {
+    "source_text": "Zoom out"
+  },
+  "lightPages": "އަލި ޞަފްޙާތައް",
+  "@lightPages": {
+    "source_text": "Light pages",
+    "description": "Takes back darkPages"
+  },
+  "nextFile": "ދެން އޮތް ފައިލް",
+  "@nextFile": {
+    "source_text": "Next file"
+  },
+  "previousFile": "ކުރީގެ ފައިލް",
+  "@previousFile": {
+    "source_text": "Previous file"
+  },
+  "@_sign": {
+    "description": "Filling in and signing"
+  },
+  "moveToPage": "އެހެން ޞަފްޙާއަކަށް ގެންދޭ",
+  "@moveToPage": {
+    "source_text": "Move to another page",
+    "description": "Title, and a button in a menu. Moves a signature, a text or a mark"
+  },
+  "move": "ގެންދޭ",
+  "@move": {
+    "source_text": "Move",
+    "description": "Button, below moveToPage"
+  },
+  "movedToPage": "މިހާރު އެ އޮތީ ޞަފްޙާ {page} ގައެވެ.",
+  "@movedToPage": {
+    "source_text": "It is on page {page} now."
+  },
+  "repeatOnPages": "އެހެން ޞަފްޙާތަކުގައި ވެސް ޖައްސާ",
+  "@repeatOnPages": {
+    "source_text": "Repeat on other pages",
+    "description": "Title, and a button in a menu. Puts the same signature, text or mark on more pages"
+  },
+  "repeatText": "ކޮންމެ ޞަފްޙާއެއްގައި ވެސް އެ ޖެހޭނީ އެއް ތަނެއްގައެވެ. އެއަށްފަހު ކޮންމެ އެއްޗެއް ވެސް ވަކިން އެހެން ތަނަކަށް ގެންދެވި، ފޮހެލެވޭނެއެވެ.",
+  "@repeatText": {
+    "source_text": "It goes in the same place on each page. You can still move or delete every one of them.",
+    "description": "Below repeatOnPages"
+  },
+  "repeat": "ޖައްސާ",
+  "@repeat": {
+    "source_text": "Repeat",
+    "description": "Button, grey until a page is chosen"
+  },
+  "repeatOn": "{count, plural, =1{1 ޞަފްޙާގައި ޖައްސާ} other{{count} ޞަފްޙާގައި ޖައްސާ}}",
+  "@repeatOn": {
+    "source_text": "{count, plural, =1{Repeat on 1 page} other{Repeat on {count} pages}}",
+    "description": "Button"
+  },
+  "repeatedOn": "{count, plural, =1{1 ޞަފްޙާގައި ޖެހިއްޖެއެވެ.} other{{count} ޞަފްޙާގައި ޖެހިއްޖެއެވެ.}}",
+  "@repeatedOn": {
+    "source_text": "{count, plural, =1{Added to 1 page.} other{Added to {count} pages.}}"
+  },
+  "othersHadIt": "{count, plural, =1{1 ޞަފްޙާގެ އެތަނުގައި ކުރިން ވެސް އެ އޮތެވެ.} other{{count} ޞަފްޙާގެ އެތަނުގައި ކުރިން ވެސް އެ އޮތެވެ.}}",
+  "@othersHadIt": {
+    "source_text": "{count, plural, =1{1 page had it there already.} other{{count} pages had it there already.}}",
+    "description": "After repeatedOn"
+  },
+  "repeatedAlready": "އެ ޞަފްޙާތަކުގެ އެތަނުގައި މިހާރު ވެސް އެ އެބައޮތެވެ.",
+  "@repeatedAlready": {
+    "source_text": "Those pages have it there already.",
+    "description": "Then nothing was added"
+  },
+  "signTick": "ފާހަގަ",
+  "@signTick": {
+    "source_text": "Tick",
+    "description": "Button with a tick mark, where there is little room"
+  },
+  "signCross": "ކްރޮސް",
+  "@signCross": {
+    "source_text": "Cross",
+    "description": "Button with an X"
+  },
+  "signDate": "ތާރީޚު",
+  "@signDate": {
+    "source_text": "Date",
+    "description": "Button. Puts the date of today on the page"
+  },
+  "signSignature": "ސޮއި",
+  "@signSignature": {
+    "source_text": "Sign",
+    "description": "Button. Puts a signature on the page"
+  },
+  "addText": "ލިޔުން އިތުރުކުރޭ",
+  "@addText": {
+    "source_text": "Add text",
+    "description": "The full name of the button quickText"
+  },
+  "addTicks": "ފާހަގަ ޖަހާ",
+  "@addTicks": {
+    "source_text": "Add ticks",
+    "description": "The full name of the button signTick"
+  },
+  "addCrosses": "ކްރޮސް ޖަހާ",
+  "@addCrosses": {
+    "source_text": "Add crosses",
+    "description": "The full name of the button signCross"
+  },
+  "addDate": "ތާރީޚު ޖަހާ",
+  "@addDate": {
+    "source_text": "Add the date",
+    "description": "The full name of the button signDate"
+  },
+  "addSignature": "ސޮއި ޖައްސާ",
+  "@addSignature": {
+    "source_text": "Add a signature",
+    "description": "The full name of the button signSignature, and a title"
+  },
+  "textHint": "ލިޔަންވީ ތަނަށް ޖައްސަވާ",
+  "@textHint": {
+    "source_text": "Tap the page where the text goes"
+  },
+  "ticksHint": "ފާހަގަ ޖެހުމަށް ޞަފްޙާގައި ޖައްސަވާ",
+  "@ticksHint": {
+    "source_text": "Tap the page to add ticks"
+  },
+  "crossesHint": "ކްރޮސް ޖެހުމަށް ޞަފްޙާގައި ޖައްސަވާ",
+  "@crossesHint": {
+    "source_text": "Tap the page to add crosses"
+  },
+  "dateHint": "ތާރީޚު ޖަހަންވީ ތަނަށް ޖައްސަވާ",
+  "@dateHint": {
+    "source_text": "Tap the page where the date goes"
+  },
+  "signatureHint": "ސޮއި ޖައްސަންވީ ތަނަށް ޖައްސަވާ",
+  "@signatureHint": {
+    "source_text": "Tap the page where the signature goes"
+  },
+  "stopAdding": "ޖެއްސުން ނިންމާ",
+  "@stopAdding": {
+    "source_text": "Stop adding",
+    "description": "Button. The next tap on the page adds nothing then"
+  },
+  "itemMore": "މި އެއްޗަކާ ބެހޭ އިތުރު ކަންތައްތައް",
+  "@itemMore": {
+    "source_text": "More for this item",
+    "description": "Button with three dots. The item is a signature, a text or a mark on the page"
+  },
+  "editText": "ލިޔުން ބަދަލުކުރޭ",
+  "@editText": {
+    "source_text": "Edit text",
+    "description": "Button"
+  },
+  "finishTyping": "ލިޔުން ނިންމާ",
+  "@finishTyping": {
+    "source_text": "Finish typing",
+    "description": "Button"
+  },
+  "textSize": "އަކުރުގެ ސައިޒު",
+  "@textSize": {
+    "source_text": "Text size"
+  },
+  "textSizeOf": "އަކުރުގެ ސައިޒު {size}",
+  "@textSizeOf": {
+    "source_text": "Text size {size}",
+    "description": "For screen readers"
+  },
+  "smallerText": "އަކުރު ކުޑަކުރޭ",
+  "@smallerText": {
+    "source_text": "Smaller text",
+    "description": "Button"
+  },
+  "largerText": "އަކުރު ބޮޑުކުރޭ",
+  "@largerText": {
+    "source_text": "Larger text",
+    "description": "Button"
+  },
+  "inkColour": "ދެލީގެ ކުލަ",
+  "@inkColour": {
+    "source_text": "Ink colour",
+    "description": "Button. Opens a list of colours"
+  },
+  "inkNamed": "{color, select, black{ކަޅު ދެލި} blue{ނޫ ދެލި} other{ރަތް ދެލި}}",
+  "@inkNamed": {
+    "source_text": "{color, select, black{Black ink} blue{Blue ink} other{Red ink}}",
+    "description": "Buttons, each with a colour"
+  },
+  "textOnPage": "ޞަފްޙާގައިވާ ލިޔުން",
+  "@textOnPage": {
+    "source_text": "Text on the page",
+    "description": "For screen readers"
+  },
+  "itemText": "ލިޔުން: {text}",
+  "@itemText": {
+    "source_text": "Text: {text}",
+    "description": "For screen readers. {text} is what the person has typed"
+  },
+  "itemDate": "ތާރީޚު: {text}",
+  "@itemDate": {
+    "source_text": "Date: {text}",
+    "description": "For screen readers"
+  },
+  "itemTick": "ފާހަގަ",
+  "@itemTick": {
+    "source_text": "Tick",
+    "description": "For screen readers, on a tick mark on the page"
+  },
+  "itemSignature": "ސޮއި",
+  "@itemSignature": {
+    "source_text": "Signature",
+    "description": "For screen readers, on a signature on the page"
+  },
+  "formHasFields": "މި ޕީޑީއެފްގައި ފުރިހަމަކުރަންވީ ފީލްޑްތަކެއް އެބަހުއްޓެވެ.",
+  "@formHasFields": {
+    "source_text": "This PDF has fields to fill in.",
+    "description": "Below the pages, beside a button that says Fill in"
+  },
+  "field": "ފީލްޑް",
+  "@field": {
+    "source_text": "Field",
+    "description": "For screen readers, on a field of a form that has no name"
+  },
+  "fieldFixed": "{name}، ބަދަލެއް ނުކުރެވޭނެ",
+  "@fieldFixed": {
+    "source_text": "{name}, cannot be changed",
+    "description": "For screen readers. {name} is the name of the field"
+  },
+  "fieldsNotRead": "ފޯމުގެ ފީލްޑްތަކެއް ނުކިޔުނެވެ. އެކަމަކު ޞަފްޙާގެ މައްޗަށް ލިޔުމާއި ފާހަގަތައް އިތުރުކުރެވޭނެއެވެ.",
+  "@fieldsNotRead": {
+    "source_text": "The form fields could not be read. You can still add text and marks."
+  },
+  "previousField": "ކުރީގެ ފީލްޑް",
+  "@previousField": {
+    "source_text": "Previous field",
+    "description": "Button"
+  },
+  "nextField": "ދެން އޮތް ފީލްޑް",
+  "@nextField": {
+    "source_text": "Next field",
+    "description": "Button"
+  },
+  "fieldsToFill": "ފުރިހަމަކުރަންވީ {count} ފީލްޑް",
+  "@fieldsToFill": {
+    "source_text": "{count} to fill in",
+    "description": "How many fields there are"
+  },
+  "fieldOf": "{count} ގެ ތެރެއިން {index}",
+  "@fieldOf": {
+    "source_text": "{index} of {count}",
+    "description": "Which field of the form is in use"
+  },
+  "hideKeyboard": "ކީބޯޑު ފޮރުވާ",
+  "@hideKeyboard": {
+    "source_text": "Hide the keyboard",
+    "description": "Button"
+  },
+  "overFieldTitle": "{script, select, Dhivehi{ދިވެހި ލިޔުން ޖެހޭނީ މި ފީލްޑުގެ މައްޗަށް} Arabic{ޢަރަބި ލިޔުން ޖެހޭނީ މި ފީލްޑުގެ މައްޗަށް} other{މި ލިޔުން ޖެހޭނީ ފީލްޑުގެ މައްޗަށް}}",
+  "@overFieldTitle": {
+    "source_text": "{script, select, Dhivehi{Dhivehi goes on top of this field} Arabic{Arabic goes on top of this field} other{This text goes on top of the field}}",
+    "description": "Title"
+  },
+  "overFieldText": "{script, select, Dhivehi{މި ފީލްޑަކުން ދިވެހި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ލިޔުއްވި އެއްޗެއް ޖެހޭނީ އޭގެ މައްޗަށެވެ. ދަށުގައިވާ ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.} Arabic{މި ފީލްޑަކުން ޢަރަބި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ލިޔުއްވި އެއްޗެއް ޖެހޭނީ އޭގެ މައްޗަށެވެ. ދަށުގައިވާ ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.} other{މި ފީލްޑަކުން މި އަކުރުތަކެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ލިޔުއްވި އެއްޗެއް ޖެހޭނީ އޭގެ މައްޗަށެވެ. ދަށުގައިވާ ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.}}",
+  "@overFieldText": {
+    "source_text": "{script, select, Dhivehi{This form field cannot show Dhivehi letters, so your words are placed over it. The field under them stays empty.} Arabic{This form field cannot show Arabic letters, so your words are placed over it. The field under them stays empty.} other{This form field cannot show these letters, so your words are placed over it. The field under them stays empty.}}"
+  },
+  "placeIt": "ޖައްސާ",
+  "@placeIt": {
+    "source_text": "Place it",
+    "description": "Button, below overFieldText"
+  },
+  "tooLongForField": "މި ލިޔުން އޭގެ ފީލްޑަށްވުރެ ދިގެވެ. އެހެން ތަނަކަށް ގެންގޮސްލައްވާށެވެ. ނުވަތަ ކުރުކުރައްވާށެވެ.",
+  "@tooLongForField": {
+    "source_text": "Too long for its field. Move it or make it shorter."
+  },
+  "putOnPageTitle": "ލިޔުން ޞަފްޙާގެ މައްޗަށް ޖައްސަންވީތަ؟",
+  "@putOnPageTitle": {
+    "source_text": "Put the text on the page?",
+    "description": "Title"
+  },
+  "putOnPageText": "ފޯމުގެ ފީލްޑްތަކުން ފެންނާނީ ހަމައެކަނި ހުޅަނގު ޔޫރަޕުގެ އަކުރުތަކެވެ. އެހެންކަމުން ލިޔުއްވި ބައެއް އެއްޗެއް ނުފެންނާނެއެވެ. އޭގެ ބަދަލުގައި އެ ފީލްޑްތައް ހުސްކޮށް ބަހައްޓާފައި، އެ ލިޔުން ޞަފްޙާގެ އެތަނުގެ މައްޗަށް މި އެޕުން ޖެއްސިދާނެއެވެ. ފުރަތަމަ އޭގެ ތަން ނުވަތަ ސައިޒު ބަދަލުކުރައްވަން ބޭނުންފުޅުނަމަ، ފަހަތަށް ވަޑައިގަންނަވާށެވެ.",
+  "@putOnPageText": {
+    "source_text": "Form fields can only show the letters of Western Europe, so some of what you typed would not be seen. The app can put it on the page instead, in the same place, and leave those fields empty. Go back if you want to move it or change its size first."
+  },
+  "putOnPage": "ޞަފްޙާގެ މައްޗަށް ޖައްސާ",
+  "@putOnPage": {
+    "source_text": "Put it on the page",
+    "description": "Button"
+  },
+  "chooseOne": "އެއްޗެއް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseOne": {
+    "source_text": "Choose one",
+    "description": "Title above the choices of a field"
+  },
+  "noChoice": "ނެތް",
+  "@noChoice": {
+    "source_text": "None",
+    "description": "One of the choices of a field"
+  },
+  "changeSignature": "ސޮއި ބަދަލުކުރޭ",
+  "@changeSignature": {
+    "source_text": "Change the signature",
+    "description": "Button"
+  },
+  "wayType": "ލިޔޭ",
+  "@wayType": {
+    "source_text": "Type",
+    "description": "A way to make a signature, beside quickDraw"
+  },
+  "wayPicture": "ފޮޓޯ",
+  "@wayPicture": {
+    "source_text": "Picture",
+    "description": "A way to make a signature"
+  },
+  "drawSignatureHere": "މިތަނުގައި ސޮއިކުރައްވާ",
+  "@drawSignatureHere": {
+    "source_text": "Draw your signature here"
+  },
+  "undoStroke": "އެންމެ ފަހުގެ ރޮނގު ނައްޓާ",
+  "@undoStroke": {
+    "source_text": "Undo stroke",
+    "description": "Button. Takes back the last line of a drawn signature"
+  },
+  "yourName": "ނަން",
+  "@yourName": {
+    "source_text": "Your name",
+    "description": "On a field"
+  },
+  "signatureShowsHere": "ސޮއި މިތަނުން ފެންނާނެ",
+  "@signatureShowsHere": {
+    "source_text": "Your signature shows here",
+    "description": "Before the name was typed"
+  },
+  "noPictureChosen": "ފޮޓޯއެއް އިޚްތިޔާރުކޮށްފައެއް ނެތް",
+  "@noPictureChosen": {
+    "source_text": "No picture chosen"
+  },
+  "choosePicture": "ފޮޓޯއެއް އިޚްތިޔާރުކުރޭ",
+  "@choosePicture": {
+    "source_text": "Choose a picture",
+    "description": "Button"
+  },
+  "chooseOtherPicture": "އެހެން ފޮޓޯއެއް އިޚްތިޔާރުކުރޭ",
+  "@chooseOtherPicture": {
+    "source_text": "Choose another picture",
+    "description": "Button"
+  },
+  "pictureNotOpened": "އެ ފޮޓޯއެއް ނުހުޅުވުނެވެ. އެހެން ފޮޓޯއަކުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@pictureNotOpened": {
+    "source_text": "That picture could not be opened. Try another one."
+  },
+  "rememberSignature": "މި ޑިވައިސްގައި ރައްކާކުރޭ",
+  "@rememberSignature": {
+    "source_text": "Remember on this device",
+    "description": "A switch, for the signature"
+  },
+  "rememberSignatureHint": "ރައްކާކުރެވޭނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ. ފަހުން އެ ފޮހެލެވޭނެއެވެ.",
+  "@rememberSignatureHint": {
+    "source_text": "Kept only inside this app. You can delete it later."
+  },
+  "aboutSignature": "މިއިން ޖެހެނީ ސޮއީގެ ފޮޓޯއެކެވެ. އެއީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ކުރާ ސޮއެއް ނޫނެވެ.",
+  "@aboutSignature": {
+    "source_text": "This adds a picture of your signature. It is not a certificate signature."
+  },
+  "addToPage": "ޞަފްޙާގައި ޖައްސާ",
+  "@addToPage": {
+    "source_text": "Add to the page",
+    "description": "Button"
+  },
+  "useSignatureAgain": "މި ސޮއި އަލުން ބޭނުންކުރޭ",
+  "@useSignatureAgain": {
+    "source_text": "Use it again",
+    "description": "Button"
+  },
+  "usedJustNow": "މިއީ ދެންމެ ބޭނުންކުރެއްވި ސޮއެވެ. މި ރައްކާކޮށްފައެއް ނުވެއެވެ.",
+  "@usedJustNow": {
+    "source_text": "Used just now. It is not kept.",
+    "description": "Below a signature"
+  },
+  "makeNewSignature": "ނުވަތަ އާ ސޮއެއް ހަދާ",
+  "@makeNewSignature": {
+    "source_text": "Or make a new one",
+    "description": "Button"
+  },
+  "signatureNotKept": "މިފަހަރު ސޮއެއް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "@signatureNotKept": {
+    "source_text": "Your signature could not be remembered this time."
+  },
+  "throwSignatureTitle": "މި ސޮއި ދޫކޮށްލަންވީތަ؟",
+  "@throwSignatureTitle": {
+    "source_text": "Throw this signature away?",
+    "description": "Title"
+  },
+  "throwSignatureText": "އެ ސޮއެއް އަދި ޞަފްޙާގައި ޖައްސާފައެއް ނުވެއެވެ.",
+  "@throwSignatureText": {
+    "source_text": "It is not on the page yet."
+  },
+  "backToSignature": "ސޮއިއަށް އެނބުރި ދޭ",
+  "@backToSignature": {
+    "source_text": "Go back to it",
+    "description": "Button"
+  },
+  "@_comment": {
+    "description": "Notes, marks and drawings"
+  },
+  "underline": "ދަށުން ރޮނގު ދަމާ",
+  "@underline": {
+    "source_text": "Underline",
+    "description": "Button. Marks words"
+  },
+  "strikeOut": "މެދުން ރޮނގު ދަމާ",
+  "@strikeOut": {
+    "source_text": "Strike out",
+    "description": "Button. Marks words"
+  },
+  "note": "ނޯޓު",
+  "@note": {
+    "source_text": "Note",
+    "description": "Button. Puts a note on the page"
+  },
+  "commentKind": "{kind, select, highlight{ހައިލައިޓް} underline{ދަށުން ދެމި ރޮނގު} strikeThrough{މެދުން ދެމި ރޮނގު} drawing{ކުރެހުން} note{ނޯޓު} other{ކޮމެންޓް}}",
+  "@commentKind": {
+    "source_text": "{kind, select, highlight{Highlight} underline{Underline} strikeThrough{Strike out} drawing{Drawing} note{Note} other{Comment}}",
+    "description": "What is on the page. For screen readers"
+  },
+  "commentTitle": "{kind, select, highlight{ހައިލައިޓް، ޞަފްޙާ {page}} underline{ދަށުން ދެމި ރޮނގު، ޞަފްޙާ {page}} strikeThrough{މެދުން ދެމި ރޮނގު، ޞަފްޙާ {page}} drawing{ކުރެހުން، ޞަފްޙާ {page}} note{ނޯޓު، ޞަފްޙާ {page}} other{ކޮމެންޓް، ޞަފްޙާ {page}}}",
+  "@commentTitle": {
+    "source_text": "{kind, select, highlight{Highlight, page {page}} underline{Underline, page {page}} strikeThrough{Strike out, page {page}} drawing{Drawing, page {page}} note{Note, page {page}} other{Comment, page {page}}}",
+    "description": "Title of a comment, and in the list of comments"
+  },
+  "deleteComment": "{kind, select, highlight{ހައިލައިޓް ފޮހެލާ} underline{ދަށުން ދެމި ރޮނގު ފޮހެލާ} strikeThrough{މެދުން ދެމި ރޮނގު ފޮހެލާ} drawing{ކުރެހުން ފޮހެލާ} note{ނޯޓު ފޮހެލާ} other{ކޮމެންޓް ފޮހެލާ}}",
+  "@deleteComment": {
+    "source_text": "{kind, select, highlight{Delete highlight} underline{Delete underline} strikeThrough{Delete strike out} drawing{Delete drawing} note{Delete note} other{Delete comment}}",
+    "description": "Button"
+  },
+  "newNoteOn": "ޞަފްޙާ {page} ގައި އާ ނޯޓެއް",
+  "@newNoteOn": {
+    "source_text": "New note on page {page}",
+    "description": "Title"
+  },
+  "yourNote": "ތިޔަބޭފުޅާގެ ނޯޓު",
+  "@yourNote": {
+    "source_text": "Your note",
+    "description": "On a field"
+  },
+  "addNote": "ނޯޓެއް އިތުރުކުރޭ",
+  "@addNote": {
+    "source_text": "Add a note",
+    "description": "Button"
+  },
+  "addThisNote": "ނޯޓު އިތުރުކުރޭ",
+  "@addThisNote": {
+    "source_text": "Add note",
+    "description": "Button below what was written"
+  },
+  "changeNote": "ނޯޓު ބަދަލުކުރޭ",
+  "@changeNote": {
+    "source_text": "Change note",
+    "description": "Button"
+  },
+  "readNote": "ނޯޓު ކިޔާ",
+  "@readNote": {
+    "source_text": "Read the note",
+    "description": "Button"
+  },
+  "edit": "ބަދަލުކުރޭ",
+  "@edit": {
+    "source_text": "Edit",
+    "description": "Button below a note"
+  },
+  "addNoteTapHint": "ނޯޓެއް އިތުރުކުރުން",
+  "@addNoteTapHint": {
+    "source_text": "add a note",
+    "description": "For screen readers, which say before it: double tap to"
+  },
+  "answer": "ޖަވާބު",
+  "@answer": {
+    "source_text": "Answer",
+    "description": "Title above an answer to a comment"
+  },
+  "answers": "{count, plural, =1{1 ޖަވާބު} other{{count} ޖަވާބު}}",
+  "@answers": {
+    "source_text": "{count, plural, =1{1 answer} other{{count} answers}}"
+  },
+  "markWithoutNote": "މީގައި ނޯޓެއް ނެތެވެ.",
+  "@markWithoutNote": {
+    "source_text": "It has no note."
+  },
+  "commentEmpty": "މީގައި އެއްޗެއް ލިޔެފައެއް ނެތެވެ.",
+  "@commentEmpty": {
+    "source_text": "It says nothing."
+  },
+  "commentIsLocked": "މިއީ ތަޅުލެވިފައިވާ ކޮމެންޓެކެވެ.",
+  "@commentIsLocked": {
+    "source_text": "This comment is locked."
+  },
+  "changesNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ބަދަލު ގެންނަން ހުއްދައެއް ނުދެއެވެ.",
+  "@changesNotAllowed": {
+    "source_text": "The owner of this file does not allow changes."
+  },
+  "commentCount": "{count, plural, =1{1 ކޮމެންޓް} other{{count} ކޮމެންޓް}}",
+  "@commentCount": {
+    "source_text": "{count, plural, =1{1 comment} other{{count} comments}}"
+  },
+  "commentCountTap": "{count, plural, =1{1 ކޮމެންޓް. އެއަށް ދިއުމަށް އޭގައި ޖައްސަވާ.} other{{count} ކޮމެންޓް. ކޮމެންޓަކަށް ދިއުމަށް އޭގައި ޖައްސަވާ.}}",
+  "@commentCountTap": {
+    "source_text": "{count, plural, =1{1 comment. Tap one to go to it.} other{{count} comments. Tap one to go to it.}}"
+  },
+  "commentsAreSaved": "ކޮމެންޓަކަށް ދިއުމަށް އެ އިޚްތިޔާރުކުރައްވާ. ކޮމެންޓްތައް ސޭވްކުރެވޭނީ ތިޔަބޭފުޅާގެ ކޮޕީގައެވެ.",
+  "@commentsAreSaved": {
+    "source_text": "Choose one to go to it. Comments are saved in your copy."
+  },
+  "noComments": "މި ފައިލުގައި ކޮމެންޓެއް ނެތެވެ. އިތުރުކުރެއްވުމަށް \"ކޮމެންޓް\"، \"ހައިލައިޓް\" ނުވަތަ \"ކުރަހާ\" އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@noComments": {
+    "source_text": "There are no comments in this file. Choose Comment, Highlight or Draw to add one.",
+    "description": "The names of three buttons: toolComment, quickHighlight and quickDraw"
+  },
+  "commentsNotRead": "މި ފައިލުގެ ކޮމެންޓްތަކެއް ނުކިޔުނެވެ.",
+  "@commentsNotRead": {
+    "source_text": "The comments in this file could not be read."
+  },
+  "commentsNotReadStill": "މި ފައިލުގެ ކޮމެންޓްތަކެއް ނުކިޔުނެވެ. އެކަމަކު އާ ކޮމެންޓްތައް އިތުރުކުރެވޭނެއެވެ.",
+  "@commentsNotReadStill": {
+    "source_text": "The comments in this file could not be read. You can still add new ones."
+  },
+  "commentsLoading": "ކޮމެންޓްތައް ހޯދަނީ",
+  "@commentsLoading": {
+    "source_text": "Looking for comments",
+    "description": "For screen readers"
+  },
+  "commentsStillHere": "{problem} ކޮމެންޓްތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@commentsStillHere": {
+    "source_text": "{problem} Your comments are still here.",
+    "description": "{problem} is a sentence that says what went wrong"
+  },
+  "noteHint": "ނޯޓެއް ޖެއްސުމަށް ޞަފްޙާގައި ޖައްސަވާ.",
+  "@noteHint": {
+    "source_text": "Tap the page to place a note."
+  },
+  "noteHintFirst": "ނޯޓު ޖައްސަންވީ ތަނަށް ޖައްސަވާ.",
+  "@noteHintFirst": {
+    "source_text": "Tap the page where your note should go."
+  },
+  "noteHintMore": "އިތުރު ނޯޓެއް ޖެއްސުމަށް ޞަފްޙާގައި ޖައްސަވާ. ނޯޓެއް ބަދަލުކުރުމަށް އެ ނޯޓުގައި ޖައްސަވާ.",
+  "@noteHintMore": {
+    "source_text": "Tap the page to add another, or a note to change it."
+  },
+  "noteHintMouse": "ނޯޓު ޖައްސަންވީ ތަނަށް ކްލިކްކުރައްވާ. ނޯޓެއް ބަދަލުކުރުމަށް އެ ނޯޓަށް ކްލިކްކުރައްވާ.",
+  "@noteHintMouse": {
+    "source_text": "Click the page where your note should go, or a note to change it."
+  },
+  "markHint": "ބަހެއްގެ މަތީގައި އިނގިލި ޖައްސާ ހިފަހައްޓަވައިގެން، ލިޔުމުގެ މަތިން ދައްމަވާށެވެ.",
+  "@markHint": {
+    "source_text": "Hold your finger on a word, then drag over the text."
+  },
+  "markHintMouse": "ލިޔުމުގެ މަތިން ދައްމަވާށެވެ.",
+  "@markHintMouse": {
+    "source_text": "Drag over the text."
+  },
+  "noTextToMark": "މި ޞަފްޙާގައި ފާހަގަކުރެވޭނެ ލިޔުމެއް ނެތެވެ. އޭގެ ބަދަލުގައި ޞަފްޙާގައި ކުރެހިދާނެއެވެ.",
+  "@noTextToMark": {
+    "source_text": "There is no text on this page that can be marked. You can draw on it instead."
+  },
+  "drawHint": "އެއް އިނގިލިން ކުރަހުއްވާށެވެ. ޞަފްޙާ ދައްމަވާނީ ދެ އިނގިލިންނެވެ.",
+  "@drawHint": {
+    "source_text": "Draw with one finger. Move the page with two."
+  },
+  "drawHintMouse": "ކުރެހުމަށް މައުސްގެ ބަޓަން ފިއްތާ ހިފަހައްޓަވާށެވެ.",
+  "@drawHintMouse": {
+    "source_text": "Hold the mouse button to draw."
+  },
+  "rubHint": "ފުހެލަންވީ ރޮނގުތަކުގެ މަތިން ދައްމަވާށެވެ.",
+  "@rubHint": {
+    "source_text": "Go over the lines that you want to take away."
+  },
+  "rubOut": "ރަބަރު",
+  "@rubOut": {
+    "source_text": "Rub out",
+    "description": "Button. Takes away lines that were drawn"
+  },
+  "colour": "ކުލަ",
+  "@colour": {
+    "source_text": "Colour",
+    "description": "Title above colours"
+  },
+  "colourName": "{color, select, yellow{ރީނދޫ} green{ފެހި} blue{ނޫ} pink{ފިޔާތޮށި} red{ރަތް} other{ކަޅު}}",
+  "@colourName": {
+    "source_text": "{color, select, yellow{Yellow} green{Green} blue{Blue} pink{Pink} red{Red} other{Black}}",
+    "description": "Buttons, each with a colour"
+  },
+  "colouredLine": "{color, select, yellow{ރީނދޫ ރޮނގު} green{ފެހި ރޮނގު} blue{ނޫ ރޮނގު} pink{ފިޔާތޮށި ރޮނގު} red{ރަތް ރޮނގު} other{ކަޅު ރޮނގު}}",
+  "@colouredLine": {
+    "source_text": "{color, select, yellow{Yellow line} green{Green line} blue{Blue line} pink{Pink line} red{Red line} other{Black line}}",
+    "description": "What a drawing is, in the list of comments"
+  },
+  "line": "ރޮނގު",
+  "@line": {
+    "source_text": "Line",
+    "description": "Title above lines of different thickness"
+  },
+  "lineThin": "ހިމަ ރޮނގު",
+  "@lineThin": {
+    "source_text": "Thin line",
+    "description": "Button"
+  },
+  "lineMedium": "މެދުމިން ރޮނގު",
+  "@lineMedium": {
+    "source_text": "Medium line",
+    "description": "Button"
+  },
+  "lineThick": "ފަލަ ރޮނގު",
+  "@lineThick": {
+    "source_text": "Thick line",
+    "description": "Button"
+  },
+  "@_workspace": {
+    "description": "Around the open file"
+  },
+  "done": "ނިމުނީ",
+  "@done": {
+    "source_text": "Done",
+    "description": "Button. Puts the work of the tool into the file"
+  },
+  "closeWithoutKeeping": "ރައްކާނުކޮށް ބަންދުކުރޭ",
+  "@closeWithoutKeeping": {
+    "source_text": "Close without keeping",
+    "description": "Button with a cross. Closes the tool"
+  },
+  "readAndSelect": "ކިޔުމާއި ލިޔުން އިޚްތިޔާރުކުރުން",
+  "@readAndSelect": {
+    "source_text": "Read and select text",
+    "description": "Button with a hand. No tool is in use then"
+  },
+  "notSaved": "ސޭވްކޮށްފައެއް ނެތް",
+  "@notSaved": {
+    "source_text": "Not saved",
+    "description": "For screen readers, on a dot beside the name of a file"
+  },
+  "makingChanges": "ބަދަލުތައް ގެންނަނީ…",
+  "@makingChanges": {
+    "source_text": "Making your changes…",
+    "description": "While the app is busy"
+  },
+  "makingChangesLabel": "ބަދަލުތައް ގެންނަނީ",
+  "@makingChangesLabel": {
+    "source_text": "Making your changes",
+    "description": "The same for screen readers"
+  },
+  "changesNotMade": "ބަދަލުތަކެއް ނުގެނެވުނެވެ. އެ ބަދަލުތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@changesNotMade": {
+    "source_text": "Your changes could not be made. They are still here."
+  },
+  "changesNotPutIn": "ގެންނެވި ބަދަލުތަކެއް ފައިލަކަށް ނުލެވުނެވެ. އެ ބަދަލުތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@changesNotPutIn": {
+    "source_text": "Your changes could not be put into the file. They are still here."
+  },
+  "changesNotKept": "ބަދަލުތަކެއް ފައިލަކަށް ނުލެވުނެވެ. އެ ބަދަލުތައް އަދިވެސް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@changesNotKept": {
+    "source_text": "The changes could not be put into the file. They are still here."
+  },
+  "throwAway": "ދޫކޮށްލާ",
+  "@throwAway": {
+    "source_text": "Throw away",
+    "description": "Button. The work is gone then"
+  },
+  "keepWorking": "މަސައްކަތް ކުރިއަށް ގެންދޭ",
+  "@keepWorking": {
+    "source_text": "Keep working",
+    "description": "Button"
+  },
+  "throwChangesTitle": "ގެންނެވި ބަދަލުތައް ދޫކޮށްލަންވީތަ؟",
+  "@throwChangesTitle": {
+    "source_text": "Throw away your changes?",
+    "description": "Title"
+  },
+  "throwChangesText": "މި ޓޫލް ހުޅުއްވުމަށްފަހު ކުރެއްވި ކަންތައްތައް ގެއްލޭނެއެވެ. ޕީޑީއެފް ހުންނާނީ ކުރިން ހުރި ގޮތަކަށެވެ.",
+  "@throwChangesText": {
+    "source_text": "What you did since you opened this tool will be lost. The PDF itself stays as it was."
+  },
+  "saveNewTitle": "މި ފައިލް ސޭވްކުރަންވީތަ؟",
+  "@saveNewTitle": {
+    "source_text": "Save this file?",
+    "description": "Title"
+  },
+  "saveChangesTitle": "ގެންނެވި ބަދަލުތައް ސޭވްކުރަންވީތަ؟",
+  "@saveChangesTitle": {
+    "source_text": "Save your changes?",
+    "description": "Title"
+  },
+  "saveNewText": "{name} އަކީ އަދި ސޭވްކޮށްފައި ނެތް އާ ފައިލެކެވެ.",
+  "@saveNewText": {
+    "source_text": "{name} is new and not saved yet."
+  },
+  "saveChangesText": "{name} އަށް ގެންނެވި ބަދަލުތަކެއް އަދި ސޭވްކޮށްފައެއް ނެތެވެ. ކޮންމެ ގޮތެއް އިޚްތިޔާރުކުރެއްވިޔަސް، އަސްލު ފައިލަކަށް ބަދަލެއް ނާންނާނެއެވެ.",
+  "@saveChangesText": {
+    "source_text": "{name} has changes that are not saved. The original is not changed either way."
+  },
+  "noteNotSaved": "އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "@noteNotSaved": {
+    "source_text": "Not saved yet.",
+    "description": "Below the pages, where there is little room"
+  },
+  "noteNewNotSaved": "މި އާ ފައިލެއް އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "@noteNewNotSaved": {
+    "source_text": "This new file is not saved yet.",
+    "description": "Below the pages"
+  },
+  "noteChangesNotSaved": "ގެންނެވި ބަދަލުތައް އަދި ސޭވްކޮށްފައެއް ނެތެވެ.",
+  "@noteChangesNotSaved": {
+    "source_text": "Your changes are not saved yet.",
+    "description": "Below the pages"
+  },
+  "closeNote": "މި މެސެޖު ބަންދުކުރޭ",
+  "@closeNote": {
+    "source_text": "Close this message",
+    "description": "Button with a cross, on something to know below the pages"
+  },
+  "fileSaved": "ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މިހާރު މި އޮތީ އެ ފައިލެވެ.",
+  "@fileSaved": {
+    "source_text": "Your file is saved and open."
+  },
+  "copySaved": "ކޮޕީ ސޭވްކުރެވިއްޖެއެވެ. މިހާރު މި އޮތީ އެ ކޮޕީއެވެ. އަސްލު ފައިލަކަށް ބަދަލެއް ނާދެއެވެ.",
+  "@copySaved": {
+    "source_text": "Your copy is saved and open. The original is not changed."
+  },
+  "newFileSaved": "އާ ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މި ފައިލް އަދިވެސް މި އޮތީ ހުޅުވާފައެވެ.",
+  "@newFileSaved": {
+    "source_text": "Your new file is saved. This one is still open."
+  },
+  "downloaded": "{name} ޑައުންލޯޑުކުރެވިއްޖެއެވެ.",
+  "@downloaded": {
+    "source_text": "{name} was downloaded."
+  },
+  "copyNotSaved": "ކޮޕީއެއް ސޭވެއް ނުކުރެވުނެވެ. އެކަށީގެންވާ ވަރަށް ހުސްޖާގަ ހުރިތޯ ބައްލަވާށެވެ. ނުވަތަ އެހެން ފޯލްޑަރެއްގައި ސޭވްކުރައްވާށެވެ.",
+  "@copyNotSaved": {
+    "source_text": "The copy could not be saved. Check that there is enough space, or try another folder."
+  },
+  "useThePanel": "ކޮޕީގައި ޕާސްވޯޑް ޖެހުމަށް، މި ޓޫލުގެ ބަޓަންތައް ބޭނުންކުރައްވާށެވެ.",
+  "@useThePanel": {
+    "source_text": "Use the buttons in the panel, so that the copy gets its password.",
+    "description": "When somebody saves with the keyboard while the tool for passwords is open"
+  },
+  "chooseFolder": "ފޯލްޑަރެއް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseFolder": {
+    "source_text": "Choose a folder",
+    "description": "Title of a window of the system"
+  },
+  "sharingFailedSave": "ޝެއަރެއް ނުކުރެވުނެވެ. އޭގެ ބަދަލުގައި ކޮޕީއެއް ސޭވްކުރެއްވިދާނެއެވެ.",
+  "@sharingFailedSave": {
+    "source_text": "Sharing did not work. You can save a copy instead."
+  },
+  "printingFailed": "މި ފައިލެއް ޕްރިންޓެއް ނުކުރެވުނެވެ.",
+  "@printingFailed": {
+    "source_text": "This file could not be printed."
+  },
+  "preparingPrint": "ޕްރިންޓްކުރުމަށް ތައްޔާރުވަނީ…",
+  "@preparingPrint": {
+    "source_text": "Getting ready to print…",
+    "description": "While the app is busy"
+  },
+  "starNotChanged": "ތަރިއަކަށް ބަދަލެއް ނުގެނެވުނެވެ.",
+  "@starNotChanged": {
+    "source_text": "The star could not be changed."
+  },
+  "bookmarkNotKept": "ބުކްމާކުތަކަށް ގެންނެވި މި ބަދަލެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "@bookmarkNotKept": {
+    "source_text": "This change to your bookmarks could not be kept for next time."
+  },
+  "openNameTitle": "{name} ހުޅުވަންވީތަ؟",
+  "@openNameTitle": {
+    "source_text": "Open {name}?",
+    "description": "Title, when another app sends a file"
+  },
+  "openFilesTitle": "{count} ފައިލް ހުޅުވަންވީތަ؟",
+  "@openFilesTitle": {
+    "source_text": "Open {count} files?",
+    "description": "The same for several files"
+  },
+  "openClosesOthers": "މިހާރު ފައިލްތަކުގެ މަތީގައި ހުޅުވާފައިވާ އެއްޗެއް ބަންދުވާނެއެވެ.",
+  "@openClosesOthers": {
+    "source_text": "What is open over your files now will be closed.",
+    "description": "Below openNameTitle. It may be a list of files to combine"
+  },
+  "@_drafts": {
+    "description": "Unfinished work, which the app keeps when it is stopped"
+  },
+  "unfinishedWork": "ނުނިމި ހުރި މަސައްކަތް",
+  "@unfinishedWork": {
+    "source_text": "Unfinished work",
+    "description": "Title on the first screen"
+  },
+  "goOnWithIt": "ކުރިއަށް ގެންދޭ",
+  "@goOnWithIt": {
+    "source_text": "Go on",
+    "description": "Button. Opens the unfinished work"
+  },
+  "goOnWithName": "{name} ގެ މަސައްކަތް ކުރިއަށް ގެންދޭ",
+  "@goOnWithName": {
+    "source_text": "Go on with {name}",
+    "description": "The same button for screen readers"
+  },
+  "throwAwayName": "{name} ދޫކޮށްލާ",
+  "@throwAwayName": {
+    "source_text": "Throw away {name}",
+    "description": "Button, for screen readers"
+  },
+  "unreadableWork": "ނުކިޔޭ ފައިލެއް",
+  "@unreadableWork": {
+    "source_text": "A file that cannot be read",
+    "description": "In place of the name of the file"
+  },
+  "unreadableWorkText": "އެއީ ހަލާކުވެފައިވާ އެއްޗަކަށް ވެދާނެއެވެ.",
+  "@unreadableWorkText": {
+    "source_text": "It may be damaged."
+  },
+  "throwAwayUnreadable": "ނުކިޔޭ މަސައްކަތް ދޫކޮށްލާ",
+  "@throwAwayUnreadable": {
+    "source_text": "Throw away the work that cannot be read",
+    "description": "Button, for screen readers"
+  },
+  "dayAndTime": "{day}، {time}",
+  "@dayAndTime": {
+    "source_text": "{day}, {time}",
+    "description": "Such as: Today, 14:05"
+  },
+  "throwWorkTitle": "ނުނިމި ހުރި މަސައްކަތް ދޫކޮށްލަންވީތަ؟",
+  "@throwWorkTitle": {
+    "source_text": "Throw away unfinished work?",
+    "description": "Title"
+  },
+  "throwWorkText": "އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ.",
+  "@throwWorkText": {
+    "source_text": "It cannot be brought back."
+  },
+  "throwNewWorkText": "{name} އެއްފަހަރު ވެސް ސޭވްކޮށްފައެއް ނެތެވެ. އެ ފައިލް ގެއްލޭނެއެވެ. އަދި އަނބުރާ ނުގެނެވޭނެއެވެ.",
+  "@throwNewWorkText": {
+    "source_text": "{name} was never saved. It will be gone and cannot be brought back."
+  },
+  "throwChangedWorkText": "{name} ގައި ކުރެއްވި ކަންތައްތައް ގެއްލޭނެއެވެ. އަދި އަނބުރާ ނުގެނެވޭނެއެވެ. ހުޅުއްވި ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@throwChangedWorkText": {
+    "source_text": "What you did in {name} will be gone and cannot be brought back. The file you opened stays as it is."
+  },
+  "keepIt": "ބަހައްޓާ",
+  "@keepIt": {
+    "source_text": "Keep it",
+    "description": "Button"
+  },
+  "bringingBack": "މަސައްކަތް އަނބުރާ ގެންނަނީ…",
+  "@bringingBack": {
+    "source_text": "Bringing back your work…",
+    "description": "While the app is busy"
+  },
+  "workNotRead": "މި މަސައްކަތެއް ނުކިޔުނެވެ. އެ އަދިވެސް މިތަނުގައި އެބައޮތެވެ.",
+  "@workNotRead": {
+    "source_text": "This work could not be read. It is still here.",
+    "description": "On the first screen"
+  },
+  "workNotReadAtHome": "މި މަސައްކަތެއް ނުކިޔުނެވެ. އެ އަދިވެސް \"ހޯމް\" ގައި އެބައޮތެވެ.",
+  "@workNotReadAtHome": {
+    "source_text": "This work could not be read. It is still on the home screen.",
+    "description": "Home is homeTab"
+  },
+  "workNeedsOwner": "ނުނިމި ހުރި މަސައްކަތް ކުރިއަށް ގެންދިއުމަށް ވެރިފަރާތުގެ ޕާސްވޯޑް އަލުން ބޭނުންވެއެވެ. އެއީ އެ ޕާސްވޯޑެއް މި އެޕަކު ރައްކައެއް ނުކުރާތީއެވެ.",
+  "@workNeedsOwner": {
+    "source_text": "Your unfinished work needs the owner password again, because this app does not keep that password.",
+    "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
+  "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. އެ އަދިވެސް މިތަނުގައި އެބައޮތެވެ.",
+  "@workNotOpened": {
+    "source_text": "This work could not be opened. It is still here.",
+    "description": "On the first screen"
+  },
+  "workIsElsewhere": "މި މަސައްކަތް އެޕުގެ އެހެން ވިންޑޯއަކުން ހުޅުވައިފި ނުވަތަ ދޫކޮށްލައިފިއެވެ.",
+  "@workIsElsewhere": {
+    "source_text": "Another window of the app has opened this work, or thrown it away."
+  },
+  "toolWorkNotRead": "މި ޓޫލުން ކުރެއްވި ކަންތަކެއް ނުކިޔުނެވެ. އެހެން ހުރިހާ އެއްޗެއް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@toolWorkNotRead": {
+    "source_text": "What you did in this tool could not be read. The rest is here."
+  },
+  "tooBigToKeep": "މި ފައިލް މާ ބޮޑުކަމުން، ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވޭނެއެވެ. މެދުމެދުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@tooBigToKeep": {
+    "source_text": "This file is too big for the app to keep your unfinished work. Save a copy now and then."
+  },
+  "noRoomToKeep": "ނުނިމި ހުރި މަސައްކަތް ރައްކާކުރެވޭނެ ޖާގައެއް މި އެޕަކަށް ނެތެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@noRoomToKeep": {
+    "source_text": "The app has no room to keep your unfinished work. Save a copy soon."
+  },
+  "workNotLocked": "މި ފައިލް އަލުން އޭގެ ޕާސްވޯޑުން ތަޅެއް ނުލެވުނެވެ. އެހެންކަމުން ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކު ރައްކައެއް ނުކުރެއެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@workNotLocked": {
+    "source_text": "This file could not be locked with its password again, so the app does not keep your unfinished work. Save a copy soon.",
+    "description": "The person has taken the password off. Nobody else should find the pages without it"
+  },
+  "workNotKept": "ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވުނެވެ. އަވަހަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@workNotKept": {
+    "source_text": "The app could not keep your unfinished work. Save a copy soon."
+  },
+  "noSafetyCopyTitle": "ރައްކާކުރެވިފައިވާ ކޮޕީއަކާ ނުލައި ކުރިއަށް ދަންވީތަ؟",
+  "@noSafetyCopyTitle": {
+    "source_text": "Go on without a safety copy?",
+    "description": "Title. The person has pressed Done, and the app could not keep the work on the device before it makes the changes"
+  },
+  "noSafetyCopyText": "މި ބަދަލުތައް ގެންނަމުންދަނިކޮށް ސިސްޓަމުން މި އެޕް ބަންދުކޮށްފިނަމަ، އެ ބަދަލުތައް ގެއްލޭނެއެވެ.",
+  "@noSafetyCopyText": {
+    "source_text": "If the system closes the app while it makes these changes, they are lost.",
+    "description": "Below noSafetyCopyTitle, after one of the four texts above"
+  },
+  "@_first": {
+    "description": "The first screen, and the question for the language"
+  },
+  "scanNeedsInternet": "ސްކޭންކުރުމަށް އިންޓަނެޓު ބޭނުންވާނީ ހަމައެކަނި ފުރަތަމަ ފަހަރު",
+  "@scanNeedsInternet": {
+    "source_text": "Scanning needs the internet the first time",
+    "description": "Below the names of the four tools, on Android, which gets its scanner from Google"
+  },
+  "firstTitle": "ޕީޑީއެފް ކިޔުއްވައި، ފުރިހަމަކުރައްވައި، ސޮއިކުރައްވާ",
+  "@firstTitle": {
+    "source_text": "Read, fill in and sign your PDFs",
+    "description": "Title of the home screen until a file was opened"
+  },
+  "freeTitle": "ހިލޭ، އަދި އިޝްތިހާރެއް ނެތް",
+  "@freeTitle": {
+    "source_text": "Free, with no adverts"
+  },
+  "freeText": "އެކައުންޓެއް ބޭނުމެއް ނުވޭ، އަދި ގަންނަން ޖެހޭ އެއްޗެއް ނެތް",
+  "@freeText": {
+    "source_text": "No account and nothing to buy",
+    "description": "Below freeTitle"
+  },
+  "offlineTitle": "އިންޓަނެޓާ ނުލައި މަސައްކަތްކުރޭ",
+  "@offlineTitle": {
+    "source_text": "Works without the internet"
+  },
+  "filesStayHere": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައި",
+  "@filesStayHere": {
+    "source_text": "Your files stay on this device",
+    "description": "Below offlineTitle. In a browser it is a title itself"
+  },
+  "nothingUploaded": "މި އެޕް މަސައްކަތްކުރަނީ މި ބްރައުޒަރުގައި. އެއްވެސް ފައިލެއް އަޕްލޯޑެއް ނުކުރޭ",
+  "@nothingUploaded": {
+    "source_text": "The app runs in this browser and uploads nothing",
+    "description": "Below filesStayHere, in a browser"
+  },
+  "originalStays": "އަސްލު ފައިލަކަށް ބަދަލެއް ނާންނާނެ",
+  "@originalStays": {
+    "source_text": "Your original stays as it is"
+  },
+  "originalStaysText": "ބަދަލުތައް އަންނާނީ ކޮޕީއަކަށް",
+  "@originalStaysText": {
+    "source_text": "Changes go into a copy",
+    "description": "Below originalStays"
+  },
+  "orStartWith": "ނުވަތަ މިއިން އެއްކަމަކުން ފަށްޓަވާ",
+  "@orStartWith": {
+    "source_text": "Or start with",
+    "description": "Below the button to open a PDF, above the names of four tools"
+  },
+  "startSign": "ފޯމެއްގައި ސޮއިކުރޭ",
+  "@startSign": {
+    "source_text": "Sign a form",
+    "description": "Button. Opens the tool toolSign"
+  },
+  "startScan": "ކަރުދާހެއް ސްކޭންކުރޭ",
+  "@startScan": {
+    "source_text": "Scan a paper",
+    "description": "Button. Opens the tool toolScan"
+  },
+  "startShrink": "ފައިލެއްގެ ސައިޒު ކުޑަކުރޭ",
+  "@startShrink": {
+    "source_text": "Make a file smaller",
+    "description": "Button. Opens the tool toolShrink"
+  },
+  "startJoin": "ފައިލްތައް އެއްކުރޭ",
+  "@startJoin": {
+    "source_text": "Join files",
+    "description": "Button. Opens the tool toolCombine"
+  },
+  "startJoinHint": "އެތައް ފައިލެއް އެއް ފައިލަކަށް",
+  "@startJoinHint": {
+    "source_text": "Several into one",
+    "description": "Below startJoin"
+  },
+  "chooseLanguage": "ބަސް އިޚްތިޔާރުކުރައްވާ",
+  "@chooseLanguage": {
+    "source_text": "Choose your language",
+    "description": "Title at the very first start. Both languages show at once"
+  },
+  "languageLater": "މި އިޚްތިޔާރު ފަހުން ސެޓިންގްސްއިން ބަދަލުކުރެއްވިދާނެއެވެ.",
+  "@languageLater": {
+    "source_text": "You can change this in the settings.",
+    "description": "Below the buttons for the languages. Both languages show at once"
+  },
+  "@_kept": {
+    "description": "What this app keeps"
+  },
+  "workKept": "މި މަސައްކަތް އިތުރު {days} ދުވަހު ރައްކާކުރެވޭނެއެވެ.",
+  "@workKept": {
+    "source_text": "Kept for {days} more days.",
+    "description": "After keepIt, beside unfinished work that would soon be deleted"
+  },
+  "keptAtLeast": "މަދުވެގެން {size}",
+  "@keptAtLeast": {
+    "source_text": "At least {size}",
+    "description": "In the place of the size of everything, when a part of it could not be read"
+  },
+  "deleteUnreadableTitle": "ތިޔަބޭފުޅާގެ ސޮއި ފޮހެލަންވީތަ؟",
+  "@deleteUnreadableTitle": {
+    "source_text": "Delete your signature?",
+    "description": "Title"
+  },
+  "deleteUnreadableText": "މި ސޮއެއް ނުކިޔޭނެއެވެ. ފައިލެއްގައި ސޮއިކުރައްވާއިރު އާ ސޮއެއް ހެއްދެވިދާނެއެވެ.",
+  "@deleteUnreadableText": {
+    "source_text": "It cannot be read. You can make a new one when you sign a file.",
+    "description": "About a signature that is damaged"
+  },
+  "keepName": "{name} ބަހައްޓާ",
+  "@keepName": {
+    "source_text": "Keep {name}",
+    "description": "What a screen reader says for keepIt, beside unfinished work"
+  },
+  "keepUnreadable": "ނުކިޔޭ މަސައްކަތް ބަހައްޓާ",
+  "@keepUnreadable": {
+    "source_text": "Keep the work that cannot be read",
+    "description": "Like keepName"
+  },
+  "keepDidNotWork": "މި ކަމެއް ނުވިއެވެ. އެހެންކަމުން މި މަސައްކަތް އަދިވެސް ފޮހެވިދާނެއެވެ. އަލުން \"ބަހައްޓާ\" ބަޓަނަށް ޖައްސަވާށެވެ.",
+  "@keepDidNotWork": {
+    "source_text": "This did not work, so the work may still be deleted. Please try again.",
+    "description": "After keepIt"
+  },
+  "keptOnDevice": "މި ތަކެތި ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި ޑިވައިސްގައި، މި އެޕުގެ އަމިއްލަ ފޯލްޑަރުތަކުގައެވެ. އަސްލު ފައިލްތަކެއް މީގެ ތެރޭގައެއް ނުހިމެނެއެވެ.",
+  "@keptOnDevice": {
+    "source_text": "Only on this device, in private folders of this app. Your own files are not part of it.",
+    "description": "Below the size of everything that the app keeps"
+  },
+  "keptInBrowser": "މި ތަކެތި ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި ބްރައުޒަރުގައެވެ. މިތަނުގައި މި އެޕަކު ފައިލެއް ރައްކައެއް ނުކުރެއެވެ.",
+  "@keptInBrowser": {
+    "source_text": "Only in this browser. The app keeps no files here.",
+    "description": "Like keptOnDevice, in a browser"
+  },
+  "keptCounting": "ގުނަނީ…",
+  "@keptCounting": {
+    "source_text": "Counting…",
+    "description": "In the place of a size or a number, while the app looks"
+  },
+  "keptNone": "ނެތް",
+  "@keptNone": {
+    "source_text": "None",
+    "description": "Such as no recent files"
+  },
+  "keptNotRead": "މިއެއް ނުކިޔުނެވެ.",
+  "@keptNotRead": {
+    "source_text": "This could not be read."
+  },
+  "keptRecent": "އެންމެ ފަހުގެ ފައިލްތައް",
+  "@keptRecent": {
+    "source_text": "Recent files",
+    "description": "Title"
+  },
+  "keptCopies": "{count, plural, =1{1 ކޮޕީ، {size}} other{{count} ކޮޕީ، {size}}}",
+  "@keptCopies": {
+    "source_text": "{count, plural, =1{1 copy, {size}} other{{count} copies, {size}}}",
+    "description": "Such as: 8 copies, 34 MB"
+  },
+  "keptWork": "{count, plural, =1{1 ފައިލް، {size}} other{{count} ފައިލް، {size}}}",
+  "@keptWork": {
+    "source_text": "{count, plural, =1{1 file, {size}} other{{count} files, {size}}}",
+    "description": "Below unfinishedWork, such as: 2 files, 4 MB"
+  },
+  "workStays": "{days} ދުވަހު ކުރިއަށް ނުގެންދަވާ މަސައްކަތް މި އެޕުން ފޮހެލާނެއެވެ. އެކަން އެއް ހަފްތާ ކުރިން \"ހޯމް\" އިން އެންގޭނެއެވެ. ސޭވްކޮށްފައި ނުވާ ސްކޭންތަކާއި އެހެން އާ ފައިލްތައް ނުފޮހޭނެއެވެ.",
+  "@workStays": {
+    "source_text": "Work that you do not touch for {days} days is deleted. The home screen tells you a week before. Unsaved scans and other new files stay.",
+    "description": "Home is homeTab"
+  },
+  "keptOpen": "ހުޅުވާފައިވާ ފައިލްތައް",
+  "@keptOpen": {
+    "source_text": "Files that are open",
+    "description": "Title"
+  },
+  "keptOpenText": "{size}. އެއީ ކުރައްވަމުން ގެންދަވާ މަސައްކަތާއި، އަނބުރާ ގެންދިއުމަށް ބޭނުންވާ މަޢުލޫމާތެވެ. ފައިލްތައް ބަންދުކުރެއްވުމުން އެ ފޮހެވޭނެއެވެ.",
+  "@keptOpenText": {
+    "source_text": "{size} for your work and for undo. It goes when you close them."
+  },
+  "readingPlaces": "ކިޔުއްވި ތަންތަނާއި ބުކްމާކުތައް",
+  "@readingPlaces": {
+    "source_text": "Reading places and bookmarks",
+    "description": "Title. A reading place is the page where the person stopped"
+  },
+  "readingPlacesOf": "{count, plural, =1{1 ފައިލެއްގެ} other{{count} ފައިލެއްގެ}}",
+  "@readingPlacesOf": {
+    "source_text": "{count, plural, =1{For 1 file} other{For {count} files}}",
+    "description": "Below readingPlaces"
+  },
+  "temporaryCopies": "ވަގުތީ ކޮޕީތައް",
+  "@temporaryCopies": {
+    "source_text": "Temporary copies",
+    "description": "Title"
+  },
+  "temporaryCopiesText": "ޝެއަރކުރެއްވި ފައިލެއް އެހެން އެޕަކަށް އަދިވެސް ބޭނުންވެދާނެއެވެ. އެހެންކަމުން މި ކޮޕީތައް މަދުވެގެން ގަޑިއިރަކު ހުންނާނެއެވެ.",
+  "@temporaryCopiesText": {
+    "source_text": "Another app may still need a file that you shared, so they stay for at least an hour.",
+    "description": "Below temporaryCopies and their size"
+  },
+  "deletingNow": "ފޮހެލަނީ…",
+  "@deletingNow": {
+    "source_text": "Deleting…",
+    "description": "In place of a size, while the app deletes that part"
+  },
+  "show": "ދައްކާ",
+  "@show": {
+    "source_text": "Show",
+    "description": "Button"
+  },
+  "showSignature": "ތިޔަބޭފުޅާގެ ސޮއި ދައްކާ",
+  "@showSignature": {
+    "source_text": "Show your signature",
+    "description": "Button, for screen readers"
+  },
+  "deleteName": "{name} ފޮހެލާ",
+  "@deleteName": {
+    "source_text": "Delete {name}",
+    "description": "Button, for screen readers. The name is a title, such as keptRecent"
+  },
+  "deleteAllCopies": "ހުރިހާ ކޮޕީއެއް ފޮހެލާ",
+  "@deleteAllCopies": {
+    "source_text": "Delete all",
+    "description": "Button. Beside keepStarred"
+  },
+  "deleteWorkTitle": "ނުނިމި ހުރި ހުރިހާ މަސައްކަތެއް ފޮހެލަންވީތަ؟",
+  "@deleteWorkTitle": {
+    "source_text": "Delete all unfinished work?",
+    "description": "Title"
+  },
+  "deleteWorkText": "{count, plural, =1{1 ފައިލެއްގައި ކުރެއްވި މަސައްކަތް ({size}) ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. ހުޅުއްވި ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.} other{{count} ފައިލެއްގައި ކުރެއްވި މަސައްކަތް ({size}) ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. ހުޅުއްވި ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.}}",
+  "@deleteWorkText": {
+    "source_text": "{count, plural, =1{What you did in 1 file goes ({size}). It cannot be brought back. The file you opened stays as it is.} other{What you did in {count} files goes ({size}). It cannot be brought back. The files you opened stay as they are.}}"
+  },
+  "deleteNewWork": "އެއްފަހަރު ވެސް ސޭވްކޮށްފައި ނުވާ އާ ފައިލެއް ވެސް، މިސާލަކަށް ސްކޭނެއް، ފޮހެވޭނެއެވެ.",
+  "@deleteNewWork": {
+    "source_text": "A new file that you never saved, such as a scan, goes too."
+  },
+  "forgetPlacesTitle": "ބުކްމާކުތައް ފޮހެލަންވީތަ؟",
+  "@forgetPlacesTitle": {
+    "source_text": "Delete your bookmarks?",
+    "description": "Title"
+  },
+  "forgetPlacesText": "{bookmarks, plural, =1{ތިޔަބޭފުޅާގެ ބުކްމާކާއި، ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާން ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.} other{ތިޔަބޭފުޅާގެ {bookmarks} ބުކްމާކާއި، ކޮންމެ ފައިލެއްގެ ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާން ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.}}",
+  "@forgetPlacesText": {
+    "source_text": "{bookmarks, plural, =1{Your bookmark goes, and so does the page where you stopped in each file. This cannot be undone. Your own files stay as they are.} other{Your {bookmarks} bookmarks go, and so does the page where you stopped in each file. This cannot be undone. Your own files stay as they are.}}"
+  },
+  "deleteTemporaryTitle": "ވަގުތީ ކޮޕީތައް ފޮހެލަންވީތަ؟",
+  "@deleteTemporaryTitle": {
+    "source_text": "Delete the temporary copies?",
+    "description": "Title"
+  },
+  "deleteTemporaryText": "ޝެއަރކުރެއްވި ފައިލެއް އެހެން އެޕަކުން އަދިވެސް ބޭނުންކުރަމުންދާނަމަ، އެ ފައިލް އެ އެޕަކަށް ގެއްލިދާނެއެވެ. މިސާލަކަށް އަދި ނުފޮނުއްވާ އީމެއިލެކެވެ. އަސްލު ފައިލްތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@deleteTemporaryText": {
+    "source_text": "An app that is not done with a file you shared, such as an email that is not sent yet, may lose it. Your own files stay as they are."
+  },
+  "deleteEverything": "ހުރިހާ އެއްޗެއް ފޮހެލާ",
+  "@deleteEverything": {
+    "source_text": "Delete everything",
+    "description": "Button"
+  },
+  "deleteEverythingTitle": "ހުރިހާ އެއްޗެއް ފޮހެލަންވީތަ؟",
+  "@deleteEverythingTitle": {
+    "source_text": "Delete all of this?",
+    "description": "Title"
+  },
+  "deleteEverythingText": "މި ތަކެތި ފޮހެވޭނެއެވެ. އެއަށްފަހު އެ އަނބުރާ ނުގެނެވޭނެއެވެ.",
+  "@deleteEverythingText": {
+    "source_text": "This goes, and cannot be brought back:",
+    "description": "Above a list with titles such as keptRecent"
+  },
+  "starredGoToo": "{count, plural, =1{ތަރި ޖަހާފައިވާ 1 ފައިލެއް ވެސް މީގެ ތެރޭގައި ހިމެނެއެވެ.} other{ތަރި ޖަހާފައިވާ {count} ފައިލެއް ވެސް މީގެ ތެރޭގައި ހިމެނެއެވެ.}}",
+  "@starredGoToo": {
+    "source_text": "{count, plural, =1{1 file with a star is among them.} other{{count} files with a star are among them.}}",
+    "description": "Below keptRecent, in the question about everything"
+  },
+  "everythingElseStays": "އަސްލު ފައިލްތަކާއި، ބަހާއި، އެހެން ސެޓިންގްސް ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@everythingElseStays": {
+    "source_text": "Your own files stay, and so do the language and the other settings."
+  },
+  "openFilesStay": "ހުޅުވާފައިވާ ފައިލްތައް، އޭގައި ކުރައްވަމުން ގެންދަވާ މަސައްކަތާއެކު، ހުންނާނީ ހުރި ގޮތަކަށެވެ.",
+  "@openFilesStay": {
+    "source_text": "Files that are open stay open, with your work in them."
+  },
+  "partsDeleted": "ފޮހެވިއްޖެއެވެ: {names}",
+  "@partsDeleted": {
+    "source_text": "Deleted: {names}",
+    "description": "The names are titles, such as keptRecent"
+  },
+  "partsNotDeleted": "ނުފޮހެވުނު ތަކެތި: {names}. އަލުން މަސައްކަތްކުރައްވާށެވެ.",
+  "@partsNotDeleted": {
+    "source_text": "Could not be deleted: {names}. Please try again.",
+    "description": "The names are titles, such as keptRecent"
+  },
+  "everythingDeleted": "ހުރިހާ އެއްޗެއް ފޮހެވިއްޖެއެވެ.",
+  "@everythingDeleted": {
+    "source_text": "Everything was deleted."
+  },
+  "settingsKeptToo": "މީގެ އިތުރުން، ބަހާއި އެހެން ސެޓިންގްސް ވެސް މި އެޕުގެ ހަނދާނުގައި ބަހައްޓައެވެ.",
+  "@settingsKeptToo": {
+    "source_text": "The app also remembers your settings, such as the language."
+  },
+  "workGoesInDays": "{days, plural, =1{މި މަސައްކަތް މާދަމާ ފޮހެވޭނެއެވެ.} other{މި މަސައްކަތް {days} ދުވަސް ފަހުން ފޮހެވޭނެއެވެ.}}",
+  "@workGoesInDays": {
+    "source_text": "{days, plural, =1{It will be deleted tomorrow.} other{It will be deleted in {days} days.}}",
+    "description": "On the first screen, about unfinished work"
+  },
+  "workGoesNextTime": "ދެން މި އެޕް ހުޅުއްވާއިރު މި މަސައްކަތް ފޮހެވޭނެއެވެ.",
+  "@workGoesNextTime": {
+    "source_text": "It will be deleted the next time the app starts.",
+    "description": "Like workGoesInDays"
+  },
+  "workNotDeleted": "މި މަސައްކަތެއް ނުފޮހެވުނެވެ. އަލުން ފޮހެލައްވާށެވެ.",
+  "@workNotDeleted": {
+    "source_text": "This work could not be deleted. Please try again."
+  },
+  "@_help": {
+    "description": "Good to know"
+  },
+  "helpFiles": "ފައިލްތައް ހުންނަނީ ކޮންތާކު؟",
+  "@helpFiles": {
+    "source_text": "Where are my files?",
+    "description": "Question. The answer is helpFilesText, or helpFilesBrowser"
+  },
+  "helpFilesText": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. ޝެއަރކުރައްވައިފިނަމަ މެނުވީ، މި އެޕަކުން އެއްވެސް ފައިލެއް އެހެން ތަނަކަށް ނުފޮނުވާނެއެވެ. ސޭވްކުރައްވާއިރު ތަން އިޚްތިޔާރުކުރެއްވޭނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ. އެންމެ ފަހުގެ ފައިލްތަކުގެ ލިސްޓުގައި ހުންނަނީ މި އެޕުގެ ތެރޭގައިވާ އަމިއްލަ ކޮޕީތަކެވެ.",
+  "@helpFilesText": {
+    "source_text": "They stay on this device. The app sends them nowhere unless you share them. When you save, you choose the place, and your original stays as it is. The list of recent files holds private copies inside the app."
+  },
+  "helpFilesBrowser": "ފައިލްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެއްވެސް ފައިލެއް އަޕްލޯޑެއް ނުކުރެއެވެ. ސޭވްކުރައްވާ ކޮޕީ ދާނީ ބްރައުޒަރުން ޑައުންލޯޑުކުރާ އެއްޗެހި ހުންނަ ތަނަށެވެ. ބްރައުޒަރެއްގައި މި އެޕަކު ފައިލެއް ރައްކައެއް ނުކުރެއެވެ. އެހެންކަމުން، ބްރައުޒަރު ބަންދުކުރެއްވުމުގެ ކުރިން މަސައްކަތް ސޭވްކުރައްވާށެވެ.",
+  "@helpFilesBrowser": {
+    "source_text": "They stay on this device, and nothing is uploaded. A copy that you save goes where your browser puts its downloads. The app keeps no files in a browser, so save your work before you close the page."
+  },
+  "helpStopped": "ސޭވްކުރުމުގެ ކުރިން އެޕް ހުއްޓިއްޖެނަމަ ވާނީ ކިހިނެއް؟",
+  "@helpStopped": {
+    "source_text": "What if the app stops before I save?",
+    "description": "Question"
+  },
+  "helpStoppedText": "ނުނިމި ހުރި މަސައްކަތް މި އެޕުގައި {days} ދުވަހު ރައްކާކުރެއެވެ. އެޕް އަލުން ހުޅުއްވުމުން އެ ފެންނާނީ \"ހޯމް\" އިންނެވެ. ސޭވްކޮށްފައި ނުވާ ސްކޭންތަކާއި އެހެން އާ ފައިލްތައް ނުފޮހޭނެއެވެ. އެންމެ ފަހުން ކުރެއްވި ކަމެއް އޭގައި ނުހިމެނިދާނެއެވެ. އަދި ވަރަށް ބޮޑެތި ފައިލްތަކުގެ މަސައްކަތެއް ރައްކައެއް ނުކުރެއެވެ. މަސައްކަތް ނިންމެވުމުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
+  "@helpStoppedText": {
+    "source_text": "The app keeps unfinished work for {days} days and shows it on the home screen. New files that were never saved, such as scans, stay. Your last step may be missing, and very large files are not kept. Save a copy when you are done.",
+    "description": "Home is homeTab"
+  },
+  "helpSignature": "މި އެޕުން ޖައްސާ ސޮއި ފުދޭތަ؟",
+  "@helpSignature": {
+    "source_text": "Is my signature good enough?",
+    "description": "Question"
+  },
+  "helpSignatureText": "މި އެޕުން ޖައްސާ ސޮއަކީ ޞަފްޙާގެ މައްޗަށް ޖެހޭ ފޮޓޯއެކެވެ. އެ ފުދޭތޯ ބެލެވެނީ ލިޔުން ބޭނުންވާ ފަރާތަކުންނެވެ. ޔަޤީން ނުވާނަމަ އެ ފަރާތާ ސުވާލުކުރައްވާށެވެ. ބައެއް ފަރާތްތަކުން ބޭނުންވަނީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ކުރާ ސޮއެކެވެ. އެފަދަ ސޮއެއް މި އެޕަކުން ނުކުރެވޭނެއެވެ.",
+  "@helpSignatureText": {
+    "source_text": "Here a signature is a picture on the page. Whether that is enough depends on who wants the paper, so ask them if you are not sure. Some want a certificate signature, which this app cannot make.",
+    "description": "A certificate signature is a digital one, not a picture of a signature"
+  },
+  "helpSending": "ފައިލެއް ފޮނުވުމުން އެހެން މީހުންނަށް ފެންނާނީ ކޯއްޗެއް؟",
+  "@helpSending": {
+    "source_text": "What do others see when I send a file?",
+    "description": "Question"
+  },
+  "helpSendingText": "ފެންނާނީ ޞަފްޙާތަކާއި، ތިޔަބޭފުޅާގެ ހައިލައިޓާއި، ކުރެހުމާއި، ނޯޓުތަކެވެ. ބުކްމާކުތަކާއި ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާގެ ހަނދާނެއް އެ ފައިލެއްގައި ނުހިމެނެއެވެ. އެއީ މި އެޕުގެ ތެރޭގައި ހުންނަ އެއްޗެއްސެވެ.",
+  "@helpSendingText": {
+    "source_text": "They see the pages, and your highlights, drawings and notes. Your bookmarks and the page where you stopped are not in the file. They stay in this app."
+  },
+  "helpOwner": "ޓޫލަކުން ޕާސްވޯޑެއް އެދެނީ ކީއްވެ؟",
+  "@helpOwner": {
+    "source_text": "Why does a tool ask for a password?",
+    "description": "Question"
+  },
+  "helpOwnerText": "ޕްރިންޓްކުރުމާއި، ކޮޕީކުރުމާއި، ބަދަލުކުރުންފަދަ ކަންކަމަށް ފައިލުގެ ވެރިފަރާތުން ހައްދުތަކެއް ކަނޑައެޅިދާނެއެވެ. ވެރިފަރާތުގެ ޕާސްވޯޑުން، ފައިލް ހުޅުވާފައި އޮންނަ އިރު އެ ހައްދުތައް ނެގޭނެއެވެ. އެ ޕާސްވޯޑް ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި އޮވެދާނެއެވެ.",
+  "@helpOwnerText": {
+    "source_text": "The owner of a file can limit what others do with it, such as printing, copying or changing it. The password of the owner lifts these limits while the file is open. Whoever sent you the file may have it."
+  },
+  "helpPasswords": "ބޭނުންކުރެވޭނީ ކޮންފަދަ ޕާސްވޯޑެއް؟",
+  "@helpPasswords": {
+    "source_text": "Which passwords can I use?",
+    "description": "Question"
+  },
+  "helpPasswordsText": "އިނގިރޭސި އަކުރާއި ނަންބަރާއި އާންމު ނިޝާންތައް ބޭނުންކުރައްވާށެވެ. ޔޫރަޕުގެ އެހެން ގިނަ އަކުރާއި، ގްރީކް އަކުރާއި، ސިރިލިކް އަކުރު ވެސް ބޭނުންކުރެވޭނެއެވެ. ދިވެހި އަކުރެއް ބޭނުމެއް ނުކުރެވޭނެއެވެ. އެއީ ބައެއް އެޕްތަކުން އެއެއް ޤަބޫލު ނުކުރާނެތީއެވެ. ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. މި އެޕަކަށް އެއެއް ހޯދައެއް ނުދެވޭނެއެވެ.",
+  "@helpPasswordsText": {
+    "source_text": "Use letters from A to Z, numbers and common signs. Most other European letters, Greek and Cyrillic work too. Dhivehi letters do not, because not every PDF app would accept them. Write the password down, because this app cannot find it for you."
+  },
+  "helpDhivehi": "ފޯމެއް ދިވެހި ބަހުން ފުރިހަމަކުރެވޭނެތަ؟",
+  "@helpDhivehi": {
+    "source_text": "Can I fill in a form in Dhivehi?",
+    "description": "Question"
+  },
+  "helpDhivehiText": "ފުރިހަމަކުރެވޭނެއެވެ. އެކަމަކު ފޯމުގެ ފީލްޑަކުން ދިވެހި އަކުރެއް ނުފެންނާނެއެވެ. އެހެންކަމުން ސޭވްކުރައްވާއިރު، އެ ލިޔުން ފީލްޑުގެ މައްޗަށް ޖައްސަންވީތޯ މި އެޕުން އަހާނެއެވެ. އެއީ ކޮންމެ މީހަކަށް ވެސް ކިޔޭނެ ލިޔުމެކެވެ. ނަމަވެސް ފީލްޑް ހުންނާނީ ހުސްކޮށެވެ.",
+  "@helpDhivehiText": {
+    "source_text": "Yes. A form field cannot show Dhivehi letters, so when you save, the app offers to put your words on the page, over the field. Everybody can read them there, but the field itself stays empty."
+  },
+  "helpCropping": "ޞަފްޙާގެ ކައިރިތައް ކެނޑުމުން އެ ބައި ފޮހެވޭތަ؟",
+  "@helpCropping": {
+    "source_text": "Does cropping remove what I cut off?",
+    "description": "Question"
+  },
+  "helpCroppingText": "ނުފޮހެވެއެވެ. އެ ބައި ވަނީ ހަމައެކަނި ފޮރުވިފައެވެ. އެއީ ފައިލުގައި ހުންނާނެ އެއްޗެކެވެ. އަދި އެހެން މީހުންނަށް އެ އަލުން ދެއްކިދާނެއެވެ. ފެންނަ ބައި އެކަނި ފޮނުއްވުމަށް، ޞަފްޙާތައް ފޮޓޯގެ ގޮތުގައި ސޭވްކުރެއްވުމަށްފަހު އެ ފޮޓޯތައް ފޮނުއްވާށެވެ.",
+  "@helpCroppingText": {
+    "source_text": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those."
+  },
+  "helpSize": "ފައިލެއްގެ ސައިޒު ކުޑަ ނުވަނީ ކީއްވެ؟",
+  "@helpSize": {
+    "source_text": "Why did my file not get smaller?",
+    "description": "Question"
+  },
+  "helpSizeText": "ކުޑަކުރެވެނީ ހަމައެކަނި ބޮޑެތި ފޮޓޯތަކެވެ. ގިނައިން ހުންނަނީ ލިޔުންނަމަ، އެއީ މިހާރުވެސް ކުޑަ ފައިލެކެވެ. އަދި ބައެއް ފޮޓޯތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ. މިސާލަކަށް، ހަމައެކަނި ކަޅު ކުލައާއި ހުދު ކުލައިން ސްކޭންކޮށްފައިވާ ޞަފްޙާތަކެވެ.",
+  "@helpSizeText": {
+    "source_text": "Only large pictures are made smaller. A file that is mostly words is small already. Some pictures stay as they are too, such as scans in pure black and white."
+  },
+  "helpVoice": "އަޑުން ކިޔައިދޭނެ އަޑެއް ނެތީ ކީއްވެ؟",
+  "@helpVoice": {
+    "source_text": "Why is there no voice for reading aloud?",
+    "description": "Question"
+  },
+  "helpVoiceText": "އަޑުން ކިޔައިދިނުމުގައި ބޭނުންކުރަނީ މި ޑިވައިސްގެ އަޑުތަކެވެ. އެއިން ވެސް ބޭނުންކުރަނީ އިންޓަނެޓާ ނުލައި މަސައްކަތްކުރާ އަޑުތަކެވެ. ދިވެހި ބަހުން ކިޔައިދޭނެ އަޑެއް ހުންނަ ޑިވައިހެއް ވަރަށް މަދެވެ. {system, select, android{އިތުރު އަޑު ހޯއްދެވުމަށް ޑިވައިސްގެ ސެޓިންގްސްއިން text-to-speech ބައްލަވާށެވެ.} other{އިތުރު އަޑު ހޯއްދެވުމަށް ޑިވައިސްގެ ސެޓިންގްސްއިން އަޑުން ކިޔައިދިނުމާ ބެހޭ ބައި ބައްލަވާށެވެ.}}",
+  "@helpVoiceText": {
+    "source_text": "Reading aloud uses the voices of this device, and only those that work without the internet. Few devices, if any, have one for Dhivehi. {system, select, android{You may find more voices in the settings of the device, under text-to-speech.} other{You may find more voices in the settings of the device, in the part about speech.}}",
+    "description": "{system} is android, or the name of another system. Text-to-speech is what Android calls it"
+  },
+  "helpScanning": "ކަރުދާހެއް ސްކޭންކުރުމުން ވަނީ ކިހިނެއް؟",
+  "@helpScanning": {
+    "source_text": "What happens when I scan a paper?",
+    "description": "Question, on Android"
+  },
+  "helpScanningText": "ސްކޭންކުރުމުން ހުޅުވެނީ ގޫގުލް ޕްލޭ ސާވިސަސްގެ ސްކޭނަރެވެ. އެ މަސައްކަތްކުރަނީ މި ޑިވައިސްގައެވެ. އެކަމަކު ފުރަތަމަ ފަހަރު އެ ގެންނަނީ އިންޓަނެޓުންނެވެ. އަދި އެ ބޭނުންކުރެވޭ އަދަދު ގޫގުލުން ގުނިދާނެއެވެ. ސްކޭނަކީ ފޮޓޯއެކެވެ. އެހެންކަމުން އޭގެ ލިޔުމުން އެއްޗެއް ނުހޯދޭނެއެވެ. އަދި އެ ލިޔުން އަޑުން ކިޔައެއް ނުދެވޭނެއެވެ.",
+  "@helpScanningText": {
+    "source_text": "Scanning opens the scanner of Google Play services. It works on this device, but Google gets it from the internet the first time and may count how often it is used. A scan is a picture, so its words cannot be searched or read aloud."
+  },
+  "helpDoubleClick": "ޑަބަލް ކްލިކަކުން ޕީޑީއެފް ހުޅުވާނީ ކިހިނެއް؟",
+  "@helpDoubleClick": {
+    "source_text": "How do I open PDFs with a double click?",
+    "description": "Question. Only on Windows"
+  },
+  "helpDoubleClickText": "މި އެޕުގެ ސެޓިންގްސްއިން “{setting}” އޯންކުރައްވާށެވެ. އެއަށްފަހު “{choice}” އިޚްތިޔާރުކުރައްވާށެވެ. ވިންޑޯޒްގައި އެކަން ކުރެއްވޭނީ ހަމައެކަނި ތިޔަބޭފުޅާއަށެވެ. އެޕް ފޮހެލެއްވުމުގެ ކުރިން އެ އޯފްކުރައްވާށެވެ.",
+  "@helpDoubleClickText": {
+    "source_text": "In the settings of this app, turn on “{setting}”. Then choose “{choice}”, because only you can do that in Windows. Turn it off again before you delete the app.",
+    "description": "The setting is openWith, and the choice is defaultApp"
+  },
+  "@_limits": {
+    "description": "The lock sign on a file that its owner has limited"
+  },
+  "limitsNotKnown": "މި ފައިލުގެ ހައްދުތަކެއް މި އެޕަކަށް ނުބެލުނެވެ. ފައިލް އަލުން ހުޅުއްވައިގެން މަސައްކަތްކުރައްވާށެވެ.",
+  "@limitsNotKnown": {
+    "source_text": "This app could not check the limits of this file. Open it again to try once more."
+  },
+  "canAddPages": "އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
+  "@canAddPages": {
+    "source_text": "But you can open it and add other pages to it.",
+    "description": "After pagesMustStay"
+  },
+  "limitedFile": "ވެރިފަރާތުން ހައްދުތަކެއް ކަނޑައަޅާފައި",
+  "@limitedFile": {
+    "source_text": "limited by its owner",
+    "description": "On a small lock beside the name of a file in a list, for screen readers too"
+  },
+  "limitsYouCan": "ކުރެވޭނެ ކަންކަން",
+  "@limitsYouCan": {
+    "source_text": "You can",
+    "description": "Below notAllowedTitle, above a list of uses such as print"
+  },
+  "needsOwnerPassword": "ވެރިފަރާތުގެ ޕާސްވޯޑް ބޭނުންވޭ",
+  "@needsOwnerPassword": {
+    "source_text": "Needs the owner password",
+    "description": "Above a list of uses such as print. Also on a small lock beside a tool, for screen readers"
+  },
+  "useRead": "ކިޔައި، ހޯދާ",
+  "@useRead": {
+    "source_text": "Read and search",
+    "description": "In the list of uses"
+  },
+  "useCopy": "ލިޔުން ކޮޕީކޮށް، ޞަފްޙާތައް ފޮޓޯ ނުވަތަ ލިޔުމެއްގެ ގޮތުގައި ސޭވްކުރޭ",
+  "@useCopy": {
+    "source_text": "Copy text, and save pages as pictures or text",
+    "description": "In the list of uses"
+  },
+  "useChange": "ޞަފްޙާގެ ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "@useChange": {
+    "source_text": "Crop pages, and make the file smaller",
+    "description": "In the list of uses"
+  },
+  "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",
+  "@whoHasPassword": {
+    "source_text": "Whoever sent you the file may have it too.",
+    "description": "After ownerCanLift"
+  },
+  "notOpeningPassword": "އެއީ މި ފައިލް ހުޅުވާ ޕާސްވޯޑެއް ނޫނެވެ.",
+  "@notOpeningPassword": {
+    "source_text": "It is not the password that opens the file.",
+    "description": "After whoHasPassword, for a file that also has a password to open it"
+  },
+  "limitsLifted": "ހައްދުތައް ވަނީ ނަގާފައި",
+  "@limitsLifted": {
+    "source_text": "The limits are lifted",
+    "description": "Title, and a button with an open lock beside the name of the file"
+  },
+  "limitsLiftedText": "މި ފައިލް ހުޅުވާފައިވަނީ ވެރިފަރާތުގެ ޕާސްވޯޑުންނެވެ. އެހެންކަމުން މިހާރު އޭގެ އެއްވެސް ހައްދެއް ނެތެވެ. މި ޕާސްވޯޑާ ނުލައި މި ފައިލް ނުވަތަ ސޭވްކުރައްވާ ކޮޕީއެއް ހުޅުވާ ކޮންމެ މީހަކަށް އެ ހައްދުތައް ހުންނާނެއެވެ.",
+  "@limitsLiftedText": {
+    "source_text": "This file is open with the password of its owner, so its limits do not count now. They still count for anyone who opens the file, or a copy you save, without this password."
+  },
+  "limitsLiftedNews": "މި ފައިލް ހުޅުވާފައި އޮންނަ އިރު އޭގެ ހައްދުތައް ވަނީ ނަގާފައެވެ.",
+  "@limitsLiftedNews": {
+    "source_text": "The limits are lifted while this file is open.",
+    "description": "After the person has typed the owner password"
+  },
+  "@_openWith": {
+    "description": "Windows: opening PDFs with this app from outside"
+  },
+  "openWithFileType": "ޕީޑީއެފް ފައިލް",
+  "@openWithFileType": {
+    "source_text": "PDF document",
+    "description": "The type of a PDF in File Explorer, once this app opens them"
+  },
+  "openWithDescription": "ޕީޑީއެފް ކިޔުމާއި، ފުރިހަމަކުރުމާއި، ސޮއިކުރުމަށް.",
+  "@openWithDescription": {
+    "source_text": "Reads, fills in and signs PDFs.",
+    "description": "What this app does. Windows may show it beside the name of the app"
+  },
+  "openWith": "File Explorer އިން ޕީޑީއެފް ހުޅުވާ",
+  "@openWith": {
+    "source_text": "Open PDFs from File Explorer",
+    "description": "Switch in the settings on Windows. File Explorer is the name that Windows has for its app for files"
+  },
+  "openWithOff": "ވިންޑޯޒްގެ “Open with” ލިސްޓަށް މި އެޕް އިތުރުކުރޭ",
+  "@openWithOff": {
+    "source_text": "Adds this app to the “Open with” list of Windows",
+    "description": "Under openWith when it is off. Open with is what Windows shows"
+  },
+  "openWithOn": "ވިންޑޯޒްގެ “Open with” ލިސްޓުގައި މި އެޕް އެބައޮތް",
+  "@openWithOn": {
+    "source_text": "This app is in the “Open with” list of Windows",
+    "description": "Under openWith when it is on"
+  },
+  "openWithOther": "ވިންޑޯޒްގެ “Open with” ލިސްޓުގައި އޮތީ މި އެޕުގެ އެހެން ކޮޕީއެކެވެ: {path}. އޭގެ ބަދަލުގައި މި ކޮޕީ ބޭނުންކުރެއްވުމަށް މި އިޚްތިޔާރު އޯންކުރައްވާށެވެ.",
+  "@openWithOther": {
+    "source_text": "Another copy of this app is in the “Open with” list of Windows: {path}. Turn this on to use this copy instead.",
+    "description": "Under openWith. The path is that of a program",
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "openWithRemoved": "މި އެޕް އެ ލިސްޓުން ވަނީ ނަގާފައެވެ. ޕީޑީއެފް ހުޅުވުމަށް ވިންޑޯޒްގައި ކަނޑައަޅުއްވާފައި އޮތީ މި އެޕްނަމަ، މިހާރު އެހެން އެޕެއް ބޭނުންކުރާނެއެވެ. ނުވަތަ އެޕެއް އިޚްތިޔާރުކުރުމަށް އަހާނެއެވެ.",
+  "@openWithRemoved": {
+    "source_text": "This app is no longer in the list. If it was the default app for PDFs, Windows now uses another one or asks you.",
+    "description": "After openWith was turned off"
+  },
+  "openWithFailed": "މި ބަދަލު ގެންނަން ވިންޑޯޒުން ހުއްދައެއް ނުދިނެވެ.",
+  "@openWithFailed": {
+    "source_text": "Windows did not allow this change."
+  },
+  "defaultApp": "ހުރިހާ ޕީޑީއެފް އެއް މި އެޕުން ހުޅުވާ",
+  "@defaultApp": {
+    "source_text": "Make this the default app for PDFs",
+    "description": "Opens a page of Windows. Beside defaultAppHint"
+  },
+  "defaultAppHint": "މިއީ ހަމައެކަނި ތިޔަބޭފުޅާއަށް ކުރެއްވޭނެ އިޚްތިޔާރެކެވެ. މިއިން ހުޅުވޭ ވިންޑޯޒްގެ ޞަފްޙާއިން {type} ހޯއްދަވައި، {app} އިޚްތިޔާރުކުރައްވާށެވެ.",
+  "@defaultAppHint": {
+    "source_text": "Only you can choose it. On the page of Windows that opens, look for {type} and choose {app}.",
+    "description": "The type is .pdf",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "app": {
+        "type": "String"
+      }
+    }
+  },
+  "defaultAppsFailed": "ވިންޑޯޒްގެ ސެޓިންގްސްއެއް ނުހުޅުވުނެވެ. އެ އަމިއްލައަށް ހުޅުއްވުމަށްފަހު “Default apps” ހޯއްދަވާށެވެ.",
+  "@defaultAppsFailed": {
+    "source_text": "The settings of Windows did not open. Open them yourself, and look for “Default apps”.",
+    "description": "Default apps is what Windows shows"
+  },
+  "@_placing": {
+    "description": "Placing things on a page with a keyboard or a screen reader"
+  },
+  "placeOn": "{tool, select, text{ޞަފްޙާ {page} ގައި ލިޔުމެއް ޖައްސާ} tick{ޞަފްޙާ {page} ގައި ފާހަގައެއް ޖަހާ} cross{ޞަފްޙާ {page} ގައި ކްރޮސްއެއް ޖަހާ} day{ޞަފްޙާ {page} ގައި ތާރީޚު ޖަހާ} other{ޞަފްޙާ {page} ގައި ސޮއި ޖައްސާ}}",
+  "@placeOn": {
+    "source_text": "{tool, select, text{Put a text on page {page}} tick{Put a tick on page {page}} cross{Put a cross on page {page}} day{Put the date on page {page}} other{Put the signature on page {page}}}",
+    "description": "For screen readers. The whole page is this button. {tool} is the kind of thing"
+  },
+  "goesInMiddle": "އެ ޖެހޭނީ ސްކްރީނުގެ މެދުގައެވެ. އެއަށްފަހު އެހެން ތަނަކަށް ގެންދެވޭނެއެވެ.",
+  "@goesInMiddle": {
+    "source_text": "It goes in the middle of the screen. Then you can move it.",
+    "description": "For screen readers, after placeOn"
+  },
+  "enterHint": "މެދުގައި ޖެއްސުމަށް Enter އަށް ފިއްތަވާ",
+  "@enterHint": {
+    "source_text": "Press Enter to put it in the middle",
+    "description": "In place of textHint and the others like it, for a person who works with keys"
+  },
+  "itemOnPage": "{item}، ޞަފްޙާ {page}، {place}",
+  "@itemOnPage": {
+    "source_text": "{item} on page {page}, {place}",
+    "description": "For screen readers, such as: Signature on page 1, 9 cm from the top, 5 cm from the left. {place} is placeOfItem"
+  },
+  "placeOfItem": "މަތިން {top} ސެންޓިމީޓަރު، ވާތުން {left} ސެންޓިމީޓަރު",
+  "@placeOfItem": {
+    "source_text": "{top} cm from the top, {left} cm from the left",
+    "description": "For screen readers. How far something is from the edges of its page"
+  },
+  "itemWidth": "ފުޅާމިނުގައި {width} ސެންޓިމީޓަރު",
+  "@itemWidth": {
+    "source_text": "{width} cm wide",
+    "description": "For screen readers, after itemLarger or itemSmaller"
+  },
+  "itemLarger": "ބޮޑުކުރޭ",
+  "@itemLarger": {
+    "source_text": "Larger",
+    "description": "For screen readers. Makes a signature, a text or a mark larger"
+  },
+  "itemSmaller": "ކުޑަކުރޭ",
+  "@itemSmaller": {
+    "source_text": "Smaller",
+    "description": "For screen readers. Makes a signature, a text or a mark smaller"
+  },
+  "itemDeleted": "އެ ފޮހެވިއްޖެއެވެ.",
+  "@itemDeleted": {
+    "source_text": "It was deleted.",
+    "description": "For screen readers. A signature, a text or a mark"
+  },
+  "keys": "ކީތައް",
+  "@keys": {
+    "source_text": "Keys",
+    "description": "Title of a list of keys on the keyboard and what they do"
+  },
+  "moveFar": "ދުރަށް ގެންދޭ",
+  "@moveFar": {
+    "source_text": "Move far",
+    "description": "In the list of keys"
+  },
+  "moveALittle": "ކުޑަކޮށް ގެންދޭ",
+  "@moveALittle": {
+    "source_text": "Move a little",
+    "description": "In the list of keys"
+  },
+  "nextItem": "ދެން އޮތް އެއްޗެއް",
+  "@nextItem": {
+    "source_text": "Next item",
+    "description": "In the list of keys. Goes to the next signature, text, mark or field"
+  },
+  "toButtons": "ބަޓަންތަކަށް ދޭ",
+  "@toButtons": {
+    "source_text": "To the buttons",
+    "description": "In the list of keys. Goes from the pages to the buttons of the tool"
+  },
+  "arrowKeys": "އެރޯތައް",
+  "@arrowKeys": {
+    "source_text": "Arrows",
+    "description": "In the list of keys"
+  },
+  "arrowKeysWith": "{key} + އެރޯތައް",
+  "@arrowKeysWith": {
+    "source_text": "{key} + arrows",
+    "description": "In the list of keys. {key} is Shift, Ctrl or Option"
+  }
+}

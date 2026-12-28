@@ -1,6 +1,6 @@
 import 'dart:async';
+import 'dart:math';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -12,6 +12,7 @@ import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../read_aloud/read_aloud_bar.dart';
 import '../read_aloud/spoken_mark.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_frame.dart';
 import '../workspace/pages_handle.dart';
@@ -42,9 +43,10 @@ class ReaderView extends StatefulWidget {
   /// while the person searches or listens.
   final Widget? note;
 
-  /// Gets a tap on a page that no link has used: the page, counted from 0, and the point on it, measured like
-  /// `PdfComment.rect`. Returns whether it has used the tap. Otherwise the bars come or go.
-  final bool Function(int page, Offset point)? onTapPage;
+  /// Gets a tap on a page that no link has used: the page, counted from 0, the point on it, measured like
+  /// `PdfComment.rect`, and how many pixels one of those points is. Returns whether it has used the tap. Otherwise the
+  /// bars come or go.
+  final bool Function(int page, Offset point, double scale)? onTapPage;
 
   @override
   State<ReaderView> createState() => _ReaderViewState();
@@ -62,6 +64,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   final _lightPages = LightPages();
   final _searchFocus = FocusNode(debugLabel: 'Search');
   final _spokenMark = SpokenMark();
+  @override
+  final ValueNotifier<bool> hasSelection = ValueNotifier(false);
 
   late final PdfDocument _document = widget.file.document;
   late final _documentRef = PdfDocumentRefDirect(
@@ -125,6 +129,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _lightPages.dispose();
     pages.dispose();
     _searchFocus.dispose();
+    hasSelection.dispose();
     super.dispose();
   }
 
@@ -148,14 +153,73 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     return true;
   }
 
+  /// How much of the view the bars leave free when they go, measured like the pages. Without this room, the ends of the
+  /// file could not stay where they are.
+  EdgeInsets _roomOfBars = EdgeInsets.zero;
+  EdgeInsets get _freeRoom => _showsBars || _alwaysShowsBars ? EdgeInsets.zero : _roomOfBars;
+
+  /// Where the pages have to be once the view has its new size. Until then they may go beyond their ends.
+  Matrix4? _nextPlace;
+  final _turner = GlobalKey();
+
   void _toggleBars() {
+    if (_ready && !_alwaysShowsBars) _keepPlace();
     setState(() => _showsBars = !_showsBars);
     if (_showsBars) {
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
     } else if (!_knowsBars) {
       _knowsBars = true;
-      _tell('Tap the page to bring the bars back.');
+      _tell(context.words.barsHint);
     }
+  }
+
+  /// Keeps what is under the finger there while the top of the view moves.
+  void _keepPlace() {
+    final below =
+        MediaQuery.sizeOf(context).height -
+        _viewer.localToGlobal(_viewer.viewSize.bottomLeft(Offset.zero))!.dy;
+    if (_showsBars) {
+      // The page buttons stay, and so does the bar for listening.
+      final buttons = _turner.currentContext?.size?.height;
+      final stays = buttons == null ? 0 : buttons + max(_controlsGap, MediaQuery.paddingOf(context).bottom);
+      _roomOfBars =
+          EdgeInsets.only(top: kToolbarHeight, bottom: isReadingAloud ? 0 : below - stays) /
+          (_reading.onePage ? 1 : _viewer.currentZoom);
+    }
+    final by = _showsBars ? kToolbarHeight : -kToolbarHeight;
+    final place = Matrix4.translationValues(0, by, 0).multiplied(_viewer.value);
+    _nextPlace = _turnsSideways ? _placeOnePage(place) : place;
+    _viewer.value = _nextPlace!;
+    // The viewer tells its new size right after the frame. It has none when the bars are back in the same moment.
+    WidgetsBinding.instance.addPostFrameCallback((_) => scheduleMicrotask(() => _nextPlace = null));
+  }
+
+  bool get _turnsSideways => _reading.onePage && pageTurnAxis == Axis.horizontal;
+
+  /// Where the page has to be in the new view, so that it looks as it does at [place] now, or fits.
+  Matrix4 _placeOnePage(Matrix4 place) {
+    final layout = OnePageLayout(room: _showsBars ? _roomOfBars : EdgeInsets.zero);
+    final size = (_showsBars ? _roomOfBars : -_roomOfBars).inflateSize(_viewer.viewSize);
+    final page = layout
+        .resolve(PdfPageLayoutContext(pages: _document.pages, viewport: size, paged: true))
+        .pageLayouts[_page.value - 1];
+    final shown = MatrixUtils.transformRect(place, _viewer.layout.pageLayouts[_page.value - 1]);
+    final zoom = _fits ? 1.0 : max(1.0, shown.width / page.width);
+    final at = shown.center - page.center * zoom;
+    return Matrix4.diagonal3Values(zoom, zoom, zoom)..setTranslationRaw(at.dx, zoom > 1 ? at.dy : 0, 0);
+  }
+
+  Matrix4 _keepInSight(Matrix4 place, Size viewSize, PdfPageLayout layout, PdfViewerController? viewer) {
+    if (_nextPlace != null || viewer == null) return place;
+    final inside = viewer.calcMatrixForClampedToNearestBoundary(place, viewSize: viewSize);
+    if (!_turnsSideways) return inside;
+    // A page that is larger than the view goes as far as it does with the bars, so that it can stay when they are back.
+    final page = layout.pageLayouts[_page.value - 1].inflate(layout.margin);
+    final most = max(0.0, (place.zoom - 1) * viewSize.height);
+    double beyond(double bar, double free) => min(most, bar - place.zoom * min(bar, free));
+    final lowest = beyond(_freeRoom.top, page.top);
+    final highest = -most - beyond(_freeRoom.bottom, viewSize.height - page.bottom);
+    return inside.clone()..yZoomed = place.yZoomed.clamp(min(highest, lowest), lowest);
   }
 
   // Zoom and position
@@ -177,8 +241,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   void _onViewSizeChanged(Size size, Size? oldSize, PdfViewerController controller) {
     final keepFit = _ready && _fits && !_reading.onePage;
     _viewSize = size;
+    if (_nextPlace case final place?) {
+      _nextPlace = null;
+      controller.value = place;
+    }
     // Only when needed, because this would stop a scroll to a search match.
     if (keepFit && (_viewer.currentZoom - _fitZoom).abs() >= 0.001) _fitWidth(keepTop: true);
+    // A file that nobody has moved yet has none, so that a tool starts at the top as well.
+    if (_ready && widget.file.place != null) widget.file.place = ViewPlace.of(_viewer);
   }
 
   @override
@@ -230,7 +300,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   bool _onArrow(Offset direction, {required bool isRealKeyPress}) {
     final view = _viewer.visibleRect;
     final page = _viewer.layout.pageLayouts[_page.value - 1].inflate(_viewer.layout.margin);
-    final moved = moveOnPage(view, page, direction * 64 / _viewer.currentZoom);
+    final moved = _fits ? null : moveOnPage(view, page, direction * 64 / _viewer.currentZoom);
     if (moved != null) {
       _viewer.goTo(_viewer.calcMatrixFor(moved.center), duration: const Duration(milliseconds: 100));
     } else if (isRealKeyPress || _fits) {
@@ -309,7 +379,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         context: context,
         builder: (context) => LinkDialog(url: url),
       ).then((copied) {
-        if (copied ?? false) _tell('Link copied');
+        if (copied ?? false) _tell(currentWords.linkCopied);
       });
     } else if (_viewer.globalToDocument(_lastTouch) case final position?) {
       // The viewer also takes comments with words, and form fields, for links.
@@ -335,26 +405,26 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
         (keyboard.isControlPressed || keyboard.isMetaPressed) &&
         isRealKeyPress;
     if (!isCopy || _allowsCopying) return null;
-    _tell(copyingNotAllowed);
+    _askToCopy();
     return true;
   }
 
-  Map<ShortcutActivator, VoidCallback> get _shortcuts {
-    final apple =
-        defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.iOS;
-    SingleActivator command(LogicalKeyboardKey key, {bool shift = false}) =>
-        SingleActivator(key, control: !apple, meta: apple, shift: shift);
-    return {
-      for (final key in [LogicalKeyboardKey.equal, LogicalKeyboardKey.add]) ...{
-        command(key): pages.zoomIn,
-        command(key, shift: true): pages.zoomIn,
-      },
-      command(LogicalKeyboardKey.numpadAdd): pages.zoomIn,
-      command(LogicalKeyboardKey.minus): pages.zoomOut,
-      command(LogicalKeyboardKey.numpadSubtract): pages.zoomOut,
-      command(LogicalKeyboardKey.digit0): fit,
-      command(LogicalKeyboardKey.numpad0): fit,
-    };
+  void _askToCopy() {
+    final words = context.words;
+    unawaited(_controller!.liftLimits(problem: words.copyingNotAllowed, news: words.canCopyNow));
+  }
+
+  void _noteSelection(PdfTextSelection selection) => hasSelection.value = selection.hasSelectedText;
+
+  @override
+  void copySelection() {
+    if (!_allowsCopying) return _askToCopy();
+    unawaited(_viewer.textSelectionDelegate.copyTextSelection());
+  }
+
+  @override
+  void selectAll() {
+    if (_ready) unawaited(_viewer.textSelectionDelegate.selectAllText());
   }
 
   // Layout
@@ -412,7 +482,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
               top: false,
               bottom: !isReadingAloud,
               minimum: const EdgeInsets.fromLTRB(8, 0, 8, _controlsGap),
-              child: PageTurner(pages: pages, onAskForPage: () => askForPage(context, pages)),
+              child: PageTurner(key: _turner, pages: pages, onAskForPage: () => askForPage(context, pages)),
             ),
         ],
       ),
@@ -427,13 +497,14 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     return PdfViewerParams(
       // The pictures of a file behind another one would only take memory.
       isVisible: TickerMode.valuesOf(context).enabled,
-      layoutStrategy: onePage ? onePageLayout : const EvenWidthLayout(),
+      layoutStrategy: onePage ? OnePageLayout(room: _freeRoom) : const EvenWidthLayout(),
       paging: onePage ? const PdfPaging() : null,
       // The wheel turns pages in both directions of swiping.
       scrollHorizontallyByMouseWheel: onePage && pageTurnAxis == Axis.horizontal,
       backgroundColor: background,
       pageDropShadow: BoxShadow(color: Colors.black.withAlpha(60), blurRadius: 4),
-      boundaryMargin: onePage ? null : const EdgeInsets.only(bottom: 24),
+      boundaryMargin: onePage ? null : const EdgeInsets.only(bottom: 24) + _freeRoom,
+      normalizeMatrix: _keepInSight,
       underflowAnchor: onePage ? null : PdfPageAnchor.topCenter,
       sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
         // A fixed limit. The default depends on the view's height and would change the
@@ -463,7 +534,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
           }
         },
       ),
-      keyHandlerParams: const PdfViewerKeyHandlerParams(autofocus: true),
+      // Not while a question is open over it, which needs the keyboard itself.
+      keyHandlerParams: PdfViewerKeyHandlerParams(autofocus: ModalRoute.isCurrentOf(context) ?? true),
+      textSelectionParams: PdfTextSelectionParams(onTextSelectionChange: _noteSelection),
       onKey: _onViewerKey,
       onGeneralTap: _onTap,
       customizeContextMenuItems: _customizeContextMenu,
@@ -486,8 +559,16 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       controller.layout.fitMode == PdfFitMode.fit ? coverScale : pages.startZoom;
 
   void _customizeContextMenu(PdfViewerContextMenuBuilderParams params, List<ContextMenuButtonItem> items) {
-    if (params.textSelectionDelegate.isCopyAllowed || !params.textSelectionDelegate.hasSelectedText) return;
-    items.insert(0, const ContextMenuButtonItem(onPressed: null, label: 'Copying is not allowed'));
+    if (_allowsCopying || !params.textSelectionDelegate.hasSelectedText) return;
+    void ask() {
+      params.dismissContextMenu();
+      _askToCopy();
+    }
+
+    // In a browser the viewer does not know about the limits.
+    items
+      ..removeWhere((item) => item.type == ContextMenuButtonType.copy)
+      ..insert(0, ContextMenuButtonItem(onPressed: ask, label: context.words.copyingNotAllowedShort));
   }
 
   bool get _isComputerScreen => ScreenKind.of(context) == ScreenKind.computer;
@@ -507,8 +588,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final index = _viewer.layout.pageLayouts.indexWhere((page) => page.contains(position));
     if (index < 0) return false;
     final place = _viewer.layout.pageLayouts[index];
-    final point = (position - place.topLeft) * _document.pages[index].width / place.width;
-    return widget.onTapPage?.call(index, point) ?? false;
+    final scale = place.width / _document.pages[index].width;
+    return widget.onTapPage?.call(index, (position - place.topLeft) / scale, scale * _viewer.currentZoom) ??
+        false;
   }
 
   /// A computer has room for them. With a screen reader they would be hard to bring back.
@@ -521,52 +603,49 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final showsBars = _showsBars || _alwaysShowsBars;
     // Searching and listening have bars of their own, and a phone has room for no more.
     final showsTools = showsBars && !_searching && !isReadingAloud;
-    // In a low window with large letters, the pages need the room.
-    final hasRoomForNote = MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(480);
-    return CallbackShortcuts(
-      bindings: _shortcuts,
-      child: Scaffold(
-        appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
-            ? null
-            : ReaderBar(reader: this),
-        body: SafeArea(
-          // Nothing is over the pages then.
-          top: !showsBars,
-          bottom: false,
-          child: Column(
-            children: [
-              if (_searching)
-                ReaderSearchBar(
-                  key: const ValueKey('search'),
-                  searcher: _searcher,
-                  focusNode: _searchFocus,
-                  currentPage: _page,
-                  onClose: _closeSearch,
-                ),
-              Expanded(
-                key: const ValueKey('body'),
-                child: PagesFrame(
-                  pages: pages,
-                  left: widget.left,
-                  lightPages: lightPages,
-                  hasQuickBar: showsBars,
-                  child: _buildViewer(),
-                ),
+    return Scaffold(
+      appBar: kind == ScreenKind.computer || !showsBars || isPhone && _searching
+          ? null
+          : ReaderBar(reader: this),
+      body: SafeArea(
+        // Nothing is over the pages then.
+        top: !showsBars,
+        bottom: false,
+        child: Column(
+          children: [
+            if (_searching)
+              ReaderSearchBar(
+                key: const ValueKey('search'),
+                searcher: _searcher,
+                focusNode: _searchFocus,
+                currentPage: _page,
+                onClose: _closeSearch,
               ),
-              if (showsTools && hasRoomForNote) ?widget.note,
-              if (isReadingAloud)
-                ReadAloudBar(
-                  key: const ValueKey('read aloud'),
-                  document: _document,
-                  controller: _viewer,
-                  mark: _spokenMark,
-                  onClose: toggleReadAloud,
-                ),
-            ],
-          ),
+            Expanded(
+              key: const ValueKey('body'),
+              child: PagesFrame(
+                pages: pages,
+                left: widget.left,
+                lightPages: lightPages,
+                hasQuickBar: showsBars,
+                child: _buildViewer(),
+              ),
+            ),
+            // It stays, because one that has to look for its answer again would come late and move the pages.
+            if (widget.note case final note?)
+              Visibility(visible: showsTools, maintainState: true, child: note),
+            if (isReadingAloud)
+              ReadAloudBar(
+                key: const ValueKey('read aloud'),
+                document: _document,
+                controller: _viewer,
+                mark: _spokenMark,
+                onClose: toggleReadAloud,
+              ),
+          ],
         ),
-        bottomNavigationBar: isPhone && showsTools ? const QuickBar() : null,
       ),
+      bottomNavigationBar: isPhone && showsTools ? const QuickBar() : null,
     );
   }
 }
