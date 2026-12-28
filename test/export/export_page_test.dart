@@ -233,7 +233,7 @@ void main() {
   });
 
   testWidgets('does nothing when the owner does not allow copying', (tester) async {
-    final app = await start(tester, file: guide);
+    final app = await start(tester, file: AppTester.read('test/fixtures/limits/guide.pdf'));
     expect(app.controller.file.facts!.allowsCopying, isFalse);
     expect(find.textContaining('does not allow copying'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);
