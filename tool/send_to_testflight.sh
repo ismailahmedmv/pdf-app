@@ -20,7 +20,7 @@ app="$(find "$archive/Products/Applications" -mindepth 1 -maxdepth 1 -name '*.ap
 if [ "$system" = ios ]; then name=ios; info="$app/Info.plist"; else name=app; info="$app/Contents/Info.plist"; fi
 [ -f "$info" ] || stop "There is no app for $system in the archive."
 read_info() { plutil -extract "$1" raw "$info"; }
-[ "$(read_info CFBundleIdentifier)" = io.github.ismailahmedmv.pdfapp ] || stop "The archive holds another app."
+[ "$(read_info CFBundleIdentifier)" = app.candorpdf ] || stop "The archive holds another app."
 version="$(read_info CFBundleShortVersionString)"
 expected="$(python3 tool/release.py version "$name")"
 [ "$version" = "$expected" ] || stop "The archive is version $version, but the app says $expected."

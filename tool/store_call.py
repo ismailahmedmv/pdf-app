@@ -5,7 +5,7 @@ import re
 import urllib.error
 import urllib.request
 
-APP_ID = "io.github.ismailahmedmv.pdfapp"
+APP_ID = "app.candorpdf"
 
 
 class Stop(Exception):

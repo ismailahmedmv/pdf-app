@@ -1,4 +1,4 @@
-package io.github.ismailahmedmv.pdfapp
+package app.candorpdf
 
 import android.app.Activity
 import android.content.Intent

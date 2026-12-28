@@ -20,7 +20,7 @@ stop() { echo "STOP: $*" >&2; exit 1; }
 say() { echo "$(date '+%H:%M') $*"; }
 
 device='' had_setting='' setting_changed='' locked='' made_tmp='' keep_app=''
-app_id=io.github.ismailahmedmv.pdfapp
+app_id=app.candorpdf
 products="$home/build/Build/Products/Debug-iphonesimulator"
 
 leave_simulator() {

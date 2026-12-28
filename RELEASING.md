@@ -70,7 +70,7 @@ Only the owner can do this. Do it in this order: an environment that every branc
    `owner-yes`. In each, under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`. In
    `owner-yes`, turn on "Required reviewers" and add the owner. It holds no key. The release stops when any of this is missing.
 3. **Apple.** Join the Apple Developer Program. At developer.apple.com, under Identifiers, register the explicit App ID
-   `io.github.ismailahmedmv.pdfapp` without extra capabilities. In App Store Connect, make one new app: platforms iOS and
+   `app.candorpdf` without extra capabilities. In App Store Connect, make one new app: platforms iOS and
    macOS, primary language English (U.S.), that bundle ID, SKU `pdfapp`, full access. In TestFlight, make an internal group with automatic distribution. Under Users and
    Access, Integrations, make a team key with the role Admin, because Apple signs only for that role. Apple keeps the
    certificates, so there is nothing else to look after.

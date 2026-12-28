@@ -43,7 +43,9 @@ upgrading Flutter.
 - The person's original file is never changed. The app saves copies.
 - Our own code, words and artwork. Do not copy from other PDF apps.
 - The name is a placeholder. Use `tool/set_app_name.dart`, and do not put another name in this repository before the
-  owner says that it is cleared. The id `io.github.ismailahmedmv.pdfapp` is permanent once the app is in a store.
+  owner says that it is cleared. The id `app.candorpdf` is the owner's choice for the stores and stays
+  for good, whatever the app is called. Windows and Linux keep `io.github.ismailahmedmv.pdfapp`: no store has them, and
+  that id only names their file links, menu entry and data folder.
 - The repository is public. Keep secrets, keys, email addresses and private links out of files, commits and pull requests.
 
 ## How the code is laid out
