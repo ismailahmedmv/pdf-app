@@ -3,6 +3,7 @@
 #   tool/send_to_testflight.sh --check ios App.xcarchive    only looks at it. Needs no key
 #   tool/send_to_testflight.sh ios App.xcarchive            or mac
 # Needs ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 and APPLE_TEAM_ID. RELEASING.md, "Setting up once", says where they come from.
+# CONTACT_EMAIL is the address that Settings shows. It may be missing.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 stop() { echo "::error::$*"; exit 1; }
@@ -30,12 +31,31 @@ if [ "$system" = mac ]; then
   grep -q com.apple.security.app-sandbox <<< "$rights" || stop "The Mac app is not in the sandbox."
   if grep -q com.apple.security.network <<< "$rights"; then stop "The Mac app may use the network."; fi
 fi
+# The address stands in the app only. Everybody can read this repository, its logs and the files of its runs, so it goes in
+# here, after the last file that others can download. A change breaks the signature, so the app gets a new one for now.
+# Apple's follows.
+put_in_contact() {
+  plutil -replace ContactEmail -string "$2" "$1/${info#"$app/"}"
+  if ! codesign --force --sign - --preserve-metadata=identifier,entitlements,flags "$1" 2> /dev/null ||
+    ! codesign --verify --deep --strict "$1"; then
+    stop "The app cannot be signed again after the contact address was put in."
+  fi
+}
+
 help="$(xcodebuild -help 2>&1)"
 for option in app-store-connect destination signingStyle teamID manageAppVersionAndBuildNumber; do
   grep -q -- "$option" <<< "$help" || stop "This Xcode no longer knows the export option $option."
 done
 echo "$system $version ($(read_info CFBundleVersion)), made with $(read_info DTSDKName)"
 if [ -n "$check" ]; then
+  # Rehearsed on a copy, with an address that belongs to nobody.
+  trial="$(mktemp -d)"
+  trap 'rm -rf "$trial"' EXIT
+  ditto "$app" "$trial/Trial.app"
+  before="$(codesign --display --entitlements - --xml "$app" 2> /dev/null)"
+  put_in_contact "$trial/Trial.app" nobody@example.invalid
+  [ "$(codesign --display --entitlements - --xml "$trial/Trial.app" 2> /dev/null)" = "$before" ] ||
+    stop "The app loses its entitlements when the contact address is put in."
   echo "Ready to sign and send. Nothing was sent."
   exit 0
 fi
@@ -51,6 +71,15 @@ printf '%s\n' "${ASC_KEY_P8:-}" | tr -d '\r' > "$work/key.p8"
 unset ASC_KEY_P8
 openssl pkey -in "$work/key.p8" -noout 2> /dev/null ||
   stop "ASC_KEY_P8 is missing or incomplete. It is the whole text of the .p8 file, with its first and last line."
+
+if [ -z "${CONTACT_EMAIL:-}" ]; then
+  echo "::warning::CONTACT_EMAIL is missing, so Settings shows the public page for problems and no address."
+elif [[ $CONTACT_EMAIL =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+  put_in_contact "$app" "$CONTACT_EMAIL"
+else
+  stop "CONTACT_EMAIL does not look like an address."
+fi
+unset CONTACT_EMAIL
 
 cat > "$work/options.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

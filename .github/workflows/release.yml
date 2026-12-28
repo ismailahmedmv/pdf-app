@@ -133,6 +133,7 @@ jobs:
       release: true
       shared: ${{ inputs.app != 'ios' }}
       swift: ${{ inputs.app == 'both' || inputs.app == 'ios' }}
+      only-phones: ${{ inputs.app == 'android' }}
 
   android:
     name: Pack for Google Play
@@ -140,6 +141,9 @@ jobs:
     if: ${{ !cancelled() && needs.gate.result == 'success' && !contains(fromJSON('["failure", "cancelled"]'), needs.google-key.result) && !contains(fromJSON('["failure", "cancelled"]'), needs.apple-key.result) && inputs.app != 'ios' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    # The job that signs takes only the very file that was made here. So nothing between the two can change it.
+    outputs:
+      sha256: ${{ steps.sum.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,6 +163,10 @@ jobs:
           --build-number="$((BUILD_BASE + GITHUB_RUN_NUMBER))"
       - name: Rehearse the signing
         run: python3 tool/play_store.py rehearse build/app/outputs/bundle/release/app-release.aab
+      - id: sum
+        run: |
+          sum="$(sha256sum build/app/outputs/bundle/release/app-release.aab)"
+          echo "sha256=${sum%% *}" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: play-unsigned
@@ -173,6 +181,9 @@ jobs:
     if: ${{ !cancelled() && needs.gate.result == 'success' && !contains(fromJSON('["failure", "cancelled"]'), needs.google-key.result) && !contains(fromJSON('["failure", "cancelled"]'), needs.apple-key.result) && inputs.app != 'android' }}
     runs-on: macos-26
     timeout-minutes: 45
+    outputs:
+      ios: ${{ steps.pack.outputs.ios }}
+      mac: ${{ steps.pack.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -180,6 +191,7 @@ jobs:
       - uses: ./.github/actions/install-flutter
         if: ${{ inputs.app != 'ios' }}
       - name: Make the archives and look into them
+        id: pack
         run: |
           mkdir "$RUNNER_TEMP/archives"
           case "$APP" in app) systems=mac ;; ios) systems=ios ;; *) systems='ios mac' ;; esac
@@ -189,6 +201,8 @@ jobs:
             tool/send_to_testflight.sh --check "$system" "$archive"
             # tar keeps the links and rights that an artifact would lose.
             tar -czf "$RUNNER_TEMP/archives/$system.tar.gz" -C "$RUNNER_TEMP/archives" "$system.xcarchive"
+            sum="$(shasum -a 256 "$RUNNER_TEMP/archives/$system.tar.gz")"
+            echo "$system=${sum%% *}" >> "$GITHUB_OUTPUT"
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -214,7 +228,7 @@ jobs:
 
   send-android:
     name: Send to Google Play's internal testers
-    needs: ready
+    needs: [ready, android]
     if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && inputs.app != 'ios' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -232,6 +246,10 @@ jobs:
         with:
           name: play-unsigned
           path: ${{ runner.temp }}/play
+      - name: Is it the file that was packed?
+        env:
+          SHA256: ${{ needs.android.outputs.sha256 }}
+        run: echo "$SHA256  $RUNNER_TEMP/play/app-release.aab" | sha256sum --check --strict
       - id: send
         run: python3 tool/play_store.py testers "$RUNNER_TEMP/play/app-release.aab"
         env:
@@ -253,7 +271,7 @@ jobs:
 
   send-apple:
     name: Send to TestFlight
-    needs: ready
+    needs: [ready, apple]
     if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && inputs.app != 'android' && github.ref == 'refs/heads/main' }}
     strategy:
       fail-fast: false
@@ -272,6 +290,15 @@ jobs:
         with:
           name: apple-unsigned
           path: ${{ runner.temp }}/apple
+      # Without a key, because this opens what another computer made.
+      - name: Is it the archive that was packed?
+        env:
+          SYSTEM: ${{ matrix.system }}
+          SHA256: ${{ needs.apple.outputs[matrix.system] }}
+        run: |
+          echo "$SHA256  $RUNNER_TEMP/apple/$SYSTEM.tar.gz" | shasum -a 256 --check --strict
+          tar -xzf "$RUNNER_TEMP/apple/$SYSTEM.tar.gz" -C "$RUNNER_TEMP/apple"
+          tool/send_to_testflight.sh --check "$SYSTEM" "$RUNNER_TEMP/apple/$SYSTEM.xcarchive"
       - name: Sign and send
         env:
           SYSTEM: ${{ matrix.system }}
@@ -279,9 +306,8 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        run: |
-          tar -xzf "$RUNNER_TEMP/apple/$SYSTEM.tar.gz" -C "$RUNNER_TEMP/apple"
-          tool/send_to_testflight.sh "$SYSTEM" "$RUNNER_TEMP/apple/$SYSTEM.xcarchive"
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
+        run: tool/send_to_testflight.sh "$SYSTEM" "$RUNNER_TEMP/apple/$SYSTEM.xcarchive"
 
   # Windows, Linux and the web have no store package yet, so their testers get the builds from the run.
   downloads:

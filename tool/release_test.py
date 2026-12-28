@@ -58,7 +58,7 @@ class Repository(unittest.TestCase):
         reviewed = self.commit()
         name = f"releases/{app}-{version}.md"
         text = (self.root / name).read_text(encoding="utf-8").replace("## What is new\n", f"## What is new\n\n{notes}\n")
-        words = {"Commit": reviewed, "Reviewer": "Somebody else", "Security review": "Pass", "Full test": "Pass", "Not checked": "Printers"}
+        words = {"Commit": reviewed, "Reviewer": "Somebody else", "Security review": "Pass", "Full test": "Pass", "Not checked": "Printers", "Systems": "Android, Mac"}
         for line, word in {**words, **dict.fromkeys(lines, "Nothing found")}.items():
             text = text.replace(f"\n{line}:\n", f"\n{line}: {word}\n")
         self.write(name, text)
@@ -84,6 +84,17 @@ class GateTest(Repository):
         self.assertTrue(self.for_testers())
         with self.assertRaises(Stop):
             release.prepare(self.root, ("app",), "1.0.9")
+
+    def test_android_alone_goes_out_with_a_record_for_android(self):
+        self.fill_in()
+        name = self.root / "releases/app-1.0.0.md"
+        name.write_text(name.read_text().replace("Systems: Android, Mac", "Systems: Android"))
+        self.assertEqual(release.tester_problems(self.root, "app", release.SYSTEMS["android"]), [])
+        for choice in ("app", "both"):
+            self.assertIn("does not cover Mac", release.tester_problems(self.root, "app", release.SYSTEMS[choice])[0])
+        self.assertIn("does not cover Mac", self.for_stores()[0])
+        release.prepare(self.root, ("ios",), "1.0.0")
+        self.assertNotIn("Systems", (self.root / "releases/ios-1.0.0.md").read_text())
 
     def test_testers_need_the_review_and_get_a_version_once(self):
         self.assertIn("nobody has", self.for_testers()[0])

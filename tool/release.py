@@ -27,6 +27,8 @@ ROOT = release_check.ROOT
 REPOSITORY = "ismailahmedmv/pdf-app"
 # "android" is the shared app without its other systems. It needs the same records and checks.
 APPS = {"both": ("app", "ios"), "app": ("app",), "android": ("app",), "ios": ("ios",)}
+# What each choice sends the shared app to.
+SYSTEMS = {"both": release_check.SYSTEMS, "app": release_check.SYSTEMS, "android": ("Android",), "ios": ()}
 # Every place that holds the version of an app.
 PLACES = {
     "app": (("pubspec.yaml", r"^(version: )([\d.]+)"), ("lib/core/app_info.dart", r"^(const appVersion = ')([\d.]+)")),
@@ -39,7 +41,7 @@ Reviewer:
 Security review:
 Full test:
 Not checked:
-
+{systems}
 After 30 minutes:
 After 24 hours:
 Live after 30 minutes:
@@ -77,10 +79,10 @@ def missing_lines(root, app, version, lines):
     ]
 
 
-def tester_problems(root, app):
+def tester_problems(root, app, systems=()):
     version = release_check.version_of(root, app)
     sent, live = tags(root, app), tags(root, f"live-{app}")
-    found = list(release_check.problems(root, app))
+    found = list(release_check.problems(root, app, systems))
     if version in sent:
         found.append(f"The testers already have {app} {version}. Raise the version")
     if sent and version not in sent:
@@ -90,14 +92,14 @@ def tester_problems(root, app):
     return found
 
 
-def store_problems(root, app, step):
+def store_problems(root, app, step, systems=("Android", "Mac")):
     version = release_check.version_of(root, app)
     is_live = version in tags(root, f"live-{app}")
     if step == "halt":
         return [] if is_live else [f"{app} {version} did not go to the stores"]
     if step == "everyone":
         return missing_lines(root, app, version, LIVE) if is_live else [f"{app} {version} did not go to the stores"]
-    found = release_check.problems(root, app) + missing_lines(root, app, version, AFTER)
+    found = release_check.problems(root, app, systems) + missing_lines(root, app, version, AFTER)
     if is_live:
         found.append(f"{app} {version} already went to the stores")
     if version not in tags(root, app):
@@ -141,7 +143,7 @@ def gate(choice, step):
     """gate CHOICE STEP: whether this may go on. A step is keys, rehearsal, testers, start, everyone or halt."""
     found = []
     for app in APPS[choice] if step != "keys" else ():
-        found += tester_problems(ROOT, app) if step in ("rehearsal", "testers") else store_problems(ROOT, app, step)
+        found += tester_problems(ROOT, app, SYSTEMS[choice]) if step in ("rehearsal", "testers") else store_problems(ROOT, app, step)
     if step != "rehearsal":
         if os.environ.get("GITHUB_REF") != "refs/heads/main":
             found.append("Releases are made from the branch main only")
@@ -204,7 +206,7 @@ def prepare(root, apps, version):
         if not record.exists():
             record.parent.mkdir(exist_ok=True)
             title = {"app": "The shared app", "ios": "The app for iPhone and iPad"}[app]
-            record.write_text(RECORD.format(title=title, version=version), encoding="utf-8")
+            record.write_text(RECORD.format(title=title, version=version, systems="Systems:\n" if app == "app" else ""), encoding="utf-8")
             changed.append(f"releases/{record.name}")
     return changed
 
@@ -256,8 +258,9 @@ def main(arguments):
             print("Merge this. Then do the full test and the security review on that commit, write them in the records,")
             print("merge those, and run the same command again.")
             return
-        check = tester_problems if to == "testers" else lambda root, app: store_problems(root, app, "start")
-        found = [problem for app in APPS[choice] for problem in check(ROOT, app)]
+        found = []
+        for app in APPS[choice]:
+            found += tester_problems(ROOT, app, SYSTEMS[choice]) if to == "testers" else store_problems(ROOT, app, "start")
         for problem in found:
             print("STILL TO DO:", problem)
         if found:

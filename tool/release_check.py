@@ -17,6 +17,20 @@ VERSIONS = {
 }
 FIELDS = ("Commit", "Reviewer", "Security review", "Full test", "Not checked")
 RESULTS = ("Pass", "Pass with notes", "Block")
+# The systems of the shared app. A record names those that were tested, and only they may go out with it.
+SYSTEMS = ("Android", "Mac", "Windows", "Linux", "Web")
+# What both apps are released with. A change here needs a new look at both, because these get the keys.
+RELEASE_FILES = (
+    ".github/workflows/release.yml",
+    ".github/workflows/stores.yml",
+    "tool/app_store.py",
+    "tool/archive_apple.sh",
+    "tool/release.py",
+    "tool/release_check.py",
+    "tool/release_notes.py",
+    "tool/send_to_testflight.sh",
+    "tool/store_call.py",
+)
 
 
 def git(root, *arguments):
@@ -32,10 +46,13 @@ def belongs_to(app, path):
     """Whether a changed file can change this app. Guides cannot."""
     if path.endswith(".md"):
         return False
+    if path in RELEASE_FILES:
+        return True
     return path.startswith("ios-native/") == (app == "ios")
 
 
-def problems(root, app):
+def problems(root, app, systems=()):
+    """Why this version of the app may not go out. `systems` are those of the shared app that would get it."""
     record = Path(root) / "releases" / f"{app}-{version_of(root, app)}.md"
     if not record.exists():
         return [f"{record.name} is missing: nobody has reviewed and tested this version"]
@@ -49,6 +66,14 @@ def problems(root, app):
             return [f"{name} must be one of: {', '.join(RESULTS)}"]
         if fields[name] == "Block":
             return [f"{name} blocks this version"]
+    if app == "app":
+        tested = [system.strip() for system in fields.get("Systems", "").split(",") if system.strip()]
+        unknown = [system for system in tested if system not in SYSTEMS]
+        if unknown or not tested:
+            return [f"{record.name} needs a line 'Systems:' with some of: {', '.join(SYSTEMS)}"]
+        missing = [system for system in systems if system not in tested]
+        if missing:
+            return [f"{record.name} does not cover {', '.join(missing)}"]
     commit = fields["Commit"]
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         return ["The commit must be written in full, with 40 characters"]

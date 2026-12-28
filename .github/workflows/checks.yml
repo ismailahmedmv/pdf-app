@@ -27,6 +27,10 @@ on:
       swift:
         type: boolean
         required: true
+      # A release that goes only to phones. Its other systems were checked before the merge and do not go out with it.
+      only-phones:
+        type: boolean
+        default: false
   workflow_dispatch:
 
 permissions:
@@ -104,7 +108,7 @@ jobs:
     name: Other systems
     needs: [changes, iphone, android, android-try-out]
     if: >-
-      ${{ !cancelled() && needs.android.result == 'success' && needs.android-try-out.result == 'success' &&
+      ${{ !cancelled() && !inputs.only-phones && needs.android.result == 'success' && needs.android-try-out.result == 'success' &&
       (needs.iphone.result == 'success' || needs.changes.outputs.swift == 'false') }}
     uses: ./.github/workflows/build.yml
     with:
@@ -114,7 +118,7 @@ jobs:
     name: Other systems, try out
     needs: [changes, iphone, android, android-try-out]
     if: >-
-      ${{ !cancelled() && needs.android.result == 'success' && needs.android-try-out.result == 'success' &&
+      ${{ !cancelled() && !inputs.only-phones && needs.android.result == 'success' && needs.android-try-out.result == 'success' &&
       (needs.iphone.result == 'success' || needs.changes.outputs.swift == 'false') }}
     uses: ./.github/workflows/try-out.yml
     with:
@@ -130,11 +134,13 @@ jobs:
     steps:
       - env:
           NEEDS: ${{ toJSON(needs) }}
+          ONLY_PHONES: ${{ inputs.only-phones || false }}
         run: |
           jq --raw-output 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
-          jq --exit-status '
+          jq --exit-status --argjson only_phones "$ONLY_PHONES" '
             .changes.result == "success" and
             (.changes.outputs.swift == "false" or .iphone.result == "success") and
             (.changes.outputs.shared == "false" or
-              ([.android, ."android-try-out", .others, ."others-try-out"] | all(.result == "success")))
+              ([.android, ."android-try-out"] | all(.result == "success")) and
+              ($only_phones or ([.others, ."others-try-out"] | all(.result == "success"))))
           ' <<< "$NEEDS" > /dev/null

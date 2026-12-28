@@ -21,9 +21,10 @@ python3 tool/release.py 1.0.0        # both apps. Add app, android or ios for on
 4. Write both results in the records, with a text for the stores under "What is new" (at most 500 letters, true, and without
    anything private) and the rollback for each store. Merge that.
 5. **The second run** starts "Release to testers" on GitHub. The same is behind the button: Actions, Release to testers,
-   Run workflow. It stops when a record is missing or a Block, when the app changed after the commit that was checked, or when
-   the checks after the last release are not written down. Then it repeats every scan, test and try-out on this exact
-   commit, packs, signs, sends, and sets the tags `app-v1.0.0` and `ios-v1.0.0`. This needs no yes of the owner.
+   Run workflow. It stops when a record is missing or a Block, when the app or a release script changed after the commit
+   that was checked, or when the checks after the last release are not written down. Then it repeats every scan, test and
+   try-out on this exact commit, packs, signs, sends, and sets the tags `app-v1.0.0` and `ios-v1.0.0`. This needs no yes
+   of the owner.
 6. Do the checks after 30 minutes and after 24 hours with the testers' version, and write them in the record.
 7. **`python3 tool/release.py 1.0.0 --to stores`** starts "Release to stores". It checks all of it once more and that
    nothing changed since the testers got it. Then it waits for the owner's one yes: "Review deployments", "Approve and
@@ -38,8 +39,9 @@ If one job fails for a reason outside the app, such as no free Mac, press "Re-ru
 a new build number, and a store refuses a second build with the same number. The tags come from GitHub's own token, which
 starts no other workflow. So `safety.yml` runs inside the release, and by itself only for a tag that somebody sets by hand.
 
-`android` sends the shared app only to Google Play's testers, after the same records and checks. It sets the tag
-`app-v1.0.0` too, so the Mac and the others get their first build with the next version.
+`android` sends the shared app only to Google Play's testers, after the same records and checks. It repeats only the checks of
+Android, because the other systems had theirs before the merge and do not go out with it. It sets the tag `app-v1.0.0`
+too, so the Mac and the others get their first build with the next version.
 
 **When Google wants the first bundle by hand.** The upload then fails, and no tester gets anything. The signed bundle waits
 in a draft under Releases, which only people who may write to this repository see. The owner downloads it and uploads it in
@@ -85,6 +87,7 @@ Only the owner can do this. Do it in this order: an environment that every branc
 | `ASC_KEY_ID`, `ASC_ISSUER_ID` | The two IDs next to the key in App Store Connect | `testflight`, `stores` |
 | `ASC_KEY_P8` | The whole text of the `.p8` file | `testflight`, `stores` |
 | `APPLE_TEAM_ID` | Ten letters and digits, under Membership at developer.apple.com | `testflight` |
+| `CONTACT_EMAIL` | The address that Settings shows for questions. The job that signs puts it in, so it is never in this repository, a log or a file of a run. Without it Settings shows the public page for problems | `testflight` |
 | `ANDROID_KEYSTORE_BASE64` | The file of the upload key, through `base64` | `play-testing` |
 | `ANDROID_KEYSTORE_PASSWORD` | Its password | `play-testing` |
 | `PLAY_WORKLOAD_PROVIDER`, `PLAY_SERVICE_ACCOUNT` | From `tool/setup_play.sh`, different for each environment | `play-testing`, `stores` |
@@ -112,7 +115,11 @@ Reviewer: who or which model, and that they did not write the code
 Security review: Pass
 Full test: Pass with notes
 Not checked: what could not be checked, and why
+Systems: Android, Mac, Windows, Linux, Web
 ```
+
+`Systems` is only in the record of the shared app, and names those that had the full test. A release to any other stops. So
+with only `Android` there, start `android`.
 
 `tool/release.py` makes it with these lines empty, and with the lines for the checks after a release.
 

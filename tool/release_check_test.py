@@ -36,7 +36,7 @@ class ReleaseCheckTest(unittest.TestCase):
         self.git("-c", "commit.gpgsign=false", "commit", "--quiet", "--message", "Change")
         return self.git("rev-parse", "HEAD")
 
-    def review(self, name="app-1.2.0", result="Pass", test="Pass", commit=None, missing="Printers"):
+    def review(self, name="app-1.2.0", result="Pass", test="Pass", commit=None, missing="Printers", systems="Systems: Android, Mac"):
         lines = [
             "# Record",
             "",
@@ -45,6 +45,7 @@ class ReleaseCheckTest(unittest.TestCase):
             f"Security review: {result}",
             f"Full test: {test}",
             f"Not checked: {missing}",
+            systems if name.startswith("app") else "",
             "",
         ]
         self.write(f"releases/{name}.md", "\n".join(lines))
@@ -70,6 +71,20 @@ class ReleaseCheckTest(unittest.TestCase):
         self.assertEqual(self.problems(), ["Full test blocks this version"])
         self.review(result="Looks fine")
         self.assertIn("must be one of", self.problems()[0])
+
+    def test_only_the_systems_of_the_record_may_go_out(self):
+        self.review()
+        self.assertEqual(release_check.problems(self.root, "app", ("Android",)), [])
+        self.assertEqual(release_check.problems(self.root, "app", release_check.SYSTEMS), ["app-1.2.0.md does not cover Windows, Linux, Web"])
+        for line in ("", "Systems:", "Systems: Android, Phone"):
+            self.review(systems=line)
+            self.assertIn("needs a line 'Systems:'", self.problems()[0])
+
+    def test_a_changed_release_script_counts_for_both_apps(self):
+        for path in release_check.RELEASE_FILES:
+            self.assertTrue((release_check.ROOT / path).exists(), path)
+            self.assertTrue(release_check.belongs_to("app", path) and release_check.belongs_to("ios", path))
+        self.assertFalse(release_check.belongs_to("ios", "tool/play_store.py"))
 
     def test_stops_when_a_line_is_empty(self):
         self.review(missing="")
