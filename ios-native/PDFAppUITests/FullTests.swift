@@ -52,7 +52,14 @@ final class FullTests: XCTestCase {
         let end = Date().addingTimeInterval(seconds)
         var taps = 0, left = 0
         while Date() < end {
-            let x = CGFloat.random(in: 0.02...0.98, using: &dice), y = CGFloat.random(in: 0.05...0.97, using: &dice)
+            // The microphone and the smiling face of the keyboard lead out of the app.
+            let lowest = app.keyboards.firstMatch.exists ? 0.88 : 0.97
+            if taps > 0, taps % 45 == 0 {
+                // Start again now and then, so that one window doesn't take all the time.
+                app.terminate()
+                app.launch()
+            }
+            let x = CGFloat.random(in: 0.02...0.98, using: &dice), y = CGFloat.random(in: 0.05...lowest, using: &dice)
             switch Int.random(in: 0..<20, using: &dice) {
             case 0, 1, 2: place(x, y).press(forDuration: 0.05, thenDragTo: place(.random(in: 0.1...0.9, using: &dice), .random(in: 0.12...0.9, using: &dice)))
             case 3: place(x, y).doubleTap()

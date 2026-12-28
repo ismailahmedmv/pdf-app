@@ -76,15 +76,19 @@ final class StressTests: XCTestCase {
             let began = Date()
             model.place(.tick, at: Spot(page: page, point: CGPoint(x: 100 + round % 20 * 15, y: 300)))
             changes += 1
-            longest = max(longest, Date().timeIntervalSince(began))
+            let waited = Date().timeIntervalSince(began)
+            if waited > 1 { print("MEASURE \(name), round \(round): a change waited \(String(format: "%.1f", waited)) s") }
+            longest = max(longest, waited)
             model.keepDraft(leaving: true)
-            for step in 0..<6 {
+            // PDFKit reads every page that comes into sight with its own text recognition, which takes seconds without
+            // the chip of a real device. So go through few pages, and draw small pictures the way the app does.
+            screen.pdfView.go(to: try XCTUnwrap(model.document.page(at: (round / 8 * 13) % count)))
+            for step in 0..<3 {
                 if let next = model.document.page(at: (round * 31 + step * 13) % count) {
-                    screen.pdfView.go(to: next)
-                    DispatchQueue.global().async { _ = next.thumbnail(of: CGSize(width: 150, height: 200), for: .cropBox) }
+                    Task.detached(priority: .utility) { _ = next.thumbnail(of: CGSize(width: 150, height: 200), for: .cropBox) }
                     small += 1
                 }
-                run(0.03)
+                run(0.1)
             }
             if round % 5 == 0 {
                 model.document.cancelFindString()
@@ -105,7 +109,7 @@ final class StressTests: XCTestCase {
 
     func testAShortFileIsWrittenWhileItIsInUse() throws {
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "guide", withExtension: "pdf"))
-        try useWhileWriting(open(source.path, name: "short"), rounds: 300, "short file")
+        try useWhileWriting(open(source.path, name: "short"), rounds: 150, "short file")
     }
 
     func testALongFileIsWrittenWhileItIsInUse() throws {

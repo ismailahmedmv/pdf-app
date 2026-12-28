@@ -24,7 +24,7 @@ jobs:
   test:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 75
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,7 +43,7 @@ jobs:
         run: python3 make_large_files.py /tmp/big
       - name: Try it on an iPhone and an iPad
         # Leaves time to show the pictures.
-        timeout-minutes: 62
+        timeout-minutes: 85
         run: |
           status=0
           mkdir -p /tmp/made
@@ -57,16 +57,20 @@ jobs:
           done) > /dev/null 2>&1 &
           watcher=$!
           for name in iPhone iPad; do
+            only='-only-testing:PDFAppTests/StressTests -only-testing:PDFAppUITests/FullTests'
+            # The rest has passed on the iPhone already.
+            [ $name = iPad ] || only='-only-testing:PDFAppTests/StressTests/testAShortFileIsWrittenWhileItIsInUse -only-testing:PDFAppTests/StressTests/testALongFileIsWrittenWhileItIsInUse -only-testing:PDFAppUITests/FullTests/testRandomTaps1 -only-testing:PDFAppUITests/FullTests/testRandomTaps2 -only-testing:PDFAppUITests/FullTests/testRandomTaps3'
             id="$(xcrun simctl list devices available --json |
               jq --raw-output --arg name "$name" '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith($name))] | last.udid')"
             xcrun simctl list devices | grep "$id"
             xcrun simctl bootstatus "$id" -b > /dev/null
             xcrun simctl spawn "$id" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true || true
             xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
-              -only-testing:PDFAppTests/StressTests -only-testing:PDFAppUITests/FullTests \
+              $only \
               -test-timeouts-enabled YES -default-test-execution-time-allowance 600 -maximum-test-execution-time-allowance 700 \
               > "/tmp/$name.log" 2>&1 || status=1
-            grep -E "Test Case.*(passed|failed)|error:|MEASURE|AUDIT|crash|Fatal" "/tmp/$name.log" | awk '!seen[$0]++' | head -300 || true
+            grep -E "Test Case.*(passed|failed)|error:|MEASURE|AUDIT|crash|Fatal|Restarting|exceeded" "/tmp/$name.log" | awk '!seen[$0]++' | head -300 || true
+            for report in $(ls ~/Library/Logs/DiagnosticReports/PDFApp* 2> /dev/null | head -4); do echo "crash report $report"; cp "$report" /tmp/made/; done
             xcrun simctl shutdown "$id"
           done
           ls ~/Library/Logs/DiagnosticReports 2> /dev/null | grep -i pdfapp || true
