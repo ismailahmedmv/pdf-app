@@ -79,8 +79,7 @@ struct SignatureView: View {
                 .accessibilityLabel("Your saved signature")
             Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity).onAccent() }.buttonStyle(.borderedProminent).controlSize(.large)
             Button { changing = true } label: { Text("Make a new one").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
-            Button(role: .destructive) { forgetting = true } label: { Label("Delete it from this device", systemImage: "trash") }
-                .tint(.red)
+            Button(role: .destructive) { forgetting = true } label: { DeleteLabel("Delete it from this device") }
                 .padding(.top, 8)
                 .confirmationDialog("Delete your signature?", isPresented: $forgetting, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { model.forgetSignature() }
