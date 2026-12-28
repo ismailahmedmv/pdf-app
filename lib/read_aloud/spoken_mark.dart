@@ -10,7 +10,7 @@ class SpokenMark {
   void paint(Canvas canvas, Rect pageRect, PdfPage page) {
     if (page.pageNumber != this.page) return;
     // Clear enough on white and on dark pages.
-    final paint = Paint()..color = const Color(0x5500B8A9);
+    final paint = Paint()..color = const Color(0x40E0243C);
     for (final line in lines) {
       final rect = line.toRectInDocument(page: page, pageRect: pageRect);
       canvas.drawRRect(RRect.fromRectAndRadius(rect.inflate(2), const Radius.circular(3)), paint);

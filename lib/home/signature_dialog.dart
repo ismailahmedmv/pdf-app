@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/question_buttons.dart';
 import '../sign/signature_art.dart';
 import '../words/words.dart';
 
@@ -47,8 +48,12 @@ class _SignatureDialog extends StatelessWidget {
       ],
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.deleteSignature)),
-      FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.close)),
+      DeleteButton(
+        context.words.deleteSignature,
+        isMain: false,
+        onPressed: () => Navigator.pop(context, true),
+      ),
+      PlainButton(context.words.close, look: PlainLook.filled, onPressed: () => Navigator.pop(context)),
     ],
   );
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
+import '../core/question_buttons.dart';
 import '../words/words.dart';
 
 /// Pops with whether to keep the starred files, or with null to change nothing.
@@ -23,15 +24,16 @@ class ClearRecentDialog extends StatelessWidget {
       ],
     ),
     actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+      PlainButton(context.words.cancel, onPressed: () => Navigator.pop(context)),
       if (starred > 0) ...[
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: Text(context.words.deleteAllCopies),
+        PlainButton(
+          context.words.keepStarred,
+          look: PlainLook.outlined,
+          onPressed: () => Navigator.pop(context, true),
         ),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.keepStarred)),
+        DeleteButton(context.words.deleteAllCopies, onPressed: () => Navigator.pop(context, false)),
       ] else
-        FilledButton(onPressed: () => Navigator.pop(context, false), child: Text(context.words.delete)),
+        DeleteButton(context.words.delete, onPressed: () => Navigator.pop(context, false)),
     ],
   );
 }
@@ -43,6 +45,7 @@ Future<bool> askToStopKeeping(BuildContext context, {required int starred}) => a
   text: context.words.stopKeepingText(starred),
   no: context.words.cancel,
   yes: context.words.stopKeeping,
+  deletes: true,
 );
 
 /// Pops with the language that the person chooses.

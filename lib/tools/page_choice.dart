@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/page_numbers.dart';
+import '../core/problem_text.dart';
 import '../core/theme.dart';
 import '../words/words.dart';
 import 'panel_parts.dart';
@@ -181,10 +182,11 @@ class _PageChooserState extends State<_PageChooser> {
                     decoration: InputDecoration(
                       labelText: context.words.pages,
                       helperText: context.words.pagesExample(context.words.apart('1-4, 8')),
-                      errorText: _numbers.text.trimRight().endsWith('-')
+                      error: _numbers.text.trimRight().endsWith('-')
                           ? null
-                          : _problem?.describe(context.words, widget.document.pages.length),
-                      errorMaxLines: 3,
+                          : ProblemText.orNull(
+                              _problem?.describe(context.words, widget.document.pages.length),
+                            ),
                       border: const OutlineInputBorder(),
                     ),
                   ),

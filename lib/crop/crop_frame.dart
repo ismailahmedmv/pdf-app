@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/theme.dart';
 import '../words/words.dart';
 import '../workspace/page_gestures.dart';
 import 'crop_work.dart';
@@ -24,7 +25,7 @@ class CropFrame extends StatelessWidget {
   final PdfViewerController viewer;
 
   /// Pages are white whatever theme the app is in.
-  static const _line = Color(0xFF0B6E69);
+  static const _line = appRed;
 
   @override
   Widget build(BuildContext context) {

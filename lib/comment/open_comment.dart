@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
 import '../core/pdf_file.dart';
+import '../core/problem_text.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
@@ -217,10 +218,7 @@ class _CommentSheetState extends State<_CommentSheet> {
                     ),
             ),
             if (_problem case final problem?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                child: Text(problem, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ),
+              Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 12), child: ProblemText(problem)),
           ],
         ),
       ),

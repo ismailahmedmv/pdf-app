@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
 import '../workspace/page_gestures.dart';
@@ -306,7 +307,7 @@ class _CommentLayerState extends State<CommentLayer> {
                     chosen: chosen?.page == _page ? chosen : null,
                     draft: _draft,
                     scale: widget.scale,
-                    outline: const Color(0xFF006A65),
+                    outline: appRed,
                   ),
                 ),
               ),

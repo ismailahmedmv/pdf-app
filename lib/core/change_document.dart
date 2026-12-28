@@ -4,6 +4,7 @@ import '../words/words.dart';
 import '../workspace/working_file.dart';
 import 'damage.dart';
 import 'free_memory.dart';
+import 'question_buttons.dart';
 
 /// Whether [file] may be changed. Tells the person why not, and asks when a change costs the file something or may not
 /// work.
@@ -80,15 +81,19 @@ Future<bool> askYesOrNo(
   required String text,
   required String no,
   required String yes,
-}) async => await askWhich(context, title: title, text: text, no: no, yes: yes) ?? false;
+  bool? deletes,
+}) async => await askWhich(context, title: title, text: text, no: no, yes: yes, deletes: deletes) ?? false;
 
 /// Like [askYesOrNo], but null when the person closes the question without answering.
+///
+/// [deletes] is the answer that deletes something or throws it away, if one does. Only that button is red then.
 Future<bool?> askWhich(
   BuildContext context, {
   required String title,
   required String text,
   required String no,
   required String yes,
+  bool? deletes,
 }) {
   return showDialog<bool>(
     context: context,
@@ -97,8 +102,16 @@ Future<bool?> askWhich(
       title: Text(title),
       content: Text(text),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
-        FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
+        switch (deletes) {
+          null => TextButton(onPressed: () => Navigator.pop(context, false), child: Text(no)),
+          true => PlainButton(no, onPressed: () => Navigator.pop(context, false)),
+          false => DeleteButton(no, isMain: false, onPressed: () => Navigator.pop(context, false)),
+        },
+        switch (deletes) {
+          null => FilledButton(onPressed: () => Navigator.pop(context, true), child: Text(yes)),
+          true => DeleteButton(yes, onPressed: () => Navigator.pop(context, true)),
+          false => PlainButton(yes, look: PlainLook.filled, onPressed: () => Navigator.pop(context, true)),
+        },
       ],
     ),
   );

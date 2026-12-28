@@ -388,15 +388,15 @@ void main() {
       return count / 8000;
     }
 
-    bool isTeal(Color c) => c.g - c.r > 0.06 && c.b - c.r > 0.06;
+    bool isRed(Color c) => c.r - c.g > 0.06 && c.r - c.b > 0.06;
     bool isOrange(Color c) => c.r - c.b > 0.4;
-    final links = await share(isTeal);
+    final links = await share(isRed);
     expect(links, greaterThan(0.005));
     expect(await share(isOrange), 0);
     app.viewer.requestFocus();
     await app.press(LogicalKeyboardKey.keyA);
     await app.settle();
-    expect(await share(isTeal), greaterThan(links * 1.5));
+    expect(await share(isRed), greaterThan(links * 1.5));
     await app.search('Guide,');
     await app.settle();
     expect(await share(isOrange), greaterThan(0));

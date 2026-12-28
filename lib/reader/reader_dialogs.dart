@@ -3,6 +3,7 @@ import '../core/close_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/problem_text.dart';
 import '../words/words.dart';
 import 'bookmark_list.dart';
 
@@ -50,8 +51,7 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
       onEditingComplete: _submit,
       decoration: InputDecoration(
         labelText: context.words.pageRange(widget.pageCount),
-        errorText: _isWrong ? context.words.pageRangeWrong(widget.pageCount) : null,
-        errorMaxLines: 3,
+        error: _isWrong ? ProblemText(context.words.pageRangeWrong(widget.pageCount)) : null,
         border: const OutlineInputBorder(),
       ),
     ),

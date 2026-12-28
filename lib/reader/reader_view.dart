@@ -525,7 +525,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       linkHandlerParams: PdfLinkHandlerParams(
         onLinkTap: _onLinkTap,
         customPainter: (canvas, pageRect, page, links) {
-          final paint = Paint()..color = dark ? const Color(0x337FE0D8) : const Color(0x220B6E69);
+          final paint = Paint()..color = dark ? const Color(0x40FF8F8A) : const Color(0x22B3122A);
           // The others are comments and form fields, see [_onLinkTap].
           for (final link in links.where((link) => link.dest != null || link.url != null)) {
             for (final rect in link.rects) {

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
 import '../core/open_document.dart';
+import '../core/question_buttons.dart';
 import '../drafts/draft_stay.dart';
 import '../drafts/draft_store.dart';
 import '../files/app_storage.dart';
@@ -280,7 +281,7 @@ class _KeptViewState extends State<KeptView> {
     _alone(() async {
       final words = context.words;
       Future<bool> ask(String title, String text) =>
-          askYesOrNo(context, title: title, text: text, no: words.cancel, yes: words.delete);
+          askYesOrNo(context, title: title, text: text, no: words.cancel, yes: words.delete, deletes: true);
       switch (part) {
         case KeptPart.recent:
           final keepStarred = await showDialog<bool>(
@@ -547,11 +548,8 @@ class _EverythingDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, true),
-          child: Text(words.deleteEverything, textAlign: TextAlign.center),
-        ),
+        PlainButton(words.cancel, onPressed: () => Navigator.pop(context)),
+        DeleteButton(words.deleteEverything, onPressed: () => Navigator.pop(context, true)),
       ],
     );
   }

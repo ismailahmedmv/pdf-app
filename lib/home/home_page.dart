@@ -171,6 +171,7 @@ class _HomePageState extends State<HomePage> {
       },
       no: words.throwAway,
       yes: words.keepIt,
+      deletes: false,
     );
     if (keeps == false) await _withDraft(() => widget.workspace.throwAway(work));
   }
@@ -266,6 +267,7 @@ class _HomePageState extends State<HomePage> {
             : context.words.removeFileText(bookmarks),
         no: context.words.cancel,
         yes: context.words.remove,
+        deletes: true,
       );
       if (!confirmed) return;
     }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../words/words.dart';
+import 'problem_text.dart';
 
 /// A field for a password, which the person can choose to see.
 class PasswordField extends StatelessWidget {
@@ -45,8 +46,7 @@ class PasswordField extends StatelessWidget {
     onSubmitted: (_) => onSubmitted?.call(),
     decoration: InputDecoration(
       labelText: label,
-      errorText: problem,
-      errorMaxLines: 5,
+      error: ProblemText.orNull(problem),
       border: const OutlineInputBorder(),
       suffixIcon: onHide == null
           ? null

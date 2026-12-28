@@ -12,6 +12,7 @@ import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
+import '../core/question_buttons.dart';
 import '../core/theme.dart';
 import '../drafts/draft.dart';
 import '../drafts/draft_keeper.dart';
@@ -473,8 +474,16 @@ class _FileViewState extends State<FileView> implements FileController {
           title: Text(context.words.throwChangesTitle),
           content: Text(context.words.throwChangesText),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, true), child: Text(context.words.throwAway)),
-            FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.keepWorking)),
+            DeleteButton(
+              context.words.throwAway,
+              isMain: false,
+              onPressed: () => Navigator.pop(context, true),
+            ),
+            PlainButton(
+              context.words.keepWorking,
+              look: PlainLook.filled,
+              onPressed: () => Navigator.pop(context),
+            ),
           ],
         ),
       );
@@ -773,9 +782,17 @@ class _FileViewState extends State<FileView> implements FileController {
           title: Text(file.isNew ? words.saveNewTitle : words.saveChangesTitle),
           content: Text(file.isNew ? words.saveNewText(name) : words.saveChangesText(name)),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context, _Leave.drop), child: Text(words.throwAway)),
-            TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
-            FilledButton(onPressed: () => Navigator.pop(context, _Leave.save), child: Text(saveLabel(words))),
+            DeleteButton(
+              words.throwAway,
+              isMain: false,
+              onPressed: () => Navigator.pop(context, _Leave.drop),
+            ),
+            PlainButton(words.cancel, onPressed: () => Navigator.pop(context)),
+            PlainButton(
+              saveLabel(words),
+              look: PlainLook.filled,
+              onPressed: () => Navigator.pop(context, _Leave.save),
+            ),
           ],
         );
       },

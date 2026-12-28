@@ -131,6 +131,7 @@ class _SignaturePageState extends State<SignaturePage> {
       text: context.words.throwSignatureText,
       no: context.words.backToSignature,
       yes: context.words.throwAway,
+      deletes: true,
     );
     if (leaves && mounted) closePage<void>(context);
   }

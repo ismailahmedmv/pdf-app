@@ -156,7 +156,19 @@ never mirrored.
 A glass page with a pen, on red. The owner chose it on 27 December 2026. Do not edit the finished pictures: change the
 layers in `tool/icon` and run `python3 tool/icon/make_icons.py`, which also draws the icons of the Swift app. The
 background on Android is `drawable/ic_launcher_background.xml`. The flat layers in `tool/icon/layers` can go into Apple's
-Icon Composer on a Mac, which adds Apple's own glass. That has not been done. The colours inside the app are still teal.
+Icon Composer on a Mac, which adds Apple's own glass. That has not been done.
+
+## The colours
+
+The app has the red of the icon, on greys without a tint. The owner chose it on 28 December 2026. In the shared app the
+colours are in `lib/core/theme.dart`, in the Swift app in `Assets.xcassets`. Because every ordinary button is red, two
+things look different on purpose:
+
+- In a question that deletes something or throws it away, only that button is red, and it has a sign. Use
+  `DeleteButton` and `PlainButton`, or `deletes:` of `askYesOrNo`.
+- What is wrong is amber with a warning sign. Use `ProblemText`, also as the `error` of a text field.
+
+The colours that people choose for highlights, notes and pens are their own, and stay as they are.
 
 ## Checking a change
 

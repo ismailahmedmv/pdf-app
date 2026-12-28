@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",
-    "theme_color": "#0B6E69",
+    "theme_color": "#B3122A",
     "description": "Read, fill in and sign, and arrange PDFs. Everything stays on your device.",
     "orientation": "any",
     "prefer_related_applications": false,
