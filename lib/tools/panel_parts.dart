@@ -49,23 +49,25 @@ class FileSummary extends StatelessWidget {
 
 /// Something to know, in a box of its own.
 class InfoNote extends StatelessWidget {
-  const InfoNote(this.text, {super.key, this.icon = Icons.info_outline, this.isNews = false});
+  const InfoNote(this.text, {super.key, this.icon = Icons.info_outline}) : isProblem = false;
+
+  /// What went wrong, which a screen reader reads out.
+  const InfoNote.problem(this.text, {super.key}) : icon = Icons.warning_amber_rounded, isProblem = true;
+
   final String text;
   final IconData icon;
-
-  /// Whether it is an answer to what the person did, which a screen reader then reads out.
-  final bool isNews;
+  final bool isProblem;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return Semantics(
       container: true,
-      liveRegion: isNews,
+      liveRegion: isProblem,
       child: Material(
-        color: isNews ? colors.tertiaryContainer : colors.surfaceContainerHigh,
+        color: isProblem ? colors.errorContainer : colors.surfaceContainerHigh,
         textStyle: Theme.of(context).textTheme.bodyMedium
-            ?.copyWith(color: isNews ? colors.onTertiaryContainer : colors.onSurface),
+            ?.copyWith(color: isProblem ? colors.onErrorContainer : colors.onSurface),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -73,7 +75,7 @@ class InfoNote extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              Icon(icon, size: 20, color: isNews ? colors.onTertiaryContainer : colors.primary),
+              Icon(icon, size: 20, color: isProblem ? colors.onErrorContainer : colors.primary),
               Expanded(child: Text(text)),
             ],
           ),

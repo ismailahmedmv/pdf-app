@@ -120,6 +120,11 @@ class _PageChooserState extends State<_PageChooser> {
   late final _numbers = TextEditingController(text: writePageNumbers(_pages));
   PageNumberProblem? _problem;
 
+  /// Null while a number is half typed.
+  String? get _problemText => _numbers.text.trimRight().endsWith('-')
+      ? null
+      : _problem?.describe(context.words, widget.document.pages.length);
+
   @override
   void dispose() {
     _numbers.dispose();
@@ -175,19 +180,18 @@ class _PageChooserState extends State<_PageChooser> {
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 sliver: SliverToBoxAdapter(
-                  child: TextField(
-                    controller: _numbers,
-                    onChanged: _read,
-                    onSubmitted: (_) => _use(),
-                    decoration: InputDecoration(
-                      labelText: context.words.pages,
-                      helperText: context.words.pagesExample(context.words.apart('1-4, 8')),
-                      error: _numbers.text.trimRight().endsWith('-')
-                          ? null
-                          : ProblemText.orNull(
-                              _problem?.describe(context.words, widget.document.pages.length),
-                            ),
-                      border: const OutlineInputBorder(),
+                  child: FieldWithProblem(
+                    problem: _problemText,
+                    child: TextField(
+                      controller: _numbers,
+                      onChanged: _read,
+                      onSubmitted: (_) => _use(),
+                      decoration: InputDecoration(
+                        labelText: context.words.pages,
+                        helperText: context.words.pagesExample(context.words.apart('1-4, 8')),
+                        error: ProblemText.orNull(_problemText),
+                        border: const OutlineInputBorder(),
+                      ),
                     ),
                   ),
                 ),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/problem_text.dart';
+import '../core/question_buttons.dart';
 import '../words/words.dart';
 import 'bookmark_list.dart';
 
@@ -39,20 +40,25 @@ class _GoToPageDialogState extends State<GoToPageDialog> {
     }
   }
 
+  String? get _problem => _isWrong ? context.words.pageRangeWrong(widget.pageCount) : null;
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
     title: Text(widget.title ?? context.words.goToPage),
-    content: TextField(
-      controller: _controller,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      onEditingComplete: _submit,
-      decoration: InputDecoration(
-        labelText: context.words.pageRange(widget.pageCount),
-        error: _isWrong ? ProblemText(context.words.pageRangeWrong(widget.pageCount)) : null,
-        border: const OutlineInputBorder(),
+    content: FieldWithProblem(
+      problem: _problem,
+      child: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        onEditingComplete: _submit,
+        decoration: InputDecoration(
+          labelText: context.words.pageRange(widget.pageCount),
+          error: ProblemText.orNull(_problem),
+          border: const OutlineInputBorder(),
+        ),
       ),
     ),
     actions: [
@@ -115,11 +121,12 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
     ),
     actions: [
       if (widget.name != null)
-        TextButton(
+        DeleteButton(
+          context.words.remove,
+          isMain: false,
           onPressed: () => Navigator.pop(context, BookmarkDialog.remove),
-          child: Text(context.words.remove),
         ),
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
+      PlainButton(context.words.cancel, onPressed: () => Navigator.pop(context)),
       FilledButton(
         onPressed: _submit,
         child: Text(widget.name == null ? context.words.add : context.words.save),

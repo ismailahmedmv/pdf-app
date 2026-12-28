@@ -1,5 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
+/// A text field that tells a screen reader its [problem] too. [InputDecoration] does that only for its `errorText`, which
+/// has no room for the sign.
+class FieldWithProblem extends StatelessWidget {
+  const FieldWithProblem({super.key, required this.problem, required this.child});
+  final String? problem;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(hint: problem, child: child);
+}
+
 /// What is wrong, with a warning sign, because the colour alone does not tell everybody.
 class ProblemText extends StatelessWidget {
   const ProblemText(this.text, {super.key});

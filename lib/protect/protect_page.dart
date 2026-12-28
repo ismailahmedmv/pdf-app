@@ -160,7 +160,7 @@ class _ProtectPageState extends State<ProtectPage> {
             ),
             InfoNote(_isLimited ? words.passwordNoteLimited : words.passwordNote, icon: Icons.lock_outline),
           ] else if (_problem case final problem?)
-            InfoNote(problem(words), icon: Icons.error_outline, isNews: true),
+            InfoNote.problem(problem(words)),
           if (_isLocked) InfoNote(words.lockedOriginalStays),
         ],
       ),
