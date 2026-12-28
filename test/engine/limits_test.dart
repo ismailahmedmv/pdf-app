@@ -70,11 +70,12 @@ void main() {
 
         /// That nobody has gained or lost anything with [bytes].
         Future<void> checkLock(Uint8List bytes) async {
-          final copy = result(bytes);
+          final copy = result(bytes, password: 'owner');
           expect(await rights(copy.withPassword(reader)), limited);
           expect(await rights(copy.withPassword('owner')), all);
           await expectLater(rights(copy.withPassword('other')), refusedWith('not correct'));
-          if (needsPassword) await expectLater(rights(copy), refusedWith('needs a password'));
+          if (!needsPassword) return;
+          await expectLater(rights(copy.withPassword(null)), refusedWith('needs a password'));
         }
 
         test('is limited for readers, and not for the owner', () async {
@@ -103,7 +104,7 @@ void main() {
 
         test('gets another password for its readers, and keeps the limits', () async {
           final original = fixture(name, password: 'owner');
-          final copy = result(await pdfEditor.setPassword(original, 'new'));
+          final copy = result(await pdfEditor.setPassword(original, 'new'), password: 'owner');
           expect(await rights(copy.withPassword('new')), limited);
           expect(await rights(copy.withPassword('owner')), all);
           for (final old in ['open', null]) {
@@ -249,7 +250,7 @@ void main() {
     }
     final file = fixture('limits/no_id.pdf', password: 'owner');
     expect((await pdfEditor.inspect(result(await pdfEditor.setPassword(file, null)))).isEncrypted, isFalse);
-    final locked = result(await pdfEditor.setPassword(file, 'new'));
+    final locked = result(await pdfEditor.setPassword(file, 'new'), password: 'new');
     for (final password in ['new', 'owner']) {
       expect(await titles(locked.withPassword(password)), hasLength(2));
     }

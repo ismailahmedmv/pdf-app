@@ -91,6 +91,8 @@ void main() {
   });
 
   test('the other pages can still be used', () async {
+    isSound = false;
+    addTearDown(() => isSound = true);
     final file = PdfFile(name: 'x.pdf', bytes: withBrokenPage(form.bytes, 1));
     final fields = await pdfEditor.readFields(file);
     expect(fields.map((field) => field.name), ['name', 'ok']);

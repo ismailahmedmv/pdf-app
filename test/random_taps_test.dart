@@ -51,15 +51,27 @@ void main() {
         app.files.chosen = [for (final name in names) AppTester.read('test/fixtures/$name')];
         await app.open('form.pdf');
         final done = <String>[];
-        for (var i = 0; i < _taps; i++) {
-          done.add(await _doSomething(tester, random));
-          await app.settle(2);
-          final problem = tester.takeException();
-          if (problem != null) {
-            final last = done.skip(max(0, done.length - 15)).join('\n');
-            fail('Seed ${_seed + index}, after ${done.length} steps. The last ones:\n$last\n$problem');
+        // Only this says which widget it was.
+        final problems = <FlutterErrorDetails>[];
+        final report = FlutterError.onError!;
+        FlutterError.onError = (problem) {
+          problems.add(problem);
+          report(problem);
+        };
+        try {
+          for (var i = 0; i < _taps; i++) {
+            done.add(await _doSomething(tester, random));
+            await app.settle(2);
+            if (tester.takeException() != null) {
+              final last = done.skip(max(0, done.length - 15)).join('\n');
+              fail(
+                'Seed ${_seed + index}, after ${done.length} steps. The last ones:\n$last\n${problems.first}',
+              );
+            }
+            if (find.byType(Scaffold).evaluate().isEmpty) fail('The app is gone after:\n${done.join('\n')}');
           }
-          if (find.byType(Scaffold).evaluate().isEmpty) fail('The app is gone after:\n${done.join('\n')}');
+        } finally {
+          FlutterError.onError = report;
         }
         // Lets waiting work end.
         await app.settle();
