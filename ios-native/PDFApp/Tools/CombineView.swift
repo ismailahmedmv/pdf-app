@@ -56,7 +56,7 @@ struct CombineView: View {
             }
             .environment(\.editMode, .constant(.active))
             .safeAreaInset(edge: .bottom) {
-                Button(action: combine) { Text(busy ? "Working…" : "Combine").frame(maxWidth: .infinity) }
+                Button(action: combine) { Text(busy ? "Working…" : "Combine").frame(maxWidth: .infinity).onAccent() }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .disabled(parts.count < 2 || busy)

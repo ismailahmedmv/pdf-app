@@ -77,7 +77,7 @@ struct SignatureView: View {
                 .background(.white, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.2)))
                 .accessibilityLabel("Your saved signature")
-            Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
+            Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity).onAccent() }.buttonStyle(.borderedProminent).controlSize(.large)
             Button { changing = true } label: { Text("Make a new one").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
             Button(role: .destructive) { forgetting = true } label: { Label("Delete it from this device", systemImage: "trash") }
                 .tint(.red)

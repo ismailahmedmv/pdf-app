@@ -172,7 +172,7 @@ private struct SideTabs: View {
                 .accessibilityAddTraits(app.tab == tab ? .isSelected : [])
             }
             Button { app.sheet = .add } label: {
-                Label("Add a PDF", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 32)
+                Label("Add a PDF", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 32).onAccent()
             }
             .buttonStyle(.borderedProminent)
             .padding(.top, 16)

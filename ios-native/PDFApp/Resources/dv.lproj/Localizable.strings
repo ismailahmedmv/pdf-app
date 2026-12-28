@@ -290,6 +290,7 @@
 "Replace" = "ބަދަލުކުރޭ";
 "Replace “%@”" = "“%@” ބަދަލުކުރޭ";
 "Replace the file?" = "ފައިލް ބަދަލުކުރަންވީތަ؟";
+"The version without your changes is gone after this. If the file has a second password, that one no longer works." = "މިއަށްފަހު ބަދަލުތައް ނުގެނެސް ހުރި ފައިލެއް ނުލިބޭނެއެވެ. ފައިލުގައި ދެވަނަ ޕާސްވޯޑެއް އޮތްނަމަ، އެ ޕާސްވޯޑަކުން ފައިލެއް ނުހުޅުވޭނެއެވެ.";
 "The version without your changes is gone after this." = "މިއަށްފަހު ބަދަލުތައް ނުގެނެސް ހުރި ފައިލެއް ނުލިބޭނެއެވެ.";
 "Make the changes permanent" = "ބަދަލުތައް ދާއިމީކުރޭ";
 "Notes, answers and signatures become part of the page. No one can move or remove them, and a form can no longer be filled in." = "ނޯޓާއި ޖަވާބާއި ސޮއިތައް ޞަފްޙާގެ ބައެއްގެ ގޮތުގައި ހިމެނޭނެއެވެ. އެއަށްފަހު އެއެއްޗެއް ބަދަލުކުރުމެއް، ނެގުމެއް އަދި ފޯމު ފުރުމެއް އެއްވެސް މީހަކަށް ނުކުރެވޭނެއެވެ.";

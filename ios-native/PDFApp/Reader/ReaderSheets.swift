@@ -169,7 +169,11 @@ private struct SaveView: View {
                             Label("Replace “\(FileNames.base(model.name))”", systemImage: "arrow.triangle.2.circlepath")
                         }
                         .tint(.red)
-                    } footer: { Text("The version without your changes is gone after this.") }
+                    } footer: {
+                        if model.mayLosePassword {
+                            Text("The version without your changes is gone after this. If the file has a second password, that one no longer works.")
+                        } else { Text("The version without your changes is gone after this.") }
+                    }
                 }
             }
             .navigationTitle("Save")

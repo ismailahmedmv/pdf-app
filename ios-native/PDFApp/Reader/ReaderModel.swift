@@ -236,6 +236,8 @@ final class ReaderModel: ObservableObject {
     private var fileMark: UUID?
     /// When the app's own file was last written, as far as this model knows.
     private var fileDate: Date?
+    /// Whether this model wrote the file that is open. Then writing over it can't lose a password or limits of somebody else.
+    private var isOurWriting = false
     /// Whether the PDF was signed with a certificate, which any change breaks.
     @Published private(set) var hasCertificate = false
     private var warnedAboutCertificate = false
@@ -910,7 +912,7 @@ final class ReaderModel: ObservableObject {
 
     /// Puts the changes in the file that is open, when it is one of the app's own. The window for a copy opens for a file
     /// from another place, and wherever writing over the file would lose something: a certificate, what another app did,
-    /// or the password of the person who set limits.
+    /// or a password. A PDF can have two of those, and the app knows only the one that was typed.
     func saveNow() {
         settle {
             if let check = self.certificateCheck {
@@ -922,13 +924,14 @@ final class ReaderModel: ObservableObject {
                 }
                 return
             }
-            guard self.isChanged, self.mayReplace else { self.sheet = .save; return }
+            guard self.isChanged, self.mayReplace, self.isOurWriting || !self.document.isEncrypted else { self.sheet = .save; return }
             self.working { self.save(as: self.name, final: false, replacing: true) }
         }
     }
 
-    /// Whether the changes may go in the file that is open without losing anything but the version before them.
-    var mayReplace: Bool { isOwnFile && !hasCertificate && !changedElsewhere && PDFWork.mayChangeProtection(document) }
+    /// Whether the person may choose to write over the file that is open.
+    var mayReplace: Bool { isOwnFile && !hasCertificate && !changedElsewhere && (isOurWriting || PDFWork.mayChangeProtection(document)) }
+    var mayLosePassword: Bool { document.isEncrypted && !isOurWriting }
 
     /// Saves in the app's folder: a copy, or over the file that is open when that is one of the app's own.
     func save(as newName: String, final: Bool, replacing: Bool) {
@@ -936,7 +939,9 @@ final class ReaderModel: ObservableObject {
             let data = try self.currentData(final: final)
             let url: URL
             var isSame = false
-            if replacing, let own = self.library.url(for: self.recent), self.isOwnFile {
+            if replacing {
+                // Making the PDF takes a while, and another app may have changed the file since the person chose.
+                guard self.mayReplace, let own = self.library.url(for: self.recent) else { self.sheet = .save; return }
                 try data.write(to: own, options: .atomic)
                 self.fileDate = AppFolders.changeDate(own)
                 self.library.refresh()
@@ -960,6 +965,7 @@ final class ReaderModel: ObservableObject {
         guard let place = library.place(for: url) else { return }
         recent = library.opened(url, place: place, pageCount: pageCount, size: data.count)
         fileDate = dateOfOwnFile()
+        isOurWriting = true
         library.update(recent.id) { $0.bookmarks = marks; $0.lastPage = self.pageIndex }
         Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         name = recent.name

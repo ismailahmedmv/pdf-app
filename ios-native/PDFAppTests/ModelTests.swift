@@ -255,25 +255,61 @@ final class ReaderModelTests: XCTestCase {
         }
     }
 
-    func testSavePutsThePasswordBack() async throws {
-        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
-        let locked = try PDFWork.locked(PDFWork.open(Data(contentsOf: source)), password: "secret")
-        let url = try library.save(locked, name: "locked save")
-        let copy = try AppFolders.newWorkingFolder().appendingPathComponent("locked save.pdf")
+    /// Opens a file of the app's own that has a password.
+    private func openLocked(_ data: Data, name: String, password: String) throws -> (ReaderModel, URL) {
+        let url = try library.save(data, name: name)
+        let copy = try AppFolders.newWorkingFolder().appendingPathComponent(url.lastPathComponent)
         try FileManager.default.copyItem(at: url, to: copy)
-        let document = try PDFWork.open(Data(contentsOf: copy), password: "secret")
+        let document = try PDFWork.open(Data(contentsOf: copy), password: password)
         let recent = library.opened(url, place: try XCTUnwrap(library.place(for: url)), pageCount: 1, size: 1)
-        let model = ReaderModel(document: document, file: copy, recent: recent, password: "secret", library: library)
-        let marks = document.page(at: 0)!.annotations.count
+        return (ReaderModel(document: document, file: copy, recent: recent, password: password, library: library), url)
+    }
+
+    func testSaveAsksBeforeItWritesOverAFileWithAPassword() async throws {
+        let beta = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        let both = try Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "two_passwords", withExtension: "pdf")))
+        let locked = try PDFWork.locked(PDFWork.open(Data(contentsOf: beta)), password: "secret")
+        // The second and third are the same file, opened with each of its passwords.
+        for (data, password) in [(locked, "secret"), (both, "open"), (both, "boss")] {
+            let (model, url) = try openLocked(data, name: "locked save", password: password)
+            let marks = model.document.page(at: 0)!.annotations.count, before = try Data(contentsOf: url)
+            tick(model)
+            model.saveNow()
+            try await wait { model.sheet != nil }
+            XCTAssertEqual(model.sheet?.id, "save", password)
+            XCTAssertTrue(model.mayLosePassword, password)
+            XCTAssertEqual(try Data(contentsOf: url), before, password)
+            model.sheet = nil
+            // The copy is the app's own writing, so the next save goes there without a question.
+            model.save(as: "locked copy", final: false, replacing: false)
+            let count = library.ownFiles.count, copy = try XCTUnwrap(library.url(for: model.recent))
+            tick(model, y: 200)
+            model.saveNow()
+            try await wait { !model.isChanged && !model.busy }
+            XCTAssertNil(model.message, password)
+            XCTAssertNil(model.sheet, password)
+            XCTAssertEqual(library.ownFiles.count, count, password)
+            XCTAssertEqual(try Data(contentsOf: url), before, password)
+            let after = try XCTUnwrap(PDFDocument(url: copy))
+            XCTAssertTrue(after.isLocked, password)
+            XCTAssertTrue(after.unlock(withPassword: password), password)
+            XCTAssertEqual(after.page(at: 0)?.annotations.count, marks + 2, password)
+        }
+    }
+
+    func testReplaceLooksAgainBeforeItWrites() throws {
+        let model = try open("beta")
+        let own = try XCTUnwrap(library.url(for: model.recent))
         tick(model)
-        model.saveNow()
-        try await wait { !model.isChanged && !model.busy }
-        XCTAssertNil(model.message)
-        XCTAssertNil(model.sheet)
-        let after = try XCTUnwrap(PDFDocument(url: url))
-        XCTAssertTrue(after.isLocked)
-        XCTAssertTrue(after.unlock(withPassword: "secret"))
-        XCTAssertEqual(after.page(at: 0)?.annotations.count, marks + 1)
+        XCTAssertTrue(model.mayReplace)
+        // Another app was quicker than the person.
+        let other = Data("changed by another app".utf8)
+        try other.write(to: own)
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: own.path)
+        model.save(as: model.name, final: false, replacing: true)
+        XCTAssertEqual(try Data(contentsOf: own), other)
+        XCTAssertEqual(model.sheet?.id, "save")
+        XCTAssertTrue(model.isChanged)
     }
 
     func testSavingPicturesDoesNotCountAsSavingThePDF() throws {

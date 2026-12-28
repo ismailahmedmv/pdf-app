@@ -33,6 +33,17 @@ extension Color {
     static let warning = Color("WarningColor")
 }
 
+/// The words on a filled button. The system keeps them white, which can't be read on the light red of dark mode.
+private struct OnAccent: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    func body(content: Content) -> some View { content.foregroundStyle(isEnabled ? Color(.systemBackground) : Color.secondary) }
+}
+
+extension View {
+    /// Goes on the label of every `.borderedProminent` button.
+    func onAccent() -> some View { modifier(OnAccent()) }
+}
+
 /// A message about something that is wrong or gets lost. It has a sign, because the colour alone does not tell everybody.
 struct WarningLabel: View {
     let text: LocalizedStringKey

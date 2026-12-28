@@ -32,7 +32,7 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 
 - **A file from another place is never changed.** `FileReading.workingCopy` copies every file first. Save
   (`ReaderModel.saveNow`) writes over the app's own files only. It asks for a copy when the file came from another place,
-  was signed with a certificate, has limits (the copy gets a new owner's password), or was changed by another app since it
+  was signed with a certificate, has a password or limits that somebody else may have set, or was changed by another app since it
   was opened. `ReaderModel.mayReplace` decides, for "Replace" too.
 - **The privacy policy and the contact page** in Settings lead to `PRIVACY.md` and the issues of this repository
   (`AppInfo`). The versions for testers and the store show a mail address instead: the release puts it in `ContactEmail` of
