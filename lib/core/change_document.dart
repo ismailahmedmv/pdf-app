@@ -1,24 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../engine/pdf_editor.dart';
 import '../words/words.dart';
+import '../workspace/working_file.dart';
 import 'damage.dart';
 import 'free_memory.dart';
 
-/// Whether a file of [size] bytes may be changed. Tells the person why not, and asks when a change costs the file something
-/// or may not work.
+/// Whether [file] may be changed. Tells the person why not, and asks when a change costs the file something or may not
+/// work.
 ///
-/// When its author does not allow the change, [liftLimits] has the last word. The question comes only with the
-/// [isFirstChange].
+/// When its author does not allow the change, [liftLimits] has the last word. What a change costs is asked only before the
+/// first one, and nobody who goes on with little memory is asked about that again.
 Future<bool> mayChange(
   BuildContext context,
-  PdfFacts facts, {
-  required int size,
+  WorkingFile file, {
   required bool isAllowed,
   required Future<bool> Function() liftLimits,
-  required bool isFirstChange,
 }) async {
-  if (facts.isDynamicForm) {
+  final facts = file.facts;
+  if (facts?.isDynamicForm ?? false) {
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
@@ -31,8 +30,8 @@ Future<bool> mayChange(
     return false;
   }
   if (!isAllowed && !await liftLimits()) return false;
-  if (!isFirstChange || !context.mounted) return true;
-  if (mayLackMemory(size)) {
+  if (!context.mounted) return true;
+  if (!file.goesOnWithLittleMemory && mayLackMemory(file.file.bytes.length)) {
     final goesOn = await askYesOrNo(
       context,
       title: context.words.memoryMayLackTitle,
@@ -41,7 +40,9 @@ Future<bool> mayChange(
       yes: context.words.goOn,
     );
     if (!goesOn || !context.mounted) return false;
+    file.goesOnWithLittleMemory = true;
   }
+  if (facts == null || file.isChanged) return true;
   if (describeDamage(context.words, facts) case final damage?) {
     final goesOn = await askYesOrNo(
       context,

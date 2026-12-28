@@ -135,18 +135,12 @@ class _CommentSheetState extends State<_CommentSheet> {
   String? _problem;
 
   /// Whether it may be changed at all. A certificate in the file makes the app ask first.
-  Future<bool> _mayChange() async {
-    final facts = widget.file.facts;
-    if (facts == null) return true;
-    return mayChange(
-      context,
-      facts,
-      size: widget.file.file.bytes.length,
-      isAllowed: facts.allowsCommenting,
-      liftLimits: () => widget.controller.liftLimits(problem: context.words.changeNotAllowed),
-      isFirstChange: !widget.file.isChanged,
-    );
-  }
+  Future<bool> _mayChange() => mayChange(
+    context,
+    widget.file,
+    isAllowed: widget.file.facts?.allowsCommenting ?? true,
+    liftLimits: () => widget.controller.liftLimits(problem: context.words.changeNotAllowed),
+  );
 
   Future<void> _write() async {
     if (await _mayChange() && mounted) setState(() => _isWriting = true);

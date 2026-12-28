@@ -1948,9 +1948,9 @@
   "@linkCopied": {
     "source_text": "Link copied"
   },
-  "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
+  "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. ނުވަތަ ހުއްދަދެނީ ހަމައެކަނި ސާފުކަން ކުޑަކޮށެވެ.",
   "@printingNotAllowed": {
-    "source_text": "The owner of this file does not allow printing."
+    "source_text": "The owner of this file does not allow printing, or only in low quality."
   },
   "copyingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ.",
   "@copyingNotAllowed": {
@@ -3857,11 +3857,6 @@
   "limitsNotKnown": "މި ފައިލުގެ ހައްދުތަކެއް މި އެޕަކަށް ނުބެލުނެވެ. ފައިލް އަލުން ހުޅުއްވައިގެން މަސައްކަތްކުރައްވާށެވެ.",
   "@limitsNotKnown": {
     "source_text": "This app could not check the limits of this file. Open it again to try once more."
-  },
-  "usePrintLow": "ޕްރިންޓްކުރޭ، އެކަމަކު ވެރިފަރާތުން ހުއްދަދެނީ ހަމައެކަނި ސާފުކަން ކުޑަކޮށް",
-  "@usePrintLow": {
-    "source_text": "Print, but the owner allows only low quality",
-    "description": "In the list of uses, in place of print"
   },
   "canAddPages": "އެކަމަކު އެ ފައިލް ހުޅުއްވައިގެން އެހެން ޞަފްޙާތައް އެއަށް އިތުރުކުރެއްވިދާނެއެވެ.",
   "@canAddPages": {

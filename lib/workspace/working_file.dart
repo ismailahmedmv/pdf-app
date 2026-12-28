@@ -204,6 +204,9 @@ class WorkingFile extends ChangeNotifier {
   String? _password;
   bool _isClosed = false;
 
+  /// Whether the person changes the file although there may be too little memory for that.
+  bool goesOnWithLittleMemory = false;
+
   /// Where the last view of the pages was. The next one starts there.
   ViewPlace? place;
 
@@ -330,10 +333,11 @@ class WorkingFile extends ChangeNotifier {
   /// Opens the file again with the password of its owner, which lifts the limits that the author has set. They are back
   /// the next time that the person opens the file, because nothing keeps the password.
   Future<void> openAsOwner(String password) async {
+    final last = _now.password;
     _Version owned(_Version version) {
       final (:name, :contents, password: old, :changes, :pages, :move) = version;
-      // A version that a tool has made without the password of the file still has none.
-      if (old == null && _password != null) return version;
+      // A tool may have made a version without a password, or from another file that has its own.
+      if (old != last) return version;
       return (name: name, contents: contents, password: password, changes: changes, pages: pages, move: move);
     }
 
@@ -482,10 +486,11 @@ class WorkingFile extends ChangeNotifier {
 /// Whether [pdf] says that it is locked. In a browser, the viewer does not know about it.
 @visibleForTesting
 bool saysLocked(Uint8List pdf) {
-  const word = '/Encrypt';
-  final slash = word.codeUnitAt(0);
+  // With one more letter it is another word, such as `/EncryptMetadata`.
+  final word = RegExp('/Encrypt(?![A-Za-z])');
+  final slash = '/'.codeUnitAt(0);
   for (var at = pdf.indexOf(slash); at >= 0; at = pdf.indexOf(slash, at + 1)) {
-    if (String.fromCharCodes(pdf, at, min(at + word.length, pdf.length)) == word) return true;
+    if (word.matchAsPrefix(String.fromCharCodes(pdf, at, min(at + 9, pdf.length))) != null) return true;
   }
   return false;
 }

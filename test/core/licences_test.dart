@@ -48,7 +48,8 @@ void main() {
         contains(version),
         reason:
             'It has another PDFium now. Put the LICENSE and the licenses of its download from pdfium-binaries into '
-            'assets/licences/$folder, then change the version here.',
+            'assets/licences/$folder, then change the version here. Of the texts for PDFium, rust-library.html is needed '
+            'only when `strings` finds library/core/src in one of the libraries.',
       );
     }
   });

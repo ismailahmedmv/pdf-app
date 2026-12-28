@@ -26,12 +26,17 @@ bool needsOwner(PdfFacts? facts, Tool tool) =>
 /// What a file with these [facts] can be used for in this app, and whether that is possible without the owner password.
 List<(String use, bool isAllowed)> _uses(Words words, PdfFacts facts) => [
   (words.useRead, true),
-  (facts.allowsPrinting && !facts.allowsFinePrinting ? words.usePrintLow : words.print, facts.allowsPrinting),
+  (words.print, facts.allowsPrinting),
   (words.useCopy, facts.allowsCopying),
   // Nobody can change an old kind of form here, with any password.
   if (!facts.isDynamicForm) ...[
     (words.toolComment, facts.allowsCommenting),
-    (words.toolSign, facts.allowsFilling),
+    if (facts.allowsOnlyFields) ...[
+      (words.quickFill, true),
+      (words.addText, false),
+      (words.addSignature, false),
+    ] else
+      (words.toolSign, facts.allowsFilling),
     (words.toolArrange, facts.allowsArranging),
     (words.useChange, facts.allowsChanging),
     (words.changePassword, facts.allowsNewPassword),

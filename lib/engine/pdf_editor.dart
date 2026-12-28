@@ -25,11 +25,17 @@ abstract interface class PdfEditor {
   /// changed, so its contents list, form fields and password are kept.
   /// With false, a new document is made that holds only the listed pages. Use
   /// that for extracting, so nothing from the other pages is left in the file.
+  ///
+  /// The pages of a file with limits set by its author only go into another one, or into a new document, when it is open
+  /// with the owner password.
   Future<Uint8List> arrange({
     required List<PdfFile> sources,
     required List<PagePick> pages,
     bool keepDocument = true,
   });
+
+  /// Makes a copy without a password, because a printer cannot ask for one. Refuses a file that may not be printed.
+  Future<Uint8List> copyForPrinter(PdfFile file);
 
   /// Makes a one-page PDF from a picture. [picture] fills the whole page and is
   /// stored as a JPEG, so clear parts become white.
@@ -105,7 +111,6 @@ class PdfFacts {
     required this.allowsFilling,
     this.allowsChanging = true,
     this.allowsPrinting = true,
-    this.allowsFinePrinting = true,
     this.allowsCopying = true,
     this.allowsNewPassword = true,
     this.allowsCommenting = true,
@@ -125,7 +130,6 @@ class PdfFacts {
       allowsFilling = false,
       allowsChanging = false,
       allowsPrinting = false,
-      allowsFinePrinting = false,
       allowsCopying = false,
       allowsNewPassword = false,
       allowsCommenting = false,
@@ -150,12 +154,14 @@ class PdfFacts {
 
   /// Any change to the pages, such as cropping. Arranging them may be allowed without it.
   final bool allowsChanging;
-  final bool allowsPrinting;
 
-  /// False when the author allows only prints of low quality.
-  final bool allowsFinePrinting;
+  /// False also when the author allows only prints of low quality, because this app has no such prints.
+  final bool allowsPrinting;
   final bool allowsCopying;
   final bool allowsCommenting;
+
+  /// Whether the author allows to fill in the form fields, but nothing that puts something on the pages.
+  bool get allowsOnlyFields => allowsFilling && !allowsChanging && !allowsCommenting;
 
   /// Whether [PdfEditor.setPassword] may be used. Not when there is any limit, because it lifts them all.
   final bool allowsNewPassword;

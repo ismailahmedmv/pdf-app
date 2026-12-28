@@ -85,8 +85,25 @@ Future<void> checkPasswords(
   }
   for (final (name, changing, printing) in [('only_assembly', false, true), ('low_printing', true, false)]) {
     final facts = await pdfEditor.inspect(await fixture('limits/$name.pdf'));
-    check(name, (facts.allowsChanging, facts.allowsFinePrinting), (changing, printing));
+    check(name, (facts.allowsChanging, facts.allowsPrinting), (changing, printing));
   }
+  Future<Uint8List> firstPage(String? password) async => pdfEditor.arrange(
+    sources: [limited.withPassword(password)],
+    pages: const [PagePick(source: 0, page: 0)],
+    keepDocument: false,
+  );
+  check(
+    'pages stay in a limited file',
+    (await problem(() => firstPage(null))).contains('does not allow this change'),
+    true,
+  );
+  check('pages leave it with the owner', (await firstPage('owner')).isNotEmpty, true);
+  final printed = await pdfEditor.copyForPrinter(await fixture('limits/no_comments.pdf'));
+  check(
+    'a copy for a printer',
+    (await pdfEditor.inspect(PdfFile(name: '', bytes: printed))).isEncrypted,
+    false,
+  );
   final odd = (await fixture('limits/no_id.pdf')).withPassword('open');
   check(
     'a lock that would break',

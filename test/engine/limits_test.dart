@@ -142,21 +142,101 @@ void main() {
   });
 
   test('one limit is not taken for another', () async {
-    /// Also whether the pages can be changed, and printed in high quality.
+    /// Also whether the pages can be changed.
     Future<List<bool>> read(String name) async {
       final file = fixture('limits/$name.pdf');
       final facts = await pdfEditor.inspect(file);
       expect(facts.limitsReaders, isTrue);
       final owned = await pdfEditor.inspect(file.withPassword('owner'));
-      expect((owned.allowsNewPassword, owned.allowsChanging, owned.allowsFinePrinting), (true, true, true));
-      return [...await rights(file), facts.allowsChanging, facts.allowsFinePrinting];
+      expect((owned.allowsNewPassword, owned.allowsChanging), (true, true));
+      return [...await rights(file), facts.allowsChanging];
     }
 
-    expect(await read('no_printing'), [false, true, true, true, true, false, true, false]);
-    expect(await read('low_printing'), [true, true, true, true, true, false, true, false]);
-    expect(await read('no_comments'), [true, true, true, false, false, false, true, true]);
+    expect(await read('no_printing'), [false, true, true, true, true, false, true]);
+    // The app has no prints of low quality.
+    expect(await read('low_printing'), [false, true, true, true, true, false, true]);
+    expect(await read('no_comments'), [true, true, true, false, false, false, true]);
     // Cropping and making a file smaller are more than arranging its pages.
-    expect(await read('only_assembly'), [true, true, true, false, false, false, false, true]);
+    expect(await read('only_assembly'), [true, true, true, false, false, false, false]);
+    // Filling in the fields is less than putting something on the pages.
+    expect(await read('only_fields'), [true, true, false, true, false, false, false]);
+    for (final name in ['only_fields', 'no_comments', 'only_assembly', 'no_printing']) {
+      final facts = await pdfEditor.inspect(fixture('limits/$name.pdf'));
+      expect(facts.allowsOnlyFields, name == 'only_fields', reason: name);
+    }
+  });
+
+  group('the pages of a limited file', () {
+    final refused = refusedWith('does not allow this change');
+    final beta = fixture('beta.pdf');
+    final first = [const PagePick(source: 0, page: 0)];
+
+    /// Page 1 of [file] in a new document, and between those of another file.
+    List<Future<Uint8List>> takeOut(PdfFile file) => [
+      pdfEditor.arrange(sources: [file], pages: first, keepDocument: false),
+      pdfEditor.arrange(sources: [beta, file], pages: [...first, const PagePick(source: 1, page: 0)]),
+      pdfEditor.arrange(
+        sources: [beta, file],
+        pages: [...first, const PagePick(source: 1, page: 0)],
+        keepDocument: false,
+      ),
+    ];
+
+    for (final (name, reader) in [
+      ('engine/limited.pdf', null),
+      ('limits/rc4_40.pdf', 'open'),
+      ('limits/aes_256.pdf', 'open'),
+      ('limits/no_printing.pdf', null),
+      ('limits/no_comments.pdf', null),
+      ('limits/only_assembly.pdf', null),
+      ('limits/only_fields.pdf', null),
+    ]) {
+      test('of $name leave it only with the owner password', () async {
+        for (final copy in takeOut(fixture(name, password: reader))) {
+          await expectLater(copy, refused);
+        }
+        final copies = await Future.wait(takeOut(fixture(name, password: 'owner')));
+        expect([for (final copy in copies) (await titles(result(copy))).length], [1, 2, 2]);
+      });
+    }
+
+    test('stay in it when they are moved, also beside others', () async {
+      final file = fixture('engine/limited.pdf');
+      final moved = await pdfEditor.arrange(
+        sources: [file, beta],
+        pages: [const PagePick(source: 1, page: 0), ...first],
+      );
+      expect((await pdfEditor.inspect(result(moved))).limitsReaders, isTrue);
+      // None of its pages is in this one.
+      final other = await pdfEditor.arrange(
+        sources: [beta, file],
+        pages: [const PagePick(source: 0, page: 1), ...first],
+      );
+      expect(await titles(result(other)), hasLength(2));
+    });
+
+    test('of a file that only has a password may leave it', () async {
+      final copies = await Future.wait(takeOut(fixture('locked.pdf', password: 'secret')));
+      expect([for (final copy in copies) (await titles(result(copy))).length], [1, 2, 2]);
+    });
+
+    test('go to a printer when the owner allows prints', () async {
+      for (final name in ['no_comments', 'only_assembly', 'only_fields']) {
+        final file = fixture('limits/$name.pdf');
+        final copy = result(await pdfEditor.copyForPrinter(file));
+        expect((await pdfEditor.inspect(copy)).isEncrypted, isFalse);
+        expect(await titles(copy), await titles(file));
+      }
+      for (final (name, reader) in [
+        ('engine/limited.pdf', null),
+        ('limits/no_printing.pdf', null),
+        ('limits/low_printing.pdf', null),
+        ('limits/rc4_40.pdf', 'open'),
+      ]) {
+        await expectLater(pdfEditor.copyForPrinter(fixture(name, password: reader)), refused);
+        expect(await pdfEditor.copyForPrinter(fixture(name, password: 'owner')), isNotEmpty);
+      }
+    });
   });
 
   test('a lock that a copy would lose is left alone', () async {

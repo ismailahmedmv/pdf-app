@@ -1757,7 +1757,7 @@
     "description": "Button"
   },
   "linkCopied": "Link copied",
-  "printingNotAllowed": "The owner of this file does not allow printing.",
+  "printingNotAllowed": "The owner of this file does not allow printing, or only in low quality.",
   "copyingNotAllowed": "The owner of this file does not allow copying.",
   "copyingNotAllowedShort": "Copying is not allowed",
   "@copyingNotAllowedShort": {
@@ -3465,10 +3465,6 @@
     "description": "The lock sign on a file that its owner has limited"
   },
   "limitsNotKnown": "This app could not check the limits of this file. Open it again to try once more.",
-  "usePrintLow": "Print, but the owner allows only low quality",
-  "@usePrintLow": {
-    "description": "In the list of uses, in place of print"
-  },
   "canAddPages": "But you can open it and add other pages to it.",
   "@canAddPages": {
     "description": "After pagesMustStay"

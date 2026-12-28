@@ -145,6 +145,57 @@ void main() {
     expect(app.controller.file.document.pages.first.rotation.index, 1);
   });
 
+  testWidgets('prints that the owner allows need no password, but those of low quality do', (tester) async {
+    final app = await start(tester, 'limits/no_comments.pdf');
+    app.controller.print().ignore();
+    await app.until(() => app.files.done.isNotEmpty);
+    expect(app.files.done, ['print no_comments.pdf']);
+    final printed = await factsOf(tester, app.files.printed!);
+    expect((printed.isEncrypted, printed.pageCount), (false, 2));
+    await app.openFile(AppTester.read('test/fixtures/limits/low_printing.pdf'));
+    app.controller.print().ignore();
+    await app.settle();
+    expect(find.textContaining('does not allow printing, or only in low quality'), findsOneWidget);
+    await app.tapText(_hasIt);
+    await type(app, 'owner');
+    await app.until(() => app.files.done.length == 2);
+    expect(app.files.done.last, 'print low_printing.pdf');
+  });
+
+  testWidgets('a version made of pages of another locked file keeps the password of that file', (
+    tester,
+  ) async {
+    final app = await start(tester, 'engine/limited.pdf', size: tablet);
+    final file = app.controller.file;
+    await openTool(app, arrangeTool);
+    final own = file.facts!.pageCount;
+    app.files.chosen = [AppTester.read('test/fixtures/locked.pdf', password: 'secret')];
+    await app.press('Add PDF files');
+    await app.press('OK');
+    await app.press('Select none');
+    for (var page = 1; page <= own; page++) {
+      await app.tap(tile(page, 'limited'));
+    }
+    await app.press('Delete');
+    app.controller.finishTool().ignore();
+    await app.until(() => app.controller.tool == null);
+    expect((file.file.password, file.facts!.limitsReaders), ('secret', false));
+
+    app.controller.undo();
+    await app.until(() => file.canRedo);
+    app.controller.print().ignore();
+    await app.settle();
+    await app.tapText(_hasIt);
+    await type(app, 'owner');
+    expect((file.file.password, file.facts!.allowsPrinting), ('owner', true));
+    app.controller.redo();
+    await app.until(() => !file.canRedo);
+    expect((file.file.password, file.canRedo), ('secret', false));
+    app.controller.undo();
+    await app.until(() => file.canRedo);
+    expect((file.file.password, file.facts!.allowsPrinting), ('owner', true));
+  });
+
   testWidgets('words can be copied with the password', variant: onComputer, (tester) async {
     final app = await start(tester, 'engine/limited.pdf', size: computer);
     expect(app.controller.file.document.permissions!.allowsCopying, isFalse);

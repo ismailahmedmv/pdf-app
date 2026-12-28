@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 import '../core/change_document.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
@@ -80,6 +81,9 @@ class _SignPageState extends State<SignPage> {
   late final Wording _title;
   bool _isFinishing = false;
 
+  /// Once the person has typed it here. To open the whole file again with it would lose the work.
+  String? _ownerPassword;
+
   final _keys = KeysInUse();
 
   /// See [SignActions.toolFocus] and [SignActions.itemFocus].
@@ -134,7 +138,7 @@ class _SignPageState extends State<SignPage> {
     super.initState();
     PaintingBinding.instance.systemFonts.addListener(_session.fontsChanged);
     _title = widget.start == QuickTool.text ? QuickTool.text.label : signTool.label;
-    if (widget.start == QuickTool.text) _session.chooseTool(SignTool.text);
+    if (widget.start == QuickTool.text && !_isOnlyForFields) _session.chooseTool(SignTool.text);
     _session.addListener(_sessionChanged);
     unawaited(_readFields());
   }
@@ -152,9 +156,11 @@ class _SignPageState extends State<SignPage> {
     super.didUpdateWidget(old);
     if (widget.start == old.start || widget.start == _quickTool) return;
     // Not now, because the bars around the tool are being built too.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      _session.chooseTool(widget.start == QuickTool.text ? SignTool.text : null);
+      final isText = widget.start == QuickTool.text;
+      if (isText && _isOnlyForFields && !await _asOwner()) return;
+      _session.chooseTool(isText ? SignTool.text : null);
       if (widget.start == QuickTool.fill) _startWithField();
     });
   }
@@ -203,9 +209,25 @@ class _SignPageState extends State<SignPage> {
     if (first != null) _session.activateField(first);
   }
 
+  /// Whether the author allows only to fill in the fields, and not to put anything on the pages.
+  bool get _isOnlyForFields => _ownerPassword == null && (widget.file.facts?.allowsOnlyFields ?? false);
+
+  /// Asks for the password of the owner. False without it.
+  Future<bool> _asOwner() async {
+    final password = await askOwnerPassword(
+      context,
+      widget.file.file,
+      problem: context.words.changeNotAllowed,
+    );
+    if (password == null || !mounted) return false;
+    _ownerPassword = password;
+    return true;
+  }
+
   Future<void> _chooseTool(SignTool tool) async {
     _lastTool = tool;
     if (_session.tool == tool) return _session.chooseTool(null);
+    if (_isOnlyForFields && !await _asOwner() || !mounted) return;
     if (tool != SignTool.signature) {
       _session.chooseTool(tool);
       // The next key puts it there.
@@ -300,7 +322,8 @@ class _SignPageState extends State<SignPage> {
   }
 
   /// The text stays selected, so that it can be moved or made larger.
-  void _placeText(PdfField field) {
+  Future<void> _placeText(PdfField field) async {
+    if (_isOnlyForFields && !await _asOwner()) return;
     final tooLong = _session.moveFieldToPage(field);
     _session.select(_session.items.last.id);
     if (tooLong != null) _showTooLong(tooLong);
@@ -580,15 +603,12 @@ class _SignPageState extends State<SignPage> {
     // Nothing may change from here on, as it would be left out.
     _viewerFocus.requestFocus();
     _isFinishing = true;
+    final file = widget.file.file.copyWith(password: _ownerPassword);
     final PdfEditException problem;
     try {
       final stamps = await drawStamps(content.items);
-      final bytes = await pdfEditor.fill(
-        widget.file.file,
-        values: SignSession.fieldValues(content),
-        stamps: stamps,
-      );
-      return widget.file.file.copyWith(bytes: bytes);
+      final bytes = await pdfEditor.fill(file, values: SignSession.fieldValues(content), stamps: stamps);
+      return file.copyWith(bytes: bytes);
     } on PdfEditException catch (error) {
       problem = error;
     } on Object {
@@ -599,7 +619,7 @@ class _SignPageState extends State<SignPage> {
     }
     if (!mounted) return null;
     if (problem.reason == PdfEditReason.letters) {
-      final moves = await _askToMoveText();
+      final moves = await _askToMoveText() && (!_isOnlyForFields || await _asOwner());
       if (!mounted) return null;
       if (moves) {
         final tooLong = _session.moveToPage(problem.fieldIds);

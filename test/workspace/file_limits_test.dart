@@ -135,6 +135,7 @@ void main() {
       Future<List<List<String>>> usesOf(String path, {String? password}) async {
         await app.openFile(read(path, password: password));
         await app.tapButton(_sign);
+        await app.picture('limits uses ${path.split('/').last}');
         final uses = [
           usesBelow(tester, englishWords.limitsYouCan),
           usesBelow(tester, englishWords.needsOwnerPassword),
@@ -151,14 +152,13 @@ void main() {
       }
 
       const reading = 'Read and search';
-      const lowPrint = 'Print, but the owner allows only low quality';
       const copy = 'Copy text, and save pages as pictures or text';
       const arrange = 'Arrange pages';
       const crop = 'Crop pages, and make the file smaller';
       const password = 'Change the password';
       expect(await usesOf('engine/restricted.pdf'), [
-        [reading, lowPrint, copy],
-        ['Comment', 'Fill in and sign', arrange, crop, password],
+        [reading, copy],
+        ['Print', 'Comment', 'Fill in and sign', arrange, crop, password],
       ]);
       expect(await usesOf('engine/limited.pdf'), [
         [reading, 'Comment', 'Fill in and sign', arrange, crop],
@@ -172,9 +172,13 @@ void main() {
         [reading, 'Print', copy, arrange],
         ['Comment', 'Fill in and sign', crop, password],
       ]);
+      expect(await usesOf('limits/only_fields.pdf'), [
+        [reading, 'Print', copy, 'Fill in'],
+        ['Comment', 'Add text', 'Add a signature', arrange, crop, password],
+      ]);
       expect(await usesOf('limits/low_printing.pdf'), [
-        [reading, lowPrint, copy, 'Comment', 'Fill in and sign', arrange, crop],
-        [password],
+        [reading, copy, 'Comment', 'Fill in and sign', arrange, crop],
+        ['Print', password],
       ]);
     });
 
@@ -284,7 +288,7 @@ void main() {
       expect(find.text('I have the password'), findsOneWidget);
       await app.tapText('Go back');
       await app.tapButton('More');
-      expect(lockedTools(tester), {'Make smaller', 'Password'});
+      expect(lockedTools(tester), {'Print', 'Make smaller', 'Password'});
       semantics.dispose();
     });
 
@@ -432,7 +436,17 @@ void main() {
       }.entries) {
         expect(saysLocked(read(name).bytes), isLocked, reason: name);
       }
-      expect(saysLocked(utf8.encode('/Encryp')), isFalse);
+      for (final MapEntry(key: text, value: isLocked) in {
+        '/Encryp': false,
+        'trailer<</Encrypt 5 0 R>>': true,
+        'trailer<</Encrypt<</Filter/Standard>>>>': true,
+        '/Encrypt\n5 0 R': true,
+        '<</Type/Catalog/EncryptMetadata false>>': false,
+        '<</AFRelationship/EncryptedPayload>>': false,
+        '/EncryptedPayload 4 0 R/Encrypt 5 0 R': true,
+      }.entries) {
+        expect(saysLocked(utf8.encode(text)), isLocked, reason: text);
+      }
     });
   });
 
