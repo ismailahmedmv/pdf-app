@@ -113,8 +113,11 @@ struct UnlockView: View {
                         .submitLabel(.go)
                         .onSubmit(unlock)
                 } header: { Text("“\(file.original.lastPathComponent)” is locked").textCase(nil) } footer: {
-                    Text(wrong ? "That password doesn't open this file. Check capital letters and try again." : "The app doesn't keep the password.")
-                        .foregroundStyle(wrong ? .red : .secondary)
+                    if wrong {
+                        WarningLabel("That password doesn't open this file. Check capital letters and try again.").foregroundStyle(Color.warning)
+                    } else {
+                        Text("The app doesn't keep the password.")
+                    }
                 }
             }
             .navigationTitle("Password")
@@ -152,7 +155,8 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Kept on this device") {
-                    Button("Delete my signature", role: .destructive) { askingSignature = true }
+                    Button(role: .destructive) { askingSignature = true } label: { Label("Delete my signature", systemImage: "trash") }
+                        .tint(.red)
                         .disabled(!hasSignature)
                         .confirmationDialog("Delete your signature?", isPresented: $askingSignature, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) {
@@ -160,7 +164,9 @@ struct SettingsView: View {
                                 hasSignature = false
                             }
                         }
-                    Button("Clear the recent files", role: .destructive) { asking = true }.disabled(library.recents.isEmpty)
+                    Button(role: .destructive) { asking = true } label: { Label("Clear the recent files", systemImage: "trash") }
+                        .tint(.red)
+                        .disabled(library.recents.isEmpty)
                 }
                 Section {
                     Picker("Language", selection: $language) {

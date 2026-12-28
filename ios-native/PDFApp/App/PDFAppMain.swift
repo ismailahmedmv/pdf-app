@@ -5,6 +5,11 @@ struct PDFAppMain: App {
     @StateObject private var app = AppState()
     @Environment(\.scenePhase) private var phase
 
+    init() {
+        // The app is red. In a question only the button that deletes should be.
+        UIView.appearance(whenContainedInInstancesOf: [UIAlertController.self]).tintColor = .label
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

@@ -54,7 +54,7 @@ struct CropView: View {
                     Spacer()
                     Button("Whole page") { keep = whole }.disabled(keep == whole).frame(minHeight: 44)
                 }
-                Toggle("Crop every page in the same way", isOn: $everyPage)
+                Toggle("Crop every page in the same way", isOn: $everyPage).tint(.accentColor)
                 Text("Cropping hides the edges. What was there is still inside the file, so don't use it to remove private details.")
                     .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
