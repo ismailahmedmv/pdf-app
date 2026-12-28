@@ -167,20 +167,22 @@ flutter test
 flutter test integration_test -d linux   # or macos, windows, or a device from `flutter devices`
 ```
 
-On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome,
-see the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them.
-`test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests. A new main screen belongs in
-`test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts` before the app starts, because every
-letter is a wide box otherwise. Dhivehi words with large letters are the widest: try both together.
+On Linux without a screen, the last one is `xvfb-run flutter test integration_test -d linux`. For the engine in Chrome, see
+the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them. Repeat them
+with `--dart-define=screens=true`, which loads the real letters. Without it, Dhivehi words are measured too wide, and the
+test can stop at a fault that nobody would see. `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine
+tests. A new main screen belongs in `test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts`
+before the app starts, because every letter is a wide box otherwise. Dhivehi words with large letters are the widest: try
+both together.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.
 
 On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
 (`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
-`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. A newer push ends the older checks of the
-same branch. Merge only when "Everything passed" is green, and the scans too. The finished apps are kept for five days at the
-bottom of each Checks run.
+`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. A
+newer push ends the older checks of the same branch. Merge only when "Everything passed" is green, and the scans too. The
+finished apps are kept for five days at the bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
@@ -225,7 +227,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   there can write its place and bookmarks again.
 - On Android, replacing a file needs room for it twice, and a full device can leave the replaced file cut short, with a
   message. A new file is deleted when saving it fails.
-- In one-page view a page that is only a little larger than the screen can move once when the bars come and go.
+- In one-page view a page that is only a little larger than the screen can move once when the bars come and go. When a phone
+  is turned upright while they are hidden, the page sits 40 points too low until the next tap.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser
@@ -253,9 +256,9 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - When the system stops the app in the middle of a scan on Android, the scanner's pictures stay in the app's cache, where
   the page of what the app keeps does not count them.
 - A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
-- Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes when a tool opens and
-  at Done, only on Android and Linux, and not for files that are combined. `integration_test/speed.dart` measures speed
-  and memory.
+- Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes when a tool opens and at
+  Done, only on Android and Linux. It does not come for files that are combined, for printing a locked file and for removing
+  an old comment. `integration_test/speed.dart` measures speed and memory.
 - PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
   `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
 - `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.
