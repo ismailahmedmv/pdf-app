@@ -8,15 +8,19 @@ import '../protect/protect_page.dart';
 import '../scan/scanner.dart';
 import '../shrink/shrink_page.dart';
 import '../sign/sign_page.dart';
+import '../words/words.dart';
 import '../workspace/working_file.dart';
 
 enum ToolGroup {
-  write('Write and mark'),
-  pages('Pages'),
-  save('Save and protect');
+  write,
+  pages,
+  save;
 
-  const ToolGroup(this.label);
-  final String label;
+  String label(Words words) => switch (this) {
+    write => words.groupWrite,
+    pages => words.pages,
+    save => words.groupSave,
+  };
 }
 
 /// Something the app can do.
@@ -24,8 +28,8 @@ sealed class Tool {
   const Tool(this.group, this.icon, this.label, this.description);
   final ToolGroup group;
   final IconData icon;
-  final String label;
-  final String description;
+  final Wording label;
+  final Wording description;
 }
 
 /// A tool for the open file.
@@ -55,59 +59,64 @@ class FileTool extends Tool {
 final commentTool = DocumentTool(
   ToolGroup.write,
   Icons.sticky_note_2_outlined,
-  'Comment',
-  'Notes, highlights and drawings',
+  (words) => words.toolComment,
+  (words) => words.toolCommentHint,
   (file, start) => CommentPage(file: file, start: start),
 );
 final signTool = DocumentTool(
   ToolGroup.write,
   Icons.draw_outlined,
-  'Fill in and sign',
-  'Type, tick and sign',
+  (words) => words.toolSign,
+  (words) => words.toolSignHint,
   (file, start) => SignPage(file: file, start: start),
 );
 final arrangeTool = DocumentTool(
   ToolGroup.pages,
   Icons.auto_awesome_motion_outlined,
-  'Arrange pages',
-  'Move, turn or delete',
+  (words) => words.toolArrange,
+  (words) => words.toolArrangeHint,
   (file, _) => ArrangePage(file: file),
 );
-const combineTool = FileTool(
+final combineTool = FileTool(
   ToolGroup.pages,
   Icons.library_add_outlined,
-  'Combine files',
-  'Join several into one',
+  (words) => words.toolCombine,
+  (words) => words.toolCombineHint,
 );
 final cropTool = DocumentTool(
   ToolGroup.pages,
   Icons.crop,
-  'Crop pages',
-  'Cut away wide margins',
+  (words) => words.toolCrop,
+  (words) => words.toolCropHint,
   (file, _) => CropPage(file: file),
 );
-const scanTool = FileTool(ToolGroup.pages, Icons.document_scanner_outlined, 'Scan paper', 'Use the camera');
+final scanTool = FileTool(
+  ToolGroup.pages,
+  Icons.document_scanner_outlined,
+  (words) => words.toolScan,
+  (words) => words.toolScanHint,
+);
 final shrinkTool = DocumentTool(
   ToolGroup.save,
   Icons.compress,
-  'Make smaller',
-  'Easier to send',
+  (words) => words.toolShrink,
+  (words) => words.toolShrinkHint,
   (file, _) => ShrinkPage(file: file),
   isPanel: true,
 );
 final protectTool = DocumentTool(
   ToolGroup.save,
   Icons.lock_outline,
-  'Password',
-  'Add one or remove it',
+  (words) => words.password,
+  (words) => words.toolProtectHint,
   (file, _) => ProtectPage(file: file),
   isPanel: true,
 );
 final exportTool = DocumentTool(
   ToolGroup.save,
   Icons.image_outlined,
-  'Save as pictures or text',
-  'For other apps',
+  (words) => words.toolExport,
+  (words) => words.toolExportHint,
   (file, _) => ExportPage(file: file),
   isPanel: true,
 );
@@ -127,17 +136,25 @@ List<Tool> get allTools => [
 
 /// One tap away while reading. Each starts a tool in a certain way.
 enum QuickTool {
-  note(Icons.sticky_note_2_outlined, 'Comment'),
-  highlight(Icons.border_color_outlined, 'Highlight'),
-  draw(Icons.gesture, 'Draw'),
-  text(Icons.text_fields, 'Text'),
-  fill(Icons.draw_outlined, 'Fill in and sign', 'Fill in');
+  note(Icons.sticky_note_2_outlined),
+  highlight(Icons.border_color_outlined),
+  draw(Icons.gesture),
+  text(Icons.text_fields),
+  fill(Icons.draw_outlined);
 
-  const QuickTool(this.icon, this.label, [this._shortLabel]);
+  const QuickTool(this.icon);
   final IconData icon;
-  final String label;
-  final String? _shortLabel;
-  String get shortLabel => _shortLabel ?? label;
+
+  String label(Words words) => switch (this) {
+    note => words.toolComment,
+    highlight => words.quickHighlight,
+    draw => words.quickDraw,
+    text => words.quickText,
+    fill => words.toolSign,
+  };
+
+  /// Where there is little room.
+  String shortLabel(Words words) => this == fill ? words.quickFill : label(words);
 
   DocumentTool get tool => switch (this) {
     note || highlight || draw => commentTool,

@@ -2,6 +2,7 @@ import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
+import 'open_pdf.dart' show EngineFailure, PdfEditReason;
 import 'pdfium_library.dart';
 
 /// The `Pdfium` object of pdfrx's worker script, once it has started.
@@ -30,7 +31,7 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int allocate(int size) {
     final address = _call<int>('calloc', [size == 0 ? 1 : size, 1]);
-    if (address == 0) throw StateError('Out of memory');
+    if (address == 0) throw const EngineFailure(PdfEditReason.noMemory);
     return address;
   }
 
@@ -64,9 +65,9 @@ class WebPdfiumLibrary extends PdfiumLibrary {
 
   @override
   Uint8List? save(int document, {bool withoutSecurity = false}) {
-    final output = BytesBuilder();
+    final output = BytesBuilder(copy: false);
     int write(int _, int data, int size) {
-      output.add(view(data, size));
+      output.add(Uint8List.fromList(view(data, size)));
       return 1;
     }
 
@@ -105,6 +106,9 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   int permissions(int document) => _call('FPDF_GetDocPermissions', [document]);
 
   @override
+  int userPermissions(int document) => _call('FPDF_GetDocUserPermissions', [document]);
+
+  @override
   int signatureCount(int document) => _call('FPDF_GetSignatureCount', [document]);
 
   @override
@@ -120,6 +124,10 @@ class WebPdfiumLibrary extends PdfiumLibrary {
 
   @override
   void deletePage(int document, int index) => _call<num?>('FPDFPage_Delete', [document, index]);
+
+  @override
+  int pageSize(int document, int index, int size) =>
+      _call('FPDF_GetPageSizeByIndexF', [document, index, size]);
 
   @override
   int loadPage(int document, int index) => _call('FPDF_LoadPage', [document, index]);

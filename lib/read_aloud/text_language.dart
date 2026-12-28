@@ -1,39 +1,3 @@
-/// The languages this app can recognise, with their names in English.
-const languageNames = {
-  'ar': 'Arabic',
-  'bn': 'Bengali',
-  'de': 'German',
-  'dv': 'Dhivehi',
-  'el': 'Greek',
-  'en': 'English',
-  'es': 'Spanish',
-  'fa': 'Persian',
-  'fr': 'French',
-  'gu': 'Gujarati',
-  'he': 'Hebrew',
-  'hi': 'Hindi',
-  'id': 'Indonesian',
-  'it': 'Italian',
-  'ja': 'Japanese',
-  'kn': 'Kannada',
-  'ko': 'Korean',
-  'ml': 'Malayalam',
-  'mr': 'Marathi',
-  'ne': 'Nepali',
-  'nl': 'Dutch',
-  'pa': 'Punjabi',
-  'pt': 'Portuguese',
-  'ru': 'Russian',
-  'si': 'Sinhala',
-  'ta': 'Tamil',
-  'te': 'Telugu',
-  'th': 'Thai',
-  'tr': 'Turkish',
-  'uk': 'Ukrainian',
-  'ur': 'Urdu',
-  'zh': 'Chinese',
-};
-
 const _latin = 'latin';
 
 /// Ranges of letters and the language that uses them most.

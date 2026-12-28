@@ -62,7 +62,7 @@ void main() {
     expect(app.controller.tool, isNull);
     final pages = app.controller.file.document.pages;
     expect([for (final page in pages) page.rotation.index], [0, 3]);
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save form arranged.pdf']);
   });
 
@@ -271,7 +271,7 @@ void main() {
     final app = await arrange(tester, 'form.pdf');
     await select(app, [1]);
     await app.press('Turn right');
-    editor.error = const PdfEditException('Page 2 is damaged.');
+    editor.error = const PdfEditException(PdfEditReason.pageDamaged, page: 2);
     await app.press('Done');
     expect(find.text('Page 2 is damaged. Your pages are still here.'), findsOneWidget);
     expect(app.controller.tool, arrangeTool);
@@ -284,8 +284,6 @@ void main() {
   testWidgets('leaves out files that cannot be added, and says why', (tester) async {
     final app = await arrange(tester, 'beta.pdf');
     for (final (name, reason) in [
-      ('engine/restricted.pdf', 'does not allow its pages to be changed'),
-      ('engine/limited.pdf', 'its pages cannot go into another file'),
       ('engine/dynamic_form.pdf', 'an old kind of form'),
       ('broken.pdf', 'could not be opened'),
     ]) {
@@ -336,16 +334,76 @@ void main() {
     expect((file.file.password, file.facts!.isEncrypted), ('secret', true));
   });
 
-  testWidgets('pages that may not be copied stay in their own file', (tester) async {
+  for (final name in limitedFiles) {
+    testWidgets('the pages of $name stay in it without its owner', (tester) async {
+      final app = await arrange(tester, name);
+      await select(app, [1]);
+      await app.press('New file');
+      expect(find.textContaining('its pages cannot go into another file'), findsOneWidget);
+      expect(find.textContaining('Its owner has a password that lifts the limits.'), findsOneWidget);
+      await app.press('Go back');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(editor.calls, isEmpty);
+      await app.press('Move later');
+      await app.press('Done');
+      expect(editor.calls.single.keepDocument, isTrue);
+      final facts = app.controller.file.facts!;
+      expect((facts.limitsReaders, facts.allowsNewPassword), (true, false));
+    });
+
+    testWidgets('the pages of $name go into another file only for its owner', (tester) async {
+      final app = await arrange(tester, 'beta.pdf');
+      await add(app, fixture(name));
+      await app.press('Go back');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tile(3), findsNothing);
+      expect(app.controller.canUndo, isFalse);
+      await add(app, fixture(name));
+      await app.typeAsOwner();
+      expect(find.textContaining('has a password, but the new file will not be protected'), findsOneWidget);
+      await app.press('OK');
+      await app.press('Done');
+      expect(app.controller.file.facts!.pageCount, 4);
+    });
+  }
+
+  testWidgets('the owner may copy them, and what was moved before stays', (tester) async {
     final app = await arrange(tester, 'engine/limited.pdf');
     await select(app, [1]);
-    await app.press('New file');
-    expect(find.textContaining('does not allow it to be copied or printed'), findsOneWidget);
-    expect(find.byType(AlertDialog), findsNothing);
     await app.press('Move later');
+    await app.press('New file');
+    await app.typeAsOwner();
+    expect(find.textContaining('The new file will have no password and no limits.'), findsOneWidget);
+    await app.press('Save');
+    expect(app.files.saved!.password, isNull);
+    final facts = (await tester.runAsync(() => editor.inspect(app.files.saved!)))!;
+    expect((facts.pageCount, facts.isEncrypted), (1, false));
     await app.press('Done');
-    expect(editor.calls.single.keepDocument, isTrue);
-    expect(app.controller.file.facts!.allowsCopying, isFalse);
+    expect(editor.lastOrder, '0:1 0:0');
+    final file = app.controller.file;
+    expect((file.facts!.limitsReaders, file.facts!.allowsCopying), (true, true));
+  });
+
+  testWidgets('answers on deleted pages stay in a limited file, and its limits too', (tester) async {
+    editor.fields = [
+      const PdfField(
+        id: '0:gone',
+        name: 'gone',
+        kind: PdfFieldKind.text,
+        page: 0,
+        rect: Rect.zero,
+        value: 'secret',
+      ),
+    ];
+    final app = await arrange(tester, 'limits/no_comments.pdf');
+    await select(app, [1]);
+    await app.press('Delete');
+    await app.press('Done');
+    expect(find.text('Deleted pages had answers'), findsOneWidget);
+    expect(find.text('Leave answers out'), findsNothing);
+    await app.press('Keep the form');
+    final facts = app.controller.file.facts!;
+    expect((facts.pageCount, facts.limitsReaders), (1, true));
   });
 
   testWidgets('the result is made from a file that still has pages in it', (tester) async {
@@ -387,7 +445,7 @@ void main() {
     await app.settle();
     // The saved copy has them too.
     final copy = app.controller.file.copy;
-    await app.tapText('Save');
+    await app.saveCopy();
     await app.tapButton('Back');
     await app.openFile(copy);
     expect(shown(), '2: [2 End]');

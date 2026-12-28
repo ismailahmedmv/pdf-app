@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
@@ -9,6 +11,7 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import '../engine/damaged_files.dart';
 import '../engine/engine_test_tools.dart' show titles;
 import 'arrange_tools.dart';
 
@@ -16,7 +19,7 @@ PdfFile fixture(String name) => AppTester.read('test/fixtures/$name');
 
 late WatchedEditor editor;
 
-/// Chooses 'Combine files' on the home screen, and then [names].
+/// Chooses 'Join files' on the first screen, and then [names].
 Future<AppTester> combine(
   WidgetTester tester,
   List<String> names, {
@@ -26,7 +29,7 @@ Future<AppTester> combine(
 }) async {
   final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
   app.files.chosen = [for (final name in names) fixture(name)];
-  await app.tapText(size.width < 720 ? 'Combine' : 'Combine files');
+  await app.tapText('Join files');
   // They are opened one after the other.
   await app.settle(names.length * 6);
   return app;
@@ -69,8 +72,38 @@ void main() {
     expect(await tester.runAsync(() => editor.readFields(file.file)), isNotEmpty);
     expect(app.controller.tool, isNull);
     expect(app.files.done, isEmpty);
-    await app.tapText('Save');
+    await app.tap(find.text('Save').first);
     expect(app.files.done, ['save Combined.pdf']);
+  });
+
+  testWidgets('leaves out damaged pages, and says so', (tester) async {
+    final app = await combine(tester, ['beta.pdf']);
+    PdfFile damaged(String name, Uint8List bytes) => PdfFile(name: name, bytes: bytes);
+    final form = AppTester.read('test/fixtures/form.pdf').bytes;
+    final linear = AppTester.read('test/fixtures/engine/linear.pdf').bytes;
+    app.files.chosen = [
+      damaged('lease.pdf', withBrokenPage(form, 1)),
+      damaged('report.pdf', cutOff(linear, 0.6)),
+    ];
+    await app.press('Add PDF');
+    await app.settle();
+    expect(find.text('Page 2 of lease.pdf is damaged and was left out.'), findsOneWidget);
+    expect(find.textContaining('Part of report.pdf is missing'), findsOneWidget);
+    expect(find.text('Pages 5 and 6 of report.pdf are damaged and were left out.'), findsOneWidget);
+    await app.picture('combine damaged');
+    await app.tapText('OK');
+    await app.press('Combine');
+    final file = app.controller.file;
+    expect((file.file.name, file.facts!.pageCount, file.facts!.isDamaged), ('Combined.pdf', 8, false));
+    expect(await tester.runAsync(() => titles(file.file)), [
+      'Beta page 1',
+      'Beta page 2',
+      'Alpha page 1',
+      'Alpha page 3',
+      for (var page = 1; page < 4; page++) 'Linear page $page, line 1',
+      // It was cut off here.
+      '',
+    ]);
   });
 
   testWidgets('opens the joined file with the arrange tool when asked to', (tester) async {
@@ -191,7 +224,7 @@ void main() {
     final app = await combine(tester, []);
     expect(find.text('One file, 5 pages'), findsNothing);
     app.files.chosen = [fixture('form.pdf'), fixture('beta.pdf')];
-    await app.tapText('Combine');
+    await app.tapText('Join files');
     await app.press('Close');
     expect(app.workspace.tabs, isEmpty);
     expect(editor.calls, isEmpty);
@@ -221,13 +254,44 @@ void main() {
       'locked.pdf',
       'beta.pdf',
     ]);
+    for (final name in ['restricted.pdf', 'limited.pdf']) {
+      expect(find.textContaining('The owner of $name limits what others may do with it'), findsOneWidget);
+      await app.press('Go back');
+    }
     // The question for the password of the locked file.
     await app.press('Cancel');
     expect(find.textContaining('broken.pdf could not be opened'), findsOneWidget);
-    expect(find.textContaining('restricted.pdf does not allow its pages to be changed'), findsOneWidget);
-    expect(find.textContaining('limited.pdf does not allow it to be copied or printed'), findsOneWidget);
     await app.press('OK');
+    expect(find.byType(AlertDialog), findsNothing);
     expect(listed(tester), ['form.pdf', 'beta.pdf']);
+  });
+
+  for (final name in limitedFiles) {
+    testWidgets('joins $name only for its owner', (tester) async {
+      final app = await combine(tester, ['beta.pdf', name]);
+      await app.picture('combine limited');
+      await app.press('Go back');
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(listed(tester), ['beta.pdf']);
+      app.files.chosen = [fixture(name)];
+      await app.press('Add PDF');
+      await app.typeAsOwner();
+      expect(listed(tester), ['beta.pdf', name.split('/').last]);
+      expect(find.textContaining('has a password, but the new file will not be protected'), findsOneWidget);
+      await app.press('Combine');
+      final file = app.controller.file;
+      expect((file.facts!.pageCount, file.facts!.isEncrypted), (4, false));
+    });
+  }
+
+  testWidgets('a file that starts with a limited one keeps its limits', (tester) async {
+    final app = await combine(tester, ['limits/no_comments.pdf', 'beta.pdf']);
+    await app.typeAsOwner();
+    expect(find.text('The new file will be locked in the same way as no_comments.pdf.'), findsOneWidget);
+    await app.press('Combine');
+    final file = app.controller.file.file;
+    final facts = await tester.runAsync(() => editor.inspect(file.withPassword(null)));
+    expect((facts!.pageCount, facts.allowsCommenting, facts.allowsPrinting), (4, false, true));
   });
 
   testWidgets('asks for passwords, and tells what becomes of them', variant: onComputer, (tester) async {
@@ -239,7 +303,7 @@ void main() {
     expect(find.textContaining('locked.pdf has a password'), findsOneWidget);
     // The first file decides.
     await app.press('Move locked.pdf up');
-    expect(find.text('The new file will open with the password of locked.pdf.'), findsOneWidget);
+    expect(find.text('The new file will be locked in the same way as locked.pdf.'), findsOneWidget);
     await app.press('Combine');
     final file = app.controller.file;
     expect((file.file.password, file.facts!.isEncrypted), ('secret', true));
@@ -247,7 +311,7 @@ void main() {
 
   testWidgets('says when the files cannot be joined, and keeps the list', (tester) async {
     final app = await combine(tester, ['form.pdf', 'beta.pdf']);
-    editor.error = const PdfEditException('Page 2 is damaged.');
+    editor.error = const PdfEditException(PdfEditReason.pageDamaged, page: 2);
     await app.press('Combine');
     expect(find.text('Page 2 is damaged. Your files are still here.'), findsOneWidget);
     editor.error = null;

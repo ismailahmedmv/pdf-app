@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/page_numbers.dart';
+import 'package:pdf_app/words/words.dart';
 
 void main() {
   test('reads the ways in which people type pages', () {
@@ -29,7 +30,7 @@ void main() {
     for (final text in ['x', '1-', '-3', '1--3', '1-2-3', '1.5', '1, x', 'two', '1/2']) {
       final (:pages, :problem) = readPageNumbers(text, 12);
       expect(pages, isEmpty, reason: text);
-      expect(problem, 'Type pages such as 1-4, 8.', reason: text);
+      expect(problem, PageNumberProblem.notNumbers, reason: text);
     }
     for (final text in [
       '0',
@@ -41,9 +42,13 @@ void main() {
       '1-99999999999999999999999',
     ]) {
       expect(readPageNumbers(text, 12).pages, isEmpty, reason: text);
-      expect(readPageNumbers(text, 12).problem, 'This file has pages 1 to 12.', reason: text);
+      expect(readPageNumbers(text, 12).problem, PageNumberProblem.notInFile, reason: text);
     }
-    expect(readPageNumbers('2', 1).problem, 'This file has only page 1.');
+    expect(readPageNumbers('2', 1).problem, PageNumberProblem.notInFile);
+    String describe(PageNumberProblem problem, int pageCount) => problem.describe(englishWords, pageCount);
+    expect(describe(PageNumberProblem.notNumbers, 12), 'Type pages such as 1-4, 8.');
+    expect(describe(PageNumberProblem.notInFile, 12), 'This file has pages 1 to 12.');
+    expect(describe(PageNumberProblem.notInFile, 1), 'This file has only page 1.');
   });
 
   test('writes pages the way it reads them', () {

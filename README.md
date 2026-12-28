@@ -7,6 +7,9 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
 - **Scan** paper with a phone or a tablet, or make a PDF from pictures.
+- **In English and Dhivehi.** The app asks which one at the first start.
+- **Unfinished work** is still there when the app was stopped.
+- **With the keyboard alone, or with a screen reader,** you can fill in, sign and save.
 
 The iPhone and iPad app is written in Swift and lives in [`ios-native`](ios-native/README.md). The other systems share one
 Flutter app, which the rest of this page is about.
@@ -16,7 +19,7 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 
 ## Privacy
 
-- Your PDFs stay on your device. There is no account, no upload, no advertising and no tracking.
+- Your PDFs stay on your device. There is no account, no upload and no advertising, and this app does no tracking.
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
 - Your original files are never changed. The app saves copies.
@@ -24,7 +27,16 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
   first time and may count how often it is used. This app sends nothing.
 - Only voices that work without the internet read aloud, so no text leaves the device.
 - The last 10 files you opened are kept as private copies inside the app, and are left out of iCloud and Google backups.
-  Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept.
+  Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept. "What this
+  app keeps" in the settings shows how much room everything takes and deletes each part of it. A switch there turns the
+  list off and deletes the copies.
+- Android and computers hand a shared file over as a copy inside the app. It stays for at least an hour, because the other
+  app may still read it, and "What this app keeps" shows and deletes it.
+- Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
+  what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
+  a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.
+  Work that you leave alone for 30 days is deleted. The home screen says so at least a week before, with a button to keep
+  it. New files that were never saved, such as scans, stay until you save or delete them.
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
@@ -44,7 +56,18 @@ A file leaves the device only when you send it yourself, for example by sharing 
 - Cropping hides the edges of a page. The hidden part stays in the file, so do not use it to remove private details.
 - Making a file smaller makes its pictures less sharp. A file without large pictures hardly gets smaller.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An
-  extracted file has no password.
+  extracted file has no password. When the owner limits a file, its pages go into another file only with the owner
+  password, and the new file has no limits.
+- The app tells you when pages of a file are damaged or part of it is missing. It cannot find every kind of damage.
+- When the owner limits what may be done with a file, a lock beside its name says what is allowed. The owner password
+  lifts the limits while the file is open. A file that may only be printed in low quality needs that password for printing.
+- Changing a file takes up to five times its size in memory. On Android and Linux the app asks first when less is free.
+- On Windows, "Open PDFs from File Explorer" in the settings puts the app into the "Open with" list. Turn it off before you
+  delete the app, or its entry stays in Windows.
+- The most important of these points are also in the app, in the settings.
+- The Dhivehi texts were written by a computer. If you read Dhivehi, please help to correct them: they are all in
+  `lib/words/words_dv.arb`.
+- Putting a signature on hundreds of pages at once takes a while when you save.
 - A form that is there twice, as ordinary fields and in the old XFA format, becomes an ordinary form when it is changed.
   Forms that exist only as XFA cannot be changed.
 - Form fields take the letters of Western Europe. For other scripts, such as Dhivehi and Arabic, the app offers to put
@@ -110,4 +133,5 @@ To work on the code, read [AGENTS.md](AGENTS.md) first.
 - [ML Kit document scanner](https://developers.google.com/ml-kit/vision/doc-scanner), only in the Android app: not open
   source, used under Google's ML Kit terms
 
-The other packages are in `pubspec.yaml`. The app's About screen shows every licence.
+The other packages are in `pubspec.yaml`. The app's About screen shows every licence, except those of the parts inside
+Google's scanner.

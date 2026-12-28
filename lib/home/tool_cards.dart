@@ -3,25 +3,36 @@ import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 
 /// Cards in as many columns as fit, for the tools and other ways to start.
 class ToolCards extends StatelessWidget {
-  const ToolCards({super.key, required this.cards, this.maxColumns = 3});
+  const ToolCards({super.key, required this.cards, this.maxColumns = 3, this.minWidth = 225});
 
   /// The cards of [tools].
-  ToolCards.of(List<Tool> tools, {super.key, required ValueChanged<Tool> onChoose, this.maxColumns = 3})
-    : cards = [
-        for (final tool in tools)
-          ToolCard(tool.icon, tool.label, tool.description, onTap: () => onChoose(tool)),
-      ];
+  ToolCards.of(
+    Words words,
+    List<Tool> tools, {
+    super.key,
+    required ValueChanged<Tool> onChoose,
+    this.maxColumns = 3,
+    this.minWidth = 225,
+  }) : cards = [
+         for (final tool in tools)
+           ToolCard(tool.icon, tool.label(words), tool.description(words), onTap: () => onChoose(tool)),
+       ];
 
   final List<Widget> cards;
   final int maxColumns;
 
+  /// Of one card, at the normal size of the letters.
+  final double minWidth;
+
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = MediaQuery.textScalerOf(context).scale(225);
+      // Not [TextScaler.scale] with the width: newer Androids hardly enlarge what is large already.
+      final width = minWidth * MediaQuery.textScalerOf(context).scale(1);
       final columns = (constraints.maxWidth / width).floor().clamp(1, maxColumns);
       return Column(
         spacing: 12,
@@ -103,8 +114,8 @@ class ToolCardGroups extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       for (final group in ToolGroup.values) ...[
-        Padding(padding: const EdgeInsets.only(bottom: 12), child: SectionTitle(group.label)),
-        ToolCards.of([
+        Padding(padding: const EdgeInsets.only(bottom: 12), child: SectionTitle(group.label(context.words))),
+        ToolCards.of(context.words, [
           for (final tool in allTools)
             if (tool.group == group) tool,
         ], onChoose: onChoose),
@@ -136,7 +147,7 @@ class ToolShortcuts extends StatelessWidget {
       builder: (context, constraints) {
         final width = max(
           (constraints.maxWidth - 16) / buttons.length,
-          MediaQuery.textScalerOf(context).scale(60),
+          60 * MediaQuery.textScalerOf(context).scale(1),
         );
         return SingleChildScrollView(
           scrollDirection: Axis.horizontal,

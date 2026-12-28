@@ -1,17 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/damage.dart';
 import '../core/open_document.dart';
+import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'picture_page.dart';
 
 /// A file whose pages go into another one. A picture is a PDF with one page here.
 typedef SourceFile = ({PdfDocument document, PdfFile file, bool isPicture});
 
 /// Opens [picked], and asks for the passwords it needs. Files whose pages cannot go into another file are left
-/// out. [notes] gets the reasons, and what else the person should know. The caller must dispose the documents.
+/// out. [notes] gets the reasons, unless the person knows them, and what else the person should know. The caller must
+/// dispose the documents.
 Future<List<SourceFile>> openSourceFiles(
   BuildContext context,
   List<PdfFile> picked, {
@@ -19,20 +23,26 @@ Future<List<SourceFile>> openSourceFiles(
   required List<String> notes,
 }) async {
   final result = <SourceFile>[];
-  for (final file in arePictures ? await _asPdfs(picked, notes) : picked) {
+  final words = context.words;
+  for (final file in arePictures ? await _asPdfs(words, picked, notes) : picked) {
     if (!context.mounted) break;
-    final opened = await openDocument(context, file, onFailure: notes.add);
+    var opened = await openDocument(context, file, onFailure: notes.add);
     if (opened == null) continue;
-    if (arePictures || await _mayGoIntoAnother(opened.file, notes)) {
-      result.add((document: opened.document, file: opened.file, isPicture: arePictures));
-    } else {
+    final usable = arePictures || !context.mounted
+        ? opened.file
+        : await _asSource(context, opened.file, notes);
+    if (!identical(usable, opened.file)) {
       await opened.document.dispose();
+      if (usable == null || !context.mounted) continue;
+      opened = await openDocument(context, usable, onFailure: notes.add);
+      if (opened == null) continue;
     }
+    result.add((document: opened.document, file: opened.file, isPicture: arePictures));
   }
   return result;
 }
 
-Future<List<PdfFile>> _asPdfs(List<PdfFile> pictures, List<String> notes) async {
+Future<List<PdfFile>> _asPdfs(Words words, List<PdfFile> pictures, List<String> notes) async {
   final converted = <PdfFile>[];
   final failed = <String>[];
   for (final picture in pictures) {
@@ -42,51 +52,78 @@ Future<List<PdfFile>> _asPdfs(List<PdfFile> pictures, List<String> notes) async 
       failed.add(picture.name);
     }
   }
-  if (failed.isNotEmpty) {
-    notes.add(
-      '${listNames(failed)} could not be added. '
-      '${failed.length == 1 ? 'It may be damaged or not a picture.' : 'They may be damaged or not pictures.'}',
-    );
-  }
+  if (failed.isNotEmpty) notes.add(words.picturesNotAdded(failed.length, listNames(words, failed)));
   return converted;
 }
 
-Future<bool> _mayGoIntoAnother(PdfFile file, List<String> notes) async {
+/// [file] without its damaged pages, which cannot go into another file, and with the password of its owner when that
+/// limits it. Null when none of it can go there.
+Future<PdfFile?> _asSource(BuildContext context, PdfFile file, List<String> notes) async {
+  final words = context.words;
+  final name = words.apart(file.name);
   final PdfFacts facts;
   try {
     facts = await pdfEditor.inspect(file);
   } on PdfEditException {
-    notes.add('${file.name} could not be prepared for changes, so it was left out.');
-    return false;
+    notes.add(words.fileNotPrepared(name));
+    return null;
   }
   if (facts.isDynamicForm) {
-    notes.add('${file.name} is an old kind of form (XFA) that cannot be changed here, so it was left out.');
-    return false;
+    notes.add(words.fileIsOldForm(name));
+    return null;
   }
-  if (!facts.allowsArranging) {
-    notes.add('The author of ${file.name} does not allow its pages to be changed, so it was left out.');
-    return false;
-  }
-  if (!facts.allowsPrinting || !facts.allowsCopying) {
-    notes.add(
-      'The author of ${file.name} does not allow it to be copied or printed, '
-      'so its pages cannot go into another file. You can still open it and add other pages to it.',
+  if (!facts.allowsNewPassword) {
+    if (!context.mounted) return null;
+    final password = await askOwnerPassword(
+      context,
+      file,
+      problem: [words.pagesMustStay(name), if (facts.allowsArranging) words.canAddPages].join(' '),
     );
-    return false;
+    if (password == null) return null;
+    file = file.withPassword(password);
   }
   if (facts.certificateSignatures > 0) {
-    notes.add('${file.name} is signed with a certificate. The new file will not count as signed.');
+    notes.add(words.fileIsSigned(name));
   }
-  return true;
+  if (facts.isIncomplete) {
+    notes.add(words.fileIncomplete(name));
+  }
+  return facts.damagedPages.isEmpty ? file : _withoutDamagedPages(words, file, facts, notes);
+}
+
+Future<PdfFile?> _withoutDamagedPages(Words words, PdfFile file, PdfFacts facts, List<String> notes) async {
+  final damaged = facts.damagedPages.toSet();
+  final good = [
+    for (var page = 0; page < facts.pageCount; page++)
+      if (!damaged.contains(page)) PagePick(source: 0, page: page),
+  ];
+  final name = words.apart(file.name);
+  final pages = namePages(words, facts.damagedPages);
+  // A copy without them would have no password.
+  if (good.isEmpty || file.password != null) {
+    notes.add(words.damagedFileLeftOut(damaged.length, pages, name));
+    return null;
+  }
+  try {
+    final bytes = await pdfEditor.arrange(sources: [file], pages: good, keepDocument: false);
+    notes.add(words.damagedPagesLeftOut(damaged.length, pages, name));
+    return PdfFile(name: file.name, bytes: bytes);
+  } on PdfEditException {
+    notes.add(words.damagedFileLeftOut(damaged.length, pages, name));
+    return null;
+  }
 }
 
 /// What to know when the files [names] are locked and the file that their pages go into is not.
-String lostPasswordNote(List<String> names) =>
-    '${listNames(names)} ${names.length == 1 ? 'has' : 'have'} a password, '
-    'but the new file will not be protected.';
+String lostPasswordNote(Words words, List<String> names) =>
+    words.passwordGetsLost(names.length, listNames(words, names));
 
-String listNames(List<String> names) =>
-    names.length < 2 ? names.join() : '${names.take(names.length - 1).join(', ')} and ${names.last}';
+/// `a.pdf, b.pdf and c.pdf`.
+String listNames(Words words, List<String> names) {
+  final apart = names.map(words.apart).toList();
+  final last = apart.removeLast();
+  return apart.isEmpty ? last : words.listEnd(apart.join(words.listGap), last);
+}
 
 /// Shows [notes], if there are any.
 Future<void> showNotes(BuildContext context, List<String> notes) async {
@@ -95,13 +132,13 @@ Future<void> showNotes(BuildContext context, List<String> notes) async {
     context: context,
     builder: (context) => AlertDialog(
       scrollable: true,
-      title: const Text('Good to know'),
+      title: Text(context.words.goodToKnow),
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [for (final note in notes) Text(note)],
       ),
-      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+      actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.ok))],
     ),
   );
 }

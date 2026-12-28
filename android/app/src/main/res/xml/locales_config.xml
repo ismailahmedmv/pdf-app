@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the choice of a language for each app in the settings of Android 13 and later. The app follows it
+     while its own setting is "Same as this device". -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android">
+    <locale android:name="en"/>
+    <locale android:name="dv"/>
+</locale-config>

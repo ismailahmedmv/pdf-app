@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/crop/crop_frame.dart';
+import 'package:pdf_app/crop/crop_work.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -61,7 +63,7 @@ void main() {
     expectSize(changed.last, changed.first);
     expect(app.controller.tool, isNull);
     await app.picture('crop phone done');
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save guide cropped.pdf']);
   });
 
@@ -84,6 +86,50 @@ void main() {
     await app.tapButton('Close without keeping');
     expect(app.controller.tool, isNull);
     expect(app.controller.file.isChanged, isFalse);
+  });
+
+  testWidgets('a drag ends at its last place when the phone is turned', (tester) async {
+    final app = await start(tester);
+    final work = app.controller.work! as CropWork;
+    final corner = await tester.startGesture(tester.getCenter(find.bySemanticsLabel('Top left corner')));
+    await corner.moveBy(const Offset(50, 80));
+    await tester.pump();
+    final part = work.partOf(1);
+    expect(part.topLeft, isNot(Offset.zero));
+    tester.view.physicalSize = phone.flipped;
+    await app.settle();
+    await corner.moveBy(const Offset(40, 40));
+    await corner.up();
+    await app.settle(2);
+    expect(work.partOf(1), part);
+    // The next one works again.
+    await drag(app, 'Bottom right corner', const Offset(-0.1, -0.1));
+    expect(work.partOf(1).topLeft, part.topLeft);
+    expect(work.partOf(1).bottomRight, isNot(const Offset(1, 1)));
+  });
+
+  testWidgets('a touchpad on a corner scrolls the pages', variant: onComputer, (tester) async {
+    final app = await start(tester, size: computer);
+    final work = app.controller.work! as CropWork;
+    double top() => app.controller.pages!.viewer.visibleRect.top;
+    final before = top();
+    final at = tester.getCenter(find.bySemanticsLabel('Bottom left corner'));
+    final touchpad = await tester.createGesture(kind: PointerDeviceKind.trackpad);
+    await touchpad.panZoomStart(at);
+    for (var i = 1; i <= 5; i++) {
+      await touchpad.panZoomUpdate(at, pan: Offset(0, -10.0 * i));
+      await tester.pump();
+    }
+    await touchpad.panZoomEnd();
+    await app.settle();
+    expect(top(), greaterThan(before + 20));
+    expect(work.partOf(1), CropWork.wholePage);
+    final after = top();
+    final mouse = TestPointer(1, PointerDeviceKind.mouse)
+      ..hover(tester.getCenter(find.bySemanticsLabel('Bottom left corner')));
+    await tester.sendEventToBinding(mouse.scroll(const Offset(0, 50)));
+    await app.settle();
+    expect(top(), greaterThan(after + 5));
   });
 
   testWidgets('one page at a time can have its own frame', (tester) async {

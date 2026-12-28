@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
@@ -6,11 +5,10 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
-import 'package:pdf_app/files/incoming_files.dart';
+import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -23,13 +21,8 @@ import 'package:pdf_app/workspace/workspace_page.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
-
-/// Files that the system hands over while the app is open.
-class _Incoming extends Fake implements IncomingFiles {
-  final _files = StreamController<PdfFile>.broadcast();
-  @override
-  Stream<PdfFile> get files => _files.stream;
-}
+import '../files/fake_incoming.dart';
+import '../reader/memory_storage.dart';
 
 extension on AppTester {
   /// Turns the first page of the open file, and keeps nothing else.
@@ -136,11 +129,11 @@ void main() {
     tester,
   ) async {
     final app = await AppTester.start(tester);
-    final incoming = _Incoming();
+    final incoming = FakeIncoming();
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(PdfApp(workspace: app.workspace, incomingFiles: incoming));
     Future<void> receive(String fixture) async {
-      incoming._files.add(AppTester.read('test/fixtures/$fixture'));
+      incoming.add(AppTester.read('test/fixtures/$fixture'));
       await app.settle();
     }
 
@@ -164,7 +157,7 @@ void main() {
     expect(app.names, ['form.pdf']);
     expect(app.controller.file.isChanged, isTrue);
     await receive('beta.pdf');
-    await app.tap(find.widgetWithText(FilledButton, 'Save a copy'));
+    await app.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Save a copy')));
     expect(app.files.done, ['save form turned.pdf']);
     expect(app.names, ['beta.pdf']);
     expect(tester.takeException(), isNull);
@@ -172,19 +165,19 @@ void main() {
 
   testWidgets('a file from the system asks before a list of files to combine is gone', (tester) async {
     final app = await AppTester.start(tester);
-    final incoming = _Incoming();
+    final incoming = FakeIncoming();
     await tester.pumpWidget(const SizedBox());
     await tester.pumpWidget(PdfApp(workspace: app.workspace, incomingFiles: incoming));
     await app.settle();
     app.files.chosen = [
       for (final name in ['form', 'beta']) AppTester.read('test/fixtures/$name.pdf'),
     ];
-    await app.tapText('Combine');
+    await app.tapText('Join files');
     for (final (answer, names) in [
       ('Not now', isEmpty),
       ('Open', ['beta.pdf']),
     ]) {
-      incoming._files.add(AppTester.read('test/fixtures/beta.pdf'));
+      incoming.add(AppTester.read('test/fixtures/beta.pdf'));
       await app.settle();
       expect(find.text('Open beta.pdf?'), findsOneWidget);
       await app.tapText(answer);
@@ -303,6 +296,65 @@ void main() {
       expect(app.workspace.recentFiles.files, hasLength(1));
     });
 
+    testWidgets('goes along when a new file is changed and saved, and not with a copy', (tester) async {
+      final app = await AppTester.start(tester);
+      final recent = app.workspace.recentFiles;
+      List<(String, bool)> listed() => [for (final file in recent.files) (file.name, file.isStarred)];
+      Future<void> save() async {
+        app.controller.saveCopy().ignore();
+        await app.until(() => !app.controller.file.isChanged);
+        await settle(app);
+      }
+
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'scan.pdf'), isNew: true);
+      await app.until(() => recent.files.isNotEmpty);
+      app.controller.toggleStar().ignore();
+      await app.until(() => app.controller.isStarred);
+      await app.change();
+      expect(app.controller.isStarred, isTrue);
+      final first = recent.files.single;
+      await save();
+      expect(listed(), [('scan.pdf', true)]);
+      expect(recent.files.single.content, isNot(first.content));
+      expect(app.controller.isStarred, isTrue);
+      expect(Directory('${folder.path}/recent').listSync(), hasLength(2), reason: 'the list and one copy');
+
+      // From now on it is a file of the person's own.
+      await app.change();
+      await save();
+      expect(listed(), [('scan turned.pdf', false), ('scan.pdf', true)]);
+      expect(app.controller.isStarred, isFalse);
+    });
+
+    testWidgets('can be given to a new file that was changed, whether it is still in the list or not', (
+      tester,
+    ) async {
+      final app = await AppTester.start(tester);
+      final recent = app.workspace.recentFiles;
+      await app.openFile(AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'scan.pdf'), isNew: true);
+      await app.until(() => recent.files.isNotEmpty);
+      await app.change();
+      Future<void> toggle() async {
+        final isStarred = app.controller.isStarred;
+        app.controller.toggleStar().ignore();
+        await app.until(() => app.controller.isStarred != isStarred);
+      }
+
+      await toggle();
+      expect(recent.files.single.isStarred, isTrue);
+      await toggle();
+      expect(recent.files.single.isStarred, isFalse);
+      recent.remove(recent.files.single).ignore();
+      await app.until(() => recent.files.isEmpty);
+      await toggle();
+      expect(recent.files.single.isStarred, isTrue);
+      await app.change();
+      app.controller.saveCopy().ignore();
+      await app.until(() => !app.controller.file.isChanged);
+      await settle(app);
+      expect((recent.files.single.isStarred, app.controller.isStarred), (true, true));
+    });
+
     testWidgets('says so when too many files have one', (tester) async {
       File('${folder.path}/recent/index.json')
         ..createSync(recursive: true)
@@ -324,6 +376,36 @@ void main() {
       expect(message, findsOneWidget);
       expect(app.controller.isStarred, isFalse);
     });
+
+    for (final isListed in [true, false]) {
+      testWidgets('says why when another window has turned the list off, isListed: $isListed', (
+        tester,
+      ) async {
+        final storage = MemoryStorage();
+        final app = await AppTester.start(tester, storage: storage);
+        await app.open('beta.pdf');
+        await settle(app);
+        final recent = app.workspace.recentFiles;
+        if (!isListed) recent.remove(recent.files.single).ignore();
+        await settle(app);
+        final other = RecentFiles(memory: ReadingMemory(storage: storage));
+        other.keepFiles(false).ignore();
+        await settle(app);
+        await app.tapButton('More');
+        await app.tapButton('Add star');
+        final reason = find.textContaining('A star needs the list of recent files.');
+        for (var i = 0; i < 20 && reason.evaluate().isEmpty; i++) {
+          await app.settle(1);
+        }
+        expect(reason, findsOneWidget);
+        await tester.pump(const Duration(seconds: 5));
+        await app.settle();
+        // Now this window knows.
+        await app.tapButton('More');
+        expect(find.byTooltip('Add star'), findsNothing);
+        expect(reason, findsOneWidget);
+      });
+    }
   });
 
   testWidgets('works from right to left', variant: onComputer, (tester) async {
@@ -332,7 +414,7 @@ void main() {
       MaterialApp(
         theme: buildTheme(Brightness.light),
         builder: (_, child) => Directionality(textDirection: TextDirection.rtl, child: child!),
-        home: WorkspacePage(workspace: app.workspace, incomingFiles: _Incoming()),
+        home: WorkspacePage(workspace: app.workspace, incomingFiles: FakeIncoming()),
       ),
     );
     await app.settle();

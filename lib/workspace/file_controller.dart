@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/pdf_file.dart';
 import '../engine/pdf_editor.dart';
 import '../reader/dark_pages.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import 'pages_handle.dart';
 import 'tool_work.dart';
 import 'working_file.dart';
@@ -61,12 +63,21 @@ abstract class FileController {
   /// work of the open tool.
   Future<bool> saveCopy([PdfFile? copy]);
 
+  /// The words on a button that saves the open file. A new file has no original, so saving it makes no copy.
+  String saveLabel(Words words);
+
   /// Asks where to save [made], a file of its own that a tool has made. The open file and tool stay open.
   Future<bool> saveNewFile(PdfFile made);
 
   /// Shares [copy], or else the open file with the work of the open tool. [button] is where the share sheet points to.
   Future<void> share(BuildContext button, [PdfFile? copy]);
   Future<void> print();
+
+  /// Tells the person that the author does not allow something, with [problem], and lets the owner lift the limits with
+  /// their password. [news] then says what is possible. False when the limits are still there.
+  ///
+  /// No tool may have work, because the file is opened again.
+  Future<bool> liftLimits({String? problem, String? news});
 
   /// Whether the file can have a star, which keeps it in the list of recent files.
   bool get canHaveStar;
@@ -89,6 +100,12 @@ abstract class FileController {
   /// The pages that are shown for reading. Null while a tool shows its own.
   ReaderActions? reader;
 
+  /// The pages in sight, of the reader or of a tool. Null when there are none to scroll and zoom.
+  PagesHandle? get pages;
+
+  /// Set by the open tool when it has pages of its own.
+  PagesHandle? toolPages;
+
   /// Set while the next reader should start with a search.
   bool startsWithSearch = false;
 
@@ -101,6 +118,9 @@ abstract class FileController {
 
 /// What the bars can ask of the pages while reading.
 abstract interface class ReaderActions {
+  /// Where the pages are in the app. Use it to open something from a bar, because the bars can go away meanwhile.
+  BuildContext get context;
+
   PagesHandle get pages;
   void search();
   void fit();
@@ -114,20 +134,31 @@ abstract interface class ReaderActions {
   /// Lets the keys scroll the pages.
   void takeFocus();
 
+  /// Whether words on the pages are selected.
+  ValueListenable<bool> get hasSelection;
+  void copySelection();
+  void selectAll();
+
   /// For small pictures of the pages. Null while the pages are not dark.
   LightPages? get lightPages;
 }
 
 /// What the panel beside the pages can show.
 enum SideList {
-  comments(Icons.forum_outlined, 'Comments'),
-  bookmarks(Icons.bookmark_outline, 'Bookmarks'),
-  contents(Icons.format_list_bulleted, 'Contents'),
-  pages(Icons.grid_view, 'Pages');
+  comments(Icons.forum_outlined),
+  bookmarks(Icons.bookmark_outline),
+  contents(Icons.format_list_bulleted),
+  pages(Icons.grid_view);
 
-  const SideList(this.icon, this.label);
+  const SideList(this.icon);
   final IconData icon;
-  final String label;
+
+  String label(Words words) => switch (this) {
+    comments => words.comments,
+    bookmarks => words.bookmarks,
+    contents => words.contents,
+    pages => words.pages,
+  };
 }
 
 /// Gives the widgets below it a [FileController]. They are built again when [state] changes.

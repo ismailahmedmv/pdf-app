@@ -25,13 +25,26 @@ jobs:
     if: ${{ !github.event.repository.private && inputs.part == 'phones' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # All tests together take longer than that on one machine.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: ./.github/actions/install-flutter
-      - run: flutter analyze
-      - run: flutter test
+      - if: ${{ matrix.part == 0 }}
+        run: flutter analyze
+      - name: flutter test, every fourth file
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          git ls-files 'test/*_test.dart' | awk -v part="$PART" 'NR % 4 == part' > "$RUNNER_TEMP/files"
+          cat "$RUNNER_TEMP/files"
+          test -s "$RUNNER_TEMP/files"
+          xargs flutter test < "$RUNNER_TEMP/files"
 
   android:
     if: ${{ !github.event.repository.private && inputs.part == 'phones' }}

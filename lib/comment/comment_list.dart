@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/text_direction.dart';
+import '../words/words.dart';
 import '../workspace/working_file.dart';
 import 'comment_card.dart';
 import 'comment_look.dart';
@@ -25,11 +26,11 @@ class _CommentListState extends State<CommentList> {
     // The same one until the file changes.
     future: commentsOf(widget.file),
     builder: (context, found) {
-      if (found.hasError) return const _Message('The comments in this file could not be read.');
+      if (found.hasError) return _Message(context.words.commentsNotRead);
       if (found.data case final comments?) {
         return CommentRows(file: widget.file, comments: comments, onOpen: widget.onOpen);
       }
-      return const Center(child: CircularProgressIndicator(semanticsLabel: 'Looking for comments'));
+      return Center(child: CircularProgressIndicator(semanticsLabel: context.words.commentsLoading));
     },
   );
 }
@@ -66,12 +67,9 @@ class _CommentRowsState extends State<CommentRows> {
         if (comment.answerTo.isEmpty) comment,
     ]..sort((a, b) => a.page != b.page ? a.page - b.page : a.bounds.top.compareTo(b.bounds.top));
     if (rows.isEmpty) {
-      return const _Message(
-        'There are no comments in this file. Choose Comment, Highlight or Draw to add one.',
-      );
+      return _Message(context.words.noComments);
     }
     final isPhone = ScreenKind.of(context) == ScreenKind.phone;
-    final count = rows.length == 1 ? '1 comment' : '${rows.length} comments';
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 12),
       itemCount: rows.length + 2,
@@ -79,7 +77,9 @@ class _CommentRowsState extends State<CommentRows> {
         if (index == 0) {
           return Padding(
             padding: EdgeInsets.fromLTRB(isPhone ? 24 : 16, 4, 16, 8),
-            child: Text(isPhone ? '$count. Tap one to go to it.' : count),
+            child: Text(
+              isPhone ? context.words.commentCountTap(rows.length) : context.words.commentCount(rows.length),
+            ),
           );
         }
         if (index > rows.length) return isPhone ? const SizedBox.shrink() : const _SavedNote();
@@ -98,13 +98,12 @@ class _CommentRowsState extends State<CommentRows> {
       selectedTileColor: theme.colorScheme.secondaryContainer,
       selectedColor: theme.colorScheme.onSecondaryContainer,
       leading: Icon(comment.kind.icon, color: iconColor(comment.color, theme.brightness)),
-      title: Text(titleOf(comment)),
+      title: Text(titleOf(context.words, comment)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildText(comment),
-          if (answers > 0)
-            Text(answers == 1 ? '1 answer' : '$answers answers', style: theme.textTheme.labelMedium),
+          if (answers > 0) Text(context.words.answers(answers), style: theme.textTheme.labelMedium),
         ],
       ),
       onTap: () => widget.onOpen(comment),
@@ -115,7 +114,9 @@ class _CommentRowsState extends State<CommentRows> {
     Widget text(String text) =>
         Text(text, textDirection: directionOf(text), maxLines: 3, overflow: TextOverflow.ellipsis);
     if (comment.text.isNotEmpty) return text(comment.text);
-    if (comment.kind == CommentKind.drawing) return text('${nameOfColor(comment.color)} line');
+    if (comment.kind == CommentKind.drawing) {
+      return text(context.words.colouredLine(nameOfColor(comment.color)));
+    }
     if (!comment.kind.isMark) return text(comment.author);
     return FutureBuilder(
       future: _wordsOn(comment.page),
@@ -139,7 +140,7 @@ class _SavedNote extends StatelessWidget {
         spacing: 12,
         children: [
           Icon(Icons.info_outline, size: 20, color: colors.primary),
-          const Expanded(child: Text('Choose one to go to it. Comments are saved in your copy.')),
+          Expanded(child: Text(context.words.commentsAreSaved)),
         ],
       ),
     );

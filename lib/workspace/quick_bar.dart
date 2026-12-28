@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import 'button_in_use.dart';
 import 'file_controller.dart';
 import 'tool_button.dart';
@@ -17,13 +18,17 @@ class QuickBar extends StatelessWidget {
       for (final quick in QuickTool.values)
         ToolButton(
           icon: quick.icon,
-          label: quick.shortLabel,
+          label: quick.shortLabel(context.words),
           onPressed: () => controller.open(quick.tool, start: quick),
         ),
-      ToolButton(icon: Icons.handyman_outlined, label: 'All tools', onPressed: controller.toggleAllTools),
+      ToolButton(
+        icon: Icons.handyman_outlined,
+        label: context.words.allTools,
+        onPressed: controller.toggleAllTools,
+      ),
     ];
     // Large letters need two rows.
-    final isOneRow = MediaQuery.sizeOf(context).width >= MediaQuery.textScalerOf(context).scale(270);
+    final isOneRow = MediaQuery.sizeOf(context).width >= 270 * MediaQuery.textScalerOf(context).scale(1);
     final perRow = isOneRow ? buttons.length : buttons.length ~/ 2;
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
@@ -70,7 +75,7 @@ class FloatingQuickBar extends StatelessWidget {
                   context,
                   // The arrow of a mouse, which points the other way.
                   Transform.flip(flipX: true, child: const Icon(Icons.near_me_outlined)),
-                  'Read and select text',
+                  context.words.readAndSelect,
                   isSelected: controller.tool?.isPanel ?? true,
                   onPressed: controller.finishTool,
                 ),
@@ -78,7 +83,7 @@ class FloatingQuickBar extends StatelessWidget {
                 _button(
                   context,
                   Icon(quick.icon),
-                  quick.label,
+                  quick.label(context.words),
                   isSelected: controller.quickTool == quick,
                   onPressed: () => controller.open(quick.tool, start: quick),
                 ),

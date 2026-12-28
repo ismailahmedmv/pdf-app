@@ -2,6 +2,9 @@ import 'dart:typed_data';
 import 'dart:ui' show Offset, Rect;
 
 import '../core/pdf_file.dart';
+import 'pdf_edit_reason.dart';
+
+export 'pdf_edit_reason.dart';
 
 /// Everything in the app that changes a PDF goes through this interface, so the
 /// PDF engine behind it can be replaced without touching the screens.
@@ -22,11 +25,17 @@ abstract interface class PdfEditor {
   /// changed, so its contents list, form fields and password are kept.
   /// With false, a new document is made that holds only the listed pages. Use
   /// that for extracting, so nothing from the other pages is left in the file.
+  ///
+  /// The pages of a file with limits set by its author only go into another one, or into a new document, when it is open
+  /// with the owner password.
   Future<Uint8List> arrange({
     required List<PdfFile> sources,
     required List<PagePick> pages,
     bool keepDocument = true,
   });
+
+  /// Makes a copy without a password, because a printer cannot ask for one. Refuses a file that may not be printed.
+  Future<Uint8List> copyForPrinter(PdfFile file);
 
   /// Makes a one-page PDF from a picture. [picture] fills the whole page and is
   /// stored as a JPEG, so clear parts become white.
@@ -65,27 +74,32 @@ abstract interface class PdfEditor {
 
   /// Makes a copy that needs [password] to open, or none when it is null. Refuses
   /// a file with limits set by its author, unless it is open with the owner password.
-  Future<Uint8List> setPassword(PdfFile file, String? password);
+  /// Then the limits and that password stay, or go too when [password] is null.
+  ///
+  /// Refuses a password that other apps may not open the copy with, unless the copy is [onlyForThisApp].
+  Future<Uint8List> setPassword(PdfFile file, String? password, {bool onlyForThisApp = false});
 }
 
-/// Problems that a screen can do something about.
-enum PdfEditReason {
-  /// Text fields cannot show some of the letters typed in them.
-  letters,
-}
-
+/// A change that could not be made. `Words.problem` has the sentence to show for it.
 class PdfEditException implements Exception {
-  const PdfEditException(this.message, {this.reason, this.fieldIds = const []});
+  const PdfEditException(this.reason, {this.page, this.field, this.limit, this.fieldIds = const []});
 
-  /// Fit to show to the person.
-  final String message;
+  final PdfEditReason reason;
 
-  final PdfEditReason? reason;
+  /// The page that is in the way, counted from 1.
+  final int? page;
+
+  /// The name of the form field that is in the way.
+  final String? field;
+
+  /// How many letters have room in [field].
+  final int? limit;
 
   /// The [PdfField.id] of each field that is in the way, if any.
   final List<String> fieldIds;
+
   @override
-  String toString() => 'PdfEditException: $message';
+  String toString() => 'PdfEditException: ${reason.name} ${field ?? page ?? ''}';
 }
 
 class PdfFacts {
@@ -95,12 +109,38 @@ class PdfFacts {
     required this.certificateSignatures,
     required this.allowsArranging,
     required this.allowsFilling,
+    this.allowsChanging = true,
     this.allowsPrinting = true,
     this.allowsCopying = true,
     this.allowsNewPassword = true,
     this.allowsCommenting = true,
     this.isDynamicForm = false,
-  });
+    this.limitsReaders = false,
+    this.needsPassword = false,
+    this.damagedPages = const [],
+    this.isIncomplete = false,
+  }) : isKnown = true;
+
+  /// Of a locked file that could not be looked at. Nobody can tell what its author allows, so nothing is.
+  const PdfFacts.unknown({required this.pageCount})
+    : isKnown = false,
+      isEncrypted = true,
+      certificateSignatures = 0,
+      allowsArranging = false,
+      allowsFilling = false,
+      allowsChanging = false,
+      allowsPrinting = false,
+      allowsCopying = false,
+      allowsNewPassword = false,
+      allowsCommenting = false,
+      isDynamicForm = false,
+      limitsReaders = false,
+      needsPassword = false,
+      damagedPages = const [],
+      isIncomplete = false;
+
+  /// False for [PdfFacts.unknown].
+  final bool isKnown;
 
   final int pageCount;
   final bool isEncrypted;
@@ -111,16 +151,39 @@ class PdfFacts {
   /// What the file's author allows, from the PDF permission flags.
   final bool allowsArranging;
   final bool allowsFilling;
+
+  /// Any change to the pages, such as cropping. Arranging them may be allowed without it.
+  final bool allowsChanging;
+
+  /// False also when the author allows only prints of low quality, because this app has no such prints.
   final bool allowsPrinting;
   final bool allowsCopying;
   final bool allowsCommenting;
 
+  /// Whether the author allows to fill in the form fields, but nothing that puts something on the pages.
+  bool get allowsOnlyFields => allowsFilling && !allowsChanging && !allowsCommenting;
+
   /// Whether [PdfEditor.setPassword] may be used. Not when there is any limit, because it lifts them all.
   final bool allowsNewPassword;
+
+  /// Whether the author allows only some uses to people without the owner password. Nothing above is limited while the
+  /// file is open with that password.
+  final bool limitsReaders;
+
+  /// Whether nobody can open the file without a password.
+  final bool needsPassword;
 
   /// Whether this is an old kind of form (XFA) whose pages are only a stand-in.
   /// It cannot be arranged or filled in.
   final bool isDynamicForm;
+
+  /// The pages that cannot be read, by index. In a file with many thousands of pages, only the first ones are known.
+  final List<int> damagedPages;
+
+  /// Whether a part of the file is missing, so that any page may lack something.
+  final bool isIncomplete;
+
+  bool get isDamaged => isIncomplete || damagedPages.isNotEmpty;
 }
 
 /// One page of the result.

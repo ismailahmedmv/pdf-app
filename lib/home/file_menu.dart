@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../files/recent_files.dart';
+import '../words/words.dart';
 import 'file_list.dart';
 import 'file_previews.dart';
 
@@ -102,10 +103,12 @@ class _FileSheetState extends State<_FileSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final words = context.words;
     final facts = [
-      if (_pageCount case final count?) count == 1 ? '1 page' : '$count pages',
-      formatSize(widget.file.size),
-      if (_lastPage > 1) 'last read at page $_lastPage',
+      if (_pageCount case final count?) words.pageCount(count),
+      words.apart(formatSize(widget.file.size)),
+      if (widget.file.isLimited) words.limitedFile,
+      if (_lastPage > 1) words.lastReadAt(_lastPage),
     ];
     return SafeArea(
       top: false,
@@ -129,8 +132,8 @@ class _FileSheetState extends State<_FileSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(widget.file.name, style: theme.textTheme.titleMedium),
-                        Text(facts.join(', '), style: theme.textTheme.bodyMedium),
+                        Text(words.apart(widget.file.name), style: theme.textTheme.titleMedium),
+                        Text(facts.join(words.listGap), style: theme.textTheme.bodyMedium),
                       ],
                     ),
                   ),

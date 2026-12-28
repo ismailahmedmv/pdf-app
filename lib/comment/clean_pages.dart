@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
@@ -66,6 +67,7 @@ class CleanPages extends ChangeNotifier {
         bytes,
         sourceName: '${_file.name}#${identityHashCode(bytes)}',
         passwordProvider: createSimplePasswordProvider(_file.password),
+        maxSizeToCacheOnMemory: largestCopy,
       );
     } on Object {
       return null;

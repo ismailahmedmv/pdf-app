@@ -33,9 +33,11 @@ void main() {
 
   Future<void> walk(AppTester app, String name) async {
     final tester = app.tester;
+    final words = app.words;
     Future<void> picture(String screen) async {
       await app.picture('sign $name $screen');
       expect(tester.takeException(), isNull);
+      expect(app.cutOff, isEmpty, reason: screen);
     }
 
     Future<void> tapPage(Offset point) async {
@@ -62,27 +64,26 @@ void main() {
     await picture('keyboard');
     tester.view.viewInsets = FakeViewPadding.zero;
     await app.settle();
-    await app.tapText('Place it');
+    await app.tapText(words.placeIt);
     await picture('placed');
-    await choose('Add ticks', 'Tick');
+    await choose(words.addTicks, words.signTick);
     await tapPage(const Offset(300, 192));
     await picture('tick');
-    await choose('Add a signature', 'Sign');
+    await choose(words.addSignature, words.signSignature);
     await picture('signature');
-    await app.tapText('Type');
+    await app.tapText(words.wayType);
     await tester.enterText(find.byType(TextField).last, 'Aishath');
     await app.settle();
-    await app.tapButton('Blue ink');
-    await app.tapText('Remember on this device');
+    await app.tapButton(words.inkNamed('blue'));
+    await app.tapText(words.rememberSignature);
     await picture('typed signature');
-    await app.tapText('Add to the page');
+    await app.tapText(words.addToPage);
     await waitForSignature(app);
     await tapPage(const Offset(200, 235));
     await picture('signed');
-    await app.tapButton('Change the signature');
+    await app.tapButton(words.changeSignature);
     await picture('saved signature');
-    await tester.pageBack();
-    await app.settle();
+    await app.tapButton(words.back);
     await tapPage(const Offset(200, 148));
     await tester.enterText(find.byType(EditableText).first, 'އައިޝަތު');
     await app.settle();
@@ -90,7 +91,7 @@ void main() {
     app.controller.finishTool().ignore();
     await app.settle();
     await picture('question');
-    await app.tapText('Put it on the page');
+    await app.tapText(words.putOnPage);
     await waitForReader(app);
     expect(app.controller.tool, isNull);
     await picture('done');
@@ -115,6 +116,12 @@ void main() {
   ]) {
     testWidgets('a $name', variant: onComputer, (tester) async {
       await walk(await AppTester.start(tester, size: size, text: text, isDark: isDark), name);
+    });
+  }
+
+  for (final (name, size, text, variant) in dhivehiScreens) {
+    testWidgets('a $name in Dhivehi', variant: variant, (tester) async {
+      await walk(await AppTester.start(tester, size: size, text: text, inDhivehi: true), 'Dhivehi $name');
     });
   }
 }

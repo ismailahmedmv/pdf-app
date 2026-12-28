@@ -33,6 +33,9 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Made from the .arb files by `flutter pub get` and by every build
+/lib/words/generated/
+
 # Symbolication related
 app.*.symbols
 

@@ -4,9 +4,14 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 
 import '../engine/pdf_editor.dart';
+import '../workspace/tool_work.dart';
 import 'field_text.dart';
 import 'ink_color.dart';
+import 'item_words.dart';
 import 'placed_item.dart';
+import 'reading_order.dart';
+import 'same_place.dart';
+import 'sign_draft.dart';
 import 'signature_art.dart';
 import 'text_direction.dart';
 
@@ -38,8 +43,8 @@ class SignContent {
 /// The work on one file: what is filled in and placed, what is selected, and
 /// the history to undo and redo.
 class SignSession extends ChangeNotifier {
-  SignSession({required this.pageSize, List<PdfField> fields = const []}) {
-    this.fields = fields;
+  SignSession({required this.pageSize, List<PdfField>? fields}) {
+    if (fields != null) this.fields = fields;
   }
 
   /// Size in points of a page, counting from 0.
@@ -55,9 +60,15 @@ class SignSession extends ChangeNotifier {
       for (final field in fields)
         if (!field.isReadOnly) field,
     ];
+    _areFieldsRead = true;
+    _content = _withKnownFields(_content);
+    for (final steps in [_undo, _redo]) {
+      steps.setAll(0, [for (final step in steps) _withKnownFields(step)]);
+    }
     notifyListeners();
   }
 
+  bool _areFieldsRead = false;
   Map<String, PdfField> _fieldsById = const {};
 
   /// The fields that can be filled in, in the order to step through them.
@@ -111,6 +122,47 @@ class SignSession extends ChangeNotifier {
     _editingId = null;
     if (selected == null) _selectedId = null;
     notifyListeners();
+  }
+
+  // Unfinished work
+
+  /// See [ToolWork.draft].
+  ToolDraft? get draft => hasChanges ? writeSignDraft(_content) : null;
+
+  /// See [ToolWork.goOnWith].
+  Future<void> goOnWith(ToolDraft draft) async {
+    final (:items, :texts, :checks) = await readSignDraft(draft, newId: () => _nextId++, pageSize: pageSize);
+    _change(
+      _withKnownFields(
+        SignContent(
+          items: List.unmodifiable([for (final item in items) _inside(item)]),
+          texts: texts,
+          checks: checks,
+        ),
+      ),
+    );
+  }
+
+  /// Without the answers from a draft that no field can take. All of them stay until the fields are read.
+  SignContent _withKnownFields(SignContent content) {
+    if (!_areFieldsRead) return content;
+    bool isKnown(String id, {required bool isTick}) {
+      final field = _fieldsById[id];
+      if (field == null || field.isReadOnly) return false;
+      return isTick == (field.kind == PdfFieldKind.checkBox || field.kind == PdfFieldKind.radioButton);
+    }
+
+    return SignContent(
+      items: content.items,
+      texts: {
+        for (final MapEntry(:key, :value) in content.texts.entries)
+          if (isKnown(key, isTick: false)) key: value,
+      },
+      checks: {
+        for (final MapEntry(:key, :value) in content.checks.entries)
+          if (isKnown(key, isTick: true)) key: value,
+      },
+    );
   }
 
   // Form fields
@@ -238,6 +290,42 @@ class SignSession extends ChangeNotifier {
     return index >= 0 && index < editableFields.length ? editableFields[index] : null;
   }
 
+  // Going from one thing to the next
+
+  /// The field or item [step] places on from the one in use, in the order to read them. When none is in use, the first
+  /// from [page] on, or going back the last up to there. Null past the ends.
+  Object? neighbour(int step, {required int page}) {
+    final current = activeField ?? selected;
+    final from = switch (current) {
+      PdfField(:final page) || PlacedItem(:final page) => page,
+      _ => page,
+    };
+    final here = _thingsOn(from);
+    final index = current != null
+        ? here.indexOf(current) + step
+        : step > 0
+        ? 0
+        : here.length - 1;
+    if (index >= 0 && index < here.length) return here[index];
+    final others = {
+      for (final field in editableFields) field.page,
+      for (final item in items) item.page,
+    }.where((page) => step > 0 ? page > from : page < from);
+    if (others.isEmpty) return null;
+    return step > 0 ? _thingsOn(others.reduce(min)).first : _thingsOn(others.reduce(max)).last;
+  }
+
+  List<Object> _thingsOn(int page) => inReadingOrder(
+    [
+      for (final field in editableFields)
+        if (field.page == page) field,
+    ],
+    [
+      for (final item in items)
+        if (item.page == page) item,
+    ],
+  );
+
   // Tools and style
 
   SignTool? _tool;
@@ -269,8 +357,22 @@ class SignSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The same picture, opened once more, takes its room in memory and in a draft only once.
+  SignatureArt _once(SignatureArt art) {
+    if (art is! PictureSignature) return art;
+    final used = {
+      ?_signature,
+      for (final item in items)
+        if (item is SignatureItem) item.art,
+    };
+    return used.whereType<PictureSignature>().firstWhere(
+      (other) => listEquals(other.data, art.data),
+      orElse: () => art,
+    );
+  }
+
   void chooseSignature(SignatureArt art) {
-    _signature = art;
+    _signature = _once(art);
     _ink = art.ink ?? _ink;
     chooseTool(SignTool.signature);
   }
@@ -279,13 +381,13 @@ class SignSession extends ChangeNotifier {
   void changeSignature(SignatureArt art) {
     final item = selected;
     if (item is! SignatureItem) return;
-    _signature = art;
+    final signature = _signature = _once(art);
     _ink = art.ink ?? _ink;
     final changed = SignatureItem(
       id: item.id,
       page: item.page,
       position: item.position,
-      art: art,
+      art: signature,
       width: 1,
     ).resizedTo(Size(0, item.size.height), pageSize(item.page));
     _replace(_inside(changed.movedTo(item.rect.center - changed.size.center(Offset.zero))));
@@ -331,6 +433,7 @@ class SignSession extends ChangeNotifier {
   PlacedItem? itemById(int id) => items.where((item) => item.id == id).firstOrNull;
 
   void select(int? id) {
+    _carriedId = null;
     if (id == _selectedId && _editingId == null) return;
     _finishEditing();
     _selectedId = id;
@@ -368,54 +471,74 @@ class SignSession extends ChangeNotifier {
   /// Uses the chosen tool at [point]. Ticks and crosses stay chosen, as a form
   /// often needs several. [today] is the text for the date tool.
   void placeAt(int page, Offset point, {String today = ''}) {
-    final tool = _tool;
-    if (tool == null) return;
-    final id = _nextId++;
+    final item = _made(page, point, today);
+    if (item != null) _put(item, isSelected: item is! MarkItem);
+  }
+
+  /// Uses the chosen tool without a finger, with [point] in the middle of what is placed. That is then selected, so that
+  /// it can be moved.
+  void placeAround(int page, Offset point, {String today = ''}) {
+    final made = _made(page, point, today);
+    if (made == null) return;
+    var item = _inside(made.movedTo(point - made.size.center(Offset.zero)));
+    // A second one goes below the first, instead of covering it. At the end of the page there is no more room.
+    for (var i = 0; i < 40 && items.any((other) => _isAt(other, item)); i++) {
+      item = _inside(item.movedTo(item.position + const Offset(0, 24)));
+    }
+    _put(item, isSelected: true);
+  }
+
+  void _put(PlacedItem item, {required bool isSelected}) {
+    if (_tool == SignTool.text) _editingId = item.id;
+    if (isSelected) {
+      _tool = null;
+      _selectedId = item.id;
+    }
+    _add(item, mergeKey: item is TextItem ? 'item ${item.id}' : null);
+  }
+
+  static bool _isAt(PlacedItem a, PlacedItem b) =>
+      a.page == b.page && (a.rect.centerLeft - b.rect.centerLeft).distance < 4;
+
+  /// What the chosen tool puts at [point].
+  PlacedItem? _made(int page, Offset point, String today) {
     final limit = pageSize(page);
-    switch (tool) {
+    switch (_tool) {
+      case null:
+        return null;
       case SignTool.tick || SignTool.cross:
         final side = min(14.0, limit.shortestSide);
-        final mark = MarkItem(
-          id: id,
+        return MarkItem(
+          id: _nextId++,
           page: page,
           position: point - Offset(side / 2, side / 2),
-          mark: tool == SignTool.tick ? Mark.tick : Mark.cross,
+          mark: _tool == SignTool.tick ? Mark.tick : Mark.cross,
           side: side,
           ink: _ink,
         );
-        _add(mark);
       case SignTool.text || SignTool.date:
-        var item = TextItem(
-          id: id,
+        final item = TextItem(
+          id: _nextId++,
           page: page,
           position: point,
-          text: tool == SignTool.date ? today : '',
+          text: _tool == SignTool.date ? today : '',
           fontSize: _fontSize,
           ink: _ink,
           maxWidth: limit.width,
-          isDate: tool == SignTool.date,
-        );
-        while (!_fits(item) && item.fontSize > 2) {
-          item = item.copyWith(fontSize: item.fontSize - 1);
-        }
-        item = item.movedTo(point - Offset(TextItem.padding, item.size.height / 2));
-        _tool = null;
-        _selectedId = id;
-        if (tool == SignTool.text) _editingId = id;
-        _add(item, mergeKey: 'item $id');
+          isDate: _tool == SignTool.date,
+        ).madeToFit(limit);
+        return item.movedTo(point - Offset(TextItem.padding, item.size.height / 2));
       case SignTool.signature:
         final art = _signature;
-        if (art == null) return;
+        if (art == null) return null;
         final item = SignatureItem(
-          id: id,
+          id: _nextId++,
           page: page,
           position: Offset.zero,
           art: art,
           width: 1,
         ).resizedTo(_signatureSize(art), Size(limit.width * 0.8, min(60, limit.height * 0.8)));
-        _tool = null;
-        _selectedId = id;
-        _add(item.movedTo(point - item.size.center(Offset.zero)));
+        return item.movedTo(point - item.size.center(Offset.zero));
     }
   }
 
@@ -431,10 +554,7 @@ class SignSession extends ChangeNotifier {
   void _replace(PlacedItem item, {String? mergeKey}) =>
       _setItems([for (final old in items) old.id == item.id ? item : old], mergeKey: mergeKey);
 
-  bool _fits(PlacedItem item) {
-    final limit = pageSize(item.page);
-    return item.size.width <= limit.width + 0.01 && item.size.height <= limit.height + 0.01;
-  }
+  bool _fits(PlacedItem item) => item.fitsOn(pageSize(item.page));
 
   /// Moves [item] back onto its page where it sticks out.
   PlacedItem _inside(PlacedItem item) {
@@ -448,8 +568,7 @@ class SignSession extends ChangeNotifier {
     );
   }
 
-  /// Moves the selected item. Moves of one drag are undone together, until
-  /// [endGesture].
+  /// Moves the selected item on its page. Moves one after another are undone together, until [endGesture].
   void moveSelectedTo(Offset position) {
     final item = selected;
     if (item == null) return;
@@ -468,7 +587,95 @@ class SignSession extends ChangeNotifier {
     _replace(_inside(resized), mergeKey: 'resize ${item.id}');
   }
 
+  /// Makes the selected item one step larger, or smaller when [step] is -1. A text changes the size of its letters.
+  void growSelected(int step) {
+    final item = selected;
+    if (item == null) return;
+    if (item is TextItem) return setFontSize(item.fontSize + step);
+    final wider = centimetre * step * (item is SignatureItem ? 0.5 : 0.1);
+    final grown = item.resizedTo(Size(item.size.width + wider, 0), pageSize(item.page));
+    _replace(_inside(grown), mergeKey: 'resize ${item.id}');
+  }
+
   void endGesture() => _mergeKey = null;
+
+  // Other pages
+
+  int? _carriedId;
+
+  /// Whether a finger carries [item] over the pages. It is on none of them meanwhile.
+  bool isCarried(PlacedItem item) => item.id == _carriedId && item.id == _selectedId;
+
+  /// [item] as it would be on [page].
+  PlacedItem onPage(PlacedItem item, int page) => item.onPage(page, pageSize(page));
+
+  void pickUp() {
+    _carriedId = _selectedId;
+    notifyListeners();
+  }
+
+  /// Puts the carried item down where [item] is, but inside its page.
+  void putDown(PlacedItem item) {
+    _carriedId = null;
+    _moveSelected(_inside(item));
+  }
+
+  /// Moves the selected item to the same place on [page].
+  void moveSelectedToPage(int page) {
+    final item = selected;
+    if (item != null) _moveSelected(_inSamePlace(item, page));
+  }
+
+  /// One step to undo. On another page it goes on top of what is there.
+  void _moveSelected(PlacedItem item) {
+    final last = itemById(item.id);
+    if (last == null) return notifyListeners();
+    final isThere = item.page == last.page && (item.position - last.position).distance < 0.01;
+    if (isThere) return notifyListeners();
+    item.page == last.page
+        ? _replace(item)
+        : _setItems([...items.where((other) => other.id != item.id), item]);
+  }
+
+  PlacedItem _inSamePlace(PlacedItem item, int page, {int? id}) {
+    final (from, to) = (pageSize(item.page), pageSize(page));
+    final moved = item.onPage(page, to, id: id);
+    return moved.movedTo(samePlace(item.rect, from, moved.size, to));
+  }
+
+  /// Puts copies of the selected item in the same place on [pages], as one step to undo. Returns how many, without the
+  /// pages that have it there already.
+  int repeatSelected(Iterable<int> pages) {
+    final item = selected;
+    if (item == null) return 0;
+    final there = <int, List<PlacedItem>>{};
+    for (final other in items) {
+      (there[other.page] ??= []).add(other);
+    }
+    final copies = <PlacedItem>[];
+    for (final page in pages) {
+      final copy = _inSamePlace(item, page, id: _nextId);
+      if (there[page]?.any((other) => _isSame(copy, other)) ?? false) continue;
+      _nextId++;
+      copies.add(copy);
+    }
+    if (copies.isNotEmpty) _setItems([...items, ...copies]);
+    return copies.length;
+  }
+
+  /// Whether two items on a page would lie on top of each other. A signature may have got another colour since.
+  static bool _isSame(PlacedItem a, PlacedItem b) {
+    final isAlike = switch ((a, b)) {
+      (TextItem(:final text), final TextItem b) => text == b.text,
+      (MarkItem(:final mark), final MarkItem b) => mark == b.mark,
+      (SignatureItem(), SignatureItem()) => true,
+      _ => false,
+    };
+    const near = 4.0;
+    return isAlike &&
+        (a.rect.topLeft - b.rect.topLeft).distance < near &&
+        (a.rect.bottomRight - b.rect.bottomRight).distance < near;
+  }
 
   void deleteSelected() {
     final id = _selectedId;

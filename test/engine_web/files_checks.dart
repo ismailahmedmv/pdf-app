@@ -5,13 +5,30 @@ import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 
-/// Making files smaller, and cropping.
+import '../engine/damaged_files.dart';
+
+/// Making files smaller, cropping, and looking for damage.
 Future<void> runFilesChecks(
   void Function(String name, Object? actual, Object? expected) check,
   Future<PdfFile> Function(String name) fixture,
   PdfFile Function(String name, Uint8List bytes) result,
   Future<String> Function(PdfFile file, int page, int x, int y) colorAt,
 ) async {
+  Future<Object> damage(Uint8List bytes) async {
+    final facts = await pdfEditor.inspect(PdfFile(name: 'x.pdf', bytes: bytes));
+    return (facts.damagedPages, facts.isIncomplete);
+  }
+
+  final form = (await fixture('form.pdf')).bytes;
+  final linear = (await fixture('engine/linear.pdf')).bytes;
+  check('damaged page', await damage(withBrokenPage(form, 1)), ([1], false));
+  check('too few pages', await damage(withTooManyPages(form)), ([3, 4, 5, 6, 7, 8], false));
+  check('cut off', await damage(cutOff(linear, 0.6)), ([4, 5], true));
+  check('with a hole', await damage(withHole(linear, block: 2)), ([3, 4], true));
+  for (final MapEntry(key: how, value: bytes) in oddFiles(linear).entries) {
+    check('whole $how', await damage(bytes), (<int>[], false));
+  }
+
   final pictures = await fixture('engine/pictures.pdf');
   final small = result('shrink', await pdfEditor.shrink(pictures, PictureQuality.low));
   check('shrink', small.bytes.length < pictures.bytes.length * 0.6, true);

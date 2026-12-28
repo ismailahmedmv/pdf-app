@@ -2,11 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import 'app_folder.dart';
 import 'app_storage.dart';
 
-AppStorage createAppStorage() => FolderStorage(getApplicationSupportDirectory);
+AppStorage createAppStorage() => FolderStorage(appFolder);
 
 class FolderStorage implements AppStorage {
   FolderStorage(this._folder);

@@ -21,7 +21,7 @@ void main() {
   late CommentSession session;
   void use(PdfFile file) {
     problems.clear();
-    session = CommentSession(file, onProblem: problems.add);
+    session = CommentSession(file, pageCount: 2, onProblem: problems.add);
     addTearDown(session.dispose);
   }
 

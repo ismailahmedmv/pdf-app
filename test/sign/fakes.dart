@@ -57,17 +57,13 @@ class FakeEditor implements PdfEditor {
     List<PictureStamp> stamps = const [],
   }) async {
     await waits?.future;
-    if (fails) throw PdfEditException('That does not fit.', fieldIds: [?failingField]);
+    if (fails) throw PdfEditException(PdfEditReason.textTooLong, field: 'Name', fieldIds: [?failingField]);
     final unshown = [
       for (final value in values)
         if (value.text?.runes.any((rune) => rune > 0xff) ?? false) value.fieldId,
     ];
     if (unshown.isNotEmpty) {
-      throw PdfEditException(
-        'The field cannot show these letters.',
-        reason: PdfEditReason.letters,
-        fieldIds: unshown,
-      );
+      throw PdfEditException(PdfEditReason.letters, fieldIds: unshown);
     }
     filledFile = file;
     this.values = values;

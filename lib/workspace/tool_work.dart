@@ -3,6 +3,10 @@ import 'package:flutter/foundation.dart';
 import '../core/pdf_file.dart';
 import 'page_order.dart';
 
+/// What an open tool has done, to keep on disk in case the system stops the app. [content] can be written as JSON, and
+/// [files] are those that it needs besides the open one.
+typedef ToolDraft = ({Map<String, Object?> content, List<PdfFile> files});
+
 /// What an open tool has done and not yet put into the file. The bars around the tool work with this.
 abstract interface class ToolWork implements Listenable {
   bool get canUndo;
@@ -19,6 +23,13 @@ abstract interface class ToolWork implements Listenable {
   ///
   /// Null when that did not work, or the person has to do something first. The tool has then said so.
   Future<PdfFile?> finish();
+
+  /// Null when there is nothing to keep.
+  ToolDraft? get draft;
+
+  /// Goes on with a [draft] of the same tool on the same file. Called once, before the person has done anything.
+  /// Leaves out what it cannot read.
+  Future<void> goOnWith(ToolDraft draft);
 }
 
 /// The work of a tool that can move, add and delete pages.

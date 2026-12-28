@@ -12,7 +12,8 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
-        android:dataExtractionRules="@xml/data_extraction_rules">
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:localeConfig="@xml/locales_config">
         <!-- singleTask: a PDF opened from another app arrives in the running app, not in a second one. -->
         <activity
             android:name=".MainActivity"
@@ -39,17 +40,66 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- PDFs from other apps. Many apps do not know what they send: they call it a stream of bytes or a
+                 download, or say nothing, and only the name ends in .pdf. A content: address often does not show
+                 the name, so no pattern can find them. That is why these filters take the names for "unknown", and
+                 the app looks at the file itself. Photos and music have names of their own, which are not here.
+                 "Any kind" fits every filter that names a kind. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="content"/>
-                <data android:scheme="file"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/x-pdf"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="binary/octet-stream"/>
+                <data android:mimeType="application/download"/>
+                <data android:mimeType="application/x-download"/>
+                <data android:mimeType="application/force-download"/>
+            </intent-filter>
+            <!-- No kind at all, also not from the app that has the file. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content"/>
+            </intent-filter>
+            <!-- The same for a file: address. The app has no permission for the storage that all apps share. Up to
+                 Android 10 it can read what an old app has left open to everybody in a folder of its own, so it is
+                 offered for those folders alone. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="file" android:host="*" android:pathPrefix="/data/"/>
+                <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/x-pdf"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="binary/octet-stream"/>
+                <data android:mimeType="application/download"/>
+                <data android:mimeType="application/x-download"/>
+                <data android:mimeType="application/force-download"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="file" android:host="*" android:pathPrefix="/data/"/>
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:mimeType="application/pdf"/>
+                <data android:mimeType="application/x-pdf"/>
+                <data android:mimeType="application/octet-stream"/>
+                <data android:mimeType="binary/octet-stream"/>
+                <data android:mimeType="application/download"/>
+                <data android:mimeType="application/x-download"/>
+                <data android:mimeType="application/force-download"/>
+            </intent-filter>
+            <!-- Without data, it fits only what is sent without a kind. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
             </intent-filter>
         </activity>
         <!-- Don't delete the meta-data below.

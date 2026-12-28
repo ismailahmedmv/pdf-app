@@ -11,6 +11,7 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/tool_button.dart';
@@ -22,8 +23,8 @@ import 'scanner.dart';
 final scanReviewTool = DocumentTool(
   ToolGroup.pages,
   Icons.document_scanner_outlined,
-  'Check the scan',
-  'Add, turn or delete pages',
+  (words) => words.checkScan,
+  (words) => words.checkScanHint,
   (file, _) => ScanReview(file: file),
 );
 
@@ -41,9 +42,6 @@ class ScanReview extends StatefulWidget {
 class _ScanReviewState extends State<ScanReview> {
   late final _pages = PagesHandle(PdfViewerController(), _file.document, page: _file.reading.page);
   FileController? _controller;
-
-  /// While a change is made, before the frame covers the screen.
-  bool _isBusy = false;
 
   WorkingFile get _file => widget.file;
   int get _pageCount => _pages.pageCount;
@@ -70,9 +68,12 @@ class _ScanReviewState extends State<ScanReview> {
 
   /// Makes [picks] the pages of the scan, and shows [page], counted from 1, when it is another one than now.
   Future<void> _change(List<PagePick> picks, {PdfFile? added, int? page}) async {
-    setState(() => _isBusy = true);
     try {
-      final bytes = await pdfEditor.arrange(sources: [_file.file, ?added], pages: picks);
+      final bytes = await showCover(
+        context,
+        context.words.makingChanges,
+        () => pdfEditor.arrange(sources: [_file.file, ?added], pages: picks),
+      );
       if (!mounted) return;
       if (page != null) {
         _file
@@ -80,18 +81,16 @@ class _ScanReviewState extends State<ScanReview> {
           ..reading.page = page;
       }
       await _controller!.keep(_file.file.copyWith(bytes: bytes), 'changed');
-    } on PdfEditException catch (error) {
-      if (mounted) showMessage(context, error.message);
-    } finally {
-      if (mounted) setState(() => _isBusy = false);
+    } on PdfEditException catch (problem) {
+      if (mounted) showMessage(context, context.words.problem(problem));
     }
   }
 
   Future<void> _undo() async {
     try {
-      await _file.undo();
+      await showCover(context, context.words.oneMoment, _file.undo);
     } on Object {
-      if (mounted) showMessage(context, 'That could not be undone.');
+      if (mounted) showMessage(context, context.words.notUndone);
     }
   }
 
@@ -102,7 +101,7 @@ class _ScanReviewState extends State<ScanReview> {
 
   Future<void> _add() async {
     try {
-      final more = await showCover(context, 'Adding…', () async {
+      final more = await showCover(context, context.words.adding, () async {
         final scan = await scanPaper();
         return scan == null ? null : (scan: scan, pageCount: (await pdfEditor.inspect(scan)).pageCount);
       });
@@ -113,15 +112,15 @@ class _ScanReviewState extends State<ScanReview> {
         page: _pageCount + 1,
       );
     } on ScanException catch (error) {
-      if (mounted) showMessage(context, error.message);
-    } on PdfEditException catch (error) {
-      if (mounted) showMessage(context, error.message);
+      if (mounted) showMessage(context, error.message(context.words));
+    } on PdfEditException catch (problem) {
+      if (mounted) showMessage(context, context.words.problem(problem));
     }
   }
 
   void _delete() {
     if (_pageCount == 1) {
-      showMessage(context, 'This is the only page. Close the scan to throw it away.');
+      showMessage(context, context.words.onlyScannedPage);
     } else {
       unawaited(_change(_picks(without: _pages.page.value - 1)));
     }
@@ -133,19 +132,21 @@ class _ScanReviewState extends State<ScanReview> {
     final colors = Theme.of(context).colorScheme;
     // Large letters on a small screen leave no room for the small pictures.
     final hasStrip =
-        _pageCount > 1 && MediaQuery.sizeOf(context).height >= MediaQuery.textScalerOf(context).scale(540);
+        _pageCount > 1 &&
+        MediaQuery.sizeOf(context).height >= 540 * MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(tooltip: 'Close', icon: const Icon(Icons.close), onPressed: controller.closeFile),
-        title: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(_pageCount == 1 ? '1 page scanned' : '$_pageCount pages scanned'),
+        leading: IconButton(
+          tooltip: context.words.close,
+          icon: const Icon(Icons.close),
+          onPressed: controller.closeFile,
         ),
+        title: FittedBox(fit: BoxFit.scaleDown, child: Text(context.words.pagesScanned(_pageCount))),
         actions: [
           IconButton(
-            tooltip: 'Undo',
+            tooltip: context.words.undo,
             icon: const Icon(Icons.undo),
-            onPressed: _file.canUndo && !_isBusy ? _undo : null,
+            onPressed: _file.canUndo ? _undo : null,
           ),
           const SizedBox(width: 4),
         ],
@@ -155,39 +156,36 @@ class _ScanReviewState extends State<ScanReview> {
         color: colors.surfaceContainer,
         child: SafeArea(
           top: false,
-          child: AbsorbPointer(
-            absorbing: _isBusy,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasStrip) _PageStrip(pages: _pages),
-                _buildButtons(context, controller),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                  child: OverflowBar(
-                    alignment: MainAxisAlignment.center,
-                    overflowAlignment: OverflowBarAlignment.center,
-                    spacing: 12,
-                    overflowSpacing: 8,
-                    children: [
-                      if (fileService.canShare)
-                        Builder(
-                          builder: (context) => OutlinedButton.icon(
-                            onPressed: () => controller.share(context, _file.copy),
-                            icon: const Icon(Icons.share_outlined),
-                            label: const Text('Share'),
-                          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasStrip) _PageStrip(pages: _pages),
+              _buildButtons(context, controller),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: OverflowBar(
+                  alignment: MainAxisAlignment.center,
+                  overflowAlignment: OverflowBarAlignment.center,
+                  spacing: 12,
+                  overflowSpacing: 8,
+                  children: [
+                    if (fileService.canShare)
+                      Builder(
+                        builder: (context) => OutlinedButton.icon(
+                          onPressed: () => controller.share(context, _file.copy),
+                          icon: const Icon(Icons.share_outlined),
+                          label: Text(context.words.share),
                         ),
-                      FilledButton.icon(
-                        onPressed: () => controller.saveCopy(_file.copy),
-                        icon: const Icon(Icons.save_alt),
-                        label: const Text('Save as PDF'),
                       ),
-                    ],
-                  ),
+                    FilledButton.icon(
+                      onPressed: () => controller.saveCopy(_file.copy),
+                      icon: const Icon(Icons.save_alt),
+                      label: Text(context.words.saveAsPdf),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -196,21 +194,21 @@ class _ScanReviewState extends State<ScanReview> {
 
   Widget _buildButtons(BuildContext context, FileController controller) => LayoutBuilder(
     builder: (context, constraints) {
-      final width = max(constraints.maxWidth / 4, MediaQuery.textScalerOf(context).scale(72));
+      final width = max(constraints.maxWidth / 4, 72 * MediaQuery.textScalerOf(context).scale(1));
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (final (icon, label, onPressed) in [
-              (Icons.photo_camera_outlined, 'Add a page', _add),
+              (Icons.photo_camera_outlined, context.words.addPage, _add),
               (
                 Icons.rotate_90_degrees_cw_outlined,
-                'Turn',
+                context.words.turn,
                 () => _change(_picks(turned: _pages.page.value - 1)),
               ),
-              (arrangeTool.icon, arrangeTool.label, () => controller.open(arrangeTool)),
-              (Icons.delete_outline, 'Delete', _delete),
+              (arrangeTool.icon, arrangeTool.label(context.words), () => controller.open(arrangeTool)),
+              (Icons.delete_outline, context.words.delete, _delete),
             ])
               SizedBox(
                 width: width,
@@ -256,13 +254,14 @@ class _PageStripState extends State<_PageStrip> {
     if (!mounted || !_scroll.hasClients) return;
     final position = _scroll.position;
     final middle = (widget.pages.page.value - 0.5) * _width - position.viewportDimension / 2;
-    unawaited(
-      _scroll.animateTo(
-        middle.clamp(0.0, max(0.0, position.maxScrollExtent)),
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      ),
-    );
+    final double target = middle.clamp(0, max(0, position.maxScrollExtent));
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scroll.jumpTo(target);
+    } else {
+      unawaited(
+        _scroll.animateTo(target, duration: const Duration(milliseconds: 200), curve: Curves.easeOut),
+      );
+    }
   }
 
   @override
@@ -282,7 +281,7 @@ class _PageStripState extends State<_PageStrip> {
             builder: (context, current, _) => Semantics(
               button: true,
               selected: current == index + 1,
-              label: 'Page ${index + 1}',
+              label: context.words.pageNumber(index + 1),
               child: InkWell(
                 onTap: () => widget.pages.goToPage(index + 1),
                 child: Container(

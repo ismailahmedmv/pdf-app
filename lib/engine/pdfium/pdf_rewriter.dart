@@ -18,7 +18,7 @@ class _PdfRewriter {
 
   final Uint8List _file;
   final Protection? _protection;
-  final _output = BytesBuilder();
+  final _output = BytesBuilder(copy: false);
 
   /// Where each object starts in [_file], by number.
   final _places = <int, int>{};
@@ -115,7 +115,7 @@ class _PdfRewriter {
     var data = Uint8List.sublistView(_file, from, from + _wholeNumber(length));
     _at = from + data.length;
     _expect('endstream');
-    // PDFium forgets to say how metadata is packed. Plain metadata starts with a '<' or a space.
+    // The older PDFium of the web forgets to say how metadata is packed. Plain metadata starts with a '<' or a space.
     if (type == '/Metadata' && filter.isEmpty && data.isNotEmpty) {
       if (data[0] == 0x78) addEntry('/Filter/FlateDecode');
       if (data[0] == 0x33) addEntry('/Filter/ASCIIHexDecode');
@@ -317,10 +317,9 @@ class _PdfRewriter {
   static bool _isSpace(int byte) =>
       byte == 0x20 || byte == _return || byte == _newLine || byte == 0 || byte == 9 || byte == 12;
 
-  static Never _refuse() =>
-      throw const EngineFailure('This PDF uses a kind of protection that is not supported.');
+  static Never _refuse() => throw const EngineFailure(PdfEditReason.unknownProtection);
 
-  static Never _fail() => throw const EngineFailure('The changed PDF could not be written.');
+  static Never _fail() => throw const EngineFailure(PdfEditReason.notWritten);
 
   static const _open = 0x28, _close = 0x29, _slash = 0x2F, _less = 0x3C, _greater = 0x3E;
   static const _openList = 0x5B, _backslash = 0x5C, _closeList = 0x5D, _newLine = 0x0A, _return = 0x0D;

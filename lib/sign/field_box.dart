@@ -4,7 +4,9 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'field_text.dart';
+import 'in_use_focus.dart';
 import 'placed_item.dart';
 import 'sign_session.dart';
 import 'ink_color.dart';
@@ -14,9 +16,9 @@ const _fieldFill = Color(0xFFE9F1FB);
 const _fieldLine = Color(0xFF7FA3CC);
 const _activeLine = Color(0xFF1B5FAA);
 
-String _labelOf(PdfField field) {
+String _labelOf(Words words, PdfField field) {
   final label = fieldLabel(field);
-  return label.isEmpty ? 'Field' : label;
+  return label.isEmpty ? words.field : words.apart(label);
 }
 
 /// One form field, laid exactly over its place on the page.
@@ -45,12 +47,12 @@ class FieldBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = _labelOf(field);
+    final label = _labelOf(context.words, field);
     final checked = session.isChecked(field);
     // The page itself already shows what a read-only field holds.
     if (field.isReadOnly) {
       return Semantics(
-        label: '$label, cannot be changed',
+        label: context.words.fieldFixed(label),
         value: session.textOf(field),
         child: const SizedBox.expand(),
       );
@@ -67,24 +69,30 @@ class FieldBox extends StatelessWidget {
         );
       case PdfFieldKind.checkBox || PdfFieldKind.radioButton:
         final isRadio = field.kind == PdfFieldKind.radioButton;
-        return Semantics(
-          label: label,
-          checked: checked,
-          inMutuallyExclusiveGroup: isRadio,
-          onTap: onUse,
-          child: CustomPaint(
-            painter: _BoxPainter(isRadio: isRadio, checked: checked, isActive: _isActive),
-            child: const SizedBox.expand(),
+        return InUseFocus(
+          isInUse: _isActive,
+          child: Semantics(
+            label: label,
+            checked: checked,
+            inMutuallyExclusiveGroup: isRadio,
+            onTap: onUse,
+            child: CustomPaint(
+              painter: _BoxPainter(isRadio: isRadio, checked: checked, isActive: _isActive),
+              child: const SizedBox.expand(),
+            ),
           ),
         );
       case PdfFieldKind.comboBox || PdfFieldKind.listBox:
-        return Semantics(
-          button: true,
-          label: label,
-          value: session.textOf(field),
-          onTap: onUse,
-          excludeSemantics: true,
-          child: _ListValue(text: session.textOf(field), scale: scale, field: field, isActive: _isActive),
+        return InUseFocus(
+          isInUse: _isActive,
+          child: Semantics(
+            button: true,
+            label: label,
+            value: session.textOf(field),
+            onTap: onUse,
+            excludeSemantics: true,
+            child: _ListValue(text: session.textOf(field), scale: scale, field: field, isActive: _isActive),
+          ),
         );
     }
   }
@@ -111,6 +119,8 @@ class _ListValue extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: fieldPadding * scale),
           child: Row(
+            // As on the page, whatever language the app is in.
+            textDirection: TextDirection.ltr,
             children: [
               Expanded(
                 child: Text(
@@ -193,7 +203,9 @@ class _FieldText extends StatefulWidget {
 
 class _FieldTextState extends State<_FieldText> {
   late final _controller = TextEditingController(text: _value);
-  final _focus = FocusNode();
+
+  /// The page goes from field to field, also over those that are not in sight yet.
+  final _focus = FocusNode(skipTraversal: true);
 
   String get _value => widget.session.textOf(widget.field);
 
@@ -242,42 +254,45 @@ class _FieldTextState extends State<_FieldText> {
     final scale = widget.scale;
     final fontSize = fieldFontSize(field) * scale;
     return MediaQuery.withNoTextScaling(
-      child: Semantics(
-        label: _labelOf(field),
-        onTap: widget.isActive ? null : widget.onUse,
-        // Until it is being filled in, the page can be scrolled from here.
-        child: IgnorePointer(
-          ignoring: !widget.isActive,
-          child: DecoratedBox(
-            decoration: _fieldDecoration(widget.isActive),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: TextField(
-                controller: _controller,
-                focusNode: _focus,
-                style: TextItem.style(fontSize, InkColor.black),
-                strutStyle: StrutStyle.disabled,
-                textDirection: directionOf(_controller.text),
-                textAlignVertical: TextAlignVertical.top,
-                expands: field.isMultiline,
-                maxLines: field.isMultiline ? null : 1,
-                keyboardType: field.isMultiline ? TextInputType.multiline : TextInputType.text,
-                textInputAction: field.isMultiline ? TextInputAction.newline : TextInputAction.next,
-                inputFormatters: [
-                  if (field.maxLength case final longest? when longest > 0)
-                    LengthLimitingTextInputFormatter(longest),
-                ],
-                cursorWidth: 1.5,
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(
-                    horizontal: fieldPadding * scale,
-                    vertical: field.isMultiline ? 2 * scale : 0,
+      // The text itself has the name then, and not only what is around it.
+      child: MergeSemantics(
+        child: Semantics(
+          label: _labelOf(context.words, field),
+          onTap: widget.isActive ? null : widget.onUse,
+          // Until it is being filled in, the page can be scrolled from here.
+          child: IgnorePointer(
+            ignoring: !widget.isActive,
+            child: DecoratedBox(
+              decoration: _fieldDecoration(widget.isActive),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focus,
+                  style: TextItem.style(fontSize, InkColor.black),
+                  strutStyle: StrutStyle.disabled,
+                  textDirection: directionOf(_controller.text),
+                  textAlignVertical: TextAlignVertical.top,
+                  expands: field.isMultiline,
+                  maxLines: field.isMultiline ? null : 1,
+                  keyboardType: field.isMultiline ? TextInputType.multiline : TextInputType.text,
+                  textInputAction: field.isMultiline ? TextInputAction.newline : TextInputAction.next,
+                  inputFormatters: [
+                    if (field.maxLength case final longest? when longest > 0)
+                      LengthLimitingTextInputFormatter(longest),
+                  ],
+                  cursorWidth: 1.5,
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: fieldPadding * scale,
+                      vertical: field.isMultiline ? 2 * scale : 0,
+                    ),
                   ),
+                  onChanged: (text) => widget.session.setText(field, text),
+                  onEditingComplete: field.isMultiline ? null : widget.onSubmitted,
                 ),
-                onChanged: (text) => widget.session.setText(field, text),
-                onEditingComplete: field.isMultiline ? null : widget.onSubmitted,
               ),
             ),
           ),

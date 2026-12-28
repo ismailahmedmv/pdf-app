@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../words/words.dart';
 import '../workspace/pages_handle.dart';
 
 /// The number of the page in view, at the edge of the pages. Asks for another one.
@@ -20,11 +21,11 @@ class PageHandle extends StatelessWidget {
         // Without this, the button would be the whole screen for a screen reader.
         container: true,
         button: true,
-        label: 'Page $page of $pageCount. Go to a page',
+        label: context.words.pageOfGoTo(page, pageCount),
         excludeSemantics: true,
         onTap: onPressed,
         child: Tooltip(
-          message: 'Go to a page',
+          message: context.words.goToAPage,
           child: Material(
             color: colors.surfaceContainerHigh,
             elevation: 3,
@@ -63,48 +64,50 @@ class PageTurner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Material(
-      color: colors.surfaceContainerHigh,
-      elevation: 3,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: ValueListenableBuilder(
-        valueListenable: pages.page,
-        builder: (context, page, _) => Row(
-          mainAxisSize: MainAxisSize.min,
-          // Pages follow each other to the right on every system.
-          textDirection: TextDirection.ltr,
-          children: [
-            IconButton(
-              tooltip: 'Previous page',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: page > 1 ? () => pages.goToPage(page - 1) : null,
-            ),
-            Flexible(
-              child: Tooltip(
-                message: 'Go to a page',
-                excludeFromSemantics: true,
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    foregroundColor: colors.onSurface,
-                    minimumSize: const Size(64, 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  onPressed: onAskForPage,
-                  child: Text(
-                    '$page / ${pages.pageCount}',
-                    semanticsLabel: 'Page $page of ${pages.pageCount}. Go to a page',
-                    textAlign: TextAlign.center,
+    // Pages follow each other to the right in every language.
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Material(
+        color: colors.surfaceContainerHigh,
+        elevation: 3,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: ValueListenableBuilder(
+          valueListenable: pages.page,
+          builder: (context, page, _) => Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: context.words.previousPage,
+                icon: const Icon(Icons.chevron_left),
+                onPressed: page > 1 ? () => pages.turn(-1) : null,
+              ),
+              Flexible(
+                child: Tooltip(
+                  message: context.words.goToAPage,
+                  excludeFromSemantics: true,
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: colors.onSurface,
+                      minimumSize: const Size(64, 48),
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    onPressed: onAskForPage,
+                    child: Text(
+                      '$page / ${pages.pageCount}',
+                      semanticsLabel: context.words.pageOfGoTo(page, pages.pageCount),
+                      textAlign: TextAlign.center,
+                    ),
                   ),
                 ),
               ),
-            ),
-            IconButton(
-              tooltip: 'Next page',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: page < pages.pageCount ? () => pages.goToPage(page + 1) : null,
-            ),
-          ],
+              IconButton(
+                tooltip: context.words.nextPage,
+                icon: const Icon(Icons.chevron_right),
+                onPressed: page < pages.pageCount ? () => pages.turn(1) : null,
+              ),
+            ],
+          ),
         ),
       ),
     );

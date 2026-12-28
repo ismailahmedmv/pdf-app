@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
+import '../arrange/arrange_tools.dart';
 import 'comment_tester.dart';
 
 /// Two pages with comments from other apps. The second one is turned and cropped.
@@ -24,8 +26,9 @@ void main() {
     Size size = phone,
     double text = 1,
     bool isDark = false,
+    bool inDhivehi = false,
   }) async {
-    final app = await AppTester.start(tester, size: size, text: text, isDark: isDark);
+    final app = await AppTester.start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
     await app.open(file, tool: commentTool, start: tool);
     return app;
   }
@@ -264,6 +267,168 @@ void main() {
     });
   });
 
+  group('a drawing', () {
+    final line = [for (var x = 80.0; x <= 280; x += 10) Offset(x, 200)];
+    final lower = [for (final point in line) point + const Offset(0, 100)];
+
+    testWidgets('is chosen with a tap near its line, gets another colour, and goes away alone', (
+      tester,
+    ) async {
+      final app = await start(tester, tool: QuickTool.draw);
+      final pixel = 1 / app.scale;
+      await app.draw(line);
+      await app.draw(lower);
+      expect(app.kinds, [CommentKind.drawing, CommentKind.drawing]);
+      expect(app.session.chosen, isNull);
+
+      await app.tapPage(Offset(180, 200 - 20 * pixel));
+      final first = app.session.comments.first;
+      expect(app.session.chosen, first);
+      expect([for (final drawing in app.session.comments) drawing.strokes.length], [1, 1]);
+      await app.picture('comment_phone_drawing_chosen');
+      await app.tapButton('Blue');
+      expect([for (final drawing in app.session.comments) drawing.color], [inkColors[1], inkColors[0]]);
+      // The next one keeps its own colour.
+      await app.tapPage(const Offset(180, 500));
+      expect(app.session.chosen, isNull);
+      expect(app.session.color, inkColors[0]);
+      expect(app.kinds, hasLength(2), reason: 'letting go of a drawing makes no dot');
+
+      await app.tapPage(const Offset(180, 200));
+      await app.tapButton('Delete drawing');
+      expect(app.session.comments.single.strokes.single.first.dy, moreOrLessEquals(300, epsilon: 1));
+      await app.tapButton('Undo');
+      await app.tapButton('Undo');
+      expect([for (final drawing in app.session.comments) drawing.color], [inkColors[0], inkColors[0]]);
+    });
+
+    testWidgets('grows by a dot on an i, and a drag still draws from the line itself', (tester) async {
+      final app = await start(tester, tool: QuickTool.draw);
+      final pixel = 1 / app.scale;
+      await app.draw([for (var y = 200.0; y <= 260; y += 10) Offset(200, y)]);
+      await app.tapPage(Offset(200, 200 - 16 * pixel));
+      expect(app.session.chosen, isNull);
+      expect([for (final stroke in app.session.comments.single.strokes) stroke.length], [7, 1]);
+      await app.draw([for (var x = 200.0; x <= 260; x += 10) Offset(x, 230)]);
+      expect(app.session.comments.single.strokes, hasLength(3));
+      // Right on the line there is no place for a dot.
+      await app.tapPage(const Offset(202, 250));
+      expect(app.session.chosen?.strokes, hasLength(3));
+      // Drawing on lets go of it.
+      await app.draw([for (var y = 200.0; y <= 260; y += 10) Offset(220, y)]);
+      expect(app.session.chosen, isNull);
+      expect(app.session.comments.single.strokes, hasLength(4));
+      // On empty paper a tap is a dot.
+      await app.tapPage(const Offset(400, 500));
+      expect(app.session.comments.last.strokes.single, hasLength(1));
+    });
+
+    testWidgets('is let go when the next line gets another width, and is not chosen by the rubber', (
+      tester,
+    ) async {
+      final app = await start(tester, tool: QuickTool.draw);
+      await app.draw(line);
+      await app.tapPage(const Offset(180, 200));
+      expect(app.session.chosen, isNotNull);
+      await app.tapButton('Thick line');
+      expect(app.session.chosen, isNull);
+      expect(app.session.comments.single.strokeWidth, 3);
+      await app.tapPage(const Offset(180, 200));
+      await app.tapText('Rub out');
+      expect(app.session.chosen, isNull);
+      await app.tapPage(const Offset(180, 200));
+      expect(app.session.comments, isEmpty);
+    });
+
+    testWidgets('is chosen in the other ways of working too', (tester) async {
+      final app = await start(tester, tool: null);
+      final pixel = 1 / app.scale;
+      app.session
+        ..kind = CommentKind.drawing
+        ..addStroke(0, line)
+        ..kind = CommentKind.highlight;
+      await app.settle(2);
+      await app.tapPage(Offset(180, 200 + 20 * pixel));
+      expect(app.session.chosen?.kind, CommentKind.drawing);
+      app.session.kind = CommentKind.note;
+      await app.settle(2);
+      await app.tapPage(const Offset(180, 202));
+      expect(app.session.chosen?.kind, CommentKind.drawing);
+      expect(app.session.writing, isNull);
+      await app.tapPage(const Offset(400, 500));
+      expect((app.session.chosen, app.session.writing), (null, null));
+      // A note can go close to a drawing.
+      await app.tapPage(Offset(180, 200 + 20 * pixel));
+      expect(app.session.writing?.kind, CommentKind.note);
+    });
+
+    testWidgets('of someone else is read but not changed', (tester) async {
+      final app = await AppTester.start(tester);
+      String ink(int y, String more) =>
+          '<</Type/Annot/Subtype/Ink/Rect[20 ${y - 5} 180 ${y + 5}]/C[1 0 0]/BS<</W 3>>/T(Reader one)'
+          '/InkList[[20 $y 100 $y 180 $y]]$more>>';
+      await app.openFile(
+        pdfWithPages('notes.pdf', [
+          '/MediaBox[0 0 200 300]/Annots[${ink(200, '/F 4/Contents(See here)')}${ink(100, '/F 132/Contents(Stays)')}]',
+        ]),
+      );
+      app.controller.open(commentTool, start: QuickTool.draw).ignore();
+      await app.settle();
+      expect(app.kinds, [CommentKind.drawing, CommentKind.drawing]);
+      await app.tapPage(const Offset(60, 104));
+      expect(find.text('See here'), findsOneWidget);
+      expect(find.textContaining('Reader one'), findsOneWidget);
+      expect(app.session.canChooseColor, isFalse);
+      await app.tapButton('Close');
+      expect(app.session.chosen, isNotNull);
+      expect(find.byTooltip('Blue'), findsNothing);
+      await app.tapPage(const Offset(60, 204));
+      expect(find.text('Stays'), findsOneWidget);
+      expect(app.session.chosen?.canRemove, isFalse);
+      expect(find.byTooltip('Blue'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await app.settle(2);
+      expect(app.session.hasChanges, isFalse);
+    });
+
+    testWidgets('is chosen on a tablet', (tester) async {
+      final app = await start(tester, tool: QuickTool.draw, size: tablet, isDark: true);
+      await app.draw(line);
+      await app.tapPage(const Offset(180, 202));
+      expect(app.session.chosen, isNotNull);
+      await app.picture('comment_tablet_drawing_chosen');
+      await app.tapButton('Delete drawing');
+      expect(app.session.comments, isEmpty);
+    });
+
+    testWidgets('is chosen with the mouse, which can put a dot closer to it', variant: onComputer, (
+      tester,
+    ) async {
+      final app = await start(tester, tool: QuickTool.draw, size: computer);
+      final pixel = 1 / app.scale;
+      Future<void> click(Offset point) async {
+        await tester.tapAt(app.onScreen(0, point), kind: PointerDeviceKind.mouse);
+        await app.settle(3);
+      }
+
+      await app.draw(line);
+      app.session.kind = CommentKind.drawing;
+      await click(Offset(180, 200 - 14 * pixel));
+      expect((app.session.chosen, app.kinds.length), (null, 2));
+      await click(Offset(120, 200 - 5 * pixel));
+      expect(app.session.chosen, app.session.comments.first);
+      await app.picture('comment_computer_drawing_chosen');
+      await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+      await app.settle(2);
+      expect(app.session.comments.single.strokes.single, hasLength(1));
+      await click(Offset(180, 200 - 14 * pixel));
+      expect(app.session.chosen, isNotNull);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await app.settle(2);
+      expect(app.session.chosen, isNull);
+    });
+  });
+
   group('comments that are in the file already', () {
     testWidgets('are read with their answers, and go away with them', (tester) async {
       final app = await start(tester, file: commented, tool: null);
@@ -401,32 +566,49 @@ void main() {
   });
 
   group('fits', () {
-    for (final (name, size, text, isDark) in [
-      ('small', smallPhone, 2.0, false),
-      ('dark', phone, 1.0, true),
-      ('dark_tablet', tablet, 1.5, true),
+    for (final (name, size, text, isDark, inDhivehi, variant) in [
+      ('small', smallPhone, 2.0, false, false, onAndroid),
+      ('dark', phone, 1.0, true, false, onAndroid),
+      ('dark_tablet', tablet, 1.5, true, false, onAndroid),
+      for (final (name, size, text, variant) in dhivehiScreens)
+        ('Dhivehi $name', size, text, false, true, variant),
     ]) {
-      testWidgets(name, (tester) async {
-        final app = await start(tester, size: size, text: text, isDark: isDark);
-        await app.picture('comment_${name}_marks');
+      testWidgets(name, variant: variant, (tester) async {
+        final app = await start(tester, size: size, text: text, isDark: isDark, inDhivehi: inDhivehi);
+        Future<void> picture(String part) async {
+          await app.picture('comment_${name}_$part');
+          expect(app.cutOff, isEmpty, reason: part);
+        }
+
+        await picture('marks');
         app.session.addMark(0, [await app.boxOf('Clean'), await app.boxOf('Tyres')]);
         app.session.choose(app.session.comments.first);
         await app.settle(2);
-        await app.picture('comment_${name}_chosen');
+        await picture('chosen');
         app.session.startWriting(app.session.comments.first);
         await app.settle(2);
         await tester.enterText(
           find.byType(TextField),
           'Ask at the shop whether they have oil in January.\n' * 4,
         );
-        await app.picture('comment_${name}_write');
+        await picture('write');
         app.session.finishWriting();
         app.session.choose(app.session.comments.first, opens: true);
         await app.settle(2);
-        await app.picture('comment_${name}_open');
+        await picture('open');
         app.session.kind = CommentKind.drawing;
         await app.settle(2);
-        await app.picture('comment_${name}_draw');
+        await picture('draw');
+        app.session.addStroke(0, const [Offset(80, 400), Offset(280, 400)]);
+        app.session.choose(app.session.comments.last);
+        await app.settle(2);
+        await picture('drawing_chosen');
+        app.session.isRubbing = true;
+        await app.settle(2);
+        await picture('rub');
+        app.session.kind = CommentKind.note;
+        await app.settle(2);
+        await picture('note');
         expect(tester.takeException(), isNull);
       });
     }

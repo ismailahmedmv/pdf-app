@@ -16,6 +16,7 @@ import 'package:pdf_app/workspace/side_panel.dart';
 import 'package:pdf_app/workspace/tool_frame.dart';
 import 'package:pdf_app/workspace/tool_work.dart';
 import 'package:pdf_app/workspace/working_file.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
 
@@ -48,6 +49,11 @@ class _Turns extends ChangeNotifier implements ToolWork {
   bool get hasChanges => steps > 0;
   @override
   String get change => 'turned';
+
+  @override
+  ToolDraft? get draft => null;
+  @override
+  Future<void> goOnWith(ToolDraft draft) async {}
 
   @override
   Future<PdfFile?> finish() async {
@@ -116,8 +122,8 @@ class _TurnPageState extends State<_TurnPage> {
 final _turnTool = DocumentTool(
   ToolGroup.pages,
   Icons.abc,
-  'Turn',
-  '',
+  (_) => 'Turn',
+  (_) => '',
   (file, start) => _TurnPage(file, start),
 );
 
@@ -135,8 +141,8 @@ class _EndlessShare extends FakeFileService {
 final _nameTool = DocumentTool(
   ToolGroup.save,
   Icons.abc,
-  'Name',
-  '',
+  (_) => 'Name',
+  (_) => '',
   (file, _) => PanelTool(
     title: 'Name',
     actions: [FilledButton(onPressed: () {}, child: const Text('Use this name'))],
@@ -167,10 +173,10 @@ void main() {
     app.controller.undo();
     await app.settle();
     expect(file.isChanged, isFalse);
-    expect(find.text('Save'), findsNothing);
+    expect(find.text('Save a copy'), findsNothing);
     app.controller.redo();
     await app.settle();
-    await app.tapText('Save');
+    await app.saveCopy();
     expect(app.files.done, ['save beta turned.pdf']);
     expect(file.isChanged, isFalse);
     expect(find.text('beta turned'), findsOneWidget);
@@ -214,7 +220,7 @@ void main() {
     final app = await start(tester, size: computer);
     await app.tapText('Turn now');
     expect(find.widgetWithText(FilledButton, 'Save a copy'), findsOneWidget);
-    await app.tapText('Fill in and sign');
+    await app.tapInBar('Fill in and sign');
     expect(app.controller.tool, signTool);
     expect(app.controller.file.isChanged, isTrue);
     await app.controller.finishTool();
@@ -242,7 +248,7 @@ void main() {
   testWidgets('a file that is not allowed to change says so', (tester) async {
     final app = await AppTester.start(tester);
     await app.open('engine/restricted.pdf', tool: arrangeTool);
-    expect(find.text('This is not allowed'), findsOneWidget);
+    expect(find.text('The owner has limited this file'), findsOneWidget);
     await app.tapText('Go back');
     expect(app.controller.tool, isNull);
   });
@@ -485,7 +491,7 @@ void main() {
       }
 
       await expectScrolls();
-      await app.tapText('All tools');
+      await app.tapInBar('All tools');
       await app.tapButton('Close All tools');
       await expectScrolls();
       await app.tapButton('Bookmarks');
@@ -548,6 +554,26 @@ void main() {
     expect(app.controller.file.isChanged, isFalse);
     await _press(app, LogicalKeyboardKey.keyY);
     expect(app.controller.file.isChanged, isTrue);
+  });
+
+  testWidgets('a menu still works when the bars go away behind it', (tester) async {
+    for (final (choice, expected) in [
+      ('View settings', 'Dark pages'),
+      ('Contents, pages and bookmarks', 'Bookmarks'),
+      ('Bookmark this page', 'Cancel'),
+    ]) {
+      final app = await AppTester.start(tester);
+      await app.open('beta.pdf');
+      // The bars wait a moment, because it could become a double tap.
+      await tester.tapAt(tester.getCenter(find.byType(PdfViewer)));
+      await tester.pump(const Duration(milliseconds: 100));
+      await app.tapButton('More');
+      expect(find.byTooltip('More'), findsNothing);
+      await app.tapText(choice);
+      expect(tester.takeException(), isNull);
+      expect(find.text(expected), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }
 

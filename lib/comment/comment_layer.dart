@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import '../workspace/page_gestures.dart';
 import 'clean_pages.dart';
 import 'comment_look.dart';
@@ -58,6 +59,15 @@ class _CommentLayerState extends State<CommentLayer> {
 
   final _stroke = <Offset>[];
 
+  /// Where the pen came down, for as long as it can still be a tap.
+  Offset? _tapped;
+
+  /// A finger never lies quite still. A pen and a mouse do.
+  double _slop = 0;
+
+  /// What a tap there chooses, instead of making a dot.
+  PdfComment? _under;
+
   @override
   void dispose() {
     _draft.dispose();
@@ -76,24 +86,29 @@ class _CommentLayerState extends State<CommentLayer> {
     // On text there can be a mark everywhere, and a note has to go somewhere too.
     final isForNotes = session.kind == CommentKind.note;
     final found = commentAt(
-      isForNotes
-          ? [
-              for (final comment in session.comments)
-                if (!comment.kind.isMark && comment.kind != CommentKind.drawing) comment,
-            ]
-          : session.comments,
+      isForNotes ? _withoutMarks : session.comments,
       _page,
       point,
       reach: (isForNotes ? _reach : _reach / 2) / widget.scale,
+      lineReach: (isForNotes ? _reach / 2 : _reach) / widget.scale,
     );
     if (found != null) {
-      final says = found.kind == CommentKind.note || found.text.isNotEmpty;
-      session.choose(found, opens: says || answersTo(found, session.comments).isNotEmpty);
-    } else if (isForNotes && session.writing == null && session.open == null) {
+      _choose(found);
+    } else if (isForNotes && session.writing == null && session.chosen == null) {
       session.startNote(_page, _placeForNote(point));
     } else {
       session.choose(null);
     }
+  }
+
+  List<PdfComment> get _withoutMarks => [
+    for (final comment in _session.comments)
+      if (!comment.kind.isMark) comment,
+  ];
+
+  void _choose(PdfComment comment) {
+    final says = comment.kind == CommentKind.note || comment.text.isNotEmpty;
+    _session.choose(comment, opens: says || answersTo(comment, _session.comments).isNotEmpty);
   }
 
   Rect _placeForNote(Offset point) {
@@ -147,14 +162,36 @@ class _CommentLayerState extends State<CommentLayer> {
 
   // Drawing
 
-  void _startStroke(Offset global) {
+  void _startStroke(Offset global, PointerDeviceKind device) {
     _session.startRubbing();
     _stroke.clear();
+    final isFinger = device == PointerDeviceKind.touch;
+    _tapped = _session.isRubbing ? null : global;
+    _slop = isFinger ? 8 : 3;
+    _under = _session.isRubbing
+        ? null
+        : _commentUnder(_pointAt(global), (isFinger ? _reach : _reach / 3) / widget.scale);
     _draw(global);
+  }
+
+  PdfComment? _commentUnder(Offset point, double reach) {
+    final found = commentAt(
+      [
+        for (final comment in _session.comments)
+          if (comment.kind == CommentKind.drawing || comment.kind == CommentKind.note) comment,
+      ],
+      _page,
+      point,
+      lineReach: reach,
+    );
+    // The dot on an i lands close to the letter that was just drawn.
+    final isDot = found != null && _session.isGrowing(found) && found.distanceTo(point) > reach / 2;
+    return isDot ? null : found;
   }
 
   void _draw(Offset global) {
     final point = _inside(_pointAt(global));
+    if (_tapped case final tapped? when (tapped - global).distance > _slop) _tapped = _under = null;
     if (_session.isRubbing) {
       // Only from here on, because the first touch can still be one of two fingers.
       if (_stroke.isNotEmpty) _session.rubAt(_page, point, _reach / 2 / widget.scale);
@@ -164,12 +201,15 @@ class _CommentLayerState extends State<CommentLayer> {
     // Points closer than a pixel add nothing but size.
     if (_stroke.isNotEmpty && (_stroke.last - point).distance * widget.scale < 1) return;
     _stroke.add(point);
-    _draft.value = _session.strokeOn(_page, [..._stroke]);
+    if (_under == null) _draft.value = _session.strokeOn(_page, [..._stroke]);
   }
 
   void _endStroke() {
     _draft.value = null;
     if (_stroke.isEmpty) return;
+    if (_under case final comment?) return _choose(comment);
+    // A tap beside the chosen one is about that, and not a dot.
+    if (_tapped != null && _session.chosen != null) return _session.choose(null);
     _session.isRubbing
         ? _session.rubAt(_page, _stroke.last, _reach / 2 / widget.scale)
         : _session.addStroke(_page, [..._stroke]);
@@ -245,8 +285,8 @@ class _CommentLayerState extends State<CommentLayer> {
                   excludeFromSemantics: true,
                   gestures: _gestures,
                   child: Semantics(
-                    label: kind == CommentKind.note ? 'Page ${_page + 1}' : null,
-                    onTapHint: kind == CommentKind.note ? 'add a note' : null,
+                    label: kind == CommentKind.note ? context.words.pageNumber(_page + 1) : null,
+                    onTapHint: kind == CommentKind.note ? context.words.addNoteTapHint : null,
                     onTap: kind == CommentKind.note
                         ? () => _session.startNote(_page, _placeForNote(_size.center(Offset.zero)))
                         : null,
@@ -279,7 +319,10 @@ class _CommentLayerState extends State<CommentLayer> {
                     comment.bounds.bottomRight * widget.scale,
                   ),
                   child: Semantics(
-                    label: [comment.kind.label, if (comment.text.isNotEmpty) comment.text].join(': '),
+                    label: [
+                      context.words.commentKind(comment.kind.name),
+                      if (comment.text.isNotEmpty) comment.text,
+                    ].join(': '),
                     button: true,
                     selected: comment.id == chosen?.id,
                     onTap: () => _session.choose(comment, opens: true),

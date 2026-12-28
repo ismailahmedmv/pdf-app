@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/open_document.dart';
@@ -6,9 +8,9 @@ import '../core/theme.dart';
 import '../files/file_service.dart';
 import '../files/recent_files.dart';
 import '../tools/document_tools.dart';
+import '../words/words.dart';
 import 'file_list.dart';
 import 'file_previews.dart';
-import 'recent_dialogs.dart';
 import 'tool_cards.dart';
 
 /// Asks which file [tool] is for. Null when the person turns back.
@@ -38,15 +40,15 @@ Future<PdfFile?> pickFileFor(
 }
 
 /// What to expect of [tool], for the person who has to choose a file.
-String _promise(DocumentTool tool) => switch (tool) {
-  _ when tool == commentTool => 'Add notes, highlights and drawings to a copy.',
-  _ when tool == signTool => 'Type, tick and sign on a copy.',
-  _ when tool == arrangeTool => 'Move, turn or delete pages in a copy.',
-  _ when tool == cropTool => 'Cut away wide margins in a copy.',
-  _ when tool == shrinkTool => 'You get a smaller copy. The original is not changed.',
-  _ when tool == protectTool => 'Add a password, or remove one from a locked file.',
-  _ when tool == exportTool => 'For use in other apps.',
-  _ => tool.description,
+String _promise(Words words, DocumentTool tool) => switch (tool) {
+  _ when tool == commentTool => words.promiseComment,
+  _ when tool == signTool => words.promiseSign,
+  _ when tool == arrangeTool => words.promiseArrange,
+  _ when tool == cropTool => words.promiseCrop,
+  _ when tool == shrinkTool => words.promiseShrink,
+  _ when tool == protectTool => words.promiseProtect,
+  _ when tool == exportTool => words.promiseExport,
+  _ => tool.description(words),
 };
 
 class _PickFilePage extends StatefulWidget {
@@ -68,9 +70,9 @@ class _PickFilePageState extends State<_PickFilePage> {
     setState(() => _isBusy = true);
     try {
       final file = await read();
-      if (file != null && mounted) Navigator.pop(context, file);
+      if (file != null && mounted) closePage(context, file);
     } on Object {
-      if (mounted) showMessage(context, 'That file could not be read.');
+      if (mounted) showMessage(context, context.words.fileNotRead);
     } finally {
       if (mounted) setState(() => _isBusy = false);
     }
@@ -78,7 +80,9 @@ class _PickFilePageState extends State<_PickFilePage> {
 
   Future<PdfFile?> _openRecent(RecentFile recent) async {
     final file = await widget.recentFiles.open(recent);
-    if (file == null && mounted) showMessage(context, goneText(recent));
+    if (file == null && mounted) {
+      showMessage(context, context.words.fileGone(context.words.apart(recent.name)));
+    }
     return file;
   }
 
@@ -88,11 +92,11 @@ class _PickFilePageState extends State<_PickFilePage> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Close',
+          tooltip: context.words.close,
           icon: const Icon(Icons.close),
           onPressed: () => Navigator.pop(context),
         ),
-        title: Text(widget.tool.label),
+        title: Text(widget.tool.label(context.words)),
         bottom: _isBusy
             ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
             : null,
@@ -106,17 +110,23 @@ class _PickFilePageState extends State<_PickFilePage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 sliver: SliverList.list(
                   children: [
-                    Semantics(header: true, child: Text('Choose a file', style: theme.textTheme.titleLarge)),
+                    Semantics(
+                      header: true,
+                      child: Text(context.words.chooseFile, style: theme.textTheme.titleLarge),
+                    ),
                     const SizedBox(height: 8),
-                    Text(_promise(widget.tool)),
+                    Text(_promise(context.words, widget.tool)),
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () => _choose(fileService.pickPdf),
                       icon: const Icon(Icons.folder_open),
-                      label: const Text('Browse this device'),
+                      label: Text(context.words.browseDevice),
                     ),
                     if (widget.recentFiles.files.isNotEmpty)
-                      const Padding(padding: EdgeInsets.only(top: 20), child: SectionTitle('Recent')),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 20),
+                        child: SectionTitle(context.words.recent),
+                      ),
                   ],
                 ),
               ),

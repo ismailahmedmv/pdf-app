@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 /// Lets touches that land on [child] also reach what lies below it, so the
 /// viewer can still scroll and zoom from there.
@@ -17,6 +18,25 @@ class _RenderPassThrough extends RenderProxyBox {
     super.hitTest(result, position: position);
     return false;
   }
+}
+
+/// Lets the mouse wheel and a touchpad scroll the pages also from [child], which takes fingers and the mouse button.
+class ScrollThrough extends StatelessWidget {
+  const ScrollThrough({super.key, required this.viewer, required this.child});
+  final PdfViewerController viewer;
+  final Widget child;
+
+  /// What is left for [child]. Two fingers on a touchpad would otherwise be a drag.
+  static final otherDevices = {...PointerDeviceKind.values}..remove(PointerDeviceKind.trackpad);
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerSignal: viewer.handlePointerSignalEvent,
+    onPointerPanZoomStart: viewer.handlePointerPanZoomEvent,
+    onPointerPanZoomUpdate: viewer.handlePointerPanZoomEvent,
+    onPointerPanZoomEnd: viewer.handlePointerPanZoomEvent,
+    child: child,
+  );
 }
 
 /// Reports a tap as soon as the finger lifts. A plain tap would wait to see

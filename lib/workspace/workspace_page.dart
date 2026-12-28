@@ -13,9 +13,15 @@ import '../files/incoming_files.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
 import '../reader/dark_pages.dart';
+import '../scan/scanner.dart';
+import '../tools/document_tools.dart';
+import '../words/words.dart';
+import 'arrivals.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
 import 'leave_page.dart';
+import 'mac_menu.dart';
+import 'window_title.dart';
 import 'workspace.dart';
 
 /// The whole app: the home screen and the open files.
@@ -29,11 +35,14 @@ class WorkspacePage extends StatefulWidget {
 }
 
 class _WorkspacePageState extends State<WorkspacePage> {
-  StreamSubscription<PdfFile>? _incoming;
+  StreamSubscription<Arrival>? _incoming;
   final _homeView = ValueNotifier(HomeView.home);
 
-  /// For a computer, where the person closes the window of the app.
-  late final _lifecycle = AppLifecycleListener(onExitRequested: _mayExit);
+  /// The first is for a computer, where the person closes the window of the app.
+  late final _lifecycle = AppLifecycleListener(
+    onExitRequested: _mayExit,
+    onResume: () => _quietly(_workspace.drafts.loadOnNewDay),
+  );
   late final _stopAsking = askBeforeLeaving(() => _workspace.hasUnsavedWork);
 
   Workspace get _workspace => widget.workspace;
@@ -43,12 +52,19 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.initState();
     _lifecycle;
     _stopAsking;
-    _incoming = widget.incomingFiles.files.listen(
-      _receive,
-      onError: (Object error) {
-        if (mounted) showMessage(context, '$error');
-      },
+    // The home screen shows it as soon as it is found. A file from another app does not wait for that.
+    unawaited(_quietly(_workspace.drafts.start));
+    unawaited(
+      _quietly(
+        () => keepLateScans(
+          (scan) => _workspace.drafts.add(scan, tool: 'scan'),
+          onFailure: (message) {
+            if (mounted) showMessage(context, message(context.words));
+          },
+        ),
+      ),
     );
+    _incoming = widget.incomingFiles.arrivals.listen(_receive);
   }
 
   @override
@@ -60,12 +76,54 @@ class _WorkspacePageState extends State<WorkspacePage> {
     super.dispose();
   }
 
-  Future<AppExitResponse> _mayExit() async =>
-      await _workspace.mayClose(_workspace.tabs) ? AppExitResponse.exit : AppExitResponse.cancel;
+  /// The app works without what [action] does.
+  static Future<void> _quietly(Future<void> Function() action) async {
+    try {
+      await action();
+    } on Object {
+      // Nobody has asked for it.
+    }
+  }
 
-  Future<void> _receive(PdfFile file) async {
+  Future<AppExitResponse> _mayExit() async {
+    if (!await _workspace.mayClose(_workspace.tabs)) return AppExitResponse.cancel;
+    await _workspace.discardDrafts();
+    return AppExitResponse.exit;
+  }
+
+  Future<void> _receive(Arrival arrival) async {
     if (!mounted) return;
-    // What is open over the files would hide the new one. Whoever has opened it learns first that it is gone.
+    final Arrival(:pdfs, :pictures, :refused) = arrival;
+    if (pdfs.isNotEmpty) await _openArrived(pdfs);
+    // A file that comes in sight takes the keyboard, and a question after it needs that.
+    if (pdfs.isNotEmpty) await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    if (pictures.isNotEmpty && await askToUsePictures(context, pictures) && await _leaveScreens(pictures)) {
+      if (mounted) await startFileTool(context, _workspace, picturesTool, files: pictures);
+    }
+    if (mounted && refused.isNotEmpty) await showRefused(context, refused);
+  }
+
+  Future<void> _openArrived(List<PdfFile> files) async {
+    if (!await _leaveScreens(files) || !mounted) return;
+    // A phone and a tablet show one file at a time.
+    if (ScreenKind.hasWindows || files.length == 1) {
+      for (final file in files) {
+        if (mounted) await _workspace.open(context, file, closesOthers: !ScreenKind.hasWindows);
+      }
+      return;
+    }
+    final combines = await askToCombine(context, files);
+    if (combines == null || !mounted) return;
+    combines
+        ? await startFileTool(context, _workspace, combineTool, files: files)
+        : await _workspace.open(context, files.first, closesOthers: true);
+  }
+
+  /// Closes what is open over the files, because it would hide the new one. False when the person wants to stay there.
+  Future<bool> _leaveScreens(List<PdfFile> files) async {
+    if (!mounted) return false;
+    // Whoever has opened it learns first that it is gone.
     var holdsWork = false;
     Navigator.of(context).popUntil((route) {
       // Such as a list of files to combine. It does not go away without a word.
@@ -73,29 +131,35 @@ class _WorkspacePageState extends State<WorkspacePage> {
       return route.isFirst || holdsWork;
     });
     if (holdsWork) {
+      final words = context.words;
       final opens = await askYesOrNo(
         context,
-        title: 'Open ${file.name}?',
-        text: 'What is open over your files now will be closed.',
-        no: 'Not now',
-        yes: 'Open',
+        title: files.length == 1
+            ? words.openNameTitle(words.apart(files.first.name))
+            : words.openFilesTitle(files.length),
+        text: words.openClosesOthers,
+        no: words.notNow,
+        yes: words.open,
       );
-      if (!opens || !mounted) return;
+      if (!opens || !mounted) return false;
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
     await Future<void>.delayed(Duration.zero);
-    if (!mounted) return;
-    // A phone and a tablet show one file at a time.
-    await _workspace.open(context, file, closesOthers: !ScreenKind.hasWindows);
+    return mounted;
   }
 
-  Future<void> _open() async {
+  Future<void> _open([DocumentTool? tool]) async {
     try {
       final file = await fileService.pickPdf();
-      if (file != null && mounted) await _workspace.open(context, file);
+      if (file != null && mounted) await _workspace.open(context, file, tool: tool);
     } on Object {
-      if (mounted) showMessage(context, 'That file could not be read.');
+      if (mounted) showMessage(context, context.words.fileNotRead);
     }
+  }
+
+  void _showSettings() {
+    _homeView.value = HomeView.settings;
+    _workspace.show(null);
   }
 
   /// As dark as the file in sight.
@@ -131,10 +195,13 @@ class _WorkspacePageState extends State<WorkspacePage> {
             _Page(
               key: ObjectKey(tab),
               isShown: tab == active,
-              child: FileView(
-                tab: tab,
-                workspace: _workspace,
-                onFileTool: (tool, file) => startFileTool(context, _workspace, tool, first: file),
+              // The keys that scroll are for one list. The home screen has that, and a file has its pages.
+              child: PrimaryScrollController.none(
+                child: FileView(
+                  tab: tab,
+                  workspace: _workspace,
+                  onFileTool: (tool, file) => startFileTool(context, _workspace, tool, first: file),
+                ),
               ),
             ),
         ],
@@ -143,12 +210,17 @@ class _WorkspacePageState extends State<WorkspacePage> {
         canPop: active == null && _homeView.value == HomeView.home,
         onPopInvokedWithResult: (didPop, _) {
           if (didPop) return;
-          active == null ? _homeView.value = HomeView.home : active.goBack?.call();
+          active == null ? _homeView.value = _homeView.value.parent : active.goBack?.call();
         },
         child: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyO, control: true): _open,
             const SingleActivator(LogicalKeyboardKey.keyO, meta: true): _open,
+            const SingleActivator(LogicalKeyboardKey.comma, control: true): _showSettings,
+            const SingleActivator(LogicalKeyboardKey.comma, meta: true): _showSettings,
+            const SingleActivator(LogicalKeyboardKey.tab, control: true): _workspace.showNext,
+            const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () =>
+                _workspace.showNext(back: true),
           },
           child: Scaffold(
             // The screens inside make room for the keyboard themselves.
@@ -156,7 +228,15 @@ class _WorkspacePageState extends State<WorkspacePage> {
             body: Column(
               children: [
                 if (ScreenKind.hasWindows) _buildTabs(active),
-                Expanded(key: const ValueKey('content'), child: content),
+                Expanded(
+                  key: const ValueKey('content'),
+                  child: MacMenu(
+                    workspace: _workspace,
+                    onOpen: _open,
+                    onSettings: _showSettings,
+                    child: WindowTitle(tab: active, child: content),
+                  ),
+                ),
               ],
             ),
           ),

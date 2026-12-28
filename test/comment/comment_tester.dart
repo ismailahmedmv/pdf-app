@@ -28,6 +28,9 @@ extension CommentTester on AppTester {
     )!;
   }
 
+  /// How many pixels of the screen are one point of the first page.
+  double get scale => (onScreen(0, const Offset(1, 0)) - onScreen(0, Offset.zero)).dx;
+
   /// The box around [text] on [page], in points.
   Future<Rect> boxOf(String text, {int page = 0}) async {
     final shown = viewer.document.pages[page];

@@ -1,10 +1,18 @@
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
-import 'field_box.dart';
+import '../words/words.dart';
 import '../workspace/page_gestures.dart';
+import 'field_box.dart';
+import 'in_use_focus.dart';
+import 'item_box.dart';
 import 'placed_item.dart';
+import 'reading_order.dart';
 import 'sign_session.dart';
 import 'text_direction.dart';
 
@@ -14,8 +22,11 @@ class PageOverlay extends StatelessWidget {
     super.key,
     required this.session,
     required this.page,
+    required this.pageInView,
     required this.scale,
+    required this.actions,
     required this.onPlace,
+    required this.onPlaceInMiddle,
     required this.onUseField,
     required this.onFieldDone,
   });
@@ -23,9 +34,16 @@ class PageOverlay extends StatelessWidget {
   final SignSession session;
   final int page;
 
+  /// Counted from 1.
+  final ValueListenable<int> pageInView;
+
   /// Screen pixels in one point.
   final double scale;
+  final ItemActions actions;
   final void Function(int page, Offset point) onPlace;
+
+  /// In the middle of what is in sight of the page.
+  final void Function(int page) onPlaceInMiddle;
   final void Function(PdfField field) onUseField;
   final void Function(PdfField field) onFieldDone;
 
@@ -70,6 +88,17 @@ class PageOverlay extends StatelessWidget {
     return nearest;
   }
 
+  /// As large as a finger needs to find [item] with a screen reader, unless something else is there.
+  Rect _areaOf(PlacedItem item, Iterable<Rect> others) {
+    final rect = item.rect;
+    final area = Rect.fromCenter(
+      center: rect.center,
+      width: max(rect.width, 2 * _reach / scale),
+      height: max(rect.height, 2 * _reach / scale),
+    );
+    return others.any((other) => other != rect && other.overlaps(area)) ? rect : area;
+  }
+
   Widget _at(Rect rect, {required Key key, required Widget child}) => Positioned(
     key: key,
     left: rect.left * scale,
@@ -88,58 +117,91 @@ class PageOverlay extends StatelessWidget {
       visualDensity: VisualDensity.standard,
     ),
     child: ListenableBuilder(
-      listenable: session,
+      listenable: Listenable.merge([session, pageInView]),
       builder: (context, _) {
         final editing = session.editing;
-        return PassThrough(
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: MouseRegion(
-                  cursor: session.tool == null ? MouseCursor.defer : SystemMouseCursors.precise,
-                  child: QuickTap(onTap: _tap),
+        final fields = [
+          for (final field in session.fields)
+            if (field.page == page) field,
+        ];
+        final items = [
+          for (final item in session.items)
+            if (item.page == page && !session.isCarried(item)) item,
+        ];
+        final order = {
+          for (final (index, thing) in inReadingOrder(fields, items).indexed)
+            thing: OrdinalSortKey(index.toDouble()),
+        };
+        final places = [for (final field in fields) field.rect, for (final item in items) item.rect];
+        return Semantics(
+          container: true,
+          explicitChildNodes: true,
+          // After the words of the page, which the viewer reads out with the number of the page as their key.
+          sortKey: OrdinalSortKey(page + 1.5),
+          child: PassThrough(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: MouseRegion(
+                    cursor: session.tool == null ? MouseCursor.defer : SystemMouseCursors.precise,
+                    child: QuickTap(onTap: _tap),
+                  ),
                 ),
-              ),
-              for (final field in session.fields)
-                if (field.page == page)
+                if (session.tool case final tool?)
+                  Positioned.fill(
+                    child: _WholePage(
+                      tool: tool,
+                      page: page,
+                      isInView: page == pageInView.value - 1,
+                      onUse: () => onPlaceInMiddle(page),
+                    ),
+                  ),
+                for (final field in fields)
                   _at(
                     field.rect,
                     key: ValueKey('field ${field.id}'),
                     child: IgnorePointer(
                       ignoring: session.tool != null,
-                      child: FieldBox(
-                        session: session,
-                        field: field,
-                        scale: scale,
-                        onUse: () => onUseField(field),
-                        onSubmitted: () => onFieldDone(field),
+                      child: Semantics(
+                        sortKey: order[field],
+                        child: FieldBox(
+                          session: session,
+                          field: field,
+                          scale: scale,
+                          onUse: () => onUseField(field),
+                          onSubmitted: () => onFieldDone(field),
+                        ),
                       ),
                     ),
                   ),
-              for (final item in session.items)
-                if (item.page == page && item.id != editing?.id)
-                  _at(
-                    item.rect,
-                    key: ValueKey('item ${item.id}'),
+                for (final item in items)
+                  if (item.id != editing?.id)
+                    _at(
+                      _areaOf(item, places),
+                      key: ValueKey('area ${item.id}'),
+                      child: ItemBox(
+                        session: session,
+                        item: item,
+                        scale: scale,
+                        actions: actions,
+                        sortKey: order[item]!,
+                      ),
+                    ),
+                if (editing != null && editing.page == page)
+                  Positioned(
+                    key: ValueKey('edit ${editing.id}'),
+                    left: editing.rect.left * scale,
+                    top: editing.rect.top * scale,
+                    // Room for the caret, so lines break where they will be drawn.
+                    width: editing.size.width * scale + TextBox.caretRoom,
                     child: Semantics(
-                      label: item.label,
-                      selected: session.selected?.id == item.id,
-                      button: true,
-                      onTap: () => session.select(item.id),
-                      child: CustomPaint(painter: _ItemPainter(item, scale), child: const SizedBox.expand()),
+                      sortKey: order[editing],
+                      child: TextBox(session: session, item: editing, scale: scale),
                     ),
                   ),
-              if (editing != null && editing.page == page)
-                Positioned(
-                  key: ValueKey('edit ${editing.id}'),
-                  left: editing.rect.left * scale,
-                  top: editing.rect.top * scale,
-                  // Room for the caret, so lines break where they will be drawn.
-                  width: editing.size.width * scale + TextBox.caretRoom,
-                  child: TextBox(session: session, item: editing, scale: scale),
-                ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -147,23 +209,27 @@ class PageOverlay extends StatelessWidget {
   );
 }
 
-class _ItemPainter extends CustomPainter {
-  const _ItemPainter(this.item, this.scale);
-  final PlacedItem item;
-  final double scale;
+/// Puts something on the page for a person who cannot point at a place on it. Fingers and a mouse go through it.
+class _WholePage extends StatelessWidget {
+  const _WholePage({required this.tool, required this.page, required this.isInView, required this.onUse});
+  final SignTool tool;
+  final int page;
+  final bool isInView;
+  final VoidCallback onUse;
 
   @override
-  void paint(Canvas canvas, Size size) {
-    canvas.scale(scale);
-    item.paint(canvas);
-  }
-
-  // Repaints always, as the size of text can change with the system's fonts.
-  @override
-  bool shouldRepaint(_ItemPainter old) => true;
-
-  @override
-  bool? hitTest(Offset position) => false;
+  Widget build(BuildContext context) => InUseFocus(
+    isInUse: isInView,
+    child: Semantics(
+      button: true,
+      // The texts cannot have a choice with the name date.
+      label: context.words.placeOn(tool == SignTool.date ? 'day' : tool.name, page + 1),
+      hint: context.words.goesInMiddle,
+      sortKey: const OrdinalSortKey(-1),
+      onTap: onUse,
+      child: const SizedBox.expand(),
+    ),
+  );
 }
 
 /// Typing straight onto the page, looking just as it will when drawn.
@@ -208,35 +274,37 @@ class _TextBoxState extends State<TextBox> {
         decoration: BoxDecoration(
           border: Border.all(color: const Color(0xFF1B5FAA), strokeAlign: BorderSide.strokeAlignOutside),
         ),
-        child: Semantics(
-          label: 'Text on the page',
-          // Laid out in points and enlarged, so lines sit just where they will be drawn.
-          child: FittedBox(
-            fit: BoxFit.fitWidth,
-            alignment: Alignment.topLeft,
-            child: SizedBox(
-              width: item.size.width + TextBox.caretRoom / widget.scale,
-              child: TextField(
-                controller: _controller,
-                focusNode: _focus,
-                maxLines: null,
-                keyboardType: TextInputType.multiline,
-                style: TextItem.style(item.fontSize, item.ink),
-                strutStyle: StrutStyle.disabled,
-                textDirection: directionOf(_controller.text),
-                cursorWidth: TextBox._cursorWidth / widget.scale,
-                cursorColor: const Color(0xFF1B5FAA),
-                inputFormatters: [
-                  TextInputFormatter.withFunction(
-                    (old, next) => widget.session.hasRoomFor(next.text) ? next : old,
+        child: MergeSemantics(
+          child: Semantics(
+            label: context.words.textOnPage,
+            // Laid out in points and enlarged, so lines sit just where they will be drawn.
+            child: FittedBox(
+              fit: BoxFit.fitWidth,
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: item.size.width + TextBox.caretRoom / widget.scale,
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focus,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
+                  style: TextItem.style(item.fontSize, item.ink),
+                  strutStyle: StrutStyle.disabled,
+                  textDirection: directionOf(_controller.text),
+                  cursorWidth: TextBox._cursorWidth / widget.scale,
+                  cursorColor: const Color(0xFF1B5FAA),
+                  inputFormatters: [
+                    TextInputFormatter.withFunction(
+                      (old, next) => widget.session.hasRoomFor(next.text) ? next : old,
+                    ),
+                  ],
+                  decoration: InputDecoration(
+                    isCollapsed: true,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.all(TextItem.padding),
                   ),
-                ],
-                decoration: InputDecoration(
-                  isCollapsed: true,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.all(TextItem.padding),
+                  onChanged: widget.session.editText,
                 ),
-                onChanged: widget.session.editText,
               ),
             ),
           ),

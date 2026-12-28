@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/scan/scanner.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 void main() {
@@ -68,8 +69,8 @@ void main() {
         scanPaper(),
         throwsA(
           isA<ScanException>()
-              .having((e) => e.message, 'message', contains(words))
-              .having((e) => e.message, 'message', isNot(contains('technical'))),
+              .having((e) => e.message(englishWords), 'message', contains(words))
+              .having((e) => e.message(englishWords), 'message', isNot(contains('technical'))),
         ),
       );
     });

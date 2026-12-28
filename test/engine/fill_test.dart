@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -349,13 +350,13 @@ void main() {
     });
 
     test('is told apart from other problems, which come first', () async {
-      for (final (value, id) in [
-        (const FieldValue.text('0:1', 'read-only'), '0:1'),
-        (const FieldValue.text('0:0', 'too long'), '0:0'),
-        (const FieldValue.text('0:8', arabic), '0:8'),
+      for (final (value, id, reason) in [
+        (const FieldValue.text('0:1', 'read-only'), '0:1', PdfEditReason.fieldReadOnly),
+        (const FieldValue.text('0:0', 'too long'), '0:0', PdfEditReason.tooManyLetters),
+        (const FieldValue.text('0:8', arabic), '0:8', PdfEditReason.unexpected),
       ]) {
         final problem = await problemWith(fields, [const FieldValue.text('0:2', dhivehi), value]);
-        expect((problem.reason, problem.fieldIds.single), (null, id));
+        expect((problem.reason, problem.fieldIds.single), (reason, id));
       }
     });
 
@@ -376,7 +377,7 @@ void main() {
         final filled = await fill(
           file,
           values: SignSession.fieldValues(session.content),
-          stamps: [for (final item in session.items) await drawStamp(item)],
+          stamps: await drawStamps(session.items),
         );
 
         final after = await fieldsById(filled);
@@ -493,6 +494,46 @@ void main() {
       expect((await fieldsById(again))['0:1']!.isChecked, isTrue);
     });
 
+    test('that show the same picture are in the file once, and look the same', () async {
+      const rect = Rect.fromLTWH(30, 220, 60, 40);
+      final random = Random(1);
+      final pixels = Uint8List.fromList(
+        List.generate(100 * 100 * 4, (i) => i % 4 == 3 ? 255 : random.nextInt(256)),
+      );
+      final noise = RgbaPicture(pixels: pixels, width: 100, height: 100);
+      final turned = fixture('engine/turned.pdf');
+      Future<PdfFile> stamped(Iterable<int> pages, RgbaPicture picture) => fill(
+        turned,
+        stamps: [for (final page in pages) PictureStamp(page: page, rect: rect, picture: picture)],
+      );
+      final one = await stamped([0], noise), four = await stamped([0, 1, 2, 3], noise);
+      expect(one.bytes.length, greaterThan(turned.bytes.length + 20000));
+      expect(four.bytes.length, lessThan(one.bytes.length + 3000));
+
+      // Old pages, which draw with what only the page lists, keep their text.
+      final borrowed = fixture('engine/borrowed.pdf');
+      final both = await fill(
+        borrowed,
+        stamps: [
+          for (final page in [0, 1]) PictureStamp(page: page, rect: rect, picture: noise),
+        ],
+      );
+      expect(await texts(both), await texts(borrowed));
+      expect(both.bytes.length, lessThan(one.bytes.length));
+
+      final shared = await stamped([0, 1, 2, 3], quarters());
+      for (var page = 0; page < 4; page++) {
+        final together = await draw(shared, page),
+            alone = await draw(await stamped([page], quarters()), page);
+        expect([together.at(35, 225), together.at(85, 225), together.at(35, 255)], [red, green, blue]);
+        for (var y = 0; y < alone.height; y++) {
+          for (var x = 0; x < alone.width; x++) {
+            if (together.at(x, y) != alone.at(x, y)) fail('Page $page is not the same at $x, $y.');
+          }
+        }
+      }
+    });
+
     test('blend with what is below', () async {
       final pixels = Uint8List.fromList([255, 0, 0, 128]);
       final stamped = await fill(
@@ -508,6 +549,29 @@ void main() {
       final color = (await draw(stamped)).at(425, 425);
       expect((color.r * 255).round(), 255);
       expect((color.g * 255).round(), closeTo(127, 3));
+    });
+
+    test('that are partly over a covering field are drawn once', () async {
+      final pixels = Uint8List.fromList([255, 0, 0, 128]);
+      // Both have the same place on their page, one under a field and one beside its middle.
+      final stamped = await fill(
+        fixture('engine/covered.pdf'),
+        stamps: [
+          for (var page = 0; page < 2; page++)
+            PictureStamp(
+              page: page,
+              rect: const Rect.fromLTWH(60, 80, 40, 60),
+              picture: RgbaPicture(pixels: pixels, width: 1, height: 1),
+            ),
+        ],
+      );
+      for (var page = 0; page < 2; page++) {
+        final drawing = await draw(stamped, page);
+        final onField = drawing.at(80, 90), beside = drawing.at(80, 120);
+        expect((onField.r, onField.b), (1, 0));
+        expect((onField.g * 255).round(), closeTo(127, 3));
+        expect((beside.g * 255).round(), closeTo(127, 3));
+      }
     });
 
     test('go together with values', () async {

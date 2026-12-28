@@ -3,13 +3,14 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
-import '../reader/reader_dialogs.dart';
 import '../tools/page_choice.dart';
 import '../tools/panel_parts.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/tool_frame.dart';
 import '../workspace/working_file.dart';
@@ -43,7 +44,7 @@ class _ExportPageState extends State<ExportPage> {
   PageScope _scope = PageScope.all;
   Set<int> _somePages = const {};
   _Job? _job;
-  String? _problem;
+  Wording? _problem;
 
   FileController? _controller;
   PdfDocument get _document => widget.file.document;
@@ -104,21 +105,30 @@ class _ExportPageState extends State<ExportPage> {
     if (job.isStopped) return null;
     final text = texts.where((text) => text.isNotEmpty).join('\n\n');
     if (text.isEmpty) {
-      throw const _Unfinished('There are no words on these pages. They may be pictures, such as scans.');
+      throw _Unfinished((words) => words.noWordsToSave);
     }
     return PdfFile(name: '$_name.txt', bytes: utf8.encode('$text\n'));
   }
 
   /// Runs [action] and shows how far it is. Closes the tool when that returns what to tell the person.
-  Future<void> _run(Future<String?> Function(_Job job) action, {required String failure}) async {
+  Future<void> _run(Future<String?> Function(_Job job) action, {required Wording failure}) async {
     if (_job != null) return;
-    final job = _Job(_pages);
+    final pages = _pages.toSet();
+    final damaged = [
+      for (final page in widget.file.facts?.damagedPages ?? const <int>[])
+        if (pages.remove(page + 1)) page,
+    ];
+    final Wording? gap = damaged.isEmpty
+        ? null
+        : (words) => words.unreadablePagesLeftOut(damaged.length, namePages(words, damaged));
+    if (pages.isEmpty) return setState(() => _problem = gap);
+    final job = _Job(pages.toList());
     setState(() {
       _job = job;
       _problem = null;
     });
     String? news;
-    String? problem;
+    Wording? problem;
     try {
       news = await action(job);
     } on _Unfinished catch (reason) {
@@ -128,12 +138,12 @@ class _ExportPageState extends State<ExportPage> {
     }
     if (!mounted) return;
     if (news != null) {
-      showMessage(context, news);
+      showMessage(context, [news, ?gap?.call(context.words)].join(' '));
       await _controller!.dropTool();
     } else {
       setState(() {
         _job = null;
-        _problem = problem;
+        _problem = problem ?? gap;
       });
     }
   }
@@ -145,44 +155,54 @@ class _ExportPageState extends State<ExportPage> {
           ? await _makeText(job)
           : (await _forEachPage(job, _makePicture).toList()).firstOrNull;
       if (file == null || !await fileService.saveFile(file.name, file.bytes, mimeType: mimeType)) return null;
-      return 'Saved ${file.name}.';
+      return currentWords.savedName(currentWords.apart(file.name));
     }
     if (!await fileService.saveFiles(_forEachPage(job, _makePicture), mimeType: mimeType)) return null;
-    if (!job.isStopped) return '${job.done} pictures are saved.';
+    if (!job.isStopped) return currentWords.picturesSaved(job.done);
     if (job.done == 0) return null;
-    throw _Unfinished('Stopped. ${job.done} of ${job.pages.length} pictures are saved.');
-  }, failure: 'That could not be saved. Check that there is enough space, or try another folder.');
+    throw _Unfinished((words) => words.picturesSavedStopped(job.done, job.pages.length));
+  }, failure: (words) => words.exportFailed);
 
   Future<void> _share(BuildContext button) => _run((job) async {
     final box = button.findRenderObject()! as RenderBox;
     final origin = box.localToGlobal(Offset.zero) & box.size;
-    final files = _asText ? [?await _makeText(job)] : await _forEachPage(job, _makePicture).toList();
-    if (job.isStopped) return null;
-    await fileService.shareFiles(files, mimeType: _asText ? _textType : _type.mimeType, origin: origin);
+    final mimeType = _asText ? _textType : _type.mimeType;
+    await fileService.shareFiles(_makeForSharing(job), mimeType: mimeType, origin: origin);
     return null;
-  }, failure: 'Sharing did not work.');
+  }, failure: (words) => words.sharingFailed);
+
+  /// Breaks off when the person stops it, so that nothing is shared.
+  Stream<PdfFile> _makeForSharing(_Job job) async* {
+    if (!_asText) {
+      yield* _forEachPage(job, _makePicture);
+    } else if (await _makeText(job) case final text?) {
+      yield text;
+    }
+    if (job.isStopped) throw const _Unfinished(null);
+  }
 
   static const _textType = 'text/plain';
 
   @override
   Widget build(BuildContext context) {
-    const title = 'Save as pictures or text';
+    final words = context.words;
+    final title = words.toolExport;
     if (!(widget.file.facts?.allowsCopying ?? true)) {
-      return const PanelTool(
+      return PanelTool(
         title: title,
-        actions: [],
-        child: InfoNote('$copyingNotAllowed Its pages cannot be saved as pictures or text.'),
+        actions: [TextButton(onPressed: _controller!.liftLimits, child: Text(words.haveOwnerPassword))],
+        child: InfoNote([words.exportNotAllowed, words.ownerCanLift].join('\n\n')),
       );
     }
     final job = _job;
     return PanelTool(
       title: title,
       actions: job == null
-          ? _buildButtons()
+          ? _buildButtons(words)
           : [
               OutlinedButton(
                 onPressed: job.isStopped ? null : _stop,
-                child: Text(job.isStopped ? 'Stopping…' : 'Stop'),
+                child: Text(job.isStopped ? words.stopping : words.stop),
               ),
             ],
       child: Column(
@@ -190,30 +210,30 @@ class _ExportPageState extends State<ExportPage> {
         spacing: 12,
         children: [
           if (ScreenKind.of(context) != ScreenKind.computer)
-            FileSummary(file: widget.file, detail: countOf(_document.pages.length, 'page')),
-          if (job == null) ..._buildChoices() else _buildProgress(job),
+            FileSummary(file: widget.file, detail: words.pageCount(_document.pages.length)),
+          if (job == null) ..._buildChoices(words) else _buildProgress(words, job),
         ],
       ),
     );
   }
 
-  Widget _buildProgress(_Job job) {
+  Widget _buildProgress(Words words, _Job job) {
     final current = job.current;
-    if (current == null) return const PanelProgress('One moment…');
+    if (current == null) return PanelProgress(words.oneMoment);
     return PanelProgress(
       job.pages.length == 1
-          ? 'Making page ${job.pages.single}…'
-          : 'Making page ${current + 1} of ${job.pages.length}…',
+          ? words.makingPage(job.pages.single)
+          : words.makingPageOf(current + 1, job.pages.length),
       done: job.pages.length == 1 ? null : current / job.pages.length,
     );
   }
 
-  List<Widget> _buildChoices() => [
-    if (_problem case final problem?) InfoNote(problem, isNews: true),
+  List<Widget> _buildChoices(Words words) => [
+    if (_problem case final problem?) InfoNote(problem(words), isNews: true),
     OptionCards(
-      options: const [
-        (value: false, title: 'Pictures', description: 'One picture for each page'),
-        (value: true, title: 'Plain text', description: 'Only the words, without the layout'),
+      options: [
+        (value: false, title: words.pictures, description: words.picturesHint),
+        (value: true, title: words.plainText, description: words.plainTextHint),
       ],
       chosen: _asText,
       onChoose: (asText) => setState(() {
@@ -222,7 +242,7 @@ class _ExportPageState extends State<ExportPage> {
       }),
     ),
     if (_document.pages.length > 1) ...[
-      const PanelHeading('Pages'),
+      PanelHeading(words.pages),
       PageScopeButtons(
         document: _document,
         scope: _scope,
@@ -235,37 +255,36 @@ class _ExportPageState extends State<ExportPage> {
       ),
     ],
     if (_asText)
-      const InfoNote('Pages that are only a picture, such as scans, have no words to save.')
+      InfoNote(words.plainTextNote)
     else ...[
-      const PanelHeading('Picture type'),
+      PanelHeading(words.pictureType),
       ChoiceButtons(
-        choices: const [
-          (value: PictureType.jpeg, label: 'JPEG, smaller', shortLabel: 'JPEG'),
-          (value: PictureType.png, label: 'PNG, sharper', shortLabel: 'PNG'),
+        choices: [
+          (value: PictureType.jpeg, label: words.jpegSmaller, shortLabel: 'JPEG'),
+          (value: PictureType.png, label: words.pngSharper, shortLabel: 'PNG'),
         ],
         chosen: _type,
         onChoose: (type) => setState(() => _type = type),
       ),
-      if (_hasToShare)
-        const InfoNote('To keep several pictures on this device, share them to your photos or files app.'),
+      if (_hasToShare) InfoNote(words.shareToKeep),
     ],
   ];
 
   bool get _hasToShare => !_asText && _pages.length > 1 && !fileService.canSaveFiles;
 
-  List<Widget> _buildButtons() {
+  List<Widget> _buildButtons(Words words) {
     final count = _pages.length;
     Widget share({required bool isMain}) => Builder(
       builder: (button) => isMain
           ? FilledButton.icon(
               onPressed: () => _share(button),
               icon: const Icon(Icons.share_outlined),
-              label: Text('Share $count pictures'),
+              label: Text(words.sharePictures(count)),
             )
           : OutlinedButton.icon(
               onPressed: () => _share(button),
               icon: const Icon(Icons.share_outlined),
-              label: const Text('Share'),
+              label: Text(words.share),
             ),
     );
     if (_hasToShare) return [share(isMain: true)];
@@ -274,13 +293,7 @@ class _ExportPageState extends State<ExportPage> {
       FilledButton.icon(
         onPressed: _save,
         icon: const Icon(Icons.save_alt),
-        label: Text(
-          _asText
-              ? 'Save the text'
-              : count == 1
-              ? 'Save the picture'
-              : 'Save $count pictures',
-        ),
+        label: Text(_asText ? words.saveText : words.savePictures(count)),
       ),
     ];
   }
@@ -289,5 +302,7 @@ class _ExportPageState extends State<ExportPage> {
 /// Why nothing, or not everything, is saved.
 class _Unfinished implements Exception {
   const _Unfinished(this.message);
-  final String message;
+
+  /// Null when there is nothing to say.
+  final Wording? message;
 }

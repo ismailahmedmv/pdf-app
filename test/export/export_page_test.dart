@@ -10,6 +10,7 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import '../engine/damaged_files.dart';
 
 void main() {
   setUpAll(AppTester.prepare);
@@ -105,6 +106,26 @@ void main() {
     expect(picture.any((pixel) => pixel.luminanceNormalized < 0.2), isTrue);
   });
 
+  testWidgets('leaves out pages that cannot be read, and says so', (tester) async {
+    final form = AppTester.read('test/fixtures/form.pdf');
+    final file = PdfFile(name: 'lease.pdf', bytes: withBrokenPage(form.bytes, 1));
+    const left = 'Page 2 cannot be read and is left out.';
+    final app = await start(tester, file: file);
+    await use(app, 'Save 3 pictures');
+    expect(app.files.done, [
+      for (final page in [1, 3]) 'save image/jpeg lease page $page.jpg',
+    ]);
+    expect(find.text('2 pictures are saved. $left'), findsOneWidget);
+
+    app.controller.open(exportTool).ignore();
+    await app.settle();
+    await choosePages(app, '2');
+    await use(app, 'Save the picture');
+    expect(app.files.done, hasLength(2));
+    expect(find.text(left), findsOneWidget);
+    expect(app.controller.tool, exportTool);
+  });
+
   testWidgets('can be stopped, and says how many are there', (tester) async {
     final app = await start(tester);
     await app.tap(find.bySemanticsLabel('PNG, sharper'));
@@ -154,6 +175,20 @@ void main() {
     expect(find.text('Save the picture'), findsOneWidget);
   });
 
+  testWidgets('sharing can be stopped, and shares nothing then', (tester) async {
+    final app = await start(tester);
+    app.files.canSaveFiles = false;
+    await app.tap(find.bySemanticsLabel('PNG, sharper'));
+    await tester.tap(find.text('Share 12 pictures'));
+    for (var i = 0; i < 100 && find.textContaining('of 12…').evaluate().isEmpty; i++) {
+      await app.settle(1);
+    }
+    await use(app, 'Stop');
+    expect(app.files.done, isEmpty);
+    expect(find.text('Share 12 pictures'), findsOneWidget);
+    expect(find.textContaining('did not work'), findsNothing);
+  });
+
   testWidgets('saves the words of all pages in order', (tester) async {
     final app = await start(tester);
     await app.tapText('Plain text');
@@ -197,8 +232,8 @@ void main() {
     expect(app.controller.tool, exportTool);
   });
 
-  testWidgets('does nothing when the author does not allow copying', (tester) async {
-    final app = await start(tester, file: guide);
+  testWidgets('does nothing when the owner does not allow copying', (tester) async {
+    final app = await start(tester, file: AppTester.read('test/fixtures/limits/guide.pdf'));
     expect(app.controller.file.facts!.allowsCopying, isFalse);
     expect(find.textContaining('does not allow copying'), findsOneWidget);
     expect(find.byType(FilledButton), findsNothing);

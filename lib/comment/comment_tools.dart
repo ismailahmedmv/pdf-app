@@ -2,15 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import 'comment_card.dart';
 import 'comment_look.dart';
 import 'comment_session.dart';
 import 'file_comments.dart';
 
-const _lineWidths = {'Thin line': 1.5, 'Medium line': 3.0, 'Thick line': 6.0};
-
 /// The name of a way of working, which is not always that of the comment it makes.
-String modeLabel(CommentKind kind) => kind == CommentKind.drawing ? 'Draw' : kind.label;
+String modeLabel(Words words, CommentKind kind) => switch (kind) {
+  CommentKind.highlight => words.quickHighlight,
+  CommentKind.underline => words.underline,
+  CommentKind.strikeThrough => words.strikeOut,
+  CommentKind.drawing => words.quickDraw,
+  CommentKind.note => words.note,
+  CommentKind.other => words.toolComment,
+};
 
 /// The choices of the Comment tool at the bottom of a phone or a tablet.
 class CommentBar extends StatelessWidget {
@@ -46,8 +52,8 @@ class CommentBar extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Text(
           session.comments.any((comment) => comment.kind == CommentKind.note)
-              ? 'Tap the page to add another, or a note to change it.'
-              : 'Tap the page where your note should go.',
+              ? context.words.noteHintMore
+              : context.words.noteHintFirst,
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
@@ -63,7 +69,8 @@ class CommentBar extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(child: _Colors(session: session)),
-                if (kind != CommentKind.drawing || session.chosen != null) ..._chosenButtons(session),
+                if (kind != CommentKind.drawing || session.chosen != null)
+                  ..._chosenButtons(context.words, session),
               ],
             ),
           ),
@@ -78,9 +85,9 @@ class CommentBar extends StatelessWidget {
                     ? [
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 4),
-                          child: Text('Line', style: Theme.of(context).textTheme.labelLarge),
+                          child: Text(context.words.line, style: Theme.of(context).textTheme.labelLarge),
                         ),
-                        ..._lines(session),
+                        ..._lines(context.words, session),
                         _RubOut(session: session, hasLabel: true),
                       ]
                     : [
@@ -131,17 +138,17 @@ class CommentBar extends StatelessWidget {
             ],
           ),
           if (session.kind == CommentKind.note && session.chosen == null)
-            const Text('Tap the page to place a note.')
+            Text(context.words.noteHint)
           else
             Wrap(
               alignment: WrapAlignment.center,
               children: [
                 _Colors(session: session),
                 if (session.kind == CommentKind.drawing && session.chosen == null) ...[
-                  ..._lines(session),
+                  ..._lines(context.words, session),
                   _RubOut(session: session),
                 ] else if (session.writing == null && session.open == null)
-                  ..._chosenButtons(session),
+                  ..._chosenButtons(context.words, session),
               ],
             ),
         ],
@@ -159,6 +166,7 @@ class CommentPanel extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
     builder: (context, _) {
+      final words = context.words;
       final theme = Theme.of(context);
       final chosen = session.chosen;
       final isDrawing = session.kind == CommentKind.drawing && chosen == null;
@@ -187,7 +195,7 @@ class CommentPanel extends StatelessWidget {
                 selectedColor: theme.colorScheme.onSecondaryContainer,
                 selectedTileColor: theme.colorScheme.secondaryContainer,
                 leading: Icon(kind.icon),
-                title: Text(modeLabel(kind)),
+                title: Text(modeLabel(context.words, kind)),
                 onTap: () => session.kind = kind,
               ),
             ),
@@ -195,23 +203,20 @@ class CommentPanel extends StatelessWidget {
           if (session.writing != null || session.open != null)
             CommentWords(session: session)
           else if (session.kind == CommentKind.note && chosen == null)
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text('Click the page where your note should go, or a note to change it.'),
-            )
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: Text(words.noteHintMouse))
           else ...[
             if (session.canChooseColor) ...[
-              title('Colour'),
+              title(words.colour),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: _Colors(session: session),
               ),
             ],
             if (isDrawing) ...[
-              title('Line'),
+              title(words.line),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Wrap(children: _lines(session)),
+                child: Wrap(children: _lines(context.words, session)),
               ),
               wide(_RubOut(session: session, hasLabel: true, isWide: true)),
             ],
@@ -220,7 +225,7 @@ class CommentPanel extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () => session.startWriting(chosen),
                   icon: const Icon(Icons.edit_note),
-                  label: Text(chosen.text.isEmpty ? 'Add a note' : 'Change note'),
+                  label: Text(chosen.text.isEmpty ? words.addNote : words.changeNote),
                 ),
               ),
             if (chosen != null && chosen.canRemove)
@@ -228,7 +233,7 @@ class CommentPanel extends StatelessWidget {
                 OutlinedButton.icon(
                   onPressed: () => session.delete(chosen),
                   icon: const Icon(Icons.delete_outline),
-                  label: Text('Delete ${chosen.kind.label.toLowerCase()}'),
+                  label: Text(words.deleteComment(chosen.kind.name)),
                 ),
               ),
           ],
@@ -271,20 +276,20 @@ class CommentWords extends StatelessWidget {
 }
 
 /// What can be done with the comment that was tapped.
-List<Widget> _chosenButtons(CommentSession session) {
+List<Widget> _chosenButtons(Words words, CommentSession session) {
   final chosen = session.chosen;
   final hasAnswers = chosen != null && answersTo(chosen, session.comments).isNotEmpty;
   return [
     if (chosen != null && (chosen.canChangeText || chosen.text.isNotEmpty || hasAnswers))
       IconButton(
-        tooltip: chosen.text.isEmpty && !hasAnswers ? 'Add a note' : 'Read the note',
+        tooltip: chosen.text.isEmpty && !hasAnswers ? words.addNote : words.readNote,
         icon: const Icon(Icons.edit_note),
         onPressed: () => chosen.text.isEmpty && !hasAnswers
             ? session.startWriting(chosen)
             : session.choose(chosen, opens: true),
       ),
     IconButton(
-      tooltip: 'Delete ${(chosen?.kind ?? session.kind).label.toLowerCase()}',
+      tooltip: words.deleteComment((chosen?.kind ?? session.kind).name),
       icon: const Icon(Icons.delete_outline),
       onPressed: chosen != null && chosen.canRemove ? () => session.delete(chosen) : null,
     ),
@@ -319,7 +324,7 @@ class _ModeButton extends StatelessWidget {
           ),
           onPressed: () => session.kind = kind,
           icon: Icon(kind.icon, size: 22),
-          label: Text(modeLabel(kind)),
+          label: Text(modeLabel(context.words, kind)),
         ),
       ),
     );
@@ -338,7 +343,7 @@ class _Colors extends StatelessWidget {
       children: [
         for (final color in session.shownKind.colors)
           IconButton(
-            tooltip: colorNames[color],
+            tooltip: context.words.colourName(nameOfColor(color)),
             isSelected: session.color == color,
             onPressed: () => session.color = color,
             icon: Container(
@@ -365,8 +370,8 @@ class _Colors extends StatelessWidget {
   }
 }
 
-List<Widget> _lines(CommentSession session) => [
-  for (final MapEntry(key: label, value: width) in _lineWidths.entries)
+List<Widget> _lines(Words words, CommentSession session) => [
+  for (final (label, width) in [(words.lineThin, 1.5), (words.lineMedium, 3.0), (words.lineThick, 6.0)])
     Builder(
       builder: (context) {
         final isSelected = !session.isRubbing && session.lineWidth == width;
@@ -400,7 +405,7 @@ class _RubOut extends StatelessWidget {
     void toggle() => session.isRubbing = !isSelected;
     if (!hasLabel) {
       return IconButton(
-        tooltip: 'Rub out',
+        tooltip: context.words.rubOut,
         isSelected: isSelected,
         style: _selected(context, isSelected),
         onPressed: toggle,
@@ -416,7 +421,7 @@ class _RubOut extends StatelessWidget {
                 style: OutlinedButton.styleFrom(backgroundColor: background),
                 onPressed: toggle,
                 icon: const _Eraser(),
-                label: const Text('Rub out'),
+                label: Text(context.words.rubOut),
               )
             : TextButton.icon(
                 style: TextButton.styleFrom(
@@ -427,7 +432,7 @@ class _RubOut extends StatelessWidget {
                 ),
                 onPressed: toggle,
                 icon: const _Eraser(),
-                label: const Text('Rub out'),
+                label: Text(context.words.rubOut),
               ),
       ),
     );

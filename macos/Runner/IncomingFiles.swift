@@ -1,7 +1,8 @@
 import Cocoa
 import FlutterMacOS
 
-/// Keeps the PDFs that Finder and other apps open with this app until Dart asks for them.
+/// Keeps the files that Finder and other apps open with this app, and those dropped on its window, until Dart asks for
+/// them.
 ///
 /// macOS lets the app read these files until it quits, so no copies are made.
 final class IncomingFiles {
@@ -22,10 +23,18 @@ final class IncomingFiles {
     self.channel = channel
   }
 
+  /// Files that arrive together are handled together, so that several can be combined.
   func receive(_ urls: [URL]) {
-    for url in urls {
-      waiting.append(["name": url.lastPathComponent, "path": url.path, "temporary": false])
-      channel?.invokeMethod("available", arguments: nil)
+    guard !urls.isEmpty else { return }
+    for (index, url) in urls.enumerated() {
+      waiting.append([
+        "name": url.lastPathComponent, "path": url.path, "temporary": false, "more": index < urls.count - 1,
+      ])
     }
+    channel?.invokeMethod("available", arguments: nil)
+  }
+
+  func isDragging(_ isDragging: Bool) {
+    channel?.invokeMethod("dragging", arguments: isDragging)
   }
 }

@@ -1,3 +1,5 @@
+import '../core/close_page.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +9,7 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../words/words.dart';
 import '../workspace/file_controller.dart';
 import '../workspace/working_file.dart';
 import 'comment_card.dart';
@@ -14,12 +17,12 @@ import 'file_comments.dart';
 
 /// Opens the comment that is tapped while reading.
 ///
-/// [builder] gets a function to call with a tap on a page, counted from 0, and the point on it, measured like
-/// [PdfComment.rect]. It returns whether there is a comment.
+/// [builder] gets a function to call with a tap on a page, counted from 0, the point on it, measured like
+/// [PdfComment.rect], and how many pixels of the screen are one of those points. It returns whether there is a comment.
 class CommentTaps extends StatefulWidget {
   const CommentTaps({super.key, required this.file, required this.builder});
   final WorkingFile file;
-  final Widget Function(bool Function(int page, Offset point) onTapPage) builder;
+  final Widget Function(bool Function(int page, Offset point, double scale) onTapPage) builder;
 
   @override
   State<CommentTaps> createState() => _CommentTapsState();
@@ -31,8 +34,9 @@ class _CommentTapsState extends State<CommentTaps> {
   /// The state of the file that [_comments] are from. Their ids mean nothing in another one.
   PdfFile? _source;
 
-  /// Fingers land beside small things. This is in points, because a page is about as wide as a phone.
-  static const _reach = 10.0;
+  /// Fingers land beside small things. This is in pixels, and less than while commenting, because a tap here can also
+  /// be meant for the bars.
+  static const _reach = 12.0;
 
   @override
   void didChangeDependencies() {
@@ -61,9 +65,9 @@ class _CommentTapsState extends State<CommentTaps> {
     }
   }
 
-  bool _open(int page, Offset point) {
+  bool _open(int page, Offset point, double scale) {
     if (_source != widget.file.file) return false;
-    final comment = commentAt(_comments, page, point, reach: _reach);
+    final comment = commentAt(_comments, page, point, reach: _reach / scale);
     if (comment == null) return false;
     openComment(context, widget.file, comment);
     return true;
@@ -131,17 +135,12 @@ class _CommentSheetState extends State<_CommentSheet> {
   String? _problem;
 
   /// Whether it may be changed at all. A certificate in the file makes the app ask first.
-  Future<bool> _mayChange() async {
-    final facts = widget.file.facts;
-    if (facts == null) return true;
-    return mayChange(
-      context,
-      widget.file.file,
-      facts,
-      isAllowed: facts.allowsCommenting,
-      isFirstChange: !widget.file.isChanged,
-    );
-  }
+  Future<bool> _mayChange() => mayChange(
+    context,
+    widget.file,
+    isAllowed: widget.file.facts?.allowsCommenting ?? true,
+    liftLimits: () => widget.controller.liftLimits(problem: context.words.changeNotAllowed),
+  );
 
   Future<void> _write() async {
     if (await _mayChange() && mounted) setState(() => _isWriting = true);
@@ -165,12 +164,12 @@ class _CommentSheetState extends State<_CommentSheet> {
         if (mounted) setState(() => _isWorking = false);
         return;
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted) closePage<void>(context);
     } on PdfEditException catch (problem) {
       if (!mounted) return;
       setState(() {
         _isWorking = false;
-        _problem = problem.message;
+        _problem = context.words.problem(problem);
       });
     }
   }
@@ -195,7 +194,7 @@ class _CommentSheetState extends State<_CommentSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_isWorking) const LinearProgressIndicator(semanticsLabel: 'Making your changes'),
+            if (_isWorking) LinearProgressIndicator(semanticsLabel: context.words.makingChangesLabel),
             Flexible(
               child: _isWriting
                   ? CommentWriter(

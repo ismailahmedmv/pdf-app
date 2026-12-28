@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io' show File, Platform;
 
 import 'package:file_picker/file_picker.dart';
@@ -8,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../core/pdf_file.dart';
+import '../words/words.dart';
 import 'share_folder.dart';
 
 /// Moves files between the app and the rest of the device.
@@ -32,7 +34,9 @@ class FileService {
     final picked = allowMultiple
         ? await FilePicker.pickFiles(type: FileType.custom, allowedExtensions: extensions)
         : [?await FilePicker.pickFile(type: FileType.custom, allowedExtensions: extensions)];
-    final files = [for (final file in picked) PdfFile(name: file.name, bytes: await file.readAsBytes())];
+    final files = [
+      for (final file in picked) PdfFile(name: shortName(file.name), bytes: await file.readAsBytes()),
+    ];
     // Phones hand over a temporary copy. It is in memory now, so remove it.
     if (!kIsWeb && (Platform.isAndroid || Platform.isIOS)) await FilePicker.clearTemporaryFiles();
     return files;
@@ -47,15 +51,23 @@ class FileService {
   /// Like [saveCopy], for a file that is not a PDF. [name] includes the extension.
   Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
     final extension = p.extension(name).substring(1).toLowerCase();
-    final saved = await FilePicker.saveFile(
-      dialogTitle: 'Save a copy',
-      fileName: name,
-      bytes: bytes,
-      mimeType: mimeType,
-      darwinOptions: DarwinOptions(saveExtensions: [extension]),
-      windowsOptions: WindowsOptions(saveExtensions: [extension]),
-      linuxOptions: LinuxOptions(saveExtensions: [extension]),
-    );
+    // Android takes only small pieces. It deletes a new file again when something goes wrong on the way.
+    final saved = FilePicker.supportsSaveFileFromStream
+        ? await FilePicker.saveFileFromStream(
+            dialogTitle: currentWords.saveCopy,
+            fileName: name,
+            data: Stream.value(bytes),
+            mimeType: mimeType,
+          )
+        : await FilePicker.saveFile(
+            dialogTitle: currentWords.saveCopy,
+            fileName: name,
+            bytes: bytes,
+            mimeType: mimeType,
+            darwinOptions: DarwinOptions(saveExtensions: [extension]),
+            windowsOptions: WindowsOptions(saveExtensions: [extension]),
+            linuxOptions: LinuxOptions(saveExtensions: [extension]),
+          );
     // A browser starts a download and cannot say where it went.
     return kIsWeb || saved != null;
   }
@@ -72,7 +84,7 @@ class FileService {
       }
       return true;
     }
-    final folder = await FilePicker.pickDirectory(dialogTitle: 'Choose a folder');
+    final folder = await FilePicker.pickDirectory(dialogTitle: currentWords.chooseFolder);
     if (folder == null) return false;
     await for (final file in files) {
       await (await _freeFile(folder.toFilePath(), file.name)).writeAsBytes(file.bytes);
@@ -85,25 +97,38 @@ class FileService {
 
   /// Opens the system's share sheet. [origin] is where it points on iPad.
   Future<void> share(PdfFile file, {Rect? origin}) =>
-      shareFiles([file], mimeType: 'application/pdf', origin: origin);
+      shareFiles(Stream.value(file), mimeType: 'application/pdf', origin: origin);
 
-  /// Like [share], for files that need not be PDFs.
-  Future<void> shareFiles(List<PdfFile> files, {required String mimeType, Rect? origin}) async {
+  /// Like [share], for files that need not be PDFs. Each goes to the disk as soon as it is made, because all of them may
+  /// not fit into the memory. Shares nothing when [files] breaks off with an error, and leaves no copy when that or
+  /// anything else goes wrong.
+  Future<void> shareFiles(Stream<PdfFile> files, {required String mimeType, Rect? origin}) async {
     final folder = ShareFolder();
     await folder.tidy();
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [
-          for (final file in files)
-            kIsWeb
-                ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
-                : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
-        ],
-        fileNameOverrides: [for (final file in files) file.name],
-        sharePositionOrigin: origin,
-        mailToFallbackEnabled: false,
-      ),
-    );
+    final names = <String>[], copies = <XFile>[];
+    var wasAsked = false;
+    try {
+      await for (final file in files) {
+        names.add(file.name);
+        copies.add(
+          kIsWeb
+              ? XFile.fromData(file.bytes, name: file.name, mimeType: mimeType)
+              : XFile(await folder.add(file), name: file.name, mimeType: mimeType),
+        );
+      }
+      wasAsked = true;
+      await SharePlus.instance.share(
+        ShareParams(
+          files: copies,
+          fileNameOverrides: names,
+          sharePositionOrigin: origin,
+          mailToFallbackEnabled: false,
+        ),
+      );
+    } on Object {
+      if (!kIsWeb) await folder.takeBack(wasAsked: wasAsked);
+      rethrow;
+    }
   }
 
   Future<void> printPdf(PdfFile file) async {
@@ -111,10 +136,33 @@ class FileService {
   }
 }
 
-/// `lease.pdf` with suffix `signed` becomes `lease signed.pdf`.
-String copyName(String name, String suffix) => '${p.basenameWithoutExtension(name)} $suffix.pdf';
+/// Systems take names of up to 255 bytes, and a letter of Dhivehi has two. The rest is for what is added later, such as the
+/// number of a page.
+const _longestName = 200, _longestEnd = 40;
+const _cut = '…';
 
-/// The name of a new file. Includes the time, because recent files keep only one file of each name.
+/// Cuts the middle out of [name] when it is too long for a file, because numbers and dates are often at its end. A letter
+/// keeps its vowel sign, and the name its extension. [ending] comes before the extension and is never cut.
+String shortName(String name, {String ending = ''}) {
+  final extension = RegExp(r'\.\w{1,8}$').stringMatch(name) ?? '';
+  final base = name.substring(0, name.length - extension.length);
+  final room = _longestName - utf8.encode('$ending$extension').length;
+  if (utf8.encode(base).length <= room) return '$base$ending$extension';
+  List<String> fitting(Iterable<String> letters, int room) =>
+      letters.takeWhile((letter) => (room -= utf8.encode(letter).length) >= 0).toList();
+  final letters = base.characters.toList();
+  // A name that was cut before has its cut only once.
+  final end = fitting(letters.reversed, _longestEnd).reversed.join().split(_cut).last.trim();
+  final start = fitting(letters, room - utf8.encode('$_cut$end').length).join().trimRight();
+  // One letter can have hundreds of accents, and then nothing fits.
+  return '${start.isEmpty && end.isEmpty ? 'Document' : '$start$_cut$end'}$ending$extension';
+}
+
+/// `lease.pdf` with suffix `signed` becomes `lease signed.pdf`.
+String copyName(String name, String suffix) =>
+    shortName('${p.basenameWithoutExtension(name)}.pdf', ending: ' $suffix');
+
+/// The name of a new file. Includes the time, so that people can tell one from the other.
 String timedName(String what, DateTime time) {
   String two(int number) => '$number'.padLeft(2, '0');
   final day = '${time.year}-${two(time.month)}-${two(time.day)}';
