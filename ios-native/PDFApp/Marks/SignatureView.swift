@@ -45,7 +45,7 @@ struct SignatureView: View {
             // Always in sight, because the window doesn't scroll while signing.
             .safeAreaInset(edge: .bottom) {
                 if !showsSaved {
-                    Toggle("Keep it on this device for next time", isOn: $remember)
+                    Toggle("Keep it on this device for next time", isOn: $remember).tint(.accentColor)
                         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
@@ -79,7 +79,9 @@ struct SignatureView: View {
                 .accessibilityLabel("Your saved signature")
             Button { use(picture) } label: { Text("Use this signature").frame(maxWidth: .infinity) }.buttonStyle(.borderedProminent).controlSize(.large)
             Button { changing = true } label: { Text("Make a new one").frame(maxWidth: .infinity) }.buttonStyle(.bordered).controlSize(.large)
-            Button("Delete it from this device", role: .destructive) { forgetting = true }.padding(.top, 8)
+            Button(role: .destructive) { forgetting = true } label: { Label("Delete it from this device", systemImage: "trash") }
+                .tint(.red)
+                .padding(.top, 8)
                 .confirmationDialog("Delete your signature?", isPresented: $forgetting, titleVisibility: .visible) {
                     Button("Delete", role: .destructive) { model.forgetSignature() }
                 }

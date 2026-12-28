@@ -9,7 +9,7 @@ struct KeyState: Equatable {
 
     @MainActor init(_ app: AppState) {
         guard let reader = app.reader else {
-            isHome = app.sheet == nil && app.locked == nil && app.message == nil && !app.busy && !app.scanning && !app.choosingPictures
+            isHome = app.sheet == nil && app.locked == nil && app.message == nil && app.recovered == nil && !app.busy && !app.scanning && !app.choosingPictures
             return
         }
         hasCover = reader.cover != nil
@@ -66,7 +66,8 @@ struct AppCommands: Commands {
     }
 
     @ViewBuilder private var files: some View {
-        ShortcutButton("Save", "s") { reader?.sheet = .save }.disabled(!keys.isReading)
+        ShortcutButton("Save", "s") { reader?.saveNow() }.disabled(!keys.isReading)
+        ShortcutButton("Save a copy", "s", [.command, .shift]) { reader?.sheet = .save }.disabled(!keys.isReading)
         ShortcutButton("Print", "p") { reader?.printIt() }.disabled(!keys.isReading)
         ShortcutButton("Close", "w") { reader?.close() }.disabled(!keys.isReading)
     }

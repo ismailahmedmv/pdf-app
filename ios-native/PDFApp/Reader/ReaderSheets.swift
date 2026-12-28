@@ -99,10 +99,11 @@ private struct CommentView: View {
                     }
                 }
                 if model.mayComment {
-                    Button("Delete", role: .destructive) {
+                    Button(role: .destructive) {
                         dismiss()
                         model.remove(entry.annotation)
-                    }
+                    } label: { Label("Delete", systemImage: "trash") }
+                        .tint(.red)
                 }
             }
             .navigationTitle(Comments.name(for: entry.annotation))
@@ -138,10 +139,13 @@ private struct SaveView: View {
                     TextField("Name", text: $name).autocorrectionDisabled().accessibilityIdentifier("file-name")
                 }
                 if model.hasCertificate, model.isChanged {
-                    Section { Label("This PDF was signed with a certificate. The changed copy no longer counts as signed.", systemImage: "exclamationmark.triangle") }
+                    Section { WarningLabel("This PDF was signed with a certificate. The changed copy no longer counts as signed.") }
+                }
+                if model.changedElsewhere, model.isChanged {
+                    Section { WarningLabel("This file was changed or moved outside the app since you opened it. Save a copy to keep both.") }
                 }
                 Section {
-                    Toggle("Make the changes permanent", isOn: $final).disabled(!PDFWork.mayChangeProtection(model.document))
+                    Toggle("Make the changes permanent", isOn: $final).tint(.accentColor).disabled(!PDFWork.mayChangeProtection(model.document))
                 } footer: {
                     Text("Notes, answers and signatures become part of the page. No one can move or remove them, and a form can no longer be filled in.")
                 }
@@ -159,9 +163,12 @@ private struct SaveView: View {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
                 }
-                if model.isOwnFile, model.isChanged {
+                if model.mayReplace, model.isChanged {
                     Section {
-                        Button("Replace “\(FileNames.base(model.name))”", role: .destructive) { replacing = true }
+                        Button(role: .destructive) { replacing = true } label: {
+                            Label("Replace “\(FileNames.base(model.name))”", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                        .tint(.red)
                     } footer: { Text("The version without your changes is gone after this.") }
                 }
             }

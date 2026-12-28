@@ -30,8 +30,14 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 
 ## Rules that are easy to break
 
-- **The original is never changed.** `FileReading.workingCopy` copies every file first. Only "Replace", which the person
-  must confirm, writes over a file, and only over one of the app's own.
+- **A file from another place is never changed.** `FileReading.workingCopy` copies every file first. Save
+  (`ReaderModel.saveNow`) writes over the app's own files only. It asks for a copy when the file came from another place,
+  was signed with a certificate, has limits (the copy gets a new owner's password), or was changed by another app since it
+  was opened. `ReaderModel.mayReplace` decides, for "Replace" too.
+- **The privacy policy and the contact page** in Settings lead to `PRIVACY.md` and the issues of this repository
+  (`AppInfo`). The versions for testers and the store show a mail address instead: the release puts it in `ContactEmail` of
+  the finished app. Never write it in this repository, a log or a picture. Don't move them, because installed apps keep the old addresses. Update `PRIVACY.md` with every change to
+  what the app keeps.
 - **Placed text is a `PlacedItem`**, which draws itself with Core Text, so that Dhivehi and Arabic are shaped correctly.
   It remembers how far the page was turned when it was placed (`turn`), so it turns along with the page. After saving and
   opening again it is an ordinary stamp that can be deleted but not edited. Arrange, Crop and Recognise words make their

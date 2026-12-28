@@ -19,10 +19,13 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
 
 ## Privacy
 
+The [privacy policy](PRIVACY.md) says it all in one page. In short:
+
 - Your PDFs stay on your device. There is no account, no upload and no advertising, and this app does no tracking.
 - The Android app has no permission to use the internet, and the Mac app is not allowed to make connections.
 - The web version loads everything from the site it is on, and nothing from other sites.
-- Your original files are never changed. The app saves copies.
+- A file from another place is never changed. The app saves copies. On iPhone and iPad, Save puts your changes in a PDF
+  that is already kept in the app.
 - Scanning on Android opens the scanner of Google Play services. It works on the device, but Google downloads it the
   first time and may count how often it is used. This app sends nothing.
 - Only voices that work without the internet read aloud, so no text leaves the device.

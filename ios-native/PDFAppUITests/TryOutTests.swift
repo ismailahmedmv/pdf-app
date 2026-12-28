@@ -149,13 +149,15 @@ final class TryOutTests: XCTestCase {
         // The bar has a Save button too, at the top.
         let save = app.buttons.matching(identifier: "Save").allElementsBoundByIndex.first { $0.frame.midY > 130 }
         try XCTUnwrap(save).tap()
-        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5))
-        shot("26-save")
-        tap("Save a copy in the app")
         XCTAssertTrue(app.buttons["tab-Home"].waitForExistence(timeout: 10))
         tap("tab-Files")
-        XCTAssertTrue(app.staticTexts["guide changed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["guide"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["guide changed"].exists, "Save makes no copy")
         shot("27-files")
+        app.staticTexts["guide"].firstMatch.tap()
+        waitForReader()
+        if isPad { tap("Comments") } else { tap("More"); tap("Comments") }
+        XCTAssertTrue(app.staticTexts["Check this part"].waitForExistence(timeout: 5), "The note is in the file")
     }
 
     func test04FillAndSign() {
@@ -201,7 +203,13 @@ final class TryOutTests: XCTestCase {
         shot("36-moved")
         tap("Done")
         tap("Save")
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 8))
+        shot("37a-saved-here")
+        XCTAssertFalse(app.buttons["Save"].exists, "Nothing is left to save")
+        tap("More")
+        tap("Save a copy")
         XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5))
+        shot("26-save")
         tap("Save a copy in the app")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Saved as'")).firstMatch.waitForExistence(timeout: 8))
         shot("37-saved")
@@ -336,9 +344,10 @@ final class TryOutTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'before you saved'")).firstMatch.waitForExistence(timeout: 15))
         shot("95-recovered")
-        tap("OK")
-        tap("tab-Files")
+        tap("Open it")
+        waitForReader()
         XCTAssertTrue(app.staticTexts["guide recovered"].waitForExistence(timeout: 5))
+        shot("95a-recovered-open")
     }
 
     func test12Dhivehi() {
@@ -402,13 +411,18 @@ final class TryOutTests: XCTestCase {
         app.typeKey("p", modifierFlags: [.command, .option])
         XCTAssertTrue(app.buttons["Page 4"].waitForExistence(timeout: 5), "Command Option P shows the pages")
         app.typeKey("s", modifierFlags: .command)
-        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5), "Command S saves")
+        XCTAssertTrue(app.staticTexts["Saved"].waitForExistence(timeout: 8), "Command S saves")
+        // Another change, so that there is something to ask about below.
+        app.typeKey("z", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 5))
+        app.typeKey("s", modifierFlags: [.command, .shift])
+        XCTAssertTrue(app.buttons["Save a copy in the app"].waitForExistence(timeout: 5), "Command Shift S saves a copy")
         shot("99d-keys")
         if app.buttons["Cancel"].exists { tap("Cancel") } else if app.buttons["Close"].exists { tap("Close") }
         Thread.sleep(forTimeInterval: 1.5)
         app.typeKey("w", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1.5)
-        // The tick is not saved.
+        // The step back is not saved.
         XCTAssertTrue(app.buttons["Leave without saving"].waitForExistence(timeout: 5), "Command W closes, and asks first")
         app.typeKey("3", modifierFlags: .command)
         Thread.sleep(forTimeInterval: 1)

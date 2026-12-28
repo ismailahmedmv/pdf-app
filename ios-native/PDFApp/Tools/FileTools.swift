@@ -114,7 +114,7 @@ struct PasswordView: View {
                     Button { make("locked") { [first] in try PDFWork.locked($0, password: first) } } label: { Label("Save a locked copy", systemImage: "lock") }
                         .disabled(first.isEmpty || first != second)
                 } footer: {
-                    if !second.isEmpty, first != second { Text("The two passwords are not the same.").foregroundStyle(.red) } else {
+                    if !second.isEmpty, first != second { WarningLabel("The two passwords are not the same.").foregroundStyle(Color.warning) } else {
                         Text("Write the password down. It can't be recovered. A long password protects better than a short one.")
                     }
                 }

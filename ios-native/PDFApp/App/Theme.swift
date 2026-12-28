@@ -28,6 +28,22 @@ struct Palette: Equatable, Identifiable {
     }
 }
 
+extension Color {
+    /// For what is wrong. The app is red, so a red message would look like a button.
+    static let warning = Color("WarningColor")
+}
+
+/// A message about something that is wrong or gets lost. It has a sign, because the colour alone does not tell everybody.
+struct WarningLabel: View {
+    let text: LocalizedStringKey
+
+    init(_ text: LocalizedStringKey) { self.text = text }
+
+    var body: some View {
+        Label { Text(text) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.warning) }
+    }
+}
+
 struct ColorDots: View {
     let choices: [Palette]
     let chosen: UIColor

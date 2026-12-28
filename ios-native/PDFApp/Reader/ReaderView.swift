@@ -59,7 +59,7 @@ struct ReaderView: View {
         }
         .onChange(of: model.askBeforeLeaving) { asking in
             // Closed without leaving or saving: nothing else should open later.
-            if !asking { DispatchQueue.main.async { if model.sheet == nil, app.reader === model { app.stopWaiting() } } }
+            if !asking { DispatchQueue.main.async { if model.sheet == nil, !model.leaveAfterSaving, app.reader === model { app.stopWaiting() } } }
         }
         .onChange(of: model.leaveAfterSaving) { if !$0, app.reader === model { app.stopWaiting() } }
         .statusBarHidden(!model.barsShown)
@@ -73,7 +73,7 @@ struct ReaderView: View {
         .confirmationDialog("Save your changes?", isPresented: $model.askBeforeLeaving, titleVisibility: .visible) {
             Button("Save") {
                 model.leaveAfterSaving = true
-                model.sheet = .save
+                model.saveNow()
             }
             Button("Leave without saving", role: .destructive) { model.leave() }
             Button("Keep working", role: .cancel) { app.stopWaiting() }
@@ -164,7 +164,7 @@ struct ReaderView: View {
                 .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
             if model.canUndo || model.canRedo { undoButtons }
             if model.isChanged {
-                Button("Save") { model.sheet = .save }.font(.subheadline.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 44)
+                Button("Save") { if model.isInFront { model.saveNow() } }.font(.subheadline.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 44)
             }
             if wide {
                 ForEach(room < 740 ? [.comments] : PanelTab.allCases) { tab in IconButton(name: tab.name, symbol: tab.symbol) { model.openPanel(tab) } }

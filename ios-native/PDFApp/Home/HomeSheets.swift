@@ -113,8 +113,11 @@ struct UnlockView: View {
                         .submitLabel(.go)
                         .onSubmit(unlock)
                 } header: { Text("“\(file.original.lastPathComponent)” is locked").textCase(nil) } footer: {
-                    Text(wrong ? "That password doesn't open this file. Check capital letters and try again." : "The app doesn't keep the password.")
-                        .foregroundStyle(wrong ? .red : .secondary)
+                    if wrong {
+                        WarningLabel("That password doesn't open this file. Check capital letters and try again.").foregroundStyle(Color.warning)
+                    } else {
+                        Text("The app doesn't keep the password.")
+                    }
                 }
             }
             .navigationTitle("Password")
@@ -152,7 +155,8 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Kept on this device") {
-                    Button("Delete my signature", role: .destructive) { askingSignature = true }
+                    Button(role: .destructive) { askingSignature = true } label: { Label("Delete my signature", systemImage: "trash") }
+                        .tint(.red)
                         .disabled(!hasSignature)
                         .confirmationDialog("Delete your signature?", isPresented: $askingSignature, titleVisibility: .visible) {
                             Button("Delete", role: .destructive) {
@@ -160,7 +164,9 @@ struct SettingsView: View {
                                 hasSignature = false
                             }
                         }
-                    Button("Clear the recent files", role: .destructive) { asking = true }.disabled(library.recents.isEmpty)
+                    Button(role: .destructive) { asking = true } label: { Label("Clear the recent files", systemImage: "trash") }
+                        .tint(.red)
+                        .disabled(library.recents.isEmpty)
                 }
                 Section {
                     Picker("Language", selection: $language) {
@@ -172,7 +178,15 @@ struct SettingsView: View {
                 } footer: { Text("The language changes when you close the app and open it again.") }
                 Section("Privacy") {
                     Text("Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking.")
-                    Text("The app changes a copy. Your original file stays as it is, unless you choose to replace it.")
+                    Text("Save puts your changes in a PDF that is kept in this app. A file from another place stays as it is, and your changes go in a copy.")
+                    Link("Privacy policy", destination: AppInfo.privacyPage)
+                }
+                Section {
+                    Link("Contact us", destination: AppInfo.contactPage)
+                } header: { Text("Help") } footer: {
+                    if let address = AppInfo.contactAddress { Text("Opens your mail app. The address is \(address).") } else {
+                        Text("Opens a public page on GitHub. Don't put private details or documents there.")
+                    }
                 }
                 Section("About") {
                     LabeledContent("Version", value: AppInfo.version)

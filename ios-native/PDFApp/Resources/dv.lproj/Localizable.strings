@@ -73,6 +73,7 @@
 "This file can't be opened. It may have been moved or deleted, or it isn't on this device yet." = "މި ފައިލެއް ނުހުޅުވޭ. އެއީ އެހެން ތަނަކަށް ބަދަލުކޮށްފައިވާ ނުވަތަ ފޮހެލާފައިވާ ފައިލަކަށް ވެދާނެ، ނުވަތަ އަދި މި ޑިވައިސްގައި ނެތީ ކަމަށް ވެދާނެއެވެ.";
 "“%@” can't be found. It may have been moved or deleted." = "“%@” ނުފެނުނު. އެއީ އެހެން ތަނަކަށް ބަދަލުކޮށްފައިވާ ނުވަތަ ފޮހެލާފައިވާ ފައިލަކަށް ވެދާނެއެވެ.";
 "“%@” can't be found." = "“%@” ނުފެނުނެވެ.";
+"Open it" = "އެ ހުޅުވާ";
 "The app was closed before you saved. Your work is in Files, as “%@”." = "ސޭވްކުރުމުގެ ކުރިން އެޕް ބަންދުވެއްޖެއެވެ. ތިޔަ މަސައްކަތް ފައިލްތަކުގައި “%@” ގެ ނަމުގައި އެބަހުއްޓެވެ.";
 "This device can't scan paper. Take photos instead, then use Pictures to PDF." = "މި ޑިވައިހަކުން ކަރުދާސް ސްކޭނެއް ނުކުރެވޭނެއެވެ. އޭގެ ބަދަލުގައި ފޮޓޯ ނަގައިގެން ”ފޮޓޯތަކުން ޕީޑީއެފް“ ބޭނުންކުރައްވާށެވެ.";
 "This file can't be opened. It may be damaged, or not a PDF." = "މި ފައިލެއް ނުހުޅުވޭ. އެއީ ހަލާކުވެފައިވާ ފައިލެއް ނުވަތަ ޕީޑީއެފް އެއް ނޫން އެއްޗަކަށް ވެދާނެއެވެ.";
@@ -134,7 +135,12 @@
 "Stars and bookmarks go too. The files themselves are not deleted." = "ތަރިތަކާއި ބުކްމާކުތައް ވެސް ފޮހެވޭނެއެވެ. އެކަމަކު ފައިލްތަކެއް ނުފޮހެވޭނެއެވެ.";
 "Privacy" = "ޕްރައިވެސީ";
 "Your PDFs stay on this device. There is no account, no upload, no advertising and no tracking." = "ޕީޑީއެފްތައް ހުންނާނީ މި ޑިވައިސްގައެވެ. އެކައުންޓެއް، އަޕްލޯޑެއް، އިޝްތިހާރެއް އަދި ޓްރެކްކުރުމެއް ނެތެވެ.";
-"The app changes a copy. Your original file stays as it is, unless you choose to replace it." = "އެޕުން ބަދަލު ގެންނަނީ ކޮޕީއަކަށެވެ. އަސްލު ފައިލް ބަދަލުކުރުމަށް ތިޔަބޭފުޅަކު އިޚްތިޔާރުނުކުރައްވާނަމަ، އެ ހުންނާނީ ހުރި ގޮތަކަށެވެ.";
+"Save puts your changes in a PDF that is kept in this app. A file from another place stays as it is, and your changes go in a copy." = "ސޭވްކުރުމުން ބަދަލުވާނީ މި އެޕުގައި ރައްކާކޮށްފައިވާ ޕީޑީއެފެކެވެ. އެހެން ތަނެއްގައިވާ ފައިލެއް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ގެންނަވާ ބަދަލުތައް ހުންނާނީ ކޮޕީއެއްގައެވެ.";
+"Privacy policy" = "ޕްރައިވެސީ ޕޮލިސީ";
+"Help" = "އެހީ";
+"Contact us" = "އަޅުގަނޑުމެންނާ ގުޅުއްވާ";
+"Opens your mail app. The address is %@." = "މިއިން ހުޅުވޭނީ މެއިލް އެޕެވެ. އެޑްރެހަކީ %@ އެވެ.";
+"Opens a public page on GitHub. Don't put private details or documents there." = "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ.";
 "About" = "މި އެޕާ ބެހޭ";
 "Version" = "ވާޝަން";
 "Font licences" = "ފޮންޓުގެ ލައިސަންސްތައް";
@@ -277,6 +283,8 @@
 "Save a copy" = "ކޮޕީއެއް ސޭވްކުރޭ";
 "Save a copy in the app" = "އެޕުގައި ކޮޕީއެއް ސޭވްކުރޭ";
 "Save to another place" = "އެހެން ތަނެއްގައި ސޭވްކުރޭ";
+"Saved" = "ސޭވްކުރެވިއްޖެ";
+"This file was changed or moved outside the app since you opened it. Save a copy to keep both." = "ތިޔަ ފައިލް ހުޅުއްވި ފަހުން އެޕުން ބޭރުން އެއަށް ބަދަލެއް އައިސްފައި ނުވަތަ އެހެން ތަނަކަށް ގެންގޮސްފައިވެއެވެ. ދޭތި ވެސް ބެހެއްޓެވުމަށް ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.";
 "Saved as %@" = "%@ ގެ ނަމުގައި ސޭވްކުރެވިއްޖެ";
 "Saved %lld files" = "%lld ފައިލް ސޭވްކުރެވިއްޖެ";
 "Replace" = "ބަދަލުކުރޭ";
