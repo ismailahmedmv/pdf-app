@@ -1,7 +1,7 @@
 name: Try the keys
 
-# Tries what the owner set up at Google and Apple, without sending anything. A release does this first, so that a wrong
-# key shows after two minutes and not after hours of tests. Start it by itself after a change to a key.
+# Tries what the owner set up at Google and Apple, without sending anything. A release does the same first, so that a
+# wrong key shows after two minutes and not after hours of tests. Start this one after a change to a key.
 # A trial of a key at Google opens a set of changes and throws it away. Google changes nothing before a commit.
 # The condition at the start of every job is explained in build.yml.
 
@@ -13,11 +13,6 @@ on:
         type: choice
         options: [both, app, android, ios]
         default: both
-  workflow_call:
-    inputs:
-      app:
-        type: string
-        required: true
 
 permissions:
   contents: read
