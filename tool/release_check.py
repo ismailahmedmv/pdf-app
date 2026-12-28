@@ -19,9 +19,13 @@ FIELDS = ("Commit", "Reviewer", "Security review", "Full test", "Not checked")
 RESULTS = ("Pass", "Pass with notes", "Block")
 # The systems of the shared app. A record names those that were tested, and only they may go out with it.
 SYSTEMS = ("Android", "Mac", "Windows", "Linux", "Web")
-# What both apps are released with. A change here needs a new look at both, because these get the keys.
+# What both apps are checked and released with. A change here needs a new look at both.
 RELEASE_FILES = (
+    ".github/workflows/checks.yml",
+    ".github/workflows/ios-native.yml",
+    ".github/workflows/keys.yml",
     ".github/workflows/release.yml",
+    ".github/workflows/safety.yml",
     ".github/workflows/stores.yml",
     "tool/app_store.py",
     "tool/archive_apple.sh",

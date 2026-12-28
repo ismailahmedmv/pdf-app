@@ -313,7 +313,7 @@ jobs:
   downloads:
     name: Keep the downloads for 30 days
     needs: ready
-    if: ${{ !cancelled() && needs.ready.result == 'success' && (inputs.app == 'both' || inputs.app == 'app') }}
+    if: ${{ !cancelled() && needs.ready.result == 'success' && inputs.to == 'testers' && (inputs.app == 'both' || inputs.app == 'app') }}
     strategy:
       matrix:
         system: [windows, linux, web]
