@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -77,6 +78,26 @@ void main() {
     // It is not asked for again while the file is open.
     await openTool(app, protectTool);
     expect(app.controller.tool, protectTool);
+  });
+
+  testWidgets('shows that it is at work while it checks the password', (tester) async {
+    final editor = WatchedEditor.install();
+    final app = await start(tester, 'engine/restricted.pdf');
+    await openTool(app, cropTool);
+    await app.tapText(_hasIt);
+    for (final (password, answer) in [('wrong', 'not'), ('owner', '')]) {
+      final looks = editor.looks = Completer();
+      await tester.enterText(find.byType(TextField), password);
+      await tester.tap(find.text('Continue'));
+      await app.settle();
+      expect(find.text('One moment…'), findsOneWidget);
+      editor.looks = null;
+      looks.complete();
+      await app.settle();
+      expect(find.text('One moment…'), findsNothing);
+      expect(find.byType(TextField), answer.isEmpty ? findsNothing : findsOneWidget);
+    }
+    expect(app.controller.tool, cropTool);
   });
 
   testWidgets('turning back leaves everything as it was', (tester) async {

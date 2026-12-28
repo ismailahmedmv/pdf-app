@@ -6,6 +6,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/free_memory.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/drafts/draft_keeper.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
@@ -176,18 +177,95 @@ void main() {
     expect((app.controller.work! as Letter).text.text, 'Dear neighbour');
   });
 
-  testWidgets('the changes are made even when nothing can be kept on disk', (tester) async {
+  testWidgets('Done asks first when the work cannot be kept on disk', (tester) async {
     final device = DraftTester(tester);
     final app = await device.start();
+    final question = find.text('Go on without a safety copy?');
+    final message = find.widgetWithText(
+      SnackBar,
+      'The app could not keep your unfinished work. Save a copy soon.',
+    );
     // Nothing can be put into a file.
-    File(device.folder.path).writeAsStringSync('');
+    final file = File(device.folder.path)..writeAsStringSync('');
     await app.open('beta.pdf', tool: letterTool);
-    (app.controller.work! as Letter).text.text = 'Dear neighbour';
-    await app.tapText('Done');
+
+    Future<void> write() async {
+      if (app.controller.tool == null) {
+        app.controller.open(letterTool).ignore();
+        await app.settle();
+      }
+      (app.controller.work! as Letter).text.text = 'Dear neighbour';
+      await app.tapText('Done');
+      await device.rest();
+      await app.settle();
+    }
+
+    await write();
+    expect(question, findsOneWidget);
+    expect(find.textContaining('The app could not keep your unfinished work.'), findsOneWidget);
+    await app.tapText('Go back');
+    expect((app.controller.work! as Letter).text.text, 'Dear neighbour');
+    expect(app.controller.file.isChanged, isFalse);
+    await write();
+    await app.tapText('Continue');
     await device.rest();
     await app.settle();
     expect((app.controller.tool, device.turns.first), (null, 1));
-    expect(find.text('The app could not keep your unfinished work. Save a copy soon.'), findsOneWidget);
+    // Not a second time, and nothing says it again.
+    await write();
+    expect((question.evaluate().length, message.evaluate().length), (0, 0));
+    expect((app.controller.tool, device.turns.first), (null, 2));
+
+    // Once it works again, the next time is news.
+    file.deleteSync();
+    await write();
+    await device.wait();
+    expect((question.evaluate().length, device.drafts), (0, 1));
+    _limit(1);
+    await write();
+    expect(question, findsOneWidget);
+    expect(find.textContaining('This file is too big'), findsOneWidget);
+  });
+
+  testWidgets('says it again when keeping the work fails, works and fails', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    final usual = DraftKeeper.maxSize;
+    final message = find.textContaining('This file is too big');
+    await app.open('beta.pdf');
+    for (final isKept in [false, true, false]) {
+      _limit(isKept ? usual : 1);
+      await device.turnPage();
+      await device.wait();
+      expect(message, isKept ? findsNothing : findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle();
+      expect(message, findsNothing);
+    }
+    expect(device.drafts, 1);
+  });
+
+  testWidgets('Done asks about memory for work that has come back', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.open('beta.pdf', tool: letterTool);
+    (app.controller.work! as Letter)
+      ..text.text = 'Dear neighbour'
+      ..write('');
+    await device.wait();
+    app = await device.stopAndStart();
+    await device.goOn();
+    final last = freeMemory;
+    addTearDown(() => freeMemory = last);
+    freeMemory = () => 1000;
+    await app.tapText('Done');
+    await device.rest();
+    final question = find.text('This may need too much memory');
+    expect(question, findsOneWidget);
+    await app.tapText('Go back');
+    expect((app.controller.work! as Letter).text.text, 'Dear neighbour');
+    expect(device.drafts, 1);
   });
 
   testWidgets('a panel over the pages does not get in the way', (tester) async {

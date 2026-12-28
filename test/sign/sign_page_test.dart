@@ -611,7 +611,9 @@ void main() {
     }
     expect(find.bySemanticsLabel(RegExp('^Text: Hello on page 1,')), findsOneWidget);
     await app.tapButton('Text');
-    await app.tapButton('Fill in and sign');
+    await app.tap(
+      find.descendant(of: find.byType(FloatingQuickBar), matching: find.byTooltip('Fill in and sign')),
+    );
     expect(isOn(QuickTool.fill), isTrue);
     expect(find.text('Tap the page where the text goes'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('^Text: Hello on page 1,')), findsNWidgets(2));

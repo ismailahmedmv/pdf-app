@@ -14,6 +14,7 @@ import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
+import 'package:pdf_app/workspace/computer_bar.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -238,6 +239,14 @@ class AppTester {
   Future<void> saveCopy() {
     final text = find.text('Save a copy');
     return tap(text.evaluate().isEmpty ? find.byTooltip('Save a copy') : text.first);
+  }
+
+  /// Opens this tool, or all of them, from the bar of a computer. Where there is little room, it shows only icons. Letters
+  /// need more of it when [loadFonts] was not called.
+  Future<void> tapInBar(String label) {
+    Finder inBar(Finder button) => find.descendant(of: find.byType(ComputerBar), matching: button);
+    final text = inBar(find.text(label));
+    return tap(text.evaluate().isEmpty ? inBar(find.byTooltip(label)) : text);
   }
 
   static const _takesPictures = bool.fromEnvironment('screens');

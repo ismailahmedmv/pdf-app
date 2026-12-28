@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
+import 'cover.dart';
 import 'open_document.dart';
 import 'pdf_file.dart';
 
@@ -42,8 +43,12 @@ Future<String?> askOwnerPassword(
       isOwner: true,
       problem: wrong?.call(context.words),
     );
-    if (password == null) return null;
-    wrong = await _problemWith(file.withPassword(password));
+    if (password == null || !context.mounted) return null;
+    wrong = await showCover(
+      context,
+      context.words.oneMoment,
+      () => _problemWith(file.withPassword(password)),
+    );
     if (wrong == null) return password;
   }
 }

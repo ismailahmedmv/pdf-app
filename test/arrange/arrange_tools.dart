@@ -44,6 +44,9 @@ class WatchedEditor implements PdfEditor {
   /// Holds up [arrange] until it completes.
   Completer<void>? waits;
 
+  /// Holds up [inspect] until it completes.
+  Completer<void>? looks;
+
   /// Said to be in every file, instead of its own.
   List<PdfField>? fields;
 
@@ -51,8 +54,10 @@ class WatchedEditor implements PdfEditor {
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
 
   @override
-  Future<PdfFacts> inspect(PdfFile file) async =>
-      canInspect ? await _real.inspect(file) : throw const PdfEditException(PdfEditReason.unexpected);
+  Future<PdfFacts> inspect(PdfFile file) async {
+    await looks?.future;
+    return canInspect ? await _real.inspect(file) : throw const PdfEditException(PdfEditReason.unexpected);
+  }
 
   @override
   Future<Uint8List> arrange({

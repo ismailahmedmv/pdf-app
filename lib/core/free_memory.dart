@@ -3,12 +3,13 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 /// How many times its size a file takes in memory while it is changed, on top of what an open file takes.
-const _timesForChange = 5;
+const _timesForChange = 5, _timesForArranging = 6;
 
-/// Whether the system may stop the app while it changes a file of [size] bytes, because too little memory is free.
-bool mayLackMemory(int size) {
+/// Whether the system may stop the app while it changes a file of [size] bytes, or [arranges] its pages, because too
+/// little memory is free. Android stops apps before all of it is used, so a third has to be left.
+bool mayLackMemory(int size, {bool arranges = false}) {
   final free = freeMemory();
-  return free != null && size * _timesForChange > free;
+  return free != null && size * (arranges ? _timesForArranging : _timesForChange) * 3 > free * 2;
 }
 
 /// In bytes. Null on Windows and the Mac, which go on with the disk instead of stopping the app, and in a browser, which

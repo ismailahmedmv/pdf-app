@@ -133,7 +133,7 @@ void main() {
   testWidgets('waits until the last of several tools is closed', variant: onComputer, (tester) async {
     final app = await start(tester, size: computer);
     await change(app);
-    await app.tapText('Fill in and sign');
+    await app.tapInBar('Fill in and sign');
     expect(app.controller.tool, signTool);
     expect(note, findsNothing);
     await app.tapButton('Close Fill in and sign');

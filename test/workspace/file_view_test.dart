@@ -220,7 +220,7 @@ void main() {
     final app = await start(tester, size: computer);
     await app.tapText('Turn now');
     expect(find.widgetWithText(FilledButton, 'Save a copy'), findsOneWidget);
-    await app.tapText('Fill in and sign');
+    await app.tapInBar('Fill in and sign');
     expect(app.controller.tool, signTool);
     expect(app.controller.file.isChanged, isTrue);
     await app.controller.finishTool();
@@ -491,7 +491,7 @@ void main() {
       }
 
       await expectScrolls();
-      await app.tapText('All tools');
+      await app.tapInBar('All tools');
       await app.tapButton('Close All tools');
       await expectScrolls();
       await app.tapButton('Bookmarks');

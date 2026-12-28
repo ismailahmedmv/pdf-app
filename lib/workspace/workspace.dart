@@ -121,7 +121,7 @@ class Workspace extends ChangeNotifier {
   /// Deletes unfinished work.
   Future<void> throwAway(UnfinishedWork work) async {
     await drafts.throwAway(work);
-    if (work.name case final name? when work.isNew) await _forget((name: name, content: work.made));
+    if (work.name case final name? when work.isNew ?? false) await _forget((name: name, content: work.made));
   }
 
   /// Closes [tab], whose work cannot be brought back, and leaves that work on the list.

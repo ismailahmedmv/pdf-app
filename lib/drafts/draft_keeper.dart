@@ -58,6 +58,7 @@ class DraftKeeper {
 
   /// Counts the attempts, because only the last one matters.
   int _attempt = 0;
+  Future<void>? _newest;
   Set<Contents> _wanted = const {};
 
   /// The files of the open tool, so that none is written twice.
@@ -65,6 +66,9 @@ class DraftKeeper {
 
   /// See [Draft.locked].
   ({Contents open, Contents locked})? _locked;
+
+  /// Why the last attempt failed, in words for the person. Null when it did not.
+  Wording? _problem;
   bool _hasTold = false;
 
   bool get _hasWork => _file.isChanged || (_toolState().work?.hasChanges ?? false);
@@ -94,18 +98,24 @@ class DraftKeeper {
   @visibleForTesting
   static final running = <Object>{};
 
-  /// Writes what is new, or deletes the draft when there is no unfinished work.
-  Future<void> keepNow() async {
+  /// Writes what is new, or deletes the draft when there is no unfinished work. Gives the reason when that failed, about
+  /// which the person hears only from the caller when this [isSilent].
+  Future<Wording?> keepNow({bool isSilent = false}) async {
     final run = Object();
     running.add(run);
     try {
-      await _keepNow();
+      _newest = _keepNow(isSilent: isSilent);
+      // Another attempt may take over from this one.
+      for (Future<void>? last; last != _newest;) {
+        await (last = _newest);
+      }
+      return _problem;
     } finally {
       running.remove(run);
     }
   }
 
-  Future<void> _keepNow() async {
+  Future<void> _keepNow({required bool isSilent}) async {
     final folder = _file.folder;
     if (isPaused || _isDisposed || folder == null) return;
     _stopWaiting();
@@ -119,7 +129,7 @@ class DraftKeeper {
         _locked = null;
         await folder.deleteIndex();
       } else {
-        if (draft.size > maxSize) return _tellOnce((words) => words.tooBigToKeep);
+        if (draft.size > maxSize) return _fail((words) => words.tooBigToKeep, isSilent: isSilent);
         for (final contents in draft.contents) {
           await folder.put(contents);
           if (!isLast()) return;
@@ -130,12 +140,16 @@ class DraftKeeper {
         await folder.writeIndex(text, draft.contents, isWanted: isLast);
       }
       await folder.keepOnly(() => {..._wanted, ..._file.contents});
+      if (isLast()) {
+        _problem = null;
+        _hasTold = false;
+      }
       if (isLast() && !_isDisposed && draft != null && _isTyping) _soon = Timer(_whileTyping, keepNow);
     } on MissingPluginException {
       // The app has no folder of its own here.
     } on Object catch (error) {
       if (!isLast() || folder.isClosed) return;
-      _tellOnce(reason(error));
+      _fail(reason(error), isSilent: isSilent);
     }
   }
 
@@ -189,10 +203,10 @@ class DraftKeeper {
 
   static bool get _isTyping => primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
 
-  /// Only once for each file, because the person can do little about it.
-  void _tellOnce(Wording message) {
-    if (_hasTold) return;
+  /// Tells the person only once until the work can be kept again, because they can do little about it.
+  void _fail(Wording problem, {required bool isSilent}) {
+    _problem = problem;
+    if (!_hasTold && !isSilent) _tell(problem);
     _hasTold = true;
-    _tell(message);
   }
 }

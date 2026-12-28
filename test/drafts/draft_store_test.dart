@@ -206,6 +206,8 @@ void main() {
     store = DraftStore(directory: directory);
     await store.load();
     expect([for (final work in store.unfinished) (work.name, work.at)], List.filled(4, (null, null)));
+    final known = {for (final work in store.unfinished) p.join(directory.path, work.id): work.isNew};
+    expect([for (final path in paths) known[path]], [true, true, null, null]);
     for (final path in paths) {
       expect(File(p.join(path, 'draft.json')).existsSync(), isTrue);
     }
@@ -264,7 +266,7 @@ void main() {
     test('goes 30 days later, whether it can be read or not', () async {
       final whole = await leave(changed(1));
       final damaged = await leave(changed(2));
-      File(p.join(damaged, 'draft.json')).writeAsStringSync('{');
+      pdfs(damaged).first.deleteSync();
       expect(await startAfter(22), [null, null]);
       expect(await startAfter(1), [7, 7]);
       expect(await startAfter(6), [1, 1]);
@@ -274,6 +276,15 @@ void main() {
       expect([for (final work in store.unfinished) work.daysLeft], [0, 0]);
       expect(await startAfter(0), isEmpty);
       expect([Directory(whole).existsSync(), Directory(damaged).existsSync()], [false, false]);
+    });
+
+    test('stays when nobody knows whether it was ever saved', () async {
+      final path = await leave(changed(1));
+      File(p.join(path, 'draft.json')).writeAsStringSync('{');
+      for (final days in [22, 1, 6, 1, 100]) {
+        expect(await startAfter(days), [null]);
+      }
+      expect(Directory(path).existsSync(), isTrue);
     });
 
     test('of an older version of the app has its week too, and so has any with damaged notes', () async {

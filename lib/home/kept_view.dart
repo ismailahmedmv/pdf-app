@@ -73,6 +73,9 @@ class _KeptViewState extends State<KeptView> {
   bool _isShown = false;
   bool _isBusy = false;
 
+  /// What is being deleted at this moment.
+  Set<KeptPart> _deleting = const {};
+
   RecentFiles get _recentFiles => widget.workspace.recentFiles;
   DraftStore get _drafts => widget.workspace.drafts;
   bool get _keepsFiles => readingMemory.current.value.keepsFiles;
@@ -203,6 +206,7 @@ class _KeptViewState extends State<KeptView> {
       await action();
     } finally {
       _isBusy = false;
+      if (mounted && _deleting.isNotEmpty) setState(() => _deleting = const {});
     }
   }
 
@@ -242,6 +246,7 @@ class _KeptViewState extends State<KeptView> {
       return left;
     }
 
+    setState(() => _deleting = parts.toSet());
     // What needs no room makes some for the others, which then may work the second time.
     var left = await failing([...parts.where((part) => !part.writes), ...parts.where((part) => part.writes)]);
     left = await failing(left);
@@ -289,7 +294,7 @@ class _KeptViewState extends State<KeptView> {
           final size = words.apart(fileSizeText(_work?.left ?? 0));
           final text = [
             words.deleteWorkText(work.length, size),
-            if (work.any((work) => work.isNew)) words.deleteNewWork,
+            if (work.any((work) => work.isNew ?? false)) words.deleteNewWork,
           ].join('\n\n');
           if (!await ask(words.deleteWorkTitle, text)) return;
         case KeptPart.places:
@@ -325,7 +330,7 @@ class _KeptViewState extends State<KeptView> {
                 text: [
                   _amountOf(words, part),
                   if (part == KeptPart.recent && _starred > 0) words.starredGoToo(_starred),
-                  if (part == KeptPart.work && _drafts.unfinished.any((work) => work.isNew))
+                  if (part == KeptPart.work && _drafts.unfinished.any((work) => work.isNew ?? false))
                     words.deleteNewWork,
                 ].join('\n'),
               ),
@@ -339,7 +344,10 @@ class _KeptViewState extends State<KeptView> {
 
   void _keepFiles(bool keeps) => unawaited(
     _alone(() async {
-      if (!keeps && !await askToStopKeeping(context, starred: _starred)) return;
+      if (!keeps) {
+        if (!await askToStopKeeping(context, starred: _starred) || !mounted) return;
+        setState(() => _deleting = const {KeptPart.recent, KeptPart.places});
+      }
       try {
         await _recentFiles.keepFiles(keeps);
       } on Object {
@@ -385,12 +393,12 @@ class _KeptViewState extends State<KeptView> {
                   title: Text(words.keepRecent),
                   subtitle: Text(_keepsFiles ? words.keepRecentOn : words.keepRecentOff),
                   value: _keepsFiles,
-                  onChanged: _keepFiles,
+                  onChanged: _deleting.isEmpty ? _keepFiles : null,
                 ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   child: OutlinedButton.icon(
-                    onPressed: hasSomething ? _deleteEverything : null,
+                    onPressed: hasSomething && _deleting.isEmpty ? _deleteEverything : null,
                     icon: const Icon(Icons.delete_outline),
                     label: Text(words.deleteEverything),
                   ),
@@ -453,11 +461,14 @@ class _KeptViewState extends State<KeptView> {
     return _KeptTile(
       icon: part.icon,
       title: title,
-      text: [_amountOf(words, part), ?_stayOf(words, part)].join('\n'),
+      text: [
+        _deleting.contains(part) ? words.deletingNow : _amountOf(words, part),
+        ?_stayOf(words, part),
+      ].join('\n'),
       button: !_has(part)
           ? null
           : TextButton(
-              onPressed: () => _askAndDelete(part),
+              onPressed: _deleting.isEmpty ? () => _askAndDelete(part) : null,
               child: Text(
                 isShown ? words.show : words.delete,
                 semanticsLabel: isShown ? words.showSignature : words.deleteName(title),

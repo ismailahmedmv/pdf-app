@@ -53,7 +53,10 @@ void main() {
       }
     });
     for (final file in device.files.where((file) => p.basename(file.path) == 'draft.json')) {
-      if (file.readAsStringSync().contains('"x.pdf"')) file.writeAsStringSync('{');
+      if (!file.readAsStringSync().contains('"x.pdf"')) continue;
+      for (final beside in file.parent.listSync()) {
+        if (p.extension(beside.path) == '.pdf') beside.deleteSync();
+      }
     }
     return device;
   }

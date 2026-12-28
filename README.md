@@ -30,6 +30,8 @@ The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes
   Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept. "What this
   app keeps" in the settings shows how much room everything takes and deletes each part of it. A switch there turns the
   list off and deletes the copies.
+- Android and computers hand a shared file over as a copy inside the app. It stays for at least an hour, because the other
+  app may still read it, and "What this app keeps" shows and deletes it.
 - Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
   what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
   a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.

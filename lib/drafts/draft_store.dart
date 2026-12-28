@@ -24,8 +24,9 @@ class UnfinishedWork {
   final String? name;
   final DateTime? at;
 
-  /// Whether the app has made the file, and the person has not saved it anywhere. Such work never goes by itself.
-  final bool isNew;
+  /// Whether the app has made the file, and the person has not saved it anywhere. Null when nobody knows. Then, and when
+  /// it is true, the work never goes by itself.
+  final bool? isNew;
 
   /// See `WorkingFile.made`.
   final String? made;
@@ -150,7 +151,7 @@ class DraftStore extends ChangeNotifier {
       }
       DateTime? at;
       FileState? file;
-      var isNew = false;
+      bool? isNew;
       try {
         final index = await folder.readIndex();
         final draft = Draft.fromJson(index.draft, entry.path);
@@ -162,7 +163,7 @@ class DraftStore extends ChangeNotifier {
         // The person sees that, and it stays as long as other work.
       }
       int? lastDay;
-      if (!isNew) {
+      if (isNew == false) {
         final notes = await folder.readNotes();
         final stay = DraftStay(changed: at ?? await folder.indexTime(), notes: notes, now: draftClock());
         if (deletesOld && stay.isOver && await folder.delete()) return null;

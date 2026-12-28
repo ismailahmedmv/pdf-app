@@ -58,6 +58,17 @@ class _SlowSignature extends SignatureStore {
   Future<int> size() => answer.future;
 }
 
+/// Deletes only when it is told to.
+class _PatientSignature extends SignatureStore {
+  _PatientSignature();
+  final goesOn = Completer<void>();
+  @override
+  Future<void> delete() async {
+    await goesOn.future;
+    await super.delete();
+  }
+}
+
 /// The app on a device where [keep] has left something of everything.
 class _Device {
   _Device(this.tester);
@@ -351,6 +362,24 @@ void main() {
       expect(find.text('Show'), findsNothing);
     });
 
+    testWidgets('and shows it, with nothing else to tap meanwhile', (tester) async {
+      final device = await open(tester);
+      final patient = signatureStore = _PatientSignature();
+      await device.app.tapText('Show');
+      await device.answer('Delete from this device');
+      expect(device.about(signature), 'Deleting…');
+      expect(device.about(recent), startsWith('3 copies, '));
+      bool isOff(Finder button) => tester.widget<ButtonStyleButton>(button).onPressed == null;
+      final everything = find.widgetWithText(OutlinedButton, 'Delete everything');
+      expect([device.button(recent), device.button(work), everything].map(isOff), everyElement(isTrue));
+      expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged, isNull);
+      await device.app.picture('phone kept deleting');
+      patient.goesOn.complete();
+      await device.says(signature, startsWith('None yet.'));
+      expect([device.button(recent), device.button(work), everything].map(isOff), everyElement(isFalse));
+      expect(tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged, isNotNull);
+    });
+
     testWidgets('a signature that cannot be read', (tester) async {
       final device = await open(tester);
       File(p.join(device.folder.path, 'signature.json')).writeAsStringSync('{');
@@ -525,7 +554,9 @@ void main() {
     await device.says(recent, 'None');
     await device.says(places, 'None');
     expect(
-      find.textContaining('no copies, pages or bookmarks of your files, only unfinished work'),
+      find.textContaining(
+        'no copies, pages or bookmarks of your files, only unfinished work, your signature',
+      ),
       findsOneWidget,
     );
     await device.app.tapText('Keep a list of recent files');

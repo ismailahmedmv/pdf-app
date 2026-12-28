@@ -190,6 +190,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final place = Matrix4.translationValues(0, by, 0).multiplied(_viewer.value);
     _nextPlace = _turnsSideways ? _placeOnePage(place) : place;
     _viewer.value = _nextPlace!;
+    // The viewer tells its new size right after the frame. It has none when the bars are back in the same moment.
+    WidgetsBinding.instance.addPostFrameCallback((_) => scheduleMicrotask(() => _nextPlace = null));
   }
 
   bool get _turnsSideways => _reading.onePage && pageTurnAxis == Axis.horizontal;

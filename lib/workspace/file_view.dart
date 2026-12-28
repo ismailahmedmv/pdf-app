@@ -123,6 +123,9 @@ class _FileViewState extends State<FileView> implements FileController {
   /// Whether the person knows that the file is damaged.
   bool _knowsDamage = false;
 
+  /// Whether the person makes changes although the app cannot keep them before. Until it can again.
+  bool _goesOnUnkept = false;
+
   void _setKnown() {
     if (mounted) setState(_know);
   }
@@ -359,6 +362,7 @@ class _FileViewState extends State<FileView> implements FileController {
       _context,
       file,
       isAllowed: allowsTool(facts, tool) && !isForbidden,
+      arranges: tool == arrangeTool,
       liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
     );
   }
@@ -375,7 +379,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final password = await askOwnerPassword(_context, file.file, problem: problem, hasLifted: hasLifted);
     if (password == null || !mounted) return false;
     try {
-      await file.openAsOwner(password);
+      await _during((words) => words.oneMoment, () => file.openAsOwner(password));
       if (news != null) _tell((_) => news);
       return true;
     } on Object {
@@ -417,9 +421,9 @@ class _FileViewState extends State<FileView> implements FileController {
   Future<bool> _finishTool({bool goesOn = true}) async {
     final work = this.work;
     if (tool != null && work != null && work.hasChanges) {
+      final unkept = await _during(_makingChanges, () => _keeper.keepNow(isSilent: true));
+      if (!mounted || !await _takesRisk(work, unkept) || !mounted) return false;
       final isDone = await _during(_makingChanges, () async {
-        // The system may stop the app while it makes them. This says itself when it does not work.
-        await _keeper.keepNow();
         final PdfFile? changed;
         try {
           changed = await work.finish();
@@ -435,6 +439,28 @@ class _FileViewState extends State<FileView> implements FileController {
     if (goesOn && tool != null) _setKnown();
     _closeTool();
     return true;
+  }
+
+  /// Whether to make the changes of [work] although the system may stop the app meanwhile. [unkept] says why the work
+  /// would then be lost, and is null when it would not.
+  Future<bool> _takesRisk(ToolWork work, Wording? unkept) async {
+    final added = work.draft?.files.fold(0, (size, file) => size + file.bytes.length) ?? 0;
+    if (!await mayTakeMemory(_context, file, added: added, arranges: work is PageWork) || !mounted) {
+      return false;
+    }
+    if (unkept == null) {
+      _goesOnUnkept = false;
+      return true;
+    }
+    return _goesOnUnkept =
+        _goesOnUnkept ||
+        await askYesOrNo(
+          _context,
+          title: context.words.noSafetyCopyTitle,
+          text: [unkept(context.words), context.words.noSafetyCopyText].join('\n\n'),
+          no: context.words.goBack,
+          yes: context.words.goOn,
+        );
   }
 
   @override

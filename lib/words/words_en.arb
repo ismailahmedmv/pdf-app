@@ -288,7 +288,7 @@
   "@memoryMayLackTitle": {
     "description": "Title. The person wants to change a very large file"
   },
-  "memoryMayLackText": "Changing a file of this size takes more memory than is free on this device now. The system may close the app in the middle of it. Close other apps and try again, or use a device with more memory. You can still read the file here, and the original stays as it is.",
+  "memoryMayLackText": "Changing a file of this size may take more memory than is free on this device now. The system may close the app in the middle of it. Close other apps and try again, or use a device with more memory. You can still read the file here, and the original stays as it is.",
   "@_page_choice": {
     "description": "Choosing pages"
   },
@@ -756,7 +756,7 @@
   "@keepRecentOn": {
     "description": "Below the switch while it is on"
   },
-  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work",
+  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
   "@keepRecentOff": {
     "description": "Below the switch while it is off"
   },
@@ -3070,6 +3070,14 @@
     "description": "The person has taken the password off. Nobody else should find the pages without it"
   },
   "workNotKept": "The app could not keep your unfinished work. Save a copy soon.",
+  "noSafetyCopyTitle": "Go on without a safety copy?",
+  "@noSafetyCopyTitle": {
+    "description": "Title. The person has pressed Done, and the app could not keep the work on the device before it makes the changes"
+  },
+  "noSafetyCopyText": "If the system closes the app while it makes these changes, they are lost.",
+  "@noSafetyCopyText": {
+    "description": "Below noSafetyCopyTitle, after one of the four texts above"
+  },
   "@_first": {
     "description": "The first screen, and the question for the language"
   },
@@ -3261,9 +3269,13 @@
   "@temporaryCopies": {
     "description": "Title"
   },
-  "temporaryCopiesText": "Another app may still need a file that you shared, so they stay for an hour.",
+  "temporaryCopiesText": "Another app may still need a file that you shared, so they stay for at least an hour.",
   "@temporaryCopiesText": {
     "description": "Below temporaryCopies and their size"
+  },
+  "deletingNow": "Deleting…",
+  "@deletingNow": {
+    "description": "In place of a size, while the app deletes that part"
   },
   "show": "Show",
   "@show": {

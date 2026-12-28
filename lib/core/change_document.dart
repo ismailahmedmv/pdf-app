@@ -9,11 +9,12 @@ import 'free_memory.dart';
 /// work.
 ///
 /// When its author does not allow the change, [liftLimits] has the last word. What a change costs is asked only before the
-/// first one, and nobody who goes on with little memory is asked about that again.
+/// first one. See [mayTakeMemory] for [arranges].
 Future<bool> mayChange(
   BuildContext context,
   WorkingFile file, {
   required bool isAllowed,
+  bool arranges = false,
   required Future<bool> Function() liftLimits,
 }) async {
   final facts = file.facts;
@@ -31,17 +32,7 @@ Future<bool> mayChange(
   }
   if (!isAllowed && !await liftLimits()) return false;
   if (!context.mounted) return true;
-  if (!file.goesOnWithLittleMemory && mayLackMemory(file.file.bytes.length)) {
-    final goesOn = await askYesOrNo(
-      context,
-      title: context.words.memoryMayLackTitle,
-      text: context.words.memoryMayLackText,
-      no: context.words.goBack,
-      yes: context.words.goOn,
-    );
-    if (!goesOn || !context.mounted) return false;
-    file.goesOnWithLittleMemory = true;
-  }
+  if (!await mayTakeMemory(context, file, arranges: arranges) || !context.mounted) return false;
   if (facts == null || file.isChanged) return true;
   if (describeDamage(context.words, facts) case final damage?) {
     final goesOn = await askYesOrNo(
@@ -58,6 +49,25 @@ Future<bool> mayChange(
     context,
     title: context.words.alreadySignedTitle,
     text: context.words.alreadySigned,
+    no: context.words.goBack,
+    yes: context.words.goOn,
+  );
+}
+
+/// Whether to make a change to [file], for which files of [added] bytes may come on top. Asks when too little memory may
+/// be free for that, which is more when the change [arranges] pages. Nobody who goes on is asked again.
+Future<bool> mayTakeMemory(
+  BuildContext context,
+  WorkingFile file, {
+  int added = 0,
+  bool arranges = false,
+}) async {
+  if (file.goesOnWithLittleMemory) return true;
+  if (!mayLackMemory(file.file.bytes.length + added, arranges: arranges)) return true;
+  return file.goesOnWithLittleMemory = await askYesOrNo(
+    context,
+    title: context.words.memoryMayLackTitle,
+    text: context.words.memoryMayLackText,
     no: context.words.goBack,
     yes: context.words.goOn,
   );

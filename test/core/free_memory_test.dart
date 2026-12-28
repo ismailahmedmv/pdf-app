@@ -20,12 +20,16 @@ void main() {
     expect(freeMemory(), inInclusiveRange(1 << 20, 1 << 46));
   }, testOn: 'linux');
 
-  test('a change takes five times the size of the file', () {
-    setFree(1000);
-    expect([mayLackMemory(200), mayLackMemory(201)], [false, true]);
-    setFree(null);
-    expect(mayLackMemory(1 << 40), isFalse);
-  });
+  test(
+    'a change takes five times the size of the file, or six for its pages, of two thirds of what is free',
+    () {
+      setFree(1500);
+      expect([mayLackMemory(200), mayLackMemory(201)], [false, true]);
+      expect([mayLackMemory(166, arranges: true), mayLackMemory(167, arranges: true)], [false, true]);
+      setFree(null);
+      expect(mayLackMemory(1 << 40), isFalse);
+    },
+  );
 
   testWidgets('asks before a tool opens that may need more memory than is free', (tester) async {
     setFree(1000);
@@ -91,6 +95,47 @@ void main() {
       expect(app.controller.file.isChanged, isTrue);
       setFree(1000);
       expect(await asks(app, cropTool), isTrue);
+    });
+
+    testWidgets('comes at Done when there is less than before, and leaves the work open', (tester) async {
+      setFree(1 << 30);
+      final app = await AppTester.start(tester);
+      await app.open('form.pdf');
+      expect(await asks(app, cropTool), isFalse);
+      (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+      await app.settle(2);
+      setFree(1000);
+      await app.tapText('Done');
+      expect(question, findsOneWidget);
+      await app.tapText('Go back');
+      expect((app.controller.tool, app.controller.work!.hasChanges), (cropTool, true));
+      expect(app.controller.file.isChanged, isFalse);
+      await app.tapText('Done');
+      await app.tapText('Continue');
+      await app.until(() => app.controller.tool == null);
+      expect(app.controller.file.isChanged, isTrue);
+      // The person knows by now.
+      expect(await asks(app, cropTool), isFalse);
+    });
+
+    testWidgets('counts the files that were added', (tester) async {
+      setFree(1 << 30);
+      final app = await AppTester.start(tester);
+      await app.open('beta.pdf');
+      expect(await asks(app, arrangeTool), isFalse);
+      final added = AppTester.read('test/fixtures/engine/pictures.pdf');
+      app.files.chosen = [added];
+      await app.press('Add PDF files');
+      await app.until(() => app.controller.work?.hasChanges ?? false);
+      // Enough for the open file alone.
+      setFree(added.bytes.length * 6);
+      expect(mayLackMemory(app.controller.file.file.bytes.length, arranges: true), isFalse);
+      app.controller.finishTool().ignore();
+      await app.until(() => question.evaluate().isNotEmpty);
+      await app.settle();
+      await app.tapText('Continue');
+      await app.until(() => app.controller.tool == null);
+      expect(app.controller.file.isChanged, isTrue);
     });
 
     testWidgets('comes for a new file, and for one that could not be looked at', (tester) async {

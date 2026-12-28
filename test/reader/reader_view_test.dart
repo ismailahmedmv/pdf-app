@@ -245,7 +245,7 @@ void main() {
   testWidgets('tools open on the file', variant: onComputer, (tester) async {
     final app = await AppTester.start(tester, size: computer);
     await app.open('form.pdf');
-    await app.tapText('Fill in and sign');
+    await app.tapInBar('Fill in and sign');
     expect(tester.widget<SignPage>(find.byType(SignPage)).file, app.controller.file);
   });
 
@@ -581,6 +581,21 @@ void main() {
     await app.settle();
     expect(find.byType(AppBar), findsOneWidget);
     expect(app.workspace.tabs, hasLength(1));
+  });
+
+  testWidgets('the pages keep their ends when the bars go and are back in the same moment', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.openGuide();
+    await tester.tapAt(tester.getCenter(find.byType(PdfViewer)));
+    // No picture is drawn in this time.
+    await tester.binding.delayed(const Duration(seconds: 1));
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(find.byType(AppBar), findsOneWidget);
+    final place = app.viewer.value.clone();
+    await tester.drag(find.byType(PdfViewer), const Offset(0, 300));
+    await app.settle();
+    expect(app.viewer.value, place);
   });
 
   for (final (name, size) in [('phone', phone), ('tablet', tablet), ('phone on its side', phone.flipped)]) {

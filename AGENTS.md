@@ -107,7 +107,10 @@ never mirrored.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
   back asks, and so does a file that another app sends.
 - **Old work goes only after its notice was seen.** `draft_stay.dart` has the rule: a notice counts after five seconds in
-  sight without a break, and new files that were never saved never go by themselves. Tests set the time with `draftClock`.
+  sight without a break, and new files that were never saved never go by themselves. Neither does work of which nobody can
+  read whether it was saved. Tests set the time with `draftClock`.
+- **Done does not go on in silence when the work is not on disk.** `keepNow` gives the reason, and `_takesRisk` in
+  `file_view.dart` asks first.
 - **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
   question comes again. Tests show the question with `asksLanguage`.
@@ -168,14 +171,14 @@ On Linux without a screen, the last one is `xvfb-run flutter test integration_te
 see the top of `test/engine_web/run.mjs`. When the random taps fail, the message has the seed that repeats them.
 `test/fixtures/engine/make_fixtures.py` makes the sample PDFs for the engine tests. A new main screen belongs in
 `test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts` before the app starts, because every
-letter is a wide box otherwise.
+letter is a wide box otherwise. Dhivehi words with large letters are the widest: try both together.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.
 
 On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
 (`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
-`build.yml` checks and builds the shared app, and `try-out.yml` uses the real app. A newer push ends the older checks of the
+`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. A newer push ends the older checks of the
 same branch. Merge only when "Everything passed" is green, and the scans too. The finished apps are kept for five days at the
 bottom of each Checks run.
 
@@ -222,7 +225,7 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   there can write its place and bookmarks again.
 - On Android, replacing a file needs room for it twice, and a full device can leave the replaced file cut short, with a
   message. A new file is deleted when saving it fails.
-- In one-page view on a phone the page moves by the height of the bar when the bars come and go.
+- In one-page view a page that is only a little larger than the screen can move once when the bars come and go.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser
@@ -250,8 +253,9 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - When the system stops the app in the middle of a scan on Android, the scanner's pictures stay in the app's cache, where
   the page of what the app keeps does not count them.
 - A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
-- Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes only on Android and
-  Linux, and not for files that are combined. `integration_test/speed.dart` measures speed and memory.
+- Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes when a tool opens and
+  at Done, only on Android and Linux, and not for files that are combined. `integration_test/speed.dart` measures speed
+  and memory.
 - PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
   `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
 - `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.
