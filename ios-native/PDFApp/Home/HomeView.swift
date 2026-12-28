@@ -82,7 +82,7 @@ struct HomeView: View {
             EmptyNote(symbol: "star", title: String(localized: "No starred files"), detail: String(localized: "Star a file in its menu, and it stays here."))
         } else {
             EmptyNote(symbol: "doc.text", title: String(localized: "Open your first PDF"), detail: String(localized: "Your files stay on this device. There is no account and nothing is uploaded."))
-            Button { app.sheet = .chooseFile(nil) } label: { Label("Open a PDF", systemImage: "folder").padding(.horizontal, 8) }
+            Button { app.sheet = .chooseFile(nil) } label: { Label("Open a PDF", systemImage: "folder").foregroundStyle(Color.onAccent).padding(.horizontal, 8) }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .frame(maxWidth: .infinity)

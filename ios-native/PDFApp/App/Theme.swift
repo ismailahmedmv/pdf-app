@@ -31,6 +31,8 @@ struct Palette: Equatable, Identifiable {
 extension Color {
     /// For what is wrong. The app is red, so a red message would look like a button.
     static let warning = Color("WarningColor")
+    /// On the colour of the app, which is dark on a light screen and light on a dark one.
+    static let onAccent = Color(.systemBackground)
 }
 
 /// A message about something that is wrong or gets lost. It has a sign, because the colour alone does not tell everybody.

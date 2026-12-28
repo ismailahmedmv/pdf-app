@@ -127,7 +127,7 @@ private struct BottomTabs: View {
             Button { app.sheet = .add } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(Color(.systemBackground))
+                    .foregroundStyle(Color.onAccent)
                     .frame(width: 48, height: 48)
                     .background(Color.accentColor, in: Circle())
             }
@@ -172,7 +172,7 @@ private struct SideTabs: View {
                 .accessibilityAddTraits(app.tab == tab ? .isSelected : [])
             }
             Button { app.sheet = .add } label: {
-                Label("Add a PDF", systemImage: "plus").frame(maxWidth: .infinity, minHeight: 32)
+                Label("Add a PDF", systemImage: "plus").foregroundStyle(Color.onAccent).frame(maxWidth: .infinity, minHeight: 32)
             }
             .buttonStyle(.borderedProminent)
             .padding(.top, 16)
