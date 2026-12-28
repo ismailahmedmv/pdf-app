@@ -2,12 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/files/reading_memory.dart';
+import 'package:pdf_app/home/home_page.dart';
 import 'package:pdf_app/read_aloud/speaker.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
+import '../drafts/draft_tester.dart';
 import '../read_aloud/fake_speaker.dart';
 
 /// Opens every part of the reader in every layout. Text or a button that does not fit makes the test fail.
@@ -108,6 +110,52 @@ void main() {
       await app.open('form.pdf', tool: protectTool);
       await picture('panel');
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final inDhivehi in [false, true]) {
+    final language = inDhivehi ? 'Dhivehi' : 'English';
+
+    for (final (name, size, text) in [
+      ('phone', phone, 1.0),
+      ('phone', phone, 1.5),
+      ('small phone', smallPhone, 2.0),
+    ]) {
+      testWidgets('the list of files fits on a $name in $language at $text', variant: onAndroid, (
+        tester,
+      ) async {
+        final app = await DraftTester(tester).start(size: size, text: text, inDhivehi: inDhivehi);
+        final words = app.words;
+        await app.open('form.pdf');
+        await app.until(() => app.workspace.recentFiles.files.isNotEmpty);
+        await app.controller.closeFile();
+        await app.settle();
+        await app.tapText(words.filesTab);
+        final heading = find.text(words.openedInApp);
+        for (final order in [words.byName, words.newestFirst]) {
+          // It is below the edge of a small screen.
+          final list = find.byKey(const PageStorageKey(HomeView.files));
+          await tester.dragUntilVisible(find.text(order), list, const Offset(0, -100));
+          await app.settle();
+          await app.picture('layout files $name $language $text $order');
+          expect(app.cutOff, isEmpty);
+          expect(tester.takeException(), isNull);
+          expect(tester.getRect(heading).overlaps(tester.getRect(find.text(order))), isFalse);
+          await app.tapText(order);
+        }
+      });
+    }
+
+    testWidgets('the bar on a computer fits in $language at every size', variant: onComputer, (tester) async {
+      for (final text in [1.0, 1.25, 1.5, 2.0]) {
+        for (final width in [720.0, 900.0, 1100.0, 1280.0, 1600.0]) {
+          final app = await AppTester.start(tester, size: Size(width, 800), text: text, inDhivehi: inDhivehi);
+          await app.open('beta.pdf');
+          expect(tester.takeException(), isNull, reason: '$width at $text');
+          if (width >= 1280 * text) expect(find.text(app.words.allTools), findsOneWidget);
+          await tester.pumpWidget(const SizedBox());
+        }
+      }
     });
   }
 }

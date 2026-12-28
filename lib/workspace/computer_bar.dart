@@ -11,20 +11,33 @@ import 'file_controller.dart';
 class ComputerBar extends StatelessWidget {
   const ComputerBar({super.key});
 
-  /// Narrower than this, with letters of the usual size, the tools at the left show only their icons.
-  static const _roomForLabels = 920.0;
-
-  /// The same for the button to save.
-  static const _roomForSave = 600.0;
+  /// How much room a button with [label] takes, with its icon and the space around them.
+  static double _widthOf(BuildContext context, String label) {
+    final text = TextPainter(
+      text: TextSpan(text: label, style: Theme.of(context).textTheme.labelLarge),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout();
+    final width = text.width;
+    text.dispose();
+    return width + 72;
+  }
 
   @override
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final colors = Theme.of(context).colorScheme;
     final isChanged = controller.file.isChanged || (controller.work?.hasChanges ?? false);
-    final scale = MediaQuery.textScalerOf(context).scale(1);
+    final words = context.words;
+    final save = controller.saveLabel(words);
+    final tools = [arrangeTool, signTool];
+    // The tools at the left lose their labels first, then the button to save. Dhivehi words need more room than English.
+    const icon = 48.0;
     final width = MediaQuery.sizeOf(context).width;
-    final hasLabels = width >= _roomForLabels * scale;
+    final others = 20 + icon * (fileService.canShare ? 6 : 5);
+    final hasSaveLabel = width >= others + icon * (1 + tools.length) + _widthOf(context, save);
+    final labels = [words.allTools, for (final shown in tools) shown.label(words), save];
+    final hasLabels = width >= labels.fold(others, (sum, label) => sum + _widthOf(context, label));
     Widget tool(IconData icon, String label, bool isOpen, VoidCallback onPressed) {
       final style =
           styleInUse(context, isInUse: isOpen) ?? TextButton.styleFrom(foregroundColor: colors.onSurface);
@@ -36,8 +49,6 @@ class ComputerBar extends StatelessWidget {
       );
     }
 
-    final words = context.words;
-    final save = controller.saveLabel(words);
     final onSave = controller.savesInPanel ? null : controller.saveCopy;
     const saveIcon = Icon(Icons.save_alt);
     return Material(
@@ -56,7 +67,7 @@ class ComputerBar extends StatelessWidget {
               controller.showsAllTools,
               controller.toggleAllTools,
             ),
-            for (final shown in [arrangeTool, signTool])
+            for (final shown in tools)
               tool(shown.icon, shown.label(words), controller.tool == shown, () => controller.open(shown)),
             const Spacer(),
             IconButton(
@@ -84,7 +95,7 @@ class ComputerBar extends StatelessWidget {
                 ),
               ),
             const SizedBox(width: 4),
-            if (width >= _roomForSave * scale)
+            if (hasSaveLabel)
               isChanged
                   ? FilledButton.icon(onPressed: onSave, icon: saveIcon, label: Text(save))
                   : OutlinedButton.icon(onPressed: onSave, icon: saveIcon, label: Text(save))

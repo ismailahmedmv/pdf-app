@@ -166,7 +166,7 @@ class _HomePageState extends State<HomePage> {
       title: words.throwWorkTitle,
       text: switch (name) {
         null => words.throwWorkText,
-        _ when work.isNew => words.throwNewWorkText(name),
+        _ when work.isNew ?? false => words.throwNewWorkText(name),
         _ => words.throwChangedWorkText(name),
       },
       no: words.throwAway,
@@ -572,9 +572,12 @@ class _HomePageState extends State<HomePage> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
-              child: Row(
+              // Large letters need a line for each.
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(child: SectionTitle(context.words.openedInApp)),
+                  SectionTitle(context.words.openedInApp),
                   TextButton.icon(
                     onPressed: () => setState(() => _isByName = !_isByName),
                     icon: const Icon(Icons.sort),
