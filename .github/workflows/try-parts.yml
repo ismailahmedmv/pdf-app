@@ -1,0 +1,81 @@
+name: Try the Android parts
+
+on:
+  push:
+    branches: [try-android-parts]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  android:
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest Android the app installs on, and a new one.
+        api: [24]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-flutter
+      # The servers sometimes refuse a build that downloads all of its parts again.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/*.properties', 'pubspec.lock') }}
+          restore-keys: gradle-
+      - name: Let the emulator use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
+            sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Make a phone
+        run: |
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          # The two tools look in different places unless they are told where.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          "$tools/sdkmanager" --install emulator platform-tools "$image" > /dev/null
+          "$tools/avdmanager" create avd --name phone --device pixel_5 --package "$image"
+      - name: Let Android 7 install the app from a file
+        if: ${{ matrix.api == 24 }}
+        # adb hands an app over while the phone installs it, and Android 7 sometimes waits for the end of it forever. With
+        # this option adb copies the file first. Flutter cannot pass it on, so a small script in the place of adb adds it.
+        run: |
+          cd "$ANDROID_HOME/platform-tools"
+          mv adb adb-itself
+          cat > adb <<'END'
+          #!/bin/bash
+          itself="$(dirname "$(readlink -f "$0")")/adb-itself"
+          if [ "$1" = -s ] && [ "$3" = install ]; then exec "$itself" -s "$2" install --no-streaming "${@:4}"; fi
+          exec "$itself" "$@"
+          END
+          chmod +x adb
+          ./adb version
+      - run: flutter build apk --debug --target-platform android-x64
+      - name: Try them
+        timeout-minutes: 25
+        run: |
+          export PATH="$PATH:$ANDROID_HOME/platform-tools"
+          "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          timeout 400 adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-debug.apk
+          python3 tool/try_android.py emulator-5554
+      - if: ${{ failure() }}
+        run: |
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" shell dumpsys activity activities | head -60
+          timeout 60 "$ANDROID_HOME/platform-tools/adb" logcat -d -t 400
