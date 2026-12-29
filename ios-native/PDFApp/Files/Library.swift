@@ -93,6 +93,29 @@ final class Library: ObservableObject {
         return url
     }
 
+    /// A copy shares its room on the disk with the first file, so it takes no time and fits on a full device.
+    func save(copyOf file: URL, name: String) throws -> URL {
+        let url = FileNames.free(FileNames.clean(name), in: AppFolders.documents)
+        try FileManager.default.copyItem(at: file, to: url)
+        changedNow(url)
+        return url
+    }
+
+    /// The file is either the old one or the new one, never half of it.
+    func replace(_ own: URL, withCopyOf file: URL) throws {
+        let next = try AppFolders.newWorkingFolder().appendingPathComponent(own.lastPathComponent)
+        defer { AppFolders.removeWorkingFolder(of: next) }
+        try FileManager.default.copyItem(at: file, to: next)
+        _ = try FileManager.default.replaceItemAt(own, withItemAt: next)
+        changedNow(own)
+    }
+
+    /// A copy has the date of the file that it was made from.
+    private func changedNow(_ url: URL) {
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+        refresh()
+    }
+
     /// Puts a file of the app's own in the app's folder. Needs no extra room.
     func move(_ url: URL) throws -> URL {
         let target = FileNames.free(FileNames.clean(url.lastPathComponent), in: AppFolders.documents)

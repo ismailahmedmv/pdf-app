@@ -149,15 +149,15 @@ private struct SaveView: View {
                     Text("Notes, answers and signatures become part of the page. No one can move or remove them, and a form can no longer be filled in.")
                 }
                 Section {
-                    Button { finish { model.working { model.save(as: name, final: final, replacing: false) } } } label: {
+                    Button { finish { model.working { try await model.save(as: name, final: final, replacing: false) } } } label: {
                         Label("Save a copy in the app", systemImage: "square.and.arrow.down")
                     }
-                    Button { finish { model.working { model.sheet = .elsewhere([try model.fileToSend(final: final, name: name)], savesDocument: true) } } } label: {
+                    Button { finish { model.working { model.sheet = .elsewhere([try await model.fileToSend(final: final, name: name)], savesDocument: true) } } } label: {
                         Label("Save to another place", systemImage: "folder")
                     }
                     Button { finish { model.working {
                         model.leaveAfterSaving = false
-                        model.sheet = .share([try model.fileToSend(final: final, name: name)])
+                        model.sheet = .share([try await model.fileToSend(final: final, name: name)])
                     } } } label: {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
@@ -178,7 +178,7 @@ private struct SaveView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
             .confirmationDialog("Replace the file?", isPresented: $replacing, titleVisibility: .visible) {
-                Button("Replace", role: .destructive) { finish { model.working { model.save(as: name, final: final, replacing: true) } } }
+                Button("Replace", role: .destructive) { finish { model.working { try await model.save(as: name, final: final, replacing: true) } } }
             }
         }
         .onDisappear { if !acting { model.leaveAfterSaving = false } }

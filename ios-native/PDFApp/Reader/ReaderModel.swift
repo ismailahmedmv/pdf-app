@@ -238,6 +238,8 @@ final class ReaderModel: ObservableObject {
     private var fileDate: Date?
     /// Whether this model wrote the file that is open. Then writing over it can't lose a password or limits of somebody else.
     private var isOurWriting = false
+    private(set) var isSaving = false
+    private var closeWhenDone = false
     /// Whether the PDF was signed with a certificate, which any change breaks.
     @Published private(set) var hasCertificate = false
     private var warnedAboutCertificate = false
@@ -451,7 +453,7 @@ final class ReaderModel: ObservableObject {
             guard !Task.isCancelled else { return }
             guard let self else { return }
             self.draftTask = nil
-            if self.screen?.isTouched == true || (self.draftIsSlow && self.mode != .reading) { self.draftSoon(); return }
+            if self.isSaving || self.screen?.isTouched == true || (self.draftIsSlow && self.mode != .reading) { self.draftSoon(); return }
             self.keepDraft()
         }
     }
@@ -474,7 +476,8 @@ final class ReaderModel: ObservableObject {
             let cost = Date().timeIntervalSince(began)
             DispatchQueue.main.async {
                 self?.draftCost = cost
-                if !kept { self?.tellAboutRoom() }
+                // By now the work may be saved.
+                if !kept, let self, self.isChanged || self.coverDraft != nil { self.tellAboutRoom() }
                 done()
             }
         }
@@ -849,9 +852,7 @@ final class ReaderModel: ObservableObject {
 
     /// The PDF as it is now. `final` makes answers and comments part of the page.
     func currentData(final: Bool = false) throws -> Data {
-        screen?.view.endEditing(true)
-        noteAnswers()
-        deselect()
+        stopEditing()
         waitForDraft()
         return try DarkPage.withoutDark {
             if final { return try PDFWork.flattened(document, password: password) }
@@ -865,9 +866,7 @@ final class ReaderModel: ObservableObject {
     func workingCopy(placedItems: Bool = true) throws -> PDFDocument {
         let items = placedItems ? [] : self.placedItems().flatMap { $0 }
         guard !items.isEmpty else { return try PDFWork.open(currentData(), password: password) }
-        screen?.view.endEditing(true)
-        noteAnswers()
-        deselect()
+        stopEditing()
         waitForDraft()
         let pages = items.map(\.page)
         for (item, page) in zip(items, pages) { page?.removeAnnotation(item) }
@@ -914,18 +913,24 @@ final class ReaderModel: ObservableObject {
     /// from another place, and wherever writing over the file would lose something: a certificate, what another app did,
     /// or a password. A PDF can have two of those, and the app knows only the one that was typed.
     func saveNow() {
-        settle {
-            if let check = self.certificateCheck {
-                self.busy = true
-                Task {
-                    await check.value
-                    self.busy = false
-                    self.saveNow()
-                }
-                return
-            }
+        settle { self.whenChecked {
             guard self.isChanged, self.mayReplace, self.isOurWriting || !self.document.isEncrypted else { self.sheet = .save; return }
-            self.working { self.save(as: self.name, final: false, replacing: true) }
+            self.working { try await self.save(as: self.name, final: false, replacing: true) }
+        } }
+    }
+
+    /// Opens the window for a copy.
+    func saveCopy() { settle { self.whenChecked { self.sheet = .save } } }
+
+    /// Goes on when it is known whether the file was signed with a certificate.
+    private func whenChecked(_ action: @escaping () -> Void) {
+        guard let check = certificateCheck else { action(); return }
+        busy = true
+        Task {
+            await check.value
+            busy = false
+            action()
+            closeIfAsked()
         }
     }
 
@@ -934,54 +939,72 @@ final class ReaderModel: ObservableObject {
     var mayLosePassword: Bool { document.isEncrypted && !isOurWriting }
 
     /// Saves in the app's folder: a copy, or over the file that is open when that is one of the app's own.
-    func save(as newName: String, final: Bool, replacing: Bool) {
-        attempt(leaving: true) {
-            let data = try self.currentData(final: final)
-            // Without changes, `currentData` gives the file as somebody else made it, with their passwords.
-            let isNew = final || self.undoList.last?.id != self.fileMark
+    /// The file is finished before anything in the app's folder changes. So a full device can't leave half of it, and
+    /// nothing after that can fail.
+    func save(as newName: String, final: Bool, replacing: Bool) async throws {
+        isSaving = true
+        defer { isSaving = false }
+        stopEditing()
+        // Without changes, the file is as somebody else made it, with their passwords.
+        let mark = undoList.last?.id, isNew = final || mark != fileMark
+        let copy = try await fileToSend(final: final, name: newName)
+        do {
+            let shown = final ? try PDFWork.open(Data(contentsOf: copy, options: .alwaysMapped), password: password) : nil
             let url: URL
-            var isSame = false
             if replacing {
                 // Making the PDF takes a while, and another app may have changed the file since the person chose.
-                guard self.mayReplace, let own = self.library.url(for: self.recent) else { self.sheet = .save; return }
-                try data.write(to: own, options: .atomic)
-                self.fileDate = AppFolders.changeDate(own)
-                self.library.refresh()
+                guard mayReplace, let own = library.url(for: recent) else {
+                    AppFolders.removeWorkingFolder(of: copy)
+                    sheet = .save
+                    return
+                }
+                try library.replace(own, withCopyOf: copy)
                 url = own
-                isSame = true
             } else {
-                url = try self.library.save(data, name: newName)
+                url = try library.save(copyOf: copy, name: newName)
             }
-            try self.nowShowing(url, data: data, reload: final)
-            if isNew { self.isOurWriting = true }
-            self.toast = isSame ? String(localized: "Saved") : String(localized: "Saved as \(url.lastPathComponent)")
+            nowShowing(url, copy: copy, mark: mark, isNew: isNew, document: shown)
+            toast = replacing ? String(localized: "Saved") : String(localized: "Saved as \(url.lastPathComponent)")
+        } catch {
+            AppFolders.removeWorkingFolder(of: copy)
+            throw error
+        }
+        if leaveAfterSaving {
+            if isChanged { askBeforeLeaving = true } else { leave() }
+            leaveAfterSaving = false
         }
     }
 
-    private func nowShowing(_ url: URL, data: Data, reload: Bool) throws {
-        let copy = try AppFolders.newWorkingFolder().appendingPathComponent(url.lastPathComponent)
-        try data.write(to: copy)
+    /// `mark` is the last change that is in the file. `document` is the file itself, when it differs from what is on the screen.
+    private func nowShowing(_ url: URL, copy: URL, mark: UUID?, isNew: Bool, document shown: PDFDocument?) {
         // Many saves of a large file would fill the device.
-        if savedFile != openedFile { try? FileManager.default.removeItem(at: savedFile.deletingLastPathComponent()) }
+        if savedFile != openedFile { AppFolders.removeWorkingFolder(of: savedFile) }
         savedFile = copy
         let marks = bookmarks
-        guard let place = library.place(for: url) else { return }
-        recent = library.opened(url, place: place, pageCount: pageCount, size: data.count)
+        if let place = library.place(for: url) {
+            let size = (try? FileManager.default.attributesOfItem(atPath: copy.path))?[.size] as? Int
+            recent = library.opened(url, place: place, pageCount: pageCount, size: size ?? 0)
+        }
         fileDate = dateOfOwnFile()
         library.update(recent.id) { $0.bookmarks = marks; $0.lastPage = self.pageIndex }
         Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         name = recent.name
-        if reload {
-            document = try PDFWork.open(data, password: password)
-            prepare(document)
+        if let shown {
+            document = shown
+            prepare(shown)
             screen?.showDocument()
             undoList = []
             redoList = []
             undoCountAtToolStart = 0
         }
-        fileMark = undoList.last?.id
-        hasCertificate = hasCertificate && !isChanged
-        markSaved()
+        fileMark = shown == nil ? mark : nil
+        if isNew {
+            isOurWriting = true
+            hasCertificate = false
+        }
+        savedMark = fileMark
+        isChanged = undoList.last?.id != savedMark
+        if isChanged { draftSoon() } else { dropDraft() }
     }
 
     /// The person has their changes in a file now. Leaving no longer asks.
@@ -995,14 +1018,39 @@ final class ReaderModel: ObservableObject {
         }
     }
 
-    /// Puts the current PDF in a file with the right name, for sharing.
-    func fileToSend(final: Bool = false, name newName: String? = nil) throws -> URL {
+    private func stopEditing() {
+        screen?.view.endEditing(true)
+        noteAnswers()
+        deselect()
+    }
+
+    /// Puts the PDF as it is now in a file with the right name. Away from the screen, because a long file takes seconds.
+    /// Until it is done, `waitForDraft` holds back every change.
+    func fileToSend(final: Bool = false, name newName: String? = nil) async throws -> URL {
+        stopEditing()
         let url = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(newName ?? name))
-        try currentData(final: final).write(to: url)
+        let document = document, password = password
+        let known = !final && undoList.last?.id == fileMark ? savedFile : nil
+        let work: @Sendable () -> Result<Void, Error> = {
+            Result {
+                try DarkPage.withoutDark {
+                    if let known { try FileManager.default.copyItem(at: known, to: url); return }
+                    try (final ? PDFWork.flattened(document, password: password) : PDFWork.write(document)).write(to: url)
+                }
+            }
+        }
+        // PDFKit fills in forms by itself, which nothing here can hold back. So a form is written at once.
+        let result: Result<Void, Error> = hasForm ? Drafts.queue.sync(execute: work) : await withCheckedContinuation { next in
+            Drafts.queue.async { next.resume(returning: work()) }
+        }
+        do { try result.get() } catch {
+            AppFolders.removeWorkingFolder(of: url)
+            throw error
+        }
         return url
     }
 
-    func share() { settle { self.working { self.sheet = .share([try self.fileToSend()]) } } }
+    func share() { settle { self.working { self.sheet = .share([try await self.fileToSend()]) } } }
 
     func printIt() {
         guard mayPrint else { message = String(localized: "The owner of this PDF doesn't allow printing."); return }
@@ -1013,20 +1061,17 @@ final class ReaderModel: ObservableObject {
         } }
     }
 
-    func attempt(leaving: Bool = false, _ work: () throws -> Void) {
-        do { try work() } catch {
-            if leaving { leaveAfterSaving = false }
-            message = error.localizedDescription
-        }
-    }
-
     /// Shows that the app is busy before it starts something that may take long.
-    func working(_ work: @escaping () throws -> Void) {
+    func working(_ work: @escaping @MainActor () async throws -> Void) {
         busy = true
         Task {
             try? await Task.sleep(for: .milliseconds(60))
-            attempt(leaving: true, work)
+            do { try await work() } catch {
+                leaveAfterSaving = false
+                message = error.localizedDescription
+            }
             busy = false
+            closeIfAsked()
         }
     }
 
@@ -1036,8 +1081,20 @@ final class ReaderModel: ObservableObject {
         speech.stop()
         settle {
             self.rememberPlace()
-            if self.isChanged { self.askBeforeLeaving = true } else { self.leave() }
+            // Another app can hand over a file while this one is being saved.
+            if self.isSaving { self.leaveAfterSaving = true } else if self.busy { self.closeWhenDone = true } else if self.isChanged { self.askBeforeLeaving = true } else { self.leave() }
         }
+    }
+
+    /// Somebody wanted to close the PDF while the app was busy with it.
+    private func closeIfAsked() {
+        guard closeWhenDone, !busy else { return }
+        closeWhenDone = false
+        guard message == nil else { return }
+        // The question can open only after the window that just opened has closed.
+        let hadSheet = sheet != nil
+        sheet = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + (hadSheet ? 0.6 : 0)) { self.close() }
     }
 
     // MARK: Reading aloud

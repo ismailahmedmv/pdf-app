@@ -67,7 +67,7 @@ struct AppCommands: Commands {
 
     @ViewBuilder private var files: some View {
         ShortcutButton("Save", "s") { reader?.saveNow() }.disabled(!keys.isReading)
-        ShortcutButton("Save a copy", "s", [.command, .shift]) { reader?.sheet = .save }.disabled(!keys.isReading)
+        ShortcutButton("Save a copy", "s", [.command, .shift]) { reader?.saveCopy() }.disabled(!keys.isReading)
         ShortcutButton("Print", "p") { reader?.printIt() }.disabled(!keys.isReading)
         ShortcutButton("Close", "w") { reader?.close() }.disabled(!keys.isReading)
     }

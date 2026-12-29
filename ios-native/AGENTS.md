@@ -49,6 +49,9 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   Files and the app says so.
 - **It is written away from the screen.** PDFKit can't write a document that changes, so everything in `ReaderModel` that
   changes one calls `waitForDraft` first. PDFKit changes forms by itself, so those are written on the main thread.
+- **Save, Share and a copy are made in the same queue** (`ReaderModel.fileToSend`). The file is finished in a working folder
+  first, and `Library.replace` or `Library.save(copyOf:)` then puts a copy in its place. On an iPhone's disk such a copy
+  takes no room. Keep that order: a full device must fail before anything in the app's folder has changed.
 - **What `PDFWork` makes stays on the disk.** It gives back `Data` that is read from there when it is needed, because
   whole copies of a long PDF don't fit in memory. Don't use `dataRepresentation`.
 - **Limits that the owner of a file set must stay.** Pages may only go into another file, and protection may only change,

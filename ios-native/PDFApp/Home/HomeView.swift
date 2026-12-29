@@ -150,7 +150,7 @@ struct RecentRow: View {
                             Text(FileNames.base(file.name)).lineLimit(1).truncationMode(.middle)
                             if file.starred { Image(systemName: "star.fill").font(.caption).foregroundStyle(.orange).accessibilityLabel("Starred") }
                         }
-                        Text(file.details).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(file.details).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     }
                     Spacer(minLength: 0)
                 }

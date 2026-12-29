@@ -30,6 +30,9 @@ enum AppFolders {
         return folder
     }
 
+    /// For a file that was put in a folder of its own by `newWorkingFolder`.
+    static func removeWorkingFolder(of file: URL) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+
     static func changeDate(_ url: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }

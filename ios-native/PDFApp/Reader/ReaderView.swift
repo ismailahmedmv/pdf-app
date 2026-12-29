@@ -277,7 +277,7 @@ private struct MoreMenu: View {
                 Button { model.readAloud() } label: { Label("Read aloud", systemImage: "speaker.wave.2") }
             }
             Section {
-                Button { model.sheet = .save } label: { Label("Save a copy", systemImage: "square.and.arrow.down") }
+                Button { model.saveCopy() } label: { Label("Save a copy", systemImage: "square.and.arrow.down") }
                 Button { model.share() } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { model.printIt() } label: { Label("Print", systemImage: "printer") }
             }

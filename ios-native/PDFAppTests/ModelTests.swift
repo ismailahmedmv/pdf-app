@@ -116,7 +116,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertTrue(model.isChanged)
     }
 
-    func testFormAnswersCanBeUndoneAndSaved() throws {
+    func testFormAnswersCanBeUndoneAndSaved() async throws {
         let model = try open("form")
         let field = try XCTUnwrap(model.document.page(at: 0)?.annotations.first { $0.widgetFieldType == .text && $0.type == "Widget" })
         XCTAssertFalse(model.isChanged)
@@ -127,7 +127,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(field.widgetStringValue ?? "", "")
         model.redo()
         XCTAssertEqual(field.widgetStringValue, "Typed")
-        model.save(as: "Answers", final: false, replacing: false)
+        try await model.save(as: "Answers", final: false, replacing: false)
         XCTAssertNil(model.message)
         XCTAssertFalse(model.isChanged)
         XCTAssertTrue(model.name.hasPrefix("Answers"))
@@ -139,13 +139,13 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(try model.currentData(), source)
     }
 
-    func testSavingNeverTouchesTheOriginal() throws {
+    func testSavingNeverTouchesTheOriginal() async throws {
         let model = try open("beta")
         let original = try XCTUnwrap(library.url(for: model.recent))
         let before = try Data(contentsOf: original)
         let page = model.document.page(at: 0)!
         model.place(.tick, at: Spot(page: page, point: CGPoint(x: 100, y: 300)))
-        model.save(as: "beta", final: true, replacing: false)
+        try await model.save(as: "beta", final: true, replacing: false)
         XCTAssertNil(model.message)
         XCTAssertEqual(try Data(contentsOf: original), before)
     }
@@ -208,6 +208,94 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(page.annotations.filter(Comments.isComment).map(\.contents), ["Check this part"])
     }
 
+    func testWhatCanNotBeSavedLeavesTheFileAsItWas() async throws {
+        let model = try open("beta")
+        let own = try XCTUnwrap(library.url(for: model.recent)), before = try Data(contentsOf: own), files = library.ownFiles.count
+        tick(model)
+        // The new file can't be made.
+        try FileManager.default.setAttributes([.posixPermissions: 0o500], ofItemAtPath: AppFolders.working.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: AppFolders.working.path) }
+        model.leaveAfterSaving = true
+        model.saveNow()
+        try await wait { model.message != nil && !model.busy }
+        XCTAssertNotNil(model.message)
+        XCTAssertTrue(model.isChanged)
+        XCTAssertFalse(model.leaveAfterSaving)
+        XCTAssertEqual(try Data(contentsOf: own), before)
+        XCTAssertEqual(library.ownFiles.count, files)
+    }
+
+    func testAFailedReplaceLeavesTheFileAsItWas() throws {
+        let own = try XCTUnwrap(library.url(for: open("beta").recent)), before = try Data(contentsOf: own)
+        let folders = try FileManager.default.contentsOfDirectory(atPath: AppFolders.working.path).count
+        XCTAssertThrowsError(try library.replace(own, withCopyOf: AppFolders.working.appendingPathComponent("not there.pdf")))
+        XCTAssertEqual(try Data(contentsOf: own), before)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: AppFolders.working.path).count, folders, "Nothing is left behind")
+    }
+
+    func testClosingWhileTheAppLooksThroughTheFileWaits() async throws {
+        let model = try open("guide")
+        tick(model)
+        // At once, before the app has looked through the file.
+        model.saveNow()
+        XCTAssertTrue(model.busy)
+        model.close()
+        XCTAssertFalse(model.askBeforeLeaving)
+        var left = false
+        model.leave = { left = true }
+        try await wait { left }
+        XCTAssertTrue(left)
+        XCTAssertFalse(model.isChanged)
+        XCTAssertFalse(model.askBeforeLeaving)
+    }
+
+    func testClosingDuringASaveLeavesWithoutAQuestion() async throws {
+        let model = try open("guide")
+        var left = false
+        model.leave = { left = true }
+        tick(model)
+        // Holds the save until the PDF was closed.
+        Drafts.queue.suspend()
+        let saving = Task { try await model.save(as: model.name, final: false, replacing: true) }
+        await Task.yield()
+        XCTAssertTrue(model.isSaving)
+        model.close()
+        Drafts.queue.resume()
+        try await saving.value
+        try await wait { left }
+        XCTAssertTrue(left)
+        XCTAssertFalse(model.askBeforeLeaving)
+        XCTAssertFalse(model.isChanged)
+    }
+
+    func testTheWindowForACopyKnowsAboutACertificate() async throws {
+        let plain = try open("beta")
+        let file = try AppFolders.newWorkingFolder().appendingPathComponent("beta.pdf")
+        try (Data(contentsOf: XCTUnwrap(library.url(for: plain.recent))) + Data("\n%/ByteRange\n".utf8)).write(to: file)
+        let model = ReaderModel(document: plain.document, file: file, recent: plain.recent, password: nil, library: library)
+        tick(model)
+        // At once, before the app has looked through the file.
+        model.saveCopy()
+        try await wait { model.sheet != nil }
+        XCTAssertEqual(model.sheet?.id, "save")
+        XCTAssertTrue(model.hasCertificate)
+        XCTAssertFalse(model.mayReplace)
+    }
+
+    func testACopyThatIsPermanentIsShownAndSavedAgain() async throws {
+        let model = try open("beta")
+        tick(model)
+        try await model.save(as: "beta final", final: true, replacing: false)
+        XCTAssertFalse(model.isChanged)
+        XCTAssertFalse(model.canUndo)
+        let copy = try XCTUnwrap(library.url(for: model.recent)), marks = model.document.page(at: 0)!.annotations.count
+        tick(model, y: 200)
+        model.saveNow()
+        try await wait { !model.isChanged && !model.busy }
+        XCTAssertNil(model.message)
+        XCTAssertEqual(try XCTUnwrap(PDFDocument(url: copy)?.page(at: 0)).annotations.count, marks + 1)
+    }
+
     func testSaveAsksForACopyOfAFileFromAnotherPlace() async throws {
         let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
         let file = try AppFolders.newWorkingFolder().appendingPathComponent("beta.pdf")
@@ -222,7 +310,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertTrue(model.isChanged)
         model.sheet = nil
         // The copy is the app's own, so from then on Save goes there.
-        model.save(as: "beta copy", final: false, replacing: false)
+        try await model.save(as: "beta copy", final: false, replacing: false)
         XCTAssertTrue(model.isOwnFile)
         XCTAssertFalse(model.changedElsewhere)
         XCTAssertEqual(try Data(contentsOf: file), before)
@@ -291,7 +379,7 @@ final class ReaderModelTests: XCTestCase {
             XCTAssertEqual(try Data(contentsOf: url), before, password)
             model.sheet = nil
             // The copy is the app's own writing, so the next save goes there without a question.
-            model.save(as: "locked copy", final: false, replacing: false)
+            try await model.save(as: "locked copy", final: false, replacing: false)
             let count = library.ownFiles.count, copy = try XCTUnwrap(library.url(for: model.recent))
             tick(model, y: 200)
             model.saveNow()
@@ -310,7 +398,7 @@ final class ReaderModelTests: XCTestCase {
     func testAnUnchangedCopyKeepsBothPasswordsUntilThePersonChooses() async throws {
         let both = try Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: "two_passwords", withExtension: "pdf")))
         let (model, _) = try openLocked(both, name: "both", password: "open")
-        model.save(as: "both copy", final: false, replacing: false)
+        try await model.save(as: "both copy", final: false, replacing: false)
         let copy = try XCTUnwrap(library.url(for: model.recent))
         XCTAssertEqual(try Data(contentsOf: copy), both)
         tick(model)
@@ -322,7 +410,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(PDFDocument(url: copy)).unlock(withPassword: "boss"))
     }
 
-    func testReplaceLooksAgainBeforeItWrites() throws {
+    func testReplaceLooksAgainBeforeItWrites() async throws {
         let model = try open("beta")
         let own = try XCTUnwrap(library.url(for: model.recent))
         tick(model)
@@ -331,7 +419,7 @@ final class ReaderModelTests: XCTestCase {
         let other = Data("changed by another app".utf8)
         try other.write(to: own)
         try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: own.path)
-        model.save(as: model.name, final: false, replacing: true)
+        try await model.save(as: model.name, final: false, replacing: true)
         XCTAssertEqual(try Data(contentsOf: own), other)
         XCTAssertEqual(model.sheet?.id, "save")
         XCTAssertTrue(model.isChanged)
@@ -430,7 +518,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(item.bounds.midX, 200, accuracy: 0.5)
     }
 
-    func testUnsavedWorkIsKeptUntilItIsSaved() throws {
+    func testUnsavedWorkIsKeptUntilItIsSaved() async throws {
         Drafts.clear()
         let model = try open("beta")
         model.keepDraft()
@@ -441,7 +529,7 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(Drafts.files.count, 1)
         let draft = try PDFWork.open(Data(contentsOf: Drafts.files[0]))
         XCTAssertGreaterThan(draft.page(at: 0)!.annotations.count, 0)
-        model.save(as: "beta", final: false, replacing: false)
+        try await model.save(as: "beta", final: false, replacing: false)
         XCTAssertTrue(Drafts.files.isEmpty)
     }
 

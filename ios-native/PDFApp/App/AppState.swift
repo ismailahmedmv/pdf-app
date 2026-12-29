@@ -268,7 +268,8 @@ final class AppState: ObservableObject {
         let size = (try? copy.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         let recent = library.opened(original, place: place, pageCount: document.pageCount, size: size)
         let model = ReaderModel(document: document, file: copy, recent: recent, password: password, library: library, written: written)
-        model.leave = { [weak self] in self?.closeReader() }
+        // A save can end after its PDF was closed. It must not close the next one.
+        model.leave = { [weak self, weak model] in if let self, let model, self.reader === model { self.closeReader() } }
         Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
         reader = model
         if let tool { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if model.isInFront { model.start(tool) } } }
