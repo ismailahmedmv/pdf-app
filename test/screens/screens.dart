@@ -34,8 +34,10 @@ void testEveryScreen(String name, Size size, TargetPlatform system) {
       await app.tapText(englishWords.helpFiles);
     },
     // Without fields and links: a field is as small as its author drew it, and the viewer gives links no name.
+    // Edit makes a button of every line of text, which is as small as well. So it gets a page that it cannot edit.
     for (final tool in allTools.whereType<DocumentTool>())
-      tool.label(englishWords): (app) => app.open('beta.pdf', tool: tool),
+      tool.label(englishWords): (app) =>
+          app.open(tool == editTool ? 'edit/unknown.pdf' : 'beta.pdf', tool: tool),
   };
 
   for (final isDark in [false, true]) {

@@ -17,6 +17,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/core/theme.dart';
+import 'package:pdf_app/edit/edit_layer.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
@@ -93,6 +94,34 @@ void main() {
     expect((await pdfEditor.readFields(saved)).single.value, 'Aishath');
     expect(await _ink(files.toOpen, const Rect.fromLTRB(100, 180, 300, 280)), 0);
     expect(await _ink(saved, const Rect.fromLTRB(100, 180, 300, 280)), greaterThan(50));
+  });
+
+  testWidgets('types in a line that is on the page already', (tester) async {
+    await _openFile(tester, recentFiles);
+    await _openTool(tester, 'Edit');
+    final layer = find.byWidgetPredicate((widget) => widget is EditLayer && widget.page == 0);
+    await _until(tester, 'the line is found', () async {
+      if (layer.evaluate().isEmpty) return false;
+      return tester.widget<EditLayer>(layer).session.itemsOn(0)?.lines.singleOrNull?.text == 'Lease';
+    });
+    await _tapAt(
+      tester,
+      tester.getTopLeft(layer) + const Offset(75, 53) * tester.widget<EditLayer>(layer).scale,
+    );
+    await _until(tester, 'typing starts', () async {
+      final text = find.byType(EditableText);
+      return text.evaluate().isNotEmpty && tester.widget<EditableText>(text).focusNode.hasFocus;
+    });
+    await tester.enterText(find.byType(EditableText), 'Lease for the boat');
+    await tester.pump();
+    await _tap(tester, find.byTooltip('Finish typing'), orElse: find.text('Finish typing'));
+
+    final saved = await _save(tester, files);
+    expect((await pdfEditor.readPageItems(saved, 0)).lines, isEmpty);
+    const before = Rect.fromLTRB(48, 40, 104, 70), beside = Rect.fromLTRB(110, 40, 300, 70);
+    expect(await _ink(saved, before), greaterThan(50));
+    expect(await _ink(files.toOpen, beside), 0);
+    expect(await _ink(saved, beside), greaterThan(50));
   });
 
   testWidgets('turns and deletes pages', (tester) async {
