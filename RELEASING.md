@@ -1,7 +1,7 @@
 # Releasing a version
 
-For the shared app (`app`) and the Swift app for iPhone and iPad (`ios`). Nothing has been released yet, so these steps have
-not been used on a real release. Correct them as you learn.
+For the shared app (`app`) and the Swift app for iPhone and iPad (`ios`). The first test versions went
+out with these steps on 29 December 2026. Nothing has gone to the stores' public yet. Correct the steps as you learn.
 
 Never write a leaked key, or how to abuse a weakness that is still open, in this repository, a pull request or a build log.
 Everybody can read them. Tell the owner in private.
@@ -69,8 +69,17 @@ An urgent fix need not wait 24 hours. Write why in the line, such as "Stopped af
 | Android | Google Play, internal testing | Google Play, updates to 10% first |
 | Windows, Linux, web | Downloads at the bottom of the run, for 30 days, for people with a GitHub account | Not made yet: there is no package for the Microsoft Store or the Snap Store, and no place for the web version |
 
-**State on 27 December 2026:** the packing has been rehearsed. Signing with the real keys, sending, and everything in
-`stores.yml` have only been tested against a stand-in for Google and Apple. Watch the first real run of each closely.
+**State on 29 December 2026:** 0.1.0 (1) went to TestFlight for iPhone and iPad, and to Google Play's internal testing for
+Android. Google took the very first bundle from the script. Sending the Mac app, and everything in `stores.yml`, have only been
+tested against a stand-in for Google and Apple. Watch the first real run of each closely.
+
+What the first releases taught:
+
+- Two releases never run at once. The second one waits until the first has ended, also when that waits for a Mac. If
+  Android is more urgent, start it first: it needs no Mac.
+- GitHub had no free Mac for hours, and dropped jobs. "Re-run failed jobs" on the same run goes on where it stopped.
+- A broken download can stop the packing. Look at the log, and if the app is not the reason, re-run that job once.
+- After the sending, "Try the keys" names the next build number. If it went up, the store has the build.
 
 ## Setting up once
 
