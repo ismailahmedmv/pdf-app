@@ -1,0 +1,513 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/theme.dart';
+import '../engine/editor_provider.dart';
+import '../engine/pdf_editor.dart';
+import '../words/words.dart';
+import '../workspace/page_gestures.dart';
+import 'edit_session.dart';
+import 'edited_line.dart';
+
+const _blue = Color(0xFF1B5FAA);
+
+/// Everything the Edit tool lays over one page: what can be tapped, what is different, and the line being typed in.
+class EditLayer extends StatefulWidget {
+  const EditLayer({super.key, required this.session, required this.page, required this.scale});
+  final EditSession session;
+
+  /// Counted from 0.
+  final int page;
+
+  /// Screen pixels in one point.
+  final double scale;
+
+  @override
+  State<EditLayer> createState() => _EditLayerState();
+}
+
+/// A part of the page without what was there.
+typedef _Patch = ({Rect area, Set<int> removed, double sharpness, ui.Image? image});
+
+class _EditLayerState extends State<EditLayer> {
+  EditSession get _session => widget.session;
+  int get _page => widget.page;
+  double get _scale => widget.scale;
+
+  /// Fingers land beside small things. This is half of a 48 pixel target.
+  static const _reach = 24.0;
+
+  /// By the id of the line or picture that is gone from there.
+  final _patches = <int, _Patch>{};
+  bool _isDrawing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _session.addListener(_follow);
+    _session.want(_page);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    unawaited(_drawPatches());
+  }
+
+  @override
+  void didUpdateWidget(EditLayer old) {
+    super.didUpdateWidget(old);
+    if (old.scale != _scale) unawaited(_drawPatches());
+  }
+
+  @override
+  void dispose() {
+    _session
+      ..removeListener(_follow)
+      ..unwant(_page);
+    for (final patch in _patches.values) {
+      patch.image?.dispose();
+    }
+    super.dispose();
+  }
+
+  void _follow() {
+    setState(() {});
+    unawaited(_drawPatches());
+  }
+
+  // Patches
+
+  /// The places on this page where something is gone, by id.
+  Map<int, Rect> get _gone => {
+    for (final line in [..._session.changedLines(_page), ?_editingHere]) line.line.ids.first: line.line.box,
+    for (final picture in _session.itemsOn(_page)?.pictures ?? const <PictureOnPage>[])
+      if (_session.isPictureDeleted((page: _page, id: picture.id))) picture.id: picture.box,
+  };
+
+  EditedLine? get _editingHere => switch (_session.editing) {
+    final editing? when editing.page == _page => editing,
+    _ => null,
+  };
+
+  Future<void> _drawPatches() async {
+    if (_isDrawing) return;
+    _isDrawing = true;
+    try {
+      while (mounted) {
+        final gone = _gone;
+        for (final id in _patches.keys.toList()) {
+          if (!gone.containsKey(id)) setState(() => _patches.remove(id)?.image?.dispose());
+        }
+        final removed = _session.removedOn(_page);
+        final next = gone.entries.where((entry) => _isOld(entry.key, entry.value, removed)).firstOrNull;
+        if (next == null) return;
+        await _drawPatch(next.key, next.value, removed);
+      }
+    } finally {
+      _isDrawing = false;
+    }
+  }
+
+  double _sharpnessFor(Rect area) {
+    final needed = _scale * MediaQuery.devicePixelRatioOf(context);
+    // Small enough for any device.
+    return min(needed, 4000 / max(area.longestSide, 1));
+  }
+
+  bool _isOld(int id, Rect box, Set<int> removed) {
+    final patch = _patches[id];
+    if (patch == null || !setEquals(patch.removed, removed)) return true;
+    // While zooming, a little too blurred is better than drawing it again and again.
+    return patch.image != null && patch.sharpness * 1.5 < _sharpnessFor(box);
+  }
+
+  Future<void> _drawPatch(int id, Rect box, Set<int> removed) async {
+    final sharpness = _sharpnessFor(box);
+    final size = _session.pageSizes[_page];
+    // Whole pixels, so that the patch lies exactly over what it covers.
+    double down(double value) => (value * sharpness).floorToDouble() / sharpness;
+    double up(double value) => (value * sharpness).ceilToDouble() / sharpness;
+    final around = box.inflate(1.5).intersect(Offset.zero & size);
+    final area = Rect.fromLTRB(down(around.left), down(around.top), up(around.right), up(around.bottom));
+    ui.Image? image;
+    try {
+      final picture = await pdfEditor.drawWithout(
+        _session.file,
+        _page,
+        removed,
+        area: area,
+        scale: sharpness,
+      );
+      final done = Completer<ui.Image>();
+      ui.decodeImageFromPixels(
+        picture.pixels,
+        picture.width,
+        picture.height,
+        ui.PixelFormat.rgba8888,
+        done.complete,
+      );
+      image = await done.future;
+    } on PdfEditException {
+      // The old words then stay in sight below the new ones until the work is done.
+    }
+    if (!mounted) return image?.dispose();
+    setState(() {
+      _patches[id]?.image?.dispose();
+      _patches[id] = (area: area, removed: removed, sharpness: sharpness, image: image);
+    });
+  }
+
+  // Taps
+
+  void _tap(Offset position) {
+    final point = position / _scale;
+    final line = _nearest(point, [
+      for (final line in _session.itemsOn(_page)?.lines ?? const <PageLine>[])
+        if (_boxOf(line) case final box?) (item: line, box: box),
+    ]);
+    final picture = _nearest(point, [
+      for (final picture in _session.itemsOn(_page)?.pictures.reversed ?? const <PictureOnPage>[])
+        if (!_session.isPictureDeleted((page: _page, id: picture.id))) (item: picture, box: picture.box),
+    ]);
+    // Words are often on a picture, and it is hard to hit them exactly.
+    if (line != null &&
+        (picture == null || line.distance <= picture.distance || line.distance * _scale < 8)) {
+      _session.edit(_page, line.item, point: point);
+    } else if (picture != null) {
+      _session.select((page: _page, id: picture.item.id));
+    } else {
+      _session.select(null);
+    }
+  }
+
+  ({T item, double distance})? _nearest<T>(Offset point, List<({T item, Rect box})> things) {
+    ({T item, double distance})? nearest;
+    for (final (:item, :box) in things) {
+      final beside = Offset(point.dx.clamp(box.left, box.right), point.dy.clamp(box.top, box.bottom));
+      final distance = (point - beside).distance;
+      if (distance * _scale > _reach || distance >= (nearest?.distance ?? double.infinity)) continue;
+      nearest = (item: item, distance: distance);
+    }
+    return nearest;
+  }
+
+  /// Where [line] is now. Null when it was deleted.
+  Rect? _boxOf(PageLine line) {
+    final changed = _session.changedLine(line.keyOn(_page));
+    if (changed == null) return line.box;
+    return changed.isDeleted ? null : changed.textBox;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _session.itemsOn(_page);
+    final editing = _editingHere;
+    final selected = _session.selected;
+    final lines = [
+      for (final line in items?.lines ?? const <PageLine>[])
+        if (line.ids.first != editing?.line.ids.first)
+          if (_boxOf(line) case final box?) (line: line, box: box),
+    ];
+    final pictures = [
+      for (final picture in items?.pictures ?? const <PictureOnPage>[])
+        if (!_session.isPictureDeleted((page: _page, id: picture.id))) picture,
+    ];
+    bool isReady(EditedLine line) => _patches.containsKey(line.line.ids.first);
+    final words = context.words;
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      // After the words of this page, which the viewer reads out by itself.
+      sortKey: OrdinalSortKey(_page + 1.5),
+      child: PassThrough(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned.fill(
+              child: MouseRegion(
+                cursor: SystemMouseCursors.text,
+                child: QuickTap(onTap: _tap),
+              ),
+            ),
+            for (final MapEntry(key: id, value: patch) in _patches.entries)
+              if (patch.image case final image?)
+                Positioned.fromRect(
+                  key: ValueKey('patch $id'),
+                  rect: _scaled(patch.area),
+                  child: IgnorePointer(
+                    child: RawImage(image: image, fit: BoxFit.fill),
+                  ),
+                ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: _EditPainter(
+                    lines: [
+                      for (final line in _session.changedLines(_page))
+                        if (!line.isDeleted &&
+                            line.line.ids.first != editing?.line.ids.first &&
+                            isReady(line))
+                          line,
+                    ],
+                    // While typing, only the line itself stands out.
+                    boxes: editing != null
+                        ? const []
+                        : [
+                            for (final (line: _, :box) in lines) box,
+                            for (final picture in pictures) picture.box,
+                          ],
+                    selected: switch (selected) {
+                      final key? when key.page == _page => [
+                        for (final (:line, :box) in lines)
+                          if (line.ids.first == key.id) box,
+                        for (final picture in pictures)
+                          if (picture.id == key.id) picture.box,
+                      ].firstOrNull,
+                      _ => null,
+                    },
+                    scale: _scale,
+                  ),
+                ),
+              ),
+            ),
+            for (final (:line, :box) in lines)
+              Positioned.fromRect(
+                rect: _scaled(box),
+                child: Semantics(
+                  button: true,
+                  selected: selected == line.keyOn(_page),
+                  label: switch (_session.changedLine(line.keyOn(_page))?.text ?? line.text) {
+                    '' => words.editUnknownLine,
+                    final text => text,
+                  },
+                  onTapHint: words.editLineTapHint,
+                  sortKey: OrdinalSortKey(box.top),
+                  onTap: () => _session.edit(_page, line),
+                ),
+              ),
+            for (final picture in pictures)
+              Positioned.fromRect(
+                rect: _scaled(picture.box),
+                child: Semantics(
+                  button: true,
+                  image: true,
+                  selected: selected == (page: _page, id: picture.id),
+                  label: words.editPicture,
+                  sortKey: OrdinalSortKey(picture.box.top),
+                  onTap: () => _session.select((page: _page, id: picture.id)),
+                ),
+              ),
+            if (editing != null) ...[
+              Positioned(
+                left: editing.textBox.left * _scale,
+                top: editing.textBox.bottom * _scale,
+                width: editing.textBox.width * _scale + _LineField.caretRoom,
+                height: 2,
+                child: const IgnorePointer(child: ColoredBox(color: _blue)),
+              ),
+              Positioned(
+                key: ValueKey('edit ${editing.line.ids.first}'),
+                left: editing.textBox.left * _scale,
+                top: editing.textBox.top * _scale,
+                width: editing.textBox.width * _scale + _LineField.caretRoom,
+                height: editing.textBox.height * _scale,
+                child: Semantics(
+                  sortKey: OrdinalSortKey(editing.line.box.top),
+                  child: _LineField(
+                    session: _session,
+                    line: editing,
+                    scale: _scale,
+                    isVisible: isReady(editing),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Rect _scaled(Rect rect) =>
+      Rect.fromLTRB(rect.left * _scale, rect.top * _scale, rect.right * _scale, rect.bottom * _scale);
+}
+
+class _EditPainter extends CustomPainter {
+  _EditPainter({required this.lines, required this.boxes, required this.selected, required this.scale});
+  final List<EditedLine> lines;
+  final List<Rect> boxes;
+  final Rect? selected;
+  final double scale;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..save()
+      ..clipRect(Offset.zero & size)
+      ..scale(scale);
+    for (final line in lines) {
+      canvas
+        ..save()
+        ..translate(line.area.left, line.area.top);
+      line.paint(canvas);
+      canvas.restore();
+    }
+    final pen = Paint()
+      ..color = _blue.withValues(alpha: 0.6)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1 / scale;
+    final dashes = Path();
+    for (final box in boxes) {
+      _addDashes(dashes, box.inflate(2 / scale));
+    }
+    canvas.drawPath(dashes, pen);
+    if (selected case final box?) {
+      canvas.drawRect(
+        box.inflate(2 / scale),
+        pen
+          ..color = _blue
+          ..strokeWidth = 2 / scale,
+      );
+    }
+    canvas.restore();
+  }
+
+  void _addDashes(Path path, Rect box) {
+    final dash = 4 / scale, step = 7 / scale;
+    for (var x = box.left; x < box.right; x += step) {
+      final end = min(x + dash, box.right);
+      path
+        ..moveTo(x, box.top)
+        ..lineTo(end, box.top)
+        ..moveTo(x, box.bottom)
+        ..lineTo(end, box.bottom);
+    }
+    for (var y = box.top; y < box.bottom; y += step) {
+      final end = min(y + dash, box.bottom);
+      path
+        ..moveTo(box.left, y)
+        ..lineTo(box.left, end)
+        ..moveTo(box.right, y)
+        ..lineTo(box.right, end);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_EditPainter old) =>
+      !listEquals(old.lines, lines) ||
+      !listEquals(old.boxes, boxes) ||
+      old.selected != selected ||
+      old.scale != scale;
+}
+
+/// Typing in the line itself, where it stands on the page and looking just as it will when drawn.
+class _LineField extends StatefulWidget {
+  const _LineField({required this.session, required this.line, required this.scale, required this.isVisible});
+  final EditSession session;
+  final EditedLine line;
+  final double scale;
+
+  /// False for the moment in which the old words are still in sight.
+  final bool isVisible;
+
+  static const _cursorWidth = 2.0;
+  static const caretRoom = _cursorWidth + 1;
+
+  @override
+  State<_LineField> createState() => _LineFieldState();
+}
+
+class _LineFieldState extends State<_LineField> {
+  late final _controller = TextEditingController.fromValue(
+    TextEditingValue(
+      text: widget.line.text,
+      selection: TextSelection.collapsed(offset: widget.session.cursor),
+    ),
+  )..addListener(_follow);
+  final _focus = FocusNode(debugLabel: 'Line');
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focus.requestFocus();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _follow() {
+    if (widget.session.editing == null) return;
+    final cursor = _controller.selection.extentOffset;
+    widget.session.type(_controller.text, max(cursor, 0));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final line = widget.line;
+    return Theme(
+      // Pages are white whatever theme the app is in.
+      data: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: _blue),
+        visualDensity: VisualDensity.standard,
+        textSelectionTheme: const TextSelectionThemeData(
+          cursorColor: appRed,
+          selectionColor: Color(0x401B5FAA),
+          selectionHandleColor: appRed,
+        ),
+      ),
+      child: MediaQuery.withNoTextScaling(
+        child: DecoratedBox(
+          decoration: const BoxDecoration(color: Color(0x181B5FAA)),
+          child: MergeSemantics(
+            child: Semantics(
+              label: context.words.textOnPage,
+              // Laid out in points and enlarged, so letters sit just where they will be drawn.
+              child: FittedBox(
+                fit: BoxFit.fill,
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: line.textBox.width + _LineField.caretRoom / widget.scale,
+                  height: line.textBox.height,
+                  child: TextField(
+                    controller: _controller,
+                    focusNode: _focus,
+                    selectAllOnFocus: false,
+                    style: widget.isVisible ? line.style : line.style.copyWith(color: Colors.transparent),
+                    strutStyle: StrutStyle.disabled,
+                    textDirection: line.direction,
+                    textAlign: TextAlign.start,
+                    cursorWidth: _LineField._cursorWidth / widget.scale,
+                    cursorHeight: line.textBox.height,
+                    // The bar has buttons for the line, and a tap elsewhere on the page ends typing.
+                    onTapOutside: (_) {},
+                    inputFormatters: [
+                      FilteringTextInputFormatter.singleLineFormatter,
+                      TextInputFormatter.withFunction(
+                        (old, next) => widget.session.hasRoomFor(next.text) ? next : old,
+                      ),
+                    ],
+                    decoration: const InputDecoration.collapsed(hintText: null),
+                    onEditingComplete: widget.session.finishEditing,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -496,6 +496,6 @@ Picture drawWithout(
         pdfium.drawForm(pdf.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
         pdfium.formPageClosing(page, pdf.form);
       }
-    });
+    }, isOnPaper: true);
   });
 });

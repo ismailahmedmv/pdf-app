@@ -431,6 +431,97 @@
   "@toolSignHint": {
     "source_text": "Type, tick and sign"
   },
+  "toolEdit": "އެޑިޓުކުރޭ",
+  "@toolEdit": {
+    "source_text": "Edit",
+    "description": "The name of a tool. It changes text and pictures that are in the file already"
+  },
+  "toolEditHint": "ޞަފްޙާގައި މިހާރުވެސް ހުރި ލިޔުމާއި ފޮޓޯ",
+  "@toolEditHint": {
+    "source_text": "Text and pictures already on the page",
+    "description": "Below toolEdit"
+  },
+  "promiseEdit": "ޞަފްޙާގައި މިހާރުވެސް ހުރި ލިޔުމާއި ފޮޓޯ ބަދަލުކުރައްވާ ނުވަތަ ފޮހެލައްވާށެވެ.",
+  "@promiseEdit": {
+    "source_text": "Change or delete text and pictures that are already on the page.",
+    "description": "Above the files to choose from, for toolEdit"
+  },
+  "editHint": "އެޑިޓުކުރުމަށް ލިޔުމަށް ނުވަތަ ފޮޓޯއަކަށް ފިއްތަވާ",
+  "@editHint": {
+    "source_text": "Tap the words or a picture to edit"
+  },
+  "editNote": "ބަދަލުކުރައްވާ ފޮޅުވަތް އަލުން ކުރެހޭނީ އެޕުގެ އެންމެ އެއްގޮތް އަކުރުންނެވެ. އޭގެ ފަހުން ހޯދުމުން އެ ފޮޅުވަތެއް ނުފެންނާނެއެވެ.",
+  "@editNote": {
+    "source_text": "A line that you change is drawn again with the closest letters of the app. Search does not find it afterwards.",
+    "description": "In the panel of toolEdit on a computer"
+  },
+  "editPlain": "އާދައިގެ",
+  "@editPlain": {
+    "source_text": "Plain",
+    "description": "Button for letters without small lines at their ends"
+  },
+  "editSerif": "ސެރިފް",
+  "@editSerif": {
+    "source_text": "Serif",
+    "description": "Button for letters with small lines at their ends, as in many books"
+  },
+  "editBold": "ބޯކޮށް",
+  "@editBold": {
+    "source_text": "Bold",
+    "description": "Button for thick letters"
+  },
+  "editDeleteLine": "ފޮޅުވަތް ފޮހެލާ",
+  "@editDeleteLine": {
+    "source_text": "Delete line",
+    "description": "Button"
+  },
+  "editLineFull": "ފޮޅުވަތް ފުރިއްޖެއެވެ. އެހެންކަމުން އަކުރުތައް ކުޑަވަނީއެވެ",
+  "@editLineFull": {
+    "source_text": "The line is full, so its letters get smaller",
+    "description": "When a line reaches the edge of the page"
+  },
+  "editUnknownLetters": "މިއީ ކޮން އަކުރުތަކެއްކަން ފައިލުން އެނގެން ނެތެވެ. ފޮޅުވަތް އަލުން ލިޔުއްވާ، ނުވަތަ ފޮހެލައްވާށެވެ.",
+  "@editUnknownLetters": {
+    "source_text": "The file does not say which letters these are. Type the line again, or delete it."
+  },
+  "editOnlyDelete": "މި ފޮޅުވަތް އިންނަނީ އަރިކޮށް ކަމުން، ކުރެވޭނީ ހަމައެކަނި ފޮހެލުމެވެ.",
+  "@editOnlyDelete": {
+    "source_text": "This line is not level, so you can only delete it.",
+    "description": "For a line of text that goes up, down or at an angle"
+  },
+  "editScan": "މި ޞަފްޙާއަކީ ސްކޭނެކެވެ. އޭގެ ލިޔުމަކީ އެއް ފޮޓޯއެއްގެ ބައެއް ކަމުން، އެޑިޓެއް ނުކުރެވޭނެއެވެ.",
+  "@editScan": {
+    "source_text": "This page is a scan. Its words are part of one picture, so you can’t edit them."
+  },
+  "editNotPossible": "މި ޞަފްޙާ ހަދާފައިވަނީ މި އެޕަކަށް އެޑިޓުނުކުރެވޭ ގޮތަކަށެވެ.",
+  "@editNotPossible": {
+    "source_text": "This page is made in a way that the app can’t edit."
+  },
+  "editNothing": "މި ޞަފްޙާގައި އެޕަށް އެޑިޓުކުރެވޭ ލިޔުމެއް ނުވަތަ ފޮޓޯއެއް ނެތެވެ.",
+  "@editNothing": {
+    "source_text": "There are no words or pictures here that the app can edit.",
+    "description": "For a page"
+  },
+  "editAddInstead": "އެކަމަކު މައްޗަށް އާ ލިޔުމެއް ޖެއްސެވިދާނެއެވެ.",
+  "@editAddInstead": {
+    "source_text": "You can still put new text on top.",
+    "description": "After editScan, editNotPossible or editNothing, above the button addText"
+  },
+  "editPicture": "ފޮޓޯ",
+  "@editPicture": {
+    "source_text": "Picture",
+    "description": "For screen readers, a picture on the page"
+  },
+  "editUnknownLine": "ކިޔަން ނޭނގޭ ފޮޅުވަތެއް",
+  "@editUnknownLine": {
+    "source_text": "Line of text that can’t be read",
+    "description": "For screen readers"
+  },
+  "editLineTapHint": "އެޑިޓުކުރުމަށް",
+  "@editLineTapHint": {
+    "source_text": "edit",
+    "description": "For screen readers, after “double tap to”"
+  },
   "toolArrange": "ޞަފްޙާތައް ތަރުތީބުކުރޭ",
   "@toolArrange": {
     "source_text": "Arrange pages",

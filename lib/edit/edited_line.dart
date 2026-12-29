@@ -1,0 +1,176 @@
+import 'dart:math';
+
+import 'package:flutter/painting.dart';
+
+import '../core/theme.dart';
+import '../engine/pdf_editor.dart';
+import '../sign/text_direction.dart';
+
+/// A line that was on the page already, with other words or another look. Never changes. All sizes are in points.
+class EditedLine {
+  EditedLine({
+    required this.page,
+    required this.line,
+    required this.pageWidth,
+    required this.text,
+    required this.family,
+    required this.isBold,
+    required this.size,
+    this.isRemoved = false,
+  });
+
+  /// As it is on the page, as closely as the app can write it.
+  EditedLine.of(PageLine line, {required int page, required double pageWidth})
+    : this(
+        page: page,
+        line: line,
+        pageWidth: pageWidth,
+        text: line.text,
+        family: line.family,
+        isBold: line.isBold,
+        size: line.size,
+      );
+
+  final int page;
+  final PageLine line;
+  final double pageWidth;
+  final String text;
+  final LetterFamily family;
+  final bool isBold;
+
+  /// The size that was chosen. The letters are smaller when the line is full.
+  final double size;
+
+  static const smallestSize = 4.0, largestSize = 144.0;
+
+  /// Letters can stand out a little on both sides, such as slanted ones. They must not be cut off.
+  double get _room => shownSize * 0.3;
+
+  /// Whether the whole line was taken out in one go. The file does not always tell the words, so they can be empty before.
+  final bool isRemoved;
+
+  bool get isDeleted => isRemoved || text.trim().isEmpty;
+
+  /// Whether nothing is different from the page.
+  bool get isUnchanged =>
+      !isRemoved && text == line.text && family == line.family && isBold == line.isBold && size == line.size;
+
+  bool get isRightToLeft {
+    final hasDirection = text.contains(RegExp(r'\p{L}', unicode: true));
+    return hasDirection ? directionOf(text) == TextDirection.rtl : line.isRightToLeft;
+  }
+
+  TextDirection get direction => isRightToLeft ? TextDirection.rtl : TextDirection.ltr;
+
+  /// From the side where the line starts on the page to the other edge of the page, without touching that.
+  double get _longest {
+    const margin = 4.0;
+    return max(20, (line.isRightToLeft ? line.box.right : pageWidth - line.box.left) - margin);
+  }
+
+  /// Whether the line reaches the edge of the page, so that its letters are smaller than [size].
+  bool get isFull => shownSize < size;
+
+  late final double shownSize = _fittingSize();
+
+  double _fittingSize() {
+    final wide = _paintedAt(size), width = wide.width;
+    wide.dispose();
+    if (width <= _longest) return size;
+    // Not every font gets narrower by just as much as it gets smaller.
+    var fitting = size * _longest / width;
+    for (var i = 0; i < 4; i++) {
+      final painter = _paintedAt(fitting), width = painter.width;
+      painter.dispose();
+      if (width <= _longest + 0.01) break;
+      fitting *= 0.99 * _longest / width;
+    }
+    return fitting;
+  }
+
+  /// Whether the letters can still be read.
+  bool get hasRoom => shownSize >= min(smallestSize, line.size);
+
+  static TextStyle styleOf(PageLine line, LetterFamily family, {required bool isBold, required double size}) {
+    final (name, others) = switch (family) {
+      LetterFamily.plain => ('Arial', const ['Helvetica', 'Liberation Sans', 'Roboto']),
+      LetterFamily.serif => (
+        'serif',
+        const ['Times New Roman', 'Times', 'Noto Serif', 'Liberation Serif', 'DejaVu Serif'],
+      ),
+      LetterFamily.fixed => (
+        'monospace',
+        const ['Courier New', 'Courier', 'Noto Sans Mono', 'Liberation Mono', 'DejaVu Sans Mono'],
+      ),
+    };
+    return TextStyle(
+      inherit: false,
+      color: Color(line.color),
+      fontSize: size,
+      fontFamily: name,
+      fontFamilyFallback: [...others, ...scriptFonts],
+      fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+      fontStyle: line.isItalic ? FontStyle.italic : FontStyle.normal,
+      textBaseline: TextBaseline.alphabetic,
+    );
+  }
+
+  TextStyle get style => styleOf(line, family, isBold: isBold, size: shownSize);
+
+  TextPainter _paintedAt(double size) => TextPainter(
+    text: TextSpan(
+      text: text,
+      style: styleOf(line, family, isBold: isBold, size: size),
+    ),
+    textDirection: direction,
+    maxLines: 1,
+  )..layout();
+
+  late final TextPainter _painter = _paintedAt(shownSize);
+
+  /// Where the words are, so that they stand where the old ones stood. A line without any still has room for a cursor.
+  late final Rect textBox = () {
+    final width = max(_painter.width, 1.0);
+    final top = line.baseline - _painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    final left = line.isRightToLeft ? line.box.right - width : line.box.left;
+    return Rect.fromLTWH(left, top, width, _painter.height);
+  }();
+
+  /// Everything that is drawn.
+  Rect get area => Rect.fromLTRB(
+    textBox.left - _room,
+    textBox.top - _room / 2,
+    textBox.right + _room,
+    textBox.bottom + _room / 2,
+  );
+
+  /// Draws the words so that the corner of [area] is at 0, 0.
+  void paint(Canvas canvas) => _painter.paint(canvas, textBox.topLeft - area.topLeft);
+
+  /// The place in the text that is nearest to [point] on the page.
+  TextPosition positionAt(Offset point) =>
+      _painter.getPositionForOffset(Offset(point.dx - textBox.left, _painter.height / 2));
+
+  /// Where the cursor stands at [offset] in the text, on the page.
+  Rect cursorAt(int offset) {
+    final place = _painter.getOffsetForCaret(TextPosition(offset: offset.clamp(0, text.length)), Rect.zero);
+    return Rect.fromLTWH(textBox.left + place.dx, textBox.top, 1, textBox.height);
+  }
+
+  EditedLine copyWith({
+    bool isRemoved = false,
+    String? text,
+    LetterFamily? family,
+    bool? isBold,
+    double? size,
+  }) => EditedLine(
+    page: page,
+    line: line,
+    pageWidth: pageWidth,
+    text: text ?? this.text,
+    family: family ?? this.family,
+    isBold: isBold ?? this.isBold,
+    size: size ?? this.size,
+    isRemoved: isRemoved,
+  );
+}

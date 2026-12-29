@@ -17,15 +17,17 @@ Future<List<PictureStamp>> drawStamps(List<PlacedItem> items) async {
   ];
 }
 
-Future<RgbaPicture> _draw(PlacedItem item) async {
-  final size = item.size;
+Future<RgbaPicture> _draw(PlacedItem item) => drawPicture(item.size, item.paint);
+
+/// Draws what [paint] does within [size], in points, on nothing.
+Future<RgbaPicture> drawPicture(ui.Size size, void Function(ui.Canvas canvas) paint) async {
   final density = min(_pixelsPerPoint, _longestSide / size.longestSide);
   final width = max(1, (size.width * density).ceil());
   final height = max(1, (size.height * density).ceil());
 
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder)..scale(width / size.width, height / size.height);
-  item.paint(canvas);
+  paint(canvas);
   final drawing = recorder.endRecording();
   final image = await drawing.toImage(width, height);
   drawing.dispose();

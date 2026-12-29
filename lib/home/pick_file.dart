@@ -43,6 +43,7 @@ Future<PdfFile?> pickFileFor(
 String _promise(Words words, DocumentTool tool) => switch (tool) {
   _ when tool == commentTool => words.promiseComment,
   _ when tool == signTool => words.promiseSign,
+  _ when tool == editTool => words.promiseEdit,
   _ when tool == arrangeTool => words.promiseArrange,
   _ when tool == cropTool => words.promiseCrop,
   _ when tool == shrinkTool => words.promiseShrink,

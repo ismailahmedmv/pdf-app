@@ -21,6 +21,7 @@ import 'draft_folder.dart';
 final draftTools = {
   'comment': commentTool,
   'sign': signTool,
+  'edit': editTool,
   'arrange': arrangeTool,
   'crop': cropTool,
   'scan': scanReviewTool,
