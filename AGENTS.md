@@ -27,7 +27,7 @@ default, so check it after upgrading Flutter.
 | Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
 | Links in a PDF open after a question, and Settings leads to the privacy policy and a way to ask | Done. Not tried on a real device |
-| Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app | Written. Tested with stand-ins for Android |
+| Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app | Done. `tool/try_android.py` tries it on Android 16. On Android 7 only the photo was tried |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
@@ -210,7 +210,8 @@ one folder. Worktrees share one `git stash`, so commit instead.
 
 On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
 (`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
-`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. A
+`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. On
+Android 16, `tool/try_android.py` then hands it a photo, saves under another name and stops it in the background. A
 newer push ends the older checks of the same branch. Merge only when "Everything passed" is green, and the scans too. The
 finished apps are kept for five days at the bottom of each Checks run.
 

@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Tries what only Android itself can show, on a running emulator with the app installed.
+
+  python3 tool/try_android.py [emulator-5554]
+
+A photo that another app hands over becomes a PDF, the app takes the name that was typed in the system's window for
+saving, and the file in sight comes back after Android has stopped the app. The tests in Dart have stand-ins for all of
+this. Ends in one line for each part, and with what was on the screen when one of them fails. Uses only made-up files.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+APP = "app.candorpdf"
+PHOTO = Path(__file__).parent.parent / "test/arrange/sideways.jpg"
+PATIENCE = 60
+
+
+class Phone:
+    def __init__(self, name=None):
+        self.start = ["adb", *(["-s", name] if name else [])]
+
+    def run(self, *words, timeout=60):
+        """The words go to a shell on the phone, so each is one word there only with quotes of its own."""
+        done = subprocess.run([*self.start, "shell", *words], capture_output=True, text=True, timeout=timeout)
+        return done.stdout + done.stderr
+
+    def push(self, file, place):
+        subprocess.run([*self.start, "push", str(file), place], check=True, capture_output=True, timeout=60)
+
+    def screen(self):
+        """What a screen reader would find, as (text, id, middle, app)."""
+        self.run("rm", "-f", "/sdcard/screen.xml")
+        self.run("uiautomator", "dump", "/sdcard/screen.xml")
+        return parts_of(self.run("cat", "/sdcard/screen.xml"))
+
+    def wait_for(self, *wanted, patience=PATIENCE, elsewhere=False):
+        """Waits for a part of this app with one of these texts, and returns it. With `elsewhere` for one of another app,
+        by its text or id."""
+        ends = time.monotonic() + patience
+        while True:
+            parts = self.screen()
+            for text in wanted:
+                if part := find([part for part in parts if (part[3] != APP) == elsewhere], text):
+                    return part
+            if time.monotonic() > ends:
+                seen = "\n  ".join(f"{text!r} {name} ({app})" for text, name, _, app in parts if text or name)
+                raise SystemExit(f"FAILED: nothing on the screen says {' or '.join(wanted)}. It shows:\n  {seen}")
+
+    def tap(self, part):
+        self.run("input", "tap", *map(str, part[2]))
+        time.sleep(1)
+
+    def put_keyboard_away(self):
+        """It moves the buttons when it comes and goes."""
+        if "mInputShown=true" in self.run("dumpsys", "input_method"):
+            self.run("input", "keyevent", "KEYCODE_BACK")
+            time.sleep(2)
+
+    def is_running(self):
+        # Android 7 lists every program without -A, and none with it.
+        return any(line.split()[-1:] == [APP] for line in self.run("ps; ps -A").splitlines())
+
+    def stop_app(self):
+        """As Android does when it needs the memory. It spares an app that has just left the screen."""
+        for _ in range(12):
+            # Without a user, Android 7 does not find the app.
+            self.run("am", "kill", "--user", "0", APP)
+            time.sleep(5)
+            if not self.is_running():
+                return
+        raise SystemExit("FAILED: the phone did not stop the app, so nothing shows whether the file comes back.")
+
+
+def parts_of(xml):
+    try:
+        root = ET.fromstring(xml[xml.index("<") :])
+    except (ValueError, ET.ParseError):
+        return []  # The screen was moving, or there is none yet.
+    parts = []
+    for node in root.iter("node"):
+        left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
+        text = node.get("text") or node.get("content-desc") or ""
+        middle = ((left + right) // 2, (top + bottom) // 2)
+        parts.append((text, node.get("resource-id", ""), middle, node.get("package", "")))
+    return parts
+
+
+def find(parts, wanted):
+    """An exact text or id comes before a line of a longer text."""
+    for part in parts:
+        if wanted in part[:2] or wanted.lower() == part[0].lower():
+            return part
+    return next((part for part in parts if wanted in part[0].splitlines()), None)
+
+
+def address_of_photo(phone):
+    """Tells the phone about the photo, and returns the address that a gallery would hand over."""
+    place = "/sdcard/Pictures/Receipt.jpg"
+    phone.run("mkdir", "-p", "/sdcard/Pictures")
+    phone.push(PHOTO, place)
+    for _ in range(20):
+        phone.run("am", "broadcast", "-a", "android.intent.action.MEDIA_SCANNER_SCAN_FILE", "-d", f"file://{place}")
+        phone.run("content", "call", "--uri", "content://media/", "--method", "scan_volume", "--arg", "external_primary")
+        time.sleep(2)
+        rows = phone.run(
+            "content", "query", "--uri", "content://media/external/images/media", "--projection", "_id:_display_name"
+        )
+        if found := re.search(r"_id=(\d+), _display_name=Receipt\.jpg", rows):
+            return f"content://media/external/images/media/{found[1]}"
+    raise SystemExit(f"FAILED: the phone does not list the photo.\n{rows}")
+
+
+def open_from_icon(phone):
+    phone.run("monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1")
+
+
+def hand_over(phone, action, *words):
+    said = phone.run("am", "start", "-n", f"{APP}/.MainActivity", "-a", f"android.intent.action.{action}", *words)
+    if "Error" in said or "Exception" in said:
+        raise SystemExit(f"FAILED: the phone does not hand the photo over.\n{said}")
+
+
+def type_name(phone, name):
+    """Into the window for saving. It moves for a while after it has come, and then a tap goes past the field."""
+    for _ in range(5):
+        time.sleep(2)
+        phone.tap(phone.wait_for("android:id/title", elsewhere=True))
+        phone.run("input", "keyevent", "KEYCODE_MOVE_END")
+        phone.run("input", "keyevent", *["KEYCODE_DEL"] * 30)
+        phone.run("input", "text", name)
+        if phone.wait_for("android:id/title", elsewhere=True)[0] == name:
+            return
+    raise SystemExit(f"FAILED: the window for saving does not take the name {name}.")
+
+
+def main():
+    phone = Phone(*sys.argv[1:])
+    for scale in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        phone.run("settings", "put", "global", scale, "0")
+    photo = address_of_photo(phone)
+
+    open_from_icon(phone)
+    phone.tap(phone.wait_for("English", patience=180))
+
+    # Opening gives the app the right to read the photo, which the shell cannot give with a photo that is only sent.
+    hand_over(phone, "VIEW", "-t", "application/octet-stream", "-d", photo, "--grant-read-uri-permission")
+    phone.wait_for("Receipt")
+    print("A photo that another app opens here becomes a PDF.")
+
+    phone.tap(phone.wait_for("Save"))
+    phone.wait_for("android:id/title", elsewhere=True)
+    if find(phone.screen(), "Recent"):  # Android 7 begins with this list, where nothing can be saved.
+        phone.tap(phone.wait_for("Show roots", elsewhere=True))
+        phone.tap(phone.wait_for("Downloads", elsewhere=True))
+    type_name(phone, "Lease")
+    phone.put_keyboard_away()
+    phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
+    phone.wait_for("Lease")
+    print("The app takes the name that was typed while saving.")
+
+    # Time for the list of recent files.
+    time.sleep(5)
+    phone.run("input", "keyevent", "KEYCODE_HOME")
+    phone.stop_app()
+    open_from_icon(phone)
+    phone.wait_for("Lease")
+    print("The file in sight comes back after the phone has stopped the app.")
+
+    hand_over(phone, "SEND", "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", photo)
+    phone.wait_for("Receipt")
+    print("A photo that another app sends becomes a PDF.")
+
+
+if __name__ == "__main__":
+    main()
