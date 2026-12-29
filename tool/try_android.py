@@ -159,6 +159,9 @@ def main():
         # The list stays open over the field for the name. A tap beside it, in the dark part above Save, closes it.
         (right, _) = phone.wait_for("android:id/button1", elsewhere=True)[2]
         phone.run("input", "tap", str(right), "900")
+        time.sleep(1)
+        # The keyboard is there already and covers the field, until the field is tapped.
+        phone.put_keyboard_away()
     type_name(phone, "Lease")
     phone.put_keyboard_away()
     phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
