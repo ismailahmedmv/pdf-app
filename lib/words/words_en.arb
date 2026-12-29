@@ -3574,7 +3574,7 @@
   "@useCopy": {
     "description": "In the list of uses"
   },
-  "useChange": "Crop pages, and make the file smaller",
+  "useChange": "Edit what is on the pages, crop them, and make the file smaller",
   "@useChange": {
     "description": "In the list of uses"
   },

@@ -3999,9 +3999,9 @@
     "source_text": "Copy text, and save pages as pictures or text",
     "description": "In the list of uses"
   },
-  "useChange": "ޞަފްޙާގެ ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "useChange": "ޞަފްޙާގައި ހުރި އެއްޗެހި އެޑިޓުކޮށް، ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
   "@useChange": {
-    "source_text": "Crop pages, and make the file smaller",
+    "source_text": "Edit what is on the pages, crop them, and make the file smaller",
     "description": "In the list of uses"
   },
   "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",
