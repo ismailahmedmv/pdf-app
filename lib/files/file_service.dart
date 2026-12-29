@@ -46,7 +46,7 @@ class FileService {
   /// Asks where to save, and under which name. Returns the name that the person has chosen, or null when they cancel.
   Future<String?> saveCopy(PdfFile file) async {
     final name = await saveFile(pdfName(file.name), file.bytes, mimeType: 'application/pdf');
-    return name == null ? null : pdfName(name);
+    return name == null ? null : shortName(pdfName(name));
   }
 
   /// Like [saveCopy], for a file that is not a PDF. [name] includes the extension.

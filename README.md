@@ -33,8 +33,8 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
   Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept. "What this
   app keeps" in the settings shows how much room everything takes and deletes each part of it. A switch there turns the
   list off and deletes the copies.
-- Android and computers hand a shared file or photo over as a copy inside the app. It stays for at least an hour, because
-  the other app may still read it, and "What this app keeps" shows and deletes it.
+- Android and computers hand a shared file over as a copy inside the app. It stays for at least an hour, because the other
+  app may still read it, and "What this app keeps" shows and deletes it.
 - Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
   what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
   a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.
@@ -43,12 +43,14 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
-  removes them for all files but the starred ones you keep.
+  removes them for all files but the starred ones you keep. It also remembers that you have filled in or signed a file once,
+  so that a hint for beginners stays away. When Android stops the app in the background, it keeps the number of the file in
+  sight, so that the file opens again.
 - The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
   site.
 
 A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder. A link
-in a PDF opens in your browser, and only after the app has shown where it leads and you have said yes.
+in a PDF opens outside the app, and only after the app has shown where it leads and you have said yes.
 
 ## Good to know
 

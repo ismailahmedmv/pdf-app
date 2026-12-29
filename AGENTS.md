@@ -116,13 +116,16 @@ never mirrored.
 - **Done does not go on in silence when the work is not on disk.** `keepNow` gives the reason, and `_takesRisk` in
   `file_view.dart` asks first.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
-  and mail addresses pass, and the reader shows the whole address before it opens. The app itself loads nothing.
-- **`assets/contact.txt` stays empty here.** The job that makes a version for people writes the owner's address into it.
-  Without one, "Contact us" opens the public page for problems. A test fails when the file is not empty.
+  and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
+- **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
+  Android app has to write it into this file. It does not do that yet. Until then "Contact us" opens the public page for
+  problems. A test fails when the file here is not empty.
 - **Android does not tell the app what name a person gave a copy.** `file_picker` returns a path that is often only a
   number, so `SavedName.kt` asks for the name. `saveCopy` returns that name, and null when nothing was saved.
 - **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file
   that another app sends at the same moment comes first.
+- **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
+  as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
 - **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the

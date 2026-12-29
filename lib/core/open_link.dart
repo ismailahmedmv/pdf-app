@@ -3,15 +3,17 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// The address behind a link of a PDF as a browser wants it. Many files leave out the first part of `www.example.com`.
-Uri fullLink(Uri link) => !link.hasScheme && link.path.startsWith(RegExp('www[.]', caseSensitive: false))
-    ? Uri.parse('http://$link')
-    : link;
+///
+/// With a port behind it, as in `www.example.com:8080`, the name of the site looks like the scheme of an address.
+Uri fullLink(Uri link) =>
+    '$link'.startsWith(RegExp('www[.]', caseSensitive: false)) ? Uri.tryParse('http://$link') ?? link : link;
 
 /// Whether the app hands [link] over to a browser or a mail app. Others could make an app do something that nobody sees
 /// coming, and so can a mail that asks for more than words, such as for a file to go with it.
 bool canOpenLink(Uri link) => switch (link.scheme) {
   'http' || 'https' => link.host.isNotEmpty,
-  'mailto' => link.path.isNotEmpty && _onlyWords.hasMatch(link.query),
+  // Some mail apps go on reading after a `#`.
+  'mailto' => link.path.isNotEmpty && !link.hasFragment && _onlyWords.hasMatch(link.query),
   _ => false,
 };
 final _onlyWords = RegExp(r'^((to|cc|bcc|subject|body)=[^&]*(&|$))*$', caseSensitive: false);
@@ -35,4 +37,12 @@ Future<bool> _launch(Uri link) => launchUrl(link, mode: LaunchMode.externalAppli
 
 /// Copies [link], of a mail only its address.
 Future<void> copyLink(Uri link) =>
-    Clipboard.setData(ClipboardData(text: link.isScheme('mailto') ? link.path : '$link'));
+    Clipboard.setData(ClipboardData(text: link.isScheme('mailto') ? _mailAddress(link) : '$link'));
+
+String _mailAddress(Uri link) {
+  try {
+    return Uri.decodeComponent(link.path).trim();
+  } on Object {
+    return link.path;
+  }
+}

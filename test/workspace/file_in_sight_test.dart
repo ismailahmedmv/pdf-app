@@ -134,6 +134,36 @@ void main() {
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 
+  testWidgets('it is still remembered when the phone stops the app while it asks for the password', (
+    tester,
+  ) async {
+    final app = await start(tester);
+    await app.open('locked.pdf');
+    await tester.enterText(find.byType(TextField), 'secret');
+    await app.tapText('Open');
+    await app.until(() => app.workspace.recentFiles.files.isNotEmpty);
+    for (var i = 0; i < 2; i++) {
+      await comeBack(app);
+      await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+      await app.until(() => workspace.recentFiles.files.isNotEmpty);
+      await app.settle();
+    }
+    await tester.enterText(find.byType(TextField), 'secret');
+    await app.tapText('Open');
+    await app.until(() => workspace.tabs.isNotEmpty);
+    expect(names(), ['locked.pdf']);
+
+    // Cancel is an answer, and the next time starts on the home screen.
+    await comeBack(app);
+    await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+    await app.tapText('Cancel');
+    await app.settle();
+    await comeBack(app);
+    await app.settle(30);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(names(), isEmpty);
+  });
+
   testWidgets('a file from another app comes first', (tester) async {
     final app = await start(tester);
     await app.open('locked.pdf');
@@ -161,5 +191,20 @@ void main() {
       await app.settle();
       await app.openFile(AppTester.read('test/fixtures/locked.pdf'));
     }
+  });
+
+  testWidgets('so do photos', (tester) async {
+    final app = await start(tester);
+    await app.open('locked.pdf');
+    await tester.enterText(find.byType(TextField), 'secret');
+    await app.tapText('Open');
+    await app.until(() => app.workspace.recentFiles.files.isNotEmpty);
+    await comeBack(app);
+    await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+    incoming.addTogether([], pictures: [AppTester.read('test/arrange/sideways.jpg')]);
+    await app.until(() => workspace.tabs.isNotEmpty);
+    expect(names(), ['sideways.pdf']);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
   });
 }

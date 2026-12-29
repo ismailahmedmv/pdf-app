@@ -54,8 +54,9 @@ class PdfApp extends StatelessWidget {
       title: kIsWeb ? null : appName,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      // See [FileInSight].
-      restorationScopeId: 'app',
+      // See [FileInSight]. Only Android gives something back, and with an id the first frame is empty until the system has
+      // answered.
+      restorationScopeId: !kIsWeb && defaultTargetPlatform == TargetPlatform.android ? 'app' : null,
       locale: settings.language?.locale,
       supportedLocales: Words.supportedLocales,
       localizationsDelegates: [Words.delegate, ...dhivehiFrame],

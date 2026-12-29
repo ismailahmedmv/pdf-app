@@ -27,7 +27,8 @@ void main() {
     final app = await AppTester.start(tester);
     await app.open('beta.pdf', tool: signTool);
     expect(find.text(first), findsOneWidget);
-    expect(find.bySemanticsLabel(first), findsOneWidget);
+    // Who cannot see the page does not tap a place on it.
+    expect(find.bySemanticsLabel(RegExp('^Choose what to add. It goes in the middle')), findsOneWidget);
     // A tool has a hint of its own.
     await app.tapText('Tick');
     expect(find.text(first), findsNothing);
@@ -60,6 +61,7 @@ void main() {
       'does not hide the page: $what',
       variant: TargetPlatformVariant.only(isThere ? TargetPlatform.android : TargetPlatform.linux),
       (tester) async {
+        await AppTester.loadFonts(tester);
         final app = await AppTester.start(tester, size: size, text: text);
         await app.open('beta.pdf', tool: signTool);
         expect(find.text(first), isThere ? findsOneWidget : findsNothing);

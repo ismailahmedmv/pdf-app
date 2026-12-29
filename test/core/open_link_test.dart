@@ -12,9 +12,12 @@ void main() {
       'letter.pdf',
       'wwwhat.com',
       '/www.',
+      // Nobody can read this one, with or without the first part.
+      'www.@@',
     ]) {
       expect('${fullLink(Uri.parse(whole))}', whole);
     }
+    expect('${fullLink(Uri.parse('www.example.com:8080/a'))}', 'http://www.example.com:8080/a');
   });
 
   test('only websites and plain mails are handed over', () {
@@ -36,6 +39,7 @@ void main() {
       'mailto:a@example.com?attach=/home/me/secret.txt',
       'mailto:a@example.com?subject=Hello&attachment=/etc/passwd',
       'mailto:a@example.com?subject=Hello&Attach=x&body=Text',
+      'mailto:a@example.com?subject=Hello#&attach=/etc/passwd',
       'tel:3001234',
       'sms:3001234',
       'file:///etc/passwd',
@@ -47,6 +51,25 @@ void main() {
       '',
     ]) {
       expect(canOpenLink(Uri.parse(link)), isFalse, reason: link);
+    }
+  });
+
+  testWidgets('of a mail only the address is copied, as a person would write it', (tester) async {
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    for (final (link, text) in [
+      ('mailto:a@example.com?subject=Hello', 'a@example.com'),
+      ('mailto: a@example.com', 'a@example.com'),
+      ('https://example.com/a%20b', 'https://example.com/a%20b'),
+    ]) {
+      await copyLink(Uri.parse(link));
+      expect(copied, text);
     }
   });
 

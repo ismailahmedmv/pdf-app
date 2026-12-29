@@ -10,7 +10,15 @@ import 'package:pdfrx/pdfrx.dart';
 import '../app_tester.dart';
 
 const _site = 'https://user@www.example.com:8080/a/long/path?to=www.example.com';
-const _links = [_site, 'www.example.org/x', 'mailto:someone@example.com?subject=Hello', 'tel:3001234'];
+final _hidden = 'https://www.mybank.example%2Flogin%2F${'a' * 2000}@evil.example/';
+final _links = [
+  _site,
+  'www.example.org/x',
+  'mailto:someone@example.com?subject=Hello',
+  'tel:3001234',
+  _hidden,
+  'www.example.org:8080',
+];
 
 void main() {
   setUpAll(AppTester.prepare);
@@ -61,13 +69,9 @@ void main() {
     final app = await start(tester);
     await tapLink(app, 0);
     expect(find.text('Open this link?'), findsOneWidget);
-    expect(find.text('It opens in your browser, outside this app.'), findsOneWidget);
-    // The name of the site stands out, also when another part of the address looks like it.
-    final shown = tester.widget<SelectableText>(find.byType(SelectableText)).textSpan!;
-    expect(shown.toPlainText(), _site);
-    final parts = [for (final part in shown.children!.cast<TextSpan>()) (part.text, part.style?.fontWeight)];
-    expect(parts[1], ('www.example.com', FontWeight.bold));
-    expect(parts.first, ('https://user@', null));
+    expect(find.text('It opens outside this app, usually in your browser.'), findsOneWidget);
+    expect(find.text('www.example.com'), findsOneWidget);
+    expect(tester.widget<SelectableText>(find.byType(SelectableText)).data, _site);
     expect(opened, isEmpty);
     await app.picture('link website');
 
@@ -89,7 +93,18 @@ void main() {
     final app = await start(tester);
     await tapLink(app, 1);
     await app.tapText('Open');
-    expect(opened, ['http://www.example.org/x']);
+    await tapLink(app, 5);
+    await app.tapText('Open');
+    expect(opened, ['http://www.example.org/x', 'http://www.example.org:8080']);
+  });
+
+  testWidgets('a long address cannot hide the site', (tester) async {
+    final app = await start(tester, size: smallPhone);
+    await tapLink(app, 4);
+    expect(find.text('evil.example'), findsOneWidget);
+    expect(find.text('evil.example').hitTestable(), findsOneWidget);
+    expect(find.text('Open').hitTestable(), findsOneWidget);
+    await app.picture('link long');
   });
 
   testWidgets('a mail opens in the mail app, and its address can be copied', (tester) async {

@@ -47,8 +47,9 @@ class SavedName(private val context: Context, messenger: BinaryMessenger) {
         val last = last ?: return null
         if (last.path == path) return last
         val start = "/document/"
-        if (!path.startsWith(start)) return null
-        return DocumentsContract.buildDocumentUri(last.authority, path.removePrefix(start))
+        val authority = last.authority
+        if (authority == null || !path.startsWith(start)) return null
+        return DocumentsContract.buildDocumentUri(authority, path.removePrefix(start))
     }
 }
 

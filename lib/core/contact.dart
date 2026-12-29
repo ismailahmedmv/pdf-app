@@ -6,8 +6,8 @@ import 'app_info.dart';
 final issuesPage = Uri.parse('https://github.com/ismailahmedmv/pdf-app/issues');
 final privacyPage = Uri.parse('https://github.com/ismailahmedmv/pdf-app/blob/main/PRIVACY.md');
 
-/// This file is empty in the repository, which anybody can read. The address is filled in while a version for people is
-/// made, after the tests.
+/// This file is empty in the repository, which anybody can read. Whoever signs a version for people can write an address
+/// into it, after the tests.
 const contactFile = 'assets/contact.txt';
 
 /// The mail address to which people can write, or null when this version has none.

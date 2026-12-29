@@ -11,8 +11,8 @@ class FileInSight extends StatefulWidget {
   const FileInSight({super.key, required this.workspace, required this.onReturn, required this.child});
   final Workspace workspace;
 
-  /// Called with what was remembered, after the first frame.
-  final ValueChanged<String> onReturn;
+  /// Called with what was remembered, after the first frame. Ends when the file is open, or will not be.
+  final Future<void> Function(String id) onReturn;
   final Widget child;
 
   @override
@@ -22,6 +22,9 @@ class FileInSight extends StatefulWidget {
 class _FileInSightState extends State<FileInSight> with RestorationMixin {
   final _id = RestorableStringN(null);
   WorkspaceTab? _tab;
+
+  /// The file may wait for its password, and the system can stop the app again while the person looks for that.
+  bool _isReturning = false;
 
   @override
   String get restorationId => 'file in sight';
@@ -38,8 +41,12 @@ class _FileInSightState extends State<FileInSight> with RestorationMixin {
     registerForRestoration(_id, 'id');
     final id = _id.value;
     if (!initialRestore || id == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onReturn(id);
+    _isReturning = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await widget.onReturn(id);
+      _isReturning = false;
+      if (mounted) _update();
     });
   }
 
@@ -58,6 +65,7 @@ class _FileInSightState extends State<FileInSight> with RestorationMixin {
       _tab?.news.removeListener(_update);
       _tab = tab?..news.addListener(_update);
     }
+    if (tab == null && _isReturning) return;
     final isKeptAsWork = tab == null || tab.file.isNew || (tab.hasUnsavedWork?.call() ?? false);
     _id.value = isKeptAsWork ? null : recentFiles.findMarked(tab.file.mark)?.id;
   }

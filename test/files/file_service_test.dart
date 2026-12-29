@@ -93,6 +93,7 @@ void main() {
         ('My lease', 'My lease.pdf'),
         ('ކުއްޔާއިބެހޭ.PDF', 'ކުއްޔާއިބެހޭ.PDF'),
         ('../x/lease (1).pdf', '.. x lease (1).pdf'),
+        ('a' * 253, shortName('${'a' * 253}.pdf')),
         (' ', 'lease.pdf'),
         (null, 'lease.pdf'),
       ]) {

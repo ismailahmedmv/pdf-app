@@ -162,7 +162,14 @@ class LinkDialog extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 16,
         children: [
-          SelectableText.rich(_address, textDirection: TextDirection.ltr),
+          // The site comes first and alone. A long address can start like another site and hide its own far below.
+          if (canOpen && !isMail)
+            Text(
+              link.host,
+              textDirection: TextDirection.ltr,
+              style: Theme.of(context).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.bold),
+            ),
+          SelectableText('$link', textDirection: TextDirection.ltr),
           Text(
             !canOpen
                 ? words.linkText
@@ -182,25 +189,4 @@ class LinkDialog extends StatelessWidget {
       ],
     );
   }
-
-  /// With the name of the site in bold. The rest can be made to look like another site.
-  TextSpan get _address {
-    final address = '$link';
-    final site = link.host;
-    final start = site.isEmpty ? -1 : address.indexOf(site, link.scheme.length + 3 + _lengthOfUser);
-    if (start < 0) return TextSpan(text: address);
-    return TextSpan(
-      children: [
-        TextSpan(text: address.substring(0, start)),
-        TextSpan(
-          text: site,
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        TextSpan(text: address.substring(start + site.length)),
-      ],
-    );
-  }
-
-  /// Of what comes before the site, as in `https://user@example.com`.
-  int get _lengthOfUser => link.userInfo.isEmpty ? 0 : link.userInfo.length + 1;
 }

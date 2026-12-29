@@ -656,8 +656,10 @@ class _SignPageState extends State<SignPage> {
     if (_session.shownTool != null || _session.activeField != null || _session.selected != null) return null;
     final hasFields = _session.editableFields.isNotEmpty;
     if (_isOnlyForFields) return hasFields ? (words) => words.signHintOnlyFields : null;
-    return hasFields ? (words) => words.signHintFields : (words) => words.signHintFirst;
+    return hasFields ? (words) => words.signHintFields : _beginWithTool;
   }
+
+  static String _beginWithTool(Words words) => words.signHintFirst;
 
   @override
   Widget build(BuildContext context) {
@@ -690,7 +692,12 @@ class _SignPageState extends State<SignPage> {
                   ),
                 )
               else if (_firstHint case final hint?)
-                _Hint(text: hint(context.words), hasQuickBar: isComputer, mostLines: 3),
+                _Hint(
+                  text: hint(context.words),
+                  label: hint == _beginWithTool ? context.words.signHintSpoken : null,
+                  hasQuickBar: isComputer,
+                  mostLines: 3,
+                ),
               Positioned(left: 0, top: 0, width: 1, height: 1, child: _News(_news)),
             ],
           ),

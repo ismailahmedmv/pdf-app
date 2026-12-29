@@ -747,9 +747,9 @@
   "@promiseExport": {
     "source_text": "For use in other apps."
   },
-  "picturesLeftOut": "މި ފައިލްތައް ހިމަނާފައެއް ނުވެއެވެ. އެއީ ހަލާކުވެފައިވާ ފައިލްތަކަކަށް ނުވަތަ ފޮޓޯ ނޫން އެއްޗެއްސަކަށް ވެދާނެއެވެ: {names}",
+  "picturesLeftOut": "މި ފައިލްތައް ހިމަނާފައެއް ނުވެއެވެ. އެއީ ހަލާކުވެފައިވާ ފައިލްތަކަކަށް ނުވަތަ މި ޑިވައިސްއަށް ކިޔަން ނޭނގޭ ބާވަތެއްގެ ފައިލްތަކަކަށް ވެދާނެއެވެ: {names}",
   "@picturesLeftOut": {
-    "source_text": "Left out, because they may be damaged or not pictures: {names}.",
+    "source_text": "Left out, because they may be damaged or of a kind that this device cannot read: {names}.",
     "description": "{names} are the names of files"
   },
   "@_recent": {
@@ -1960,9 +1960,9 @@
     "source_text": "Open this link?",
     "description": "Title. The address is below it"
   },
-  "openLinkText": "އެ ހުޅުވޭނީ މި އެޕުން ބޭރުގައި، ބްރައުޒަރުގައެވެ.",
+  "openLinkText": "އެ ހުޅުވޭނީ މި އެޕުން ބޭރުގައި، އާންމުގޮތެއްގައި ބްރައުޒަރުގައެވެ.",
   "@openLinkText": {
-    "source_text": "It opens in your browser, outside this app."
+    "source_text": "It opens outside this app, usually in your browser."
   },
   "openMailText": "އެ ހުޅުވޭނީ މި އެޕުން ބޭރުގައި، އީމެއިލް އެޕުގައެވެ.",
   "@openMailText": {
@@ -2471,9 +2471,9 @@
   "@refusedTitle": {
     "source_text": "{count, plural, =1{This file cannot be opened} other{Some files cannot be opened}}"
   },
-  "refusedNotPdf": "{name} އަކީ ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފައިލް ހެއްދެވި އެޕުން ހުޅުއްވާފައި، އެތަނުން ޕީޑީއެފް އެއްގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ. އެއަށްފަހު އެ ޕީޑީއެފް މިތަނުން ހުޅުއްވާށެވެ.",
+  "refusedNotPdf": "{name} އަކީ ޕީޑީއެފް އެއް ނުވަތަ މި އެޕަށް ކިޔޭނެ ފޮޓޯއެއް ނޫނެވެ. އެ ފައިލް ހެއްދެވި އެޕުން ހުޅުއްވާފައި، އެތަނުން ޕީޑީއެފް އެއްގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ. އެއަށްފަހު އެ ޕީޑީއެފް މިތަނުން ހުޅުއްވާށެވެ.",
   "@refusedNotPdf": {
-    "source_text": "{name} is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here."
+    "source_text": "{name} is not a PDF or a picture that this app can read. Open it in the app that made it, and save it as a PDF there. Then open that here."
   },
   "refusedPicture": "{name} އަކީ ފޮޓޯއެކެވެ. ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފޮޓޯއިން ޕީޑީއެފް އެއް ހެއްދެވުމަށް، މި އެޕުން \"{tool}\" އިޚްތިޔާރުކުރައްވާށެވެ.",
   "@refusedPicture": {
@@ -2722,6 +2722,11 @@
   "@signHintFirst": {
     "source_text": "Choose what to add, then tap the page",
     "description": "For somebody who has never signed or filled in a file. The buttons are beside or below the page"
+  },
+  "signHintSpoken": "އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮއްވަވާށެވެ. އެ ޖެހޭނީ ސްކްރީނުގެ މެދުގައެވެ. އެއަށްފަހު އެހެން ތަނަކަށް ގެންދެވޭނެއެވެ.",
+  "@signHintSpoken": {
+    "source_text": "Choose what to add. It goes in the middle of the screen. Then you can move it.",
+    "description": "What a screen reader says instead of signHintFirst"
   },
   "signHintFields": "ފުރިހަމަކުރުމަށް ފީލްޑުގައި ޖައްސަވާ، ނުވަތަ އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮއްވަވާ",
   "@signHintFields": {
