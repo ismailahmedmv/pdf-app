@@ -118,8 +118,8 @@ never mirrored.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
   and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
 - **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
-  Android app has to write it into this file. It does not do that yet. Until then "Contact us" opens the public page for
-  problems. A test fails when the file here is not empty.
+  Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
+  us" opens the public page for problems. A test fails when the file here is not empty.
 - **Android does not tell the app what name a person gave a copy.** `file_picker` returns a path that is often only a
   number, so `SavedName.kt` asks for the name. `saveCopy` returns that name, and null when nothing was saved.
 - **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file

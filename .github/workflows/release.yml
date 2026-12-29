@@ -272,6 +272,7 @@ jobs:
       - id: send
         run: python3 tool/play_store.py testers "$RUNNER_TEMP/play/app-release.aab"
         env:
+          CONTACT_EMAIL: ${{ secrets.CONTACT_EMAIL }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}

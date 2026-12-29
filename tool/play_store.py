@@ -29,6 +29,7 @@ from store_call import APP_ID, Stop, StoreError, call, give, next_build, setting
 ALIAS = "upload"
 API = f"androidpublisher/v3/applications/{APP_ID}"
 FIRST_PART = 0.1
+CONTACT = "base/assets/flutter_assets/assets/contact.txt"
 SIGNATURE = r"META-INF/[^/]+\.(SF|RSA|DSA|EC)"
 
 
@@ -109,6 +110,27 @@ def look_inside(bundle):
     return code, version
 
 
+def put_in_contact(bundle, address):
+    """Writes the address that Settings shows into the bundle. Everybody can read this repository, its logs and the files of
+    its runs, so the address goes in here, after the last file that others can download. Nothing else in the bundle changes."""
+    made = f"{bundle}.new"
+    with zipfile.ZipFile(bundle) as old:
+        if old.namelist().count(CONTACT) != 1 or old.read(CONTACT).strip():
+            raise Stop(f"{CONTACT} is missing from the bundle, or something is in it already")
+        with zipfile.ZipFile(made, "w") as new:
+            for entry in old.infolist():
+                new.writestr(entry, address.encode() if entry.filename == CONTACT else old.read(entry))
+    os.replace(made, bundle)
+
+
+def contact_address():
+    """The address, or nothing. Never says what is in the setting."""
+    if not os.environ.get("CONTACT_EMAIL", "").strip():
+        print("::warning::CONTACT_EMAIL is missing, so Settings shows the public page for problems and no address.")
+        return ""
+    return setting("CONTACT_EMAIL", r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+")
+
+
 # Signing
 
 
@@ -119,7 +141,7 @@ def java_tool(name):
 def sign(bundle, keystore, password):
     """Google checks this signature, and then signs with the key that phones see."""
     # Java reads the password from its environment, so that no command line shows it.
-    environment = {name: value for name, value in os.environ.items() if not name.startswith(("ANDROID_KEYSTORE", "PLAY_"))}
+    environment = {name: value for name, value in os.environ.items() if not name.startswith(("ANDROID_KEYSTORE", "PLAY_", "CONTACT_"))}
     signed = subprocess.run(
         [java_tool("jarsigner"), "-keystore", keystore, "-storepass:env", "PASSWORD", "-keypass:env", "PASSWORD"]
         + ["-sigalg", "SHA256withRSA", "-digestalg", "SHA-256", bundle, ALIAS],
@@ -159,6 +181,8 @@ def rehearse(bundle):
     look_inside(bundle)
     with tempfile.TemporaryDirectory() as folder:
         copy = shutil.copy(bundle, folder)
+        # An address that belongs to nobody.
+        put_in_contact(copy, "nobody@example.invalid")
         keystore = Path(folder, "rehearsal.jks")
         subprocess.run(
             [java_tool("keytool"), "-genkeypair", "-keystore", keystore, "-storepass", "rehearsal", "-keypass", "rehearsal"]
@@ -285,6 +309,8 @@ def check():
 
 def testers(bundle):
     code, version = look_inside(bundle)
+    if address := contact_address():
+        put_in_contact(bundle, address)
     with tempfile.TemporaryDirectory() as folder:
         sign_with_the_real_key(bundle, folder)
     # From here on, release.yml keeps the signed bundle for the owner if Google does not take it.
