@@ -1,0 +1,392 @@
+import PDFKit
+import SwiftUI
+
+/// The bar at the bottom of the Edit tool. While somebody types, `EditBar` takes its place above the keyboard.
+struct EditChoices: View {
+    @ObservedObject var model: ReaderModel
+    @ObservedObject var tool: EditTool
+
+    var body: some View {
+        if tool.picture != nil {
+            HStack(spacing: 24) {
+                BarButton(name: String(localized: "Delete"), symbol: "trash") { tool.deletePicture() }.frame(maxWidth: 120)
+                BarButton(name: String(localized: "Cancel"), symbol: "xmark") { tool.unchoose() }.frame(maxWidth: 120)
+            }
+        } else if let page = tool.pages[model.pageIndex], page.lines.isEmpty, page.pictures.isEmpty {
+            HStack(spacing: 12) {
+                Image(systemName: page.isScan ? "photo" : "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(page.isScan ? "This page is a scan. Its words are part of one picture, so you can't edit them." : "There is nothing on this page that the app can edit.")
+                        .font(.subheadline)
+                    Text("You can still put new text on top.").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                Button("Add text") { model.finishTool { model.start(ReaderMode.text) } }.buttonStyle(.bordered).frame(minHeight: 44)
+            }
+            .padding(8)
+        } else {
+            Text("Tap the words or a picture to edit").font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
+        }
+    }
+}
+
+/// Shows what can be edited with thin lines, and holds the line in which somebody types. Taps go to the pages below.
+final class EditOverlay: UIView, UITextViewDelegate {
+    private unowned let screen: PDFScreen
+    private let outline = CAShapeLayer()
+    private let chosen = CAShapeLayer()
+    private let field = UITextView(usingTextLayoutManager: false)
+    private let underline = UIView()
+    private lazy var bar = EditBar(overlay: self)
+    private var link: CADisplayLink?
+    private var shownKey: [AnyHashable] = []
+    private var isStill = false
+    private var shownTyping: UUID?
+    private var tool: EditTool? { screen.model.editTool }
+
+    init(screen: PDFScreen) {
+        self.screen = screen
+        super.init(frame: .zero)
+        semanticContentAttribute = .forceLeftToRight
+        isHidden = true
+        outline.fillColor = nil
+        outline.lineWidth = 1
+        outline.lineDashPattern = [3, 2]
+        chosen.fillColor = nil
+        chosen.lineWidth = 2
+        layer.addSublayer(outline)
+        layer.addSublayer(chosen)
+        field.textContainerInset = .zero
+        field.textContainer.lineFragmentPadding = 0
+        field.textContainer.maximumNumberOfLines = 1
+        field.isScrollEnabled = false
+        field.clipsToBounds = false
+        field.autocorrectionType = .no
+        field.spellCheckingType = .no
+        field.smartQuotesType = .no
+        field.smartDashesType = .no
+        field.returnKeyType = .done
+        field.accessibilityIdentifier = "edit-line"
+        field.accessibilityLabel = String(localized: "Line of text")
+        field.delegate = self
+        field.isHidden = true
+        underline.backgroundColor = .systemBlue
+        underline.isUserInteractionEnabled = false
+        field.addSubview(underline)
+        addSubview(field)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
+        !field.isHidden && field.point(inside: convert(point, to: field), with: event)
+    }
+
+    func start() {
+        guard link == nil else { return }
+        isHidden = false
+        let link = CADisplayLink(target: Follower { [weak self] in self?.follow() }, selector: #selector(Follower.tick))
+        link.add(to: .main, forMode: .common)
+        self.link = link
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+        isHidden = true
+        shownKey = []
+        accessibilityElements = nil
+        endTyping()
+    }
+
+    // MARK: Following the page
+
+    /// A box on a page in the coordinates of the screen.
+    private func place(_ box: CGRect, _ index: Int, _ page: PDFPage) -> CGRect {
+        let shift = tool?.shift(index) ?? .zero
+        return convert(screen.pdfView.convert(box.offsetBy(dx: shift.x, dy: shift.y), from: page), from: screen.pdfView)
+    }
+
+    private func place(_ point: CGPoint, _ index: Int, _ page: PDFPage) -> CGPoint {
+        let shift = tool?.shift(index) ?? .zero
+        return convert(screen.pdfView.convert(CGPoint(x: point.x + shift.x, y: point.y + shift.y), from: page), from: screen.pdfView)
+    }
+
+    private func follow() {
+        guard let tool, let document = screen.pdfView.document, document === screen.model.document else { return }
+        let pages = screen.pdfView.visiblePages.map { (index: document.index(for: $0), page: $0) }
+        // Looking at every line sixty times in a second would be too much, so only when something has changed.
+        var key: [AnyHashable] = [bounds.width, bounds.height]
+        for (index, page) in pages {
+            let place = place(page.bounds(for: .cropBox), index, page)
+            key += [index, place.minX, place.minY, place.width, tool.lines(index).map(\.id), tool.pictures(index).map(\.id)]
+        }
+        key += [tool.typing?.now.id, tool.picture?.picture.id, tool.picture?.page, screen.model.dark]
+        if key == shownKey {
+            if !isStill {
+                isStill = true
+                nameParts(pages, tool)
+            }
+            return
+        }
+        shownKey = key
+        isStill = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        let path = CGMutablePath()
+        if tool.typing == nil {
+            for (index, page) in pages {
+                for box in tool.lines(index).map(\.box) + tool.pictures(index).map(\.box) { path.addRect(place(box, index, page).insetBy(dx: -2, dy: -1)) }
+            }
+        }
+        outline.path = path
+        outline.strokeColor = UIColor.systemBlue.withAlphaComponent(0.6).cgColor
+        chosen.path = tool.picture.flatMap { picture in
+            pages.first { $0.index == picture.page }.map { CGPath(rect: place(picture.picture.box, picture.page, $0.page), transform: nil) }
+        }
+        chosen.strokeColor = UIColor.systemBlue.cgColor
+        CATransaction.commit()
+        showTyping(tool, document)
+    }
+
+    /// For VoiceOver, every line and picture is a button.
+    private func nameParts(_ pages: [(index: Int, page: PDFPage)], _ tool: EditTool) {
+        guard tool.typing == nil else { accessibilityElements = [field]; return }
+        func part(_ name: String, _ box: CGRect, _ index: Int, _ page: PDFPage, _ action: @escaping () -> Void) -> UIAccessibilityElement {
+            let part = EditPart(accessibilityContainer: self)
+            part.accessibilityLabel = name
+            part.accessibilityTraits = .button
+            part.accessibilityFrameInContainerSpace = place(box, index, page)
+            part.action = action
+            return part
+        }
+        accessibilityElements = pages.flatMap { index, page in
+            tool.lines(index).map { line in
+                part(line.text.isEmpty ? String(localized: "Words that can't be read") : line.text, line.box, index, page) { tool.edit(line, page: index) }
+            } + tool.pictures(index).map { picture in
+                part(String(localized: "Picture"), picture.box, index, page) { tool.choose(picture, page: index) }
+            }
+        }
+    }
+
+    // MARK: Typing
+
+    private func showTyping(_ tool: EditTool, _ document: PDFDocument) {
+        guard let typing = tool.typing, let page = document.page(at: typing.page) else { return endTyping() }
+        let isNew = shownTyping != typing.old.id
+        if isNew {
+            shownTyping = typing.old.id
+            field.text = typing.now.text
+            field.isHidden = false
+            // Small letters are hard to hit and to read.
+            let shown = typing.old.size * scale(of: page)
+            if shown < 13 {
+                screen.zoom(by: 17 / max(shown, 0.1))
+                screen.pdfView.layoutDocumentView()
+            }
+        }
+        layOut(typing, page)
+        bar.show(typing)
+        guard isNew else { return }
+        // It has to be in its place before the keyboard comes.
+        field.inputAccessoryView = bar
+        field.becomeFirstResponder()
+        let place = CGPoint(x: field.bounds.width * typing.cursor, y: field.bounds.midY)
+        if let position = field.closestPosition(to: place) { field.selectedTextRange = field.textRange(from: position, to: position) }
+        screen.setInsets()
+        showCursor()
+        UIAccessibility.post(notification: .screenChanged, argument: field)
+    }
+
+    private func scale(of page: PDFPage) -> CGFloat {
+        let a = screen.pdfView.convert(CGPoint.zero, from: page), b = screen.pdfView.convert(CGPoint(x: 100, y: 0), from: page)
+        return hypot(a.x - b.x, a.y - b.y) / 100
+    }
+
+    /// Puts the letters where the page will have them.
+    private func layOut(_ typing: EditTool.Typing, _ page: PDFPage) {
+        let line = typing.now, scale = scale(of: page), size = line.size * scale
+        let font = line.face.font(size)
+        if field.font?.fontName != font.fontName || abs((field.font?.pointSize ?? 0) - size) > 0.01 { field.font = font }
+        let isDark = screen.model.dark
+        // Dark pages turn all colours round.
+        let ink = line.color.map { isDark ? 1 - $0 : $0 }
+        let color = UIColor(red: ink[0], green: ink[1], blue: ink[2], alpha: 1)
+        if field.textColor != color { field.textColor = color }
+        field.backgroundColor = UIColor.systemBlue.withAlphaComponent(isDark ? 0.25 : 0.1)
+        let leftwards = line.text.isRightToLeft || (line.text.isEmpty && typing.old.text.isRightToLeft)
+        let side: NSTextAlignment = leftwards ? .right : .left
+        if field.textAlignment != side { field.textAlignment = side }
+        // A little room for the cursor.
+        let width = max(line.length * scale * 1.01 + 6, 24)
+        field.transform = .identity
+        field.bounds = CGRect(x: 0, y: 0, width: width, height: max(field.sizeThatFits(CGSize(width: 100_000, height: 100_000)).height, size))
+        field.layoutManager.ensureLayout(for: field.textContainer)
+        var base = font.ascender
+        if field.layoutManager.numberOfGlyphs > 0 {
+            base = field.layoutManager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY + field.layoutManager.location(forGlyphAt: 0).y
+        }
+        underline.frame = CGRect(x: 0, y: field.bounds.height, width: width, height: 1.5)
+        let hold = CGPoint(x: leftwards ? width : 0, y: base)
+        let target = place(leftwards ? line.end : line.start, typing.page, page)
+        let turn = CGAffineTransform(rotationAngle: CGFloat(page.rotation - line.turn) * .pi / 180)
+        let away = CGPoint(x: hold.x - field.bounds.midX, y: hold.y - field.bounds.midY).applying(turn)
+        field.center = CGPoint(x: target.x - away.x, y: target.y - away.y)
+        field.transform = turn
+    }
+
+    /// The page follows the cursor.
+    func showCursor() {
+        guard !field.isHidden, let range = field.selectedTextRange else { return }
+        let box = field.caretRect(for: range.end)
+        guard !box.isNull, !box.isInfinite else { return }
+        screen.scroll(to: field.convert(box, to: screen.view).insetBy(dx: -8, dy: -8))
+    }
+
+    private func endTyping() {
+        guard shownTyping != nil else { return }
+        shownTyping = nil
+        field.isHidden = true
+        field.resignFirstResponder()
+        screen.setInsets()
+        // For the keys that work without Command.
+        if tool != nil, screen.view.window != nil, screen.model.isInFront { screen.becomeFirstResponder() }
+    }
+
+    func textViewDidChange(_ field: UITextView) {
+        tool?.write(field.text.components(separatedBy: .newlines).joined(separator: " "))
+        shownKey = []
+        follow()
+        showCursor()
+    }
+
+    func textViewDidChangeSelection(_ field: UITextView) { if shownTyping != nil { showCursor() } }
+
+    func textView(_ field: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+        if text == "\n" {
+            finish()
+            return false
+        }
+        guard text.rangeOfCharacter(from: .newlines) != nil, let start = field.position(from: field.beginningOfDocument, offset: range.location),
+              let end = field.position(from: start, offset: range.length), let place = field.textRange(from: start, to: end) else { return true }
+        // Pasted words come in one line.
+        field.replace(place, withText: text.components(separatedBy: .newlines).joined(separator: " "))
+        textViewDidChange(field)
+        return false
+    }
+
+    /// Also when the person hides the keyboard, or another part of the app takes it.
+    func textViewDidEndEditing(_ field: UITextView) { if shownTyping != nil { finish() } }
+
+    func finish() { tool?.finishTyping() }
+    func delete() { tool?.deleteLine() }
+    func set(face: TextFace) { tool?.set(face: face) }
+    func set(size: CGFloat) { tool?.set(size: size) }
+}
+
+private final class EditPart: UIAccessibilityElement {
+    var action: () -> Void = {}
+    override func accessibilityActivate() -> Bool {
+        action()
+        return true
+    }
+}
+
+/// The choices above the keyboard. Made with UIKit, because that is what the keyboard carries along.
+private final class EditBar: UIInputView {
+    private unowned let overlay: EditOverlay
+    private let hint = UILabel()
+    private let plain = UIButton(type: .system), serif = UIButton(type: .system), bold = UIButton(type: .system), size = UIButton(type: .system)
+    private var face = TextFace()
+    private var shownSize = -1
+    private var wasFull = false
+
+    init(overlay: EditOverlay) {
+        self.overlay = overlay
+        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 76), inputViewStyle: .keyboard)
+        allowsSelfSizing = false
+        autoresizingMask = .flexibleWidth
+        hint.font = .preferredFont(forTextStyle: .caption1)
+        hint.textColor = .secondaryLabel
+        hint.textAlignment = .center
+        hint.adjustsFontSizeToFitWidth = true
+        hint.minimumScaleFactor = 0.7
+
+        set(plain, String(localized: "Plain")) { [unowned self] in change { $0.isSerif = false } }
+        set(serif, String(localized: "Serif")) { [unowned self] in change { $0.isSerif = true } }
+        set(bold, String(localized: "Bold")) { [unowned self] in change { $0.isBold.toggle() } }
+        size.showsMenuAsPrimaryAction = true
+        let bin = icon("trash", String(localized: "Delete")) { [unowned overlay] in overlay.delete() }
+        let tick = icon("checkmark", String(localized: "Done typing")) { [unowned overlay] in overlay.finish() }
+        let space = UIView()
+        space.setContentHuggingPriority(.init(1), for: .horizontal)
+        let row = UIStackView(arrangedSubviews: [plain, serif, bold, size, space, bin, tick])
+        row.spacing = 6
+        row.alignment = .center
+        let all = UIStackView(arrangedSubviews: [hint, row])
+        all.axis = .vertical
+        all.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(all)
+        NSLayoutConstraint.activate([
+            all.leadingAnchor.constraint(equalTo: safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            all.trailingAnchor.constraint(equalTo: safeAreaLayoutGuide.trailingAnchor, constant: -8),
+            all.topAnchor.constraint(equalTo: topAnchor, constant: 6),
+            row.heightAnchor.constraint(equalToConstant: 48),
+        ])
+        maximumContentSizeCategory = .extraExtraLarge
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    private func set(_ button: UIButton, _ name: String, _ action: @escaping () -> Void) {
+        button.configuration = look(name, isOn: false)
+        button.addAction(UIAction { _ in action() }, for: .touchUpInside)
+    }
+
+    private func look(_ name: String, isOn: Bool) -> UIButton.Configuration {
+        var look: UIButton.Configuration = isOn ? .tinted() : .bordered()
+        look.title = name
+        look.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
+        if !isOn { look.baseForegroundColor = .label }
+        return look
+    }
+
+    private func icon(_ symbol: String, _ name: String, _ action: @escaping () -> Void) -> UIButton {
+        let button = UIButton(type: .system, primaryAction: UIAction(image: UIImage(systemName: symbol)) { _ in action() })
+        button.accessibilityLabel = name
+        button.widthAnchor.constraint(equalToConstant: 44).isActive = true
+        button.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        return button
+    }
+
+    private func change(_ work: (inout TextFace) -> Void) {
+        var new = face
+        work(&new)
+        overlay.set(face: new)
+    }
+
+    func show(_ typing: EditTool.Typing) {
+        face = typing.now.face
+        for (button, name, isOn) in [(plain, String(localized: "Plain"), !face.isSerif), (serif, String(localized: "Serif"), face.isSerif), (bold, String(localized: "Bold"), face.isBold)] {
+            button.configuration = look(name, isOn: isOn)
+            button.accessibilityTraits = isOn ? [.button, .selected] : .button
+        }
+        let isFull = typing.now.isFull
+        hint.text = isFull ? String(localized: "The line is full, so its letters get smaller") : typing.old.text.isEmpty
+            ? String(localized: "The file doesn't say which letters these are. Type the line again, or delete it.") : String(localized: "Tap beside the line when you are done")
+        if isFull, !wasFull { UIAccessibility.post(notification: .announcement, argument: hint.text) }
+        wasFull = isFull
+        let points = Int(typing.now.size.rounded())
+        guard points != shownSize else { return }
+        shownSize = points
+        size.configuration = look("\(points)", isOn: false)
+        size.accessibilityLabel = String(localized: "Size of the letters")
+        size.accessibilityValue = "\(points)"
+        let choices = Set([6, 8, 9, 10, 11, 12, 14, 16, 18, 24, 32, 48, 72] + [Int(typing.old.wanted.rounded())]).sorted()
+        size.menu = UIMenu(children: choices.map { choice in
+            UIAction(title: "\(choice)", state: choice == points ? .on : .off) { [weak overlay] _ in overlay?.set(size: CGFloat(choice)) }
+        })
+    }
+}

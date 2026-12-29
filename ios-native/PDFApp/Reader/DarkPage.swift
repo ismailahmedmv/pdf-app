@@ -20,8 +20,27 @@ final class DarkPage: PDFPage {
         return try work()
     }
 
+    private let standInLock = NSLock()
+    private var shownInstead: PDFDocument?
+    private var wasDrawn = false
+
+    /// While words on the page are edited, the first page of this document is shown in place of the page itself.
+    var standIn: PDFDocument? {
+        get { standInLock.withLock { shownInstead } }
+        set { standInLock.withLock { (shownInstead, wasDrawn) = (newValue, false) } }
+    }
+    /// Whether the page was drawn since the stand-in changed.
+    var isUpToDate: Bool { standInLock.withLock { wasDrawn } }
+
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
-        super.draw(with: box, to: context)
+        if let page = standIn?.page(at: 0) {
+            context.saveGState()
+            page.draw(with: box, to: context)
+            context.restoreGState()
+            // The stand-in has what was in the file, and not what the person put there since.
+            for case let item as PlacedItem in annotations { item.draw(with: box, in: context) }
+        } else { super.draw(with: box, to: context) }
+        standInLock.withLock { wasDrawn = true }
         guard DarkPage.isOn, Thread.current.threadDictionary["plainPages"] == nil else { return }
         context.saveGState()
         context.setBlendMode(.difference)

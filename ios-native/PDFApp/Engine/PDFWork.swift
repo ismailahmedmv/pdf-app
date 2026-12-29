@@ -53,8 +53,9 @@ enum PDFWork {
         return document
     }
 
-    static func write(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
-        let options = options.merging(keepingProtection(of: document)) { given, _ in given }
+    /// `original`: the file whose password and limits the new one gets, when that is another one.
+    static func write(_ document: PDFDocument, like original: PDFDocument? = nil, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
+        let options = options.merging(keepingProtection(of: original ?? document)) { given, _ in given }
         return try onDisk { file in PlacedItem.saving { options.isEmpty ? document.write(to: file) : document.write(to: file, withOptions: options) } }
     }
 
@@ -258,7 +259,7 @@ enum PDFWork {
         return try withoutPassword(document)
     }
 
-    private static func withoutPassword(_ document: PDFDocument) throws -> Data {
+    static func withoutPassword(_ document: PDFDocument) throws -> Data {
         let result = PDFDocument()
         var places: [PDFPage: Int] = [:]
         for index in 0..<document.pageCount {

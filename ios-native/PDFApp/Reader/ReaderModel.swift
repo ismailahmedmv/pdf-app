@@ -1,8 +1,9 @@
+import Combine
 import PDFKit
 import SwiftUI
 
 enum ReaderMode: Equatable {
-    case reading, comment, highlight, draw, text, fill
+    case reading, comment, highlight, draw, text, fill, edit
 
     var title: String {
         switch self {
@@ -12,6 +13,7 @@ enum ReaderMode: Equatable {
         case .draw: return String(localized: "Draw")
         case .text: return String(localized: "Text")
         case .fill: return String(localized: "Fill in and sign")
+        case .edit: return String(localized: "Edit")
         }
     }
 
@@ -175,6 +177,7 @@ final class ReaderModel: ObservableObject {
     @Published var askBeforeLeaving = false
     @Published var askForPage = false
     @Published var askToDrop = false
+    @Published var askToBreakSignature = false
     /// The address of a link that the person tapped, until they say whether to open it.
     @Published var askToOpen: URL?
     /// On a wide screen the lists open beside the page, not over it.
@@ -182,7 +185,7 @@ final class ReaderModel: ObservableObject {
 
     /// Nothing may happen to the PDF behind a window, a question or a message.
     var isInFront: Bool {
-        sheet == nil && cover == nil && message == nil && !askForPage && !askBeforeLeaving && !askToDrop && askToOpen == nil && !busy
+        sheet == nil && cover == nil && message == nil && !askForPage && !askBeforeLeaving && !askToDrop && !askToBreakSignature && askToOpen == nil && !busy
     }
     @Published var busy = false
     @Published private(set) var pageIndex = 0
@@ -218,6 +221,9 @@ final class ReaderModel: ObservableObject {
     @Published var fillTool = FillTool.text
     @Published var selected: PlacedItem?
     @Published private(set) var signature: UIImage?
+    /// Set while words and pictures of the pages are edited.
+    @Published private(set) var editTool: EditTool?
+    private var editWatch: AnyCancellable?
 
     // MARK: Changes
 
@@ -305,7 +311,7 @@ final class ReaderModel: ObservableObject {
 
     var pageCount: Int { document.pageCount }
     /// Inside a tool, only what was done with that tool.
-    var canUndo: Bool { mode == .reading ? !undoList.isEmpty : toolHasWork }
+    var canUndo: Bool { mode == .reading ? !undoList.isEmpty : toolHasWork || editTool?.typing?.isChanged == true }
     var canRedo: Bool { !redoList.isEmpty }
     /// Whether the file is one of the app's own, so that it may be replaced when the person asks for it.
     var isOwnFile: Bool { if case .own = recent.place { return true } else { return false } }
@@ -328,8 +334,9 @@ final class ReaderModel: ObservableObject {
     var mayPrint: Bool { document.allowsPrinting }
 
     func start(_ mode: ReaderMode) {
-        guard mode == .fill ? mayFill : mayComment else { message = PDFProblem.restricted.errorDescription; return }
+        guard mode == .fill ? mayFill : mode == .edit ? mayChange : mayComment else { message = PDFProblem.restricted.errorDescription; return }
         allToolsShown = false
+        if mode == .edit { return whenChecked { self.startEditing() } }
         // Words chosen before the tool are marked straight away.
         if mode == .highlight, let selection = screen?.pdfView.currentSelection, !(selection.string ?? "").isEmpty {
             mark(selection)
@@ -345,7 +352,55 @@ final class ReaderModel: ObservableObject {
         }
     }
 
+    /// Edit reads the whole PDF first, which takes a moment for a long one.
+    func startEditing(brokenSignature: Bool = false) {
+        if hasCertificate, !warnedAboutCertificate, !brokenSignature { askToBreakSignature = true; return }
+        warnedAboutCertificate = warnedAboutCertificate || brokenSignature
+        speech.stop()
+        closeSearch()
+        settle { self.working {
+            let tool = EditTool(model: self)
+            do { try await tool.open(self.workingCopy(placedItems: false)) } catch {
+                self.message = String(localized: "The words in this PDF can't be edited. The file is built in a way that the app doesn't know.")
+                return
+            }
+            // The buttons for undo go by what is being typed.
+            self.editWatch = tool.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }
+            self.editTool = tool
+            self.mode = .edit
+            self.barsShown = true
+        } }
+    }
+
+    /// Done, for every tool.
+    func finishTool(then next: @escaping () -> Void = {}) {
+        settle {
+            guard let tool = self.editTool, !tool.edits.isEmpty else { self.mode = .reading; next(); return }
+            self.working {
+                let data = try await tool.finished()
+                // One step for all of it. The single steps belong to the document from before.
+                guard self.replace(with: data, keepsPlace: true, first: { self.undoToolWork() }) else { return }
+                self.mode = .reading
+                next()
+            }
+        }
+    }
+
+    /// For a change that couldn't be made after all.
+    func takeBackEdit() {
+        undo()
+        redoList = []
+    }
+
     private func modeChanged(from old: ReaderMode) {
+        if old == .edit {
+            editTool?.close()
+            editTool = nil
+            editWatch = nil
+            // These steps mean nothing without the tool.
+            redoList = []
+            if coverDraft != nil { coverClosed() }
+        }
         deselect()
         rubbing = false
         noteAnswers()
@@ -358,6 +413,7 @@ final class ReaderModel: ObservableObject {
     var toolHasWork: Bool { undoList.count > undoCountAtToolStart }
 
     func undoToolWork() {
+        editTool?.cancelTyping()
         noteAnswers()
         while toolHasWork { undo() }
     }
@@ -421,7 +477,7 @@ final class ReaderModel: ObservableObject {
 
     // MARK: Changes and undo
 
-    private func record(isLarge: Bool = false, undo: @escaping () -> Void, redo: @escaping () -> Void) {
+    func record(isLarge: Bool = false, undo: @escaping () -> Void, redo: @escaping () -> Void) {
         undoList.append(Change(isLarge: isLarge, undo: undo, redo: redo))
         redoList = []
         let large = undoList.indices.filter { undoList[$0].isLarge }
@@ -508,6 +564,11 @@ final class ReaderModel: ObservableObject {
     }
 
     func undo() {
+        if let tool = editTool, tool.typing != nil {
+            let wasChanged = tool.typing?.isChanged == true
+            tool.cancelTyping()
+            if wasChanged { return }
+        }
         noteAnswers()
         deselect()
         waitForDraft()
@@ -518,6 +579,7 @@ final class ReaderModel: ObservableObject {
     }
 
     func redo() {
+        editTool?.finishTyping()
         deselect()
         waitForDraft()
         guard let change = redoList.popLast() else { return }
@@ -769,6 +831,7 @@ final class ReaderModel: ObservableObject {
 
     /// Lets PDFKit finish the answer that is being typed, then goes on.
     func settle(_ action: @escaping () -> Void) {
+        editTool?.finishTyping()
         let typing = screen?.view.endEditing(true) ?? false
         deselect()
         guard typing, hasForm else { noteAnswers(); action(); return }
@@ -881,9 +944,12 @@ final class ReaderModel: ObservableObject {
 
     /// Shows a changed version of the whole file, after arranging or cropping.
     /// `origins` says for each new page which old page it was, so that bookmarks and placed items can follow.
-    /// `data` must come from a copy without the placed items.
-    func replace(with data: Data, page: Int? = nil, origins: [Int?]? = nil) {
-        guard let new = try? PDFWork.open(data, password: password) else { message = PDFProblem.unreadable.errorDescription; return }
+    /// `data` must come from a copy without the placed items. `first` runs just before the new version takes its place.
+    @discardableResult
+    func replace(with data: Data, page: Int? = nil, origins: [Int?]? = nil, keepsPlace: Bool = false, first: () -> Void = {}) -> Bool {
+        guard let new = try? PDFWork.open(data, password: password) else { message = PDFProblem.unreadable.errorDescription; return false }
+        // Before anything asks for a page, or the pages can't be shown dark or edited.
+        new.delegate = helper
         let old = document
         for (index, origin) in (origins ?? Array(0..<new.pageCount)).enumerated() {
             guard let origin, let from = old.page(at: origin), let to = new.page(at: index) else { continue }
@@ -902,11 +968,13 @@ final class ReaderModel: ObservableObject {
             self.document = document
             self.prepare(document)
             self.pageIndex = min(index, max(0, document.pageCount - 1))
-            self.screen?.showDocument()
+            self.screen?.showDocument(keepsPlace: keepsPlace)
         }
+        first()
         let oldPage = pageIndex
         show(new, place, newMarks)
         record(isLarge: true, undo: { show(old, oldPage, oldMarks) }, redo: { show(new, place, newMarks) })
+        return true
     }
 
     /// Puts the changes in the file that is open, when it is one of the app's own. The window for a copy opens for a file

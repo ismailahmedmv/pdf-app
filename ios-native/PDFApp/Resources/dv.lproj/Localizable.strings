@@ -372,3 +372,28 @@
 "Every page is cropped" = "ހުރިހާ ޞަފްޙާއެއްގެ ކައިރިތައް ކަނޑައިފި";
 "Page %lld is cropped" = "ޞަފްޙާ %lld ގެ ކައިރިތައް ކަނޑައިފި";
 "The app can't keep your unsaved work safe. There may be too little free space. Save your work soon." = "ސޭވްނުކޮށް ހުރި މަސައްކަތް ރައްކާކޮށެއް ނުބެހެއްޓޭނެއެވެ. ހުސްޖާގަ މަދުވެފައި އޮތުން އެކަށީގެންވެއެވެ. މަސައްކަތް އަވަހަށް ސޭވްކުރައްވާށެވެ.";
+
+/* Edit */
+"Edit" = "އެޑިޓްކުރޭ";
+"Text and pictures already on the page" = "ޞަފްޙާގައި މިހާރުވެސް ހުރި ލިޔުމާއި ފޮޓޯ";
+"Tap the words or a picture to edit" = "އެޑިޓްކުރުމަށް ލިޔުމަށް ނުވަތަ ފޮޓޯއަކަށް ފިއްތަވާ";
+"This page is a scan. Its words are part of one picture, so you can't edit them." = "މި ޞަފްޙާއަކީ ސްކޭނެކެވެ. ލިޔެފައި ހުރި އެއްޗެހި ވެސް އެއީ އެ ފޮޓޯގެ ބައެއް ކަމުން އެޑިޓެއް ނުކުރެވޭނެއެވެ.";
+"There is nothing on this page that the app can edit." = "މި އެޕަށް އެޑިޓްކުރެވޭނެ އެއްޗެއް މި ޞަފްޙާއަކު ނެތެވެ.";
+"You can still put new text on top." = "އެކަމަކު އޭގެ މަތީގައި އާ ލިޔުމެއް ޖެހިދާނެއެވެ.";
+"Line of text" = "ލިޔުމުގެ ފޮޅުވަތް";
+"Words that can't be read" = "ކިޔަން ނޭނގޭ ލިޔުމެއް";
+"Picture" = "ފޮޓޯ";
+"Plain" = "އާދައިގެ";
+"Serif" = "ސެރިފް";
+"Bold" = "ބޯލްޑް";
+"Done typing" = "ލިޔެ ނިމިއްޖެ";
+"Size of the letters" = "އަކުރުގެ ސައިޒް";
+"Tap beside the line when you are done" = "ނިމުމުން ފޮޅުވަތުގެ އެއް ފަރާތަކަށް ފިއްތަވާ";
+"The line is full, so its letters get smaller" = "ފޮޅުވަތް ފުރިފައިވާތީ އަކުރުތައް ކުޑަވަނީއެވެ";
+"The file doesn't say which letters these are. Type the line again, or delete it." = "މިއީ ކޮން އަކުރުތަކެއްކަމެއް ފައިލަކު ނެތެވެ. މި ފޮޅުވަތް އަލުން ލިޔުއްވާ، ނުވަތަ ފޮހެލައްވާށެވެ.";
+"This line or picture can't be changed. The rest of the page would move." = "މި ފޮޅުވަތަކަށް ނުވަތަ ފޮޓޯއަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ. އޭރުން ޞަފްޙާގެ އެހެން ތަންތަން ޖެހިގެންދާނެއެވެ.";
+"The words in this PDF can't be edited. The file is built in a way that the app doesn't know." = "މި ޕީޑީއެފްގެ ލިޔުން އެޑިޓެއް ނުކުރެވޭނެއެވެ. ފައިލް ހަދާފައިވަނީ މި އެޕަށް ނޭނގޭ ގޮތަކަށެވެ.";
+"This file is signed" = "މިއީ ސޮއިކޮށްފައިވާ ފައިލެކެވެ";
+"Someone signed it with a certificate. If you edit it, the signature is no longer valid in your copy. The original stays as it is." = "މި ފައިލުގައި ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައިވެއެވެ. އެޑިޓްކޮށްފިނަމަ، ތިޔަ ކޮޕީގައި އެ ސޮއި ސައްޙައެއް ނުވާނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.";
+"Go back" = "އެނބުރި ދޭ";
+"Go on" = "ކުރިއަށް ދޭ";

@@ -1,0 +1,219 @@
+import CoreText
+import PDFKit
+import UIKit
+
+/// How changed words look. The letters in a PDF's own font are often missing, so the whole line gets one of these.
+struct TextFace: Equatable {
+    var isSerif = false, isBold = false
+    func font(_ size: CGFloat) -> UIFont { Fonts.edited(size, serif: isSerif, bold: isBold) }
+}
+
+/// One line of words on a page. All places are in the coordinates of the page in the copy that `PageEditor` reads.
+struct EditLine: Equatable, Identifiable {
+    var id = UUID()
+    /// Which line of the original page it is. Nil for words that were typed.
+    var number: Int?
+    /// Empty when the file doesn't say which letters it shows.
+    var text: String
+    var face = TextFace()
+    /// The size that the person or the file asks for, and the one that fits on the page.
+    var wanted: CGFloat
+    var size: CGFloat
+    /// Red, green and blue.
+    var color: [CGFloat]
+    /// The ends of the line that the letters stand on, from left to right as they are read.
+    var start: CGPoint
+    var end: CGPoint
+    /// The direction of the letters, in degrees, counterclockwise.
+    var turn: Int
+
+    var length: CGFloat { hypot(end.x - start.x, end.y - start.y) }
+    var isFull: Bool { size < wanted - 0.01 }
+
+    /// Around the letters, with their tails.
+    var box: CGRect {
+        let low = start.moved(right: 0, up: -size * 0.25, turn: turn), high = end.moved(right: 0, up: size * 0.85, turn: turn)
+        return CGRect(x: min(low.x, high.x), y: min(low.y, high.y), width: abs(low.x - high.x), height: abs(low.y - high.y))
+    }
+
+    /// The same line with other words. It stays where its language starts, grows to the edge of the page, and then gets
+    /// smaller letters. A line that was too long before may stay as long as it was.
+    func with(_ text: String, face: TextFace, wanted: CGFloat, on page: CGRect) -> EditLine {
+        let leftwards = text.contains { !$0.isWhitespace } ? text.isRightToLeft : self.text.isRightToLeft
+        let step = CGPoint.zero.moved(right: leftwards ? -1 : 1, up: 0, turn: turn), from = leftwards ? end : start
+        let room = step.x > 0 ? page.maxX - from.x : step.x < 0 ? from.x - page.minX : step.y > 0 ? page.maxY - from.y : from.y - page.minY
+        let natural = EditLine.width(text, face: face, size: wanted)
+        let size = max(1, wanted * min(1, max(room - 2, length) / max(natural, 0.1)))
+        let width = natural * size / wanted
+        var new = self
+        new.id = UUID()
+        new.number = nil
+        (new.text, new.face, new.wanted, new.size) = (text, face, wanted, size)
+        if leftwards { new.start = end.moved(right: -width, up: 0, turn: turn) } else { new.end = start.moved(right: width, up: 0, turn: turn) }
+        return new
+    }
+
+    static func shaped(_ text: String, face: TextFace, size: CGFloat, color: [CGFloat] = [0, 0, 0]) -> CTLine {
+        let ink = CGColor(srgbRed: color[0], green: color[1], blue: color[2], alpha: 1)
+        return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
+            .font: face.font(size), NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
+        ]))
+    }
+
+    static func width(_ text: String, face: TextFace, size: CGFloat) -> CGFloat {
+        CGFloat(CTLineGetTypographicBounds(shaped(text, face: face, size: size), nil, nil, nil))
+    }
+}
+
+struct EditPicture: Equatable, Identifiable {
+    /// Which picture of the page it is.
+    var id: Int
+    var box: CGRect
+}
+
+/// What can be edited on a page.
+struct EditablePage: Equatable {
+    var lines: [EditLine]
+    var pictures: [EditPicture]
+    /// The page is one picture, as from a scanner.
+    var isScan: Bool
+    /// The part that people see.
+    var room: CGRect
+}
+
+/// What a person changed on a page.
+struct PageEdit: Equatable {
+    var goneLines = Set<Int>()
+    var gonePictures = Set<Int>()
+    var added: [EditLine] = []
+    var isEmpty: Bool { goneLines.isEmpty && gonePictures.isEmpty && added.isEmpty }
+}
+
+/// Changes words and pictures that are part of a page, which PDFKit can't do.
+///
+/// PDFKit writes a plain copy of the PDF, and `SavedFile` exchanges the instructions of single pages in it. The old words
+/// are taken out, and the new ones go on top as ordinary text, which can be found and edited again.
+/// Everything here can run away from the screen, one thing at a time.
+final class PageEditor: @unchecked Sendable {
+    private let file: SavedFile
+    private let document: PDFDocument
+    private let lock = NSLock()
+    private var known: [Int: Page] = [:]
+
+    private struct Page {
+        var instructions: PageInstructions
+        var lines: [[PageInstructions.Words]]
+        var shown: EditablePage
+    }
+
+    /// `copy` is a separate copy of the PDF, without what is still being placed.
+    init(_ copy: PDFDocument) throws {
+        var data = try copy.isEncrypted ? PDFWork.withoutPassword(copy) : PDFWork.write(copy)
+        if (try? SavedFile(data)) == nil {
+            // A PDF that didn't change may come back as it was. New pages make PDFKit write it itself.
+            data = try PDFWork.withoutPassword(copy)
+        }
+        file = try SavedFile(data)
+        document = try PDFWork.open(data)
+        guard document.pageCount == file.pages.count else { throw PDFProblem.unreadable }
+    }
+
+    /// Where the corner of a page is. PDFKit moves it to zero in the copy.
+    func corner(_ index: Int) -> CGPoint { document.page(at: index)?.bounds(for: .mediaBox).origin ?? .zero }
+
+    func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero) } }
+
+    private func read(_ index: Int) -> Page? {
+        if let page = known[index] { return page }
+        guard let page = document.page(at: index), let instructions = try? PageInstructions(file, page: index) else { return nil }
+        let room = page.bounds(for: .cropBox)
+        var lines: [EditLine] = [], pieces: [[PageInstructions.Words]] = []
+        for line in instructions.lines() where line.allSatisfy(\.canGo) {
+            guard let shown = shown(line, on: page, number: pieces.count), room.contains(CGPoint(x: shown.box.midX, y: shown.box.midY)) else { continue }
+            lines.append(shown)
+            pieces.append(line)
+        }
+        var pictures: [EditPicture] = [], isScan = false
+        for (number, picture) in instructions.pictures.enumerated() {
+            let box = CGRect(x: 0, y: 0, width: 1, height: 1).applying(picture.matrix).intersection(room)
+            guard !box.isNull, box.width >= 6, box.height >= 6 else { continue }
+            // A picture behind the whole page would take every tap.
+            if box.width * box.height > room.width * room.height * 0.7 { isScan = lines.isEmpty } else { pictures.append(EditPicture(id: number, box: box)) }
+        }
+        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room))
+        known[index] = result
+        return result
+    }
+
+    private func shown(_ line: [PageInstructions.Words], on page: PDFPage, number: Int) -> EditLine? {
+        guard let first = line.first, let turn = first.turn.map({ Int($0) }), !line.allSatisfy(\.isBlank) else { return nil }
+        func along(_ point: CGPoint) -> CGFloat { [point.x, point.y, -point.x, -point.y][turn / 90] }
+        // The looks of the longest piece are the looks of the line.
+        let main = line.max { along($0.end ?? $0.start) - along($0.start) < along($1.end ?? $1.start) - along($1.start) } ?? first
+        var end = line.compactMap(\.end).max { along($0) < along($1) } ?? first.start
+        let isUnsure = line.contains { $0.end == nil }
+        if isUnsure, let words = page.selectionForLine(at: first.start.moved(right: 1, up: main.size * 0.3, turn: turn))?.bounds(for: page) {
+            let length = turn % 180 == 0 ? words.width : words.height
+            end = first.start.moved(right: length, up: 0, turn: turn)
+        }
+        let length = along(end) - along(first.start)
+        guard length > 0.5 else { return nil }
+        // Only a strip through the middle of the letters, so that the lines above and below stay out.
+        let low = first.start.moved(right: 0.1, up: main.size * 0.15, turn: turn), high = end.moved(right: -0.1, up: main.size * 0.4, turn: turn)
+        let strip = CGRect(x: min(low.x, high.x), y: min(low.y, high.y), width: abs(low.x - high.x), height: abs(low.y - high.y))
+        let words = page.selection(for: strip)?.string
+        let text = (words ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        if text.isEmpty, words?.isEmpty == false || length < main.size { return nil }
+        return EditLine(number: number, text: PageEditor.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
+                        wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: first.start, end: end, turn: turn)
+    }
+
+    /// Some files give letters that mean nothing to anybody else.
+    static func isReadable(_ text: String) -> Bool {
+        !text.unicodeScalars.contains { $0.value == 0xFFFD || $0.value < 0x20 || (0xE000...0xF8FF).contains($0.value) }
+    }
+
+    private func change(_ index: Int, _ edit: PageEdit) throws -> SavedFile.Change {
+        guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
+              edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains) else { throw PDFProblem.cannotWrite }
+        let instructions = try page.instructions.without(words: edit.goneLines.flatMap { page.lines[$0] },
+                                                         pictures: edit.gonePictures.map { page.instructions.pictures[$0] })
+        let top = edit.added.isEmpty ? nil : try PageEditor.drawing(edit.added, box: shown.bounds(for: .mediaBox))
+        return SavedFile.Change(instructions: instructions, top: top)
+    }
+
+    /// The new lines as a PDF of their own. The system shapes Dhivehi and Arabic, and puts the letters in the file.
+    private static func drawing(_ lines: [EditLine], box: CGRect) throws -> SavedFile {
+        let data = NSMutableData()
+        var box = box
+        guard let consumer = CGDataConsumer(data: data), let context = CGContext(consumer: consumer, mediaBox: &box, nil) else { throw PDFProblem.cannotWrite }
+        context.beginPDFPage(nil)
+        for line in lines {
+            context.saveGState()
+            context.translateBy(x: line.start.x, y: line.start.y)
+            context.rotate(by: CGFloat(line.turn) * .pi / 180)
+            context.textMatrix = .identity
+            context.textPosition = .zero
+            CTLineDraw(EditLine.shaped(line.text, face: line.face, size: line.size, color: line.color), context)
+            context.restoreGState()
+        }
+        context.endPDFPage()
+        context.closePDF()
+        return try SavedFile(data as Data)
+    }
+
+    /// A PDF with only this page, as it looks after the changes.
+    func preview(_ index: Int, _ edit: PageEdit) throws -> PDFDocument {
+        try lock.withLock { try PDFWork.open(file.with([index: change(index, edit)], only: index)) }
+    }
+
+    /// The whole PDF with all changes, and with the password and limits of `original`.
+    func finished(_ edits: [Int: PageEdit], like original: PDFDocument) throws -> Data {
+        try lock.withLock {
+            var changes: [Int: SavedFile.Change] = [:]
+            for (index, edit) in edits where !edit.isEmpty { changes[index] = try change(index, edit) }
+            let data = try file.with(changes)
+            return original.isEncrypted ? try PDFWork.write(PDFWork.open(data), like: original) : data
+        }
+    }
+}
