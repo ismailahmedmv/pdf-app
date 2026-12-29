@@ -25,6 +25,9 @@ final class EditTool: ObservableObject {
     @Published private(set) var typing: Typing?
     @Published private(set) var picture: (page: Int, picture: EditPicture)?
     private var reading = Set<Int>()
+    /// The last changes of each page that could be shown, and the steps since then.
+    private var good: [Int: PageEdit] = [:]
+    private var steps: [Int: [UUID]] = [:]
     /// Counts what was asked to be drawn for each page, so that only the newest is shown.
     private var rounds: [Int: Int] = [:]
     private var isClosed = false
@@ -88,11 +91,11 @@ final class EditTool: ObservableObject {
         }
     }
 
-    func edit(_ line: EditLine, page: Int, cursor: CGFloat = 1) {
+    func edit(_ line: EditLine, page: Int, cursor: CGFloat? = nil) {
         finishTyping()
         picture = nil
         let now = line.with(line.text, face: line.face, wanted: line.wanted, on: pages[page]?.room ?? .infinite)
-        typing = Typing(page: page, old: line, now: now, cursor: cursor)
+        typing = Typing(page: page, old: line, now: now, cursor: cursor ?? (line.text.isRightToLeft ? 0 : 1))
         show(page)
     }
 
@@ -112,6 +115,20 @@ final class EditTool: ObservableObject {
         guard wish != typing.now else { return }
         typing.now = typing.old.with(wish.text, face: wish.face, wanted: wish.wanted, on: pages[typing.page]?.room ?? .infinite)
         self.typing = typing
+        setDraft()
+        model.draftSoon()
+    }
+
+    /// Everything that was changed, with the line that is still being typed.
+    var allEdits: [Int: PageEdit] {
+        guard let typing, typing.isChanged else { return edits }
+        return edits.merging([typing.page: edited(typing)]) { $1 }
+    }
+
+    private func edited(_ typing: Typing) -> PageEdit {
+        var edit = without(typing.old, on: typing.page)
+        if !typing.now.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { edit.added.append(typing.now) }
+        return edit
     }
 
     /// Keeps what was typed. Without words, the line is gone.
@@ -119,14 +136,13 @@ final class EditTool: ObservableObject {
         guard let typing else { return }
         self.typing = nil
         guard typing.isChanged else { return show(typing.page) }
-        var edit = without(typing.old, on: typing.page)
-        if !typing.now.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { edit.added.append(typing.now) }
-        apply(edit, to: typing.page)
+        apply(edited(typing), to: typing.page)
     }
 
     func cancelTyping() {
         guard let typing else { return }
         self.typing = nil
+        setDraft()
         show(typing.page)
     }
 
@@ -164,7 +180,7 @@ final class EditTool: ObservableObject {
             self.show(page)
         }
         put(edit)
-        model.record(undo: { put(old) }, redo: { put(edit) })
+        steps[page, default: []].append(model.record(undo: { put(old) }, redo: { put(edit) }))
     }
 
     // MARK: Showing and keeping
@@ -181,12 +197,22 @@ final class EditTool: ObservableObject {
                 guard let self, !self.isClosed, self.rounds[index] == round else { return }
                 switch result {
                 case .success(let new):
+                    if self.typing?.page != index {
+                        self.good[index] = edit
+                        self.steps[index] = nil
+                    }
                     guard new != nil || page.standIn != nil else { return }
                     page.standIn = new
                     self.model.screen?.redraw(page)
                 case .failure:
-                    // Nothing on the page has changed, so nothing may be kept that says otherwise.
-                    if self.typing?.page == index { self.typing = nil } else if self.edits[index] == edit { self.model.takeBackEdit() }
+                    // Back to what the page shows, so that nothing is kept that says otherwise.
+                    if self.typing?.page == index { self.typing = nil }
+                    if let steps = self.steps.removeValue(forKey: index) {
+                        self.edits[index] = self.good[index].flatMap { $0.isEmpty ? nil : $0 }
+                        self.setDraft()
+                        self.model.forget(steps)
+                    }
+                    self.show(index)
                     self.model.message = String(localized: "This line or picture can't be changed. The rest of the page would move.")
                 }
             }
@@ -195,7 +221,7 @@ final class EditTool: ObservableObject {
 
     /// Unfinished work is kept as if the person tapped Done now.
     private func setDraft() {
-        let edits = edits
+        let edits = allEdits
         model.coverDraft = edits.isEmpty ? nil : { copy in try PageEditor(copy).finished(edits, like: copy) }
     }
 

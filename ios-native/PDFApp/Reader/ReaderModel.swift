@@ -361,7 +361,7 @@ final class ReaderModel: ObservableObject {
         settle { self.working {
             let tool = EditTool(model: self)
             do { try await tool.open(self.workingCopy(placedItems: false)) } catch {
-                self.message = String(localized: "The words in this PDF can't be edited. The file is built in a way that the app doesn't know.")
+                self.message = error is PDFReader.Damaged ? String(localized: "The words in this PDF can't be edited. The file is built in a way that the app doesn't know.") : error.localizedDescription
                 return
             }
             // The buttons for undo go by what is being typed.
@@ -386,10 +386,11 @@ final class ReaderModel: ObservableObject {
         }
     }
 
-    /// For a change that couldn't be made after all.
-    func takeBackEdit() {
-        undo()
+    /// For changes that couldn't be made after all.
+    func forget(_ steps: [UUID]) {
+        undoList.removeAll { steps.contains($0.id) }
         redoList = []
+        touched()
     }
 
     private func modeChanged(from old: ReaderMode) {
@@ -477,8 +478,10 @@ final class ReaderModel: ObservableObject {
 
     // MARK: Changes and undo
 
-    func record(isLarge: Bool = false, undo: @escaping () -> Void, redo: @escaping () -> Void) {
-        undoList.append(Change(isLarge: isLarge, undo: undo, redo: redo))
+    @discardableResult
+    func record(isLarge: Bool = false, undo: @escaping () -> Void, redo: @escaping () -> Void) -> UUID {
+        let change = Change(isLarge: isLarge, undo: undo, redo: redo)
+        undoList.append(change)
         redoList = []
         let large = undoList.indices.filter { undoList[$0].isLarge }
         if large.count > 3 {
@@ -490,6 +493,7 @@ final class ReaderModel: ObservableObject {
             undoList.removeFirst(gone.count)
         }
         touched()
+        return change.id
     }
 
     private func touched() {
@@ -564,11 +568,8 @@ final class ReaderModel: ObservableObject {
     }
 
     func undo() {
-        if let tool = editTool, tool.typing != nil {
-            let wasChanged = tool.typing?.isChanged == true
-            tool.cancelTyping()
-            if wasChanged { return }
-        }
+        // What is being typed becomes a step first, so that Redo brings it back.
+        editTool?.finishTyping()
         noteAnswers()
         deselect()
         waitForDraft()
@@ -1147,6 +1148,8 @@ final class ReaderModel: ObservableObject {
 
     func close() {
         speech.stop()
+        // The changes have to be in the PDF before the person is asked whether to save it.
+        if let tool = editTool, !tool.allEdits.isEmpty, !busy { return finishTool { self.close() } }
         settle {
             self.rememberPlace()
             // Another app can hand over a file while this one is being saved.

@@ -22,7 +22,8 @@ struct ReaderView: View {
                     Divider().ignoresSafeArea()
                 }
                 pages
-                if wide, model.sidePanelShown {
+                // Comments that change while the pages are edited would be lost with the version from before.
+                if wide, model.sidePanelShown, model.mode != .edit {
                     Divider().ignoresSafeArea()
                     PanelView(model: model) { model.sidePanelShown = false }
                         .padding(.top, model.barsShown ? topHeight : 0)

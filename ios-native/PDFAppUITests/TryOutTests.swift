@@ -461,7 +461,6 @@ final class TryOutTests: XCTestCase {
         XCTAssertTrue(app.buttons["Page 3 of 12"].waitForExistence(timeout: 5), "While reading, it is followed")
     }
 
-    /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
     /// A line or picture on the page, by its words.
     private func part(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
 
@@ -510,6 +509,7 @@ final class TryOutTests: XCTestCase {
         shot("59-edit-undone")
     }
 
+    /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.
     private func typeOnKeys(_ words: String) {
         for letter in words {
             let key = app.keyboards.keys[String(letter)].firstMatch

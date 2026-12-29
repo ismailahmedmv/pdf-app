@@ -59,6 +59,18 @@ enum PDFWork {
         return try onDisk { file in PlacedItem.saving { options.isEmpty ? document.write(to: file) : document.write(to: file, withOptions: options) } }
     }
 
+    /// Without a password and limits. Only for the app itself, and never to give to anybody.
+    static func plain(_ document: PDFDocument) throws -> Data {
+        try onDisk { file in PlacedItem.saving { document.write(to: file) } }
+    }
+
+    /// Whether moving the pages to a new PDF would lose something that people notice.
+    static func hasMoreThanPages(_ document: PDFDocument) -> Bool {
+        guard let catalog = document.documentRef?.catalog else { return true }
+        var part: CGPDFObjectRef?
+        return ["AcroForm", "Names", "Dests", "PageLabels", "OCProperties"].contains { CGPDFDictionaryGetObject(catalog, $0, &part) }
+    }
+
     /// PDFKit forgets the limits of a file when it writes a changed copy, and may forget its password. So both are set
     /// again. Nobody can know the owner's own password, so the copy gets one that nobody has. A file that was opened with
     /// the owner's password opens with that one afterwards.

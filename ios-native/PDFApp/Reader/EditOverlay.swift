@@ -35,7 +35,7 @@ final class EditOverlay: UIView, UITextViewDelegate {
     private unowned let screen: PDFScreen
     private let outline = CAShapeLayer()
     private let chosen = CAShapeLayer()
-    private let field = UITextView(usingTextLayoutManager: false)
+    private let field = LineField(usingTextLayoutManager: false)
     private let underline = UIView()
     private lazy var bar = EditBar(overlay: self)
     private var link: CADisplayLink?
@@ -161,13 +161,15 @@ final class EditOverlay: UIView, UITextViewDelegate {
             part.action = action
             return part
         }
-        accessibilityElements = pages.flatMap { index, page in
+        // The type has to be said. Without it, Swift makes one list for each page.
+        let parts: [UIAccessibilityElement] = pages.flatMap { index, page -> [UIAccessibilityElement] in
             tool.lines(index).map { line in
                 part(line.text.isEmpty ? String(localized: "Words that can't be read") : line.text, line.box, index, page) { tool.edit(line, page: index) }
             } + tool.pictures(index).map { picture in
                 part(String(localized: "Picture"), picture.box, index, page) { tool.choose(picture, page: index) }
             }
         }
+        accessibilityElements = parts
     }
 
     // MARK: Typing
@@ -178,6 +180,7 @@ final class EditOverlay: UIView, UITextViewDelegate {
         if isNew {
             shownTyping = typing.old.id
             field.text = typing.now.text
+            field.mayCopy = screen.model.mayCopy
             field.isHidden = false
             // Small letters are hard to hit and to read.
             let shown = typing.old.size * scale(of: page)
@@ -283,6 +286,16 @@ final class EditOverlay: UIView, UITextViewDelegate {
     func delete() { tool?.deleteLine() }
     func set(face: TextFace) { tool?.set(face: face) }
     func set(size: CGFloat) { tool?.set(size: size) }
+}
+
+/// Doesn't give away the words of a PDF whose owner doesn't allow copying.
+private final class LineField: UITextView {
+    var mayCopy = true { didSet { textDragInteraction?.isEnabled = mayCopy } }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        let harmless = [#selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:))]
+        return (mayCopy || harmless.contains(action)) && super.canPerformAction(action, withSender: sender)
+    }
 }
 
 private final class EditPart: UIAccessibilityElement {

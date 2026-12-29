@@ -242,6 +242,9 @@ final class EditTests: XCTestCase {
         model.undo()
         XCTAssertNil(tool.typing)
         XCTAssertFalse(model.toolHasWork)
+        model.redo()
+        XCTAssertTrue(tool.lines(0).contains { $0.text == "Ferry times today" }, "Redo brings back what was typed")
+        model.undo()
 
         tool.edit(line, page: 0)
         tool.write("Ferry times today")
@@ -319,8 +322,194 @@ final class EditTests: XCTestCase {
     }
 
     func testLimitsAreKept() throws {
-        let limited = try open("restricted")
-        limited.start(ReaderMode.edit)
-        XCTAssertEqual(limited.message != nil, !limited.mayChange)
+        for name in ["restricted", "limited", "no_comments"] {
+            let model = try open(name)
+            model.start(ReaderMode.edit)
+            guard !model.mayChange else { continue }
+            XCTAssertEqual(model.message, PDFProblem.restricted.errorDescription, name)
+            XCTAssertFalse(model.busy, name)
+        }
+        XCTAssertFalse(try open("restricted").mayChange)
+    }
+
+    func testClosingAsksAboutTheChangesOfTheTool() async throws {
+        let (model, tool) = try await edited("beta")
+        let line = try XCTUnwrap(tool.lines(0).first)
+        tool.edit(line, page: 0)
+        tool.write("Not lost")
+        XCTAssertNotNil(model.coverDraft, "Words that are still being typed are kept too")
+        // As when another app hands over a file.
+        model.close()
+        try await wait("question") { model.askBeforeLeaving }
+        XCTAssertEqual(model.mode, .reading)
+        XCTAssertTrue(model.document.page(at: 0)!.string!.contains("Not lost"))
+    }
+
+    // MARK: Files that somebody made
+
+    private func made(_ name: String) throws -> Data {
+        let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        return try Data(contentsOf: folder.appendingPathComponent("test/fixtures/edit/\(name)"))
+    }
+
+    private struct Expected: Decodable {
+        struct Line: Decodable { var text: String, box: [CGFloat], baseline: CGFloat, size: CGFloat, color: String, family: String, isBold: Bool, isRightToLeft: Bool, isLevel: Bool }
+        struct Picture: Decodable { var box: [CGFloat] }
+        var canEdit: Bool, isScan: Bool, lines: [Line], pictures: [Picture]
+    }
+
+    /// The shared app is tested with the same files.
+    func testTheSameIsFoundAsInTheOtherApp() throws {
+        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures"] {
+            let document = try PDFWork.open(made(name + ".pdf")), editor = try PageEditor(PDFWork.open(made(name + ".pdf")))
+            for (index, wanted) in try JSONDecoder().decode([Expected].self, from: made(name + ".json")).enumerated() {
+                let page = editor.page(index), what = "\(name) \(index)"
+                for line in page.lines { print("EDIT", what, line.text, line.box, line.size, line.face, line.color) }
+                XCTAssertEqual(page.isScan, wanted.isScan, what)
+                // A picture that is the whole page is not offered here.
+                XCTAssertEqual(page.pictures.count, wanted.isScan ? 0 : wanted.pictures.count, what)
+                for expected in wanted.lines where expected.isLevel {
+                    guard let line = page.lines.first(where: { $0.text == expected.text }) else {
+                        XCTFail("\(what): \(expected.text) is not in \(page.lines.map(\.text))")
+                        continue
+                    }
+                    XCTAssertEqual(line.size, expected.size, accuracy: 0.2, "\(what) \(line.text)")
+                    XCTAssertEqual(line.face, TextFace(isSerif: expected.family == "serif", isBold: expected.isBold), "\(what) \(line.text)")
+                    XCTAssertEqual(line.color.map { String(format: "%02x", Int(($0 * 255).rounded())) }.joined(), expected.color, "\(what) \(line.text)")
+                    XCTAssertEqual(line.length, expected.box[2], accuracy: 4, "\(what) \(line.text)")
+                    guard document.page(at: index)!.rotation == 0 else { continue }
+                    XCTAssertEqual(page.room.maxY - line.start.y, expected.baseline, accuracy: 1, "\(what) \(line.text)")
+                }
+            }
+        }
+    }
+
+    /// Takes out each line and picture alone. Then every other line must stay, and nothing outside its place may look different.
+    func testEachPartGoesAlone() throws {
+        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures"] {
+            let editor = try PageEditor(PDFWork.open(made(name + ".pdf"))), document = try PDFWork.open(made(name + ".pdf"))
+            for index in 0..<document.pageCount {
+                let page = editor.page(index)
+                let parts = page.lines.map { (PageEdit(goneLines: [$0.number!]), $0.box) } + page.pictures.map { (PageEdit(gonePictures: [$0.id]), $0.box) }
+                for (edit, box) in parts {
+                    let result = try PDFWork.open(editor.finished([index: edit], like: document)), what = "\(name) \(index) \(edit)"
+                    if document.page(at: index)!.rotation == 0 {
+                        let difference = changed(document.page(at: index)!, result.page(at: index)!)
+                        XCTAssertFalse(difference.isNull, what)
+                        XCTAssertTrue(box.insetBy(dx: -3, dy: -3).contains(difference), "\(what) \(difference) is outside \(box)")
+                    }
+                    let left = try PageEditor(result).page(index)
+                    XCTAssertEqual(left.lines.map(\.text), page.lines.filter { !edit.goneLines.contains($0.number!) }.map(\.text), what)
+                    XCTAssertEqual(left.pictures.count, page.pictures.count - edit.gonePictures.count, what)
+                }
+            }
+        }
+    }
+
+    func testPagesThatShareTheirInstructions() throws {
+        let editor = try PageEditor(PDFWork.open(made("shared.pdf"))), document = try PDFWork.open(made("shared.pdf"))
+        let one = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [0])], like: document))
+        XCTAssertFalse(one.page(at: 0)!.string!.contains("On both pages"))
+        XCTAssertTrue(one.page(at: 1)!.string!.contains("On both pages"))
+        let both = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [0]), 1: PageEdit(gonePictures: [0]), 3: PageEdit(goneLines: [0])], like: document))
+        XCTAssertFalse(both.page(at: 0)!.string!.contains("On both pages"))
+        XCTAssertTrue(both.page(at: 1)!.string!.contains("On both pages"))
+        XCTAssertEqual(try PageEditor(both).page(1).pictures.count, 0)
+        XCTAssertEqual(try PageEditor(both).page(0).pictures.count, 1)
+    }
+
+    func testWordsForScreenReadersGoToo() throws {
+        let editor = try PageEditor(PDFWork.open(made("spoken.pdf"))), document = try PDFWork.open(made("spoken.pdf"))
+        let line = try XCTUnwrap(editor.page(0).lines.first { $0.text == "Secret one" })
+        let result = try SavedFile(editor.finished([0: PageEdit(goneLines: [line.number!])], like: document))
+        XCTAssertFalse(String(decoding: try result.instructions(of: 0), as: UTF8.self).contains("ActualText (Secret one"))
+    }
+
+    /// A file with a password goes through more hands, so its form and links are counted there too.
+    func testALockedFormKeepsItsParts() throws {
+        for name in ["form", "guide"] {
+            let password = "sun&sea"
+            let locked = try PDFWork.locked(PDFWork.open(data(name)), password: password)
+            let document = try PDFWork.open(locked, password: password), editor = try PageEditor(PDFWork.open(locked, password: password))
+            let number = try XCTUnwrap(editor.page(0).lines.first?.number)
+            let result = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [number])], like: document), password: password)
+            func parts(_ document: PDFDocument) -> [String] {
+                (0..<document.pageCount).flatMap { index in
+                    document.page(at: index)!.annotations.map { part in
+                        let target = (part.action as? PDFActionGoTo)?.destination ?? part.destination
+                        return "\(part.type ?? "") \(part.fieldName ?? "") \(part.widgetStringValue ?? "") \(part.url?.absoluteString ?? "") \(target?.page.map { document.index(for: $0) } ?? -1)"
+                    }
+                }
+            }
+            XCTAssertEqual(parts(result), parts(document), name)
+            XCTAssertEqual(PDFWork.hasMoreThanPages(result), PDFWork.hasMoreThanPages(document), name)
+        }
+    }
+
+    /// PDFKit may hand back a file that didn't change as it was. Then `SavedFile` sees what somebody else wrote.
+    func testWhatPDFKitDoesWithAnUnchangedFile() throws {
+        for name in ["edit", "beta", "form", "guide", "borrowed", "old_font"] {
+            let bytes = try data(name), plain = try PDFWork.plain(PDFWork.open(bytes))
+            print("EDIT unchanged", name, plain == bytes ? "as it was" : "written again", (try? SavedFile(plain)) != nil)
+        }
+        let locked = try PDFWork.plain(PDFWork.open(data("locked"), password: "secret"))
+        print("EDIT unchanged locked", (try? SavedFile(locked)) != nil, PDFDocument(data: locked)?.isEncrypted ?? false)
+    }
+
+    // MARK: The reader of raw files
+
+    /// A page with these instructions. `start` and `table` can spoil the list of objects.
+    private func raw(_ instructions: String, resources: String = "/Font<</F1 5 0 R>>", font: String = "/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[250 300]",
+                     table: String? = nil) -> Data {
+        let objects = [
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<<\(resources)>>>>",
+            "<</Length \(instructions.utf8.count)>>\nstream\n\(instructions)\nendstream", "<</Type/Font\(font)>>",
+        ]
+        var file = "%PDF-1.4\n", places: [Int] = []
+        for (number, object) in objects.enumerated() {
+            places.append(file.utf8.count)
+            file += "\(number + 1) 0 obj\n\(object)\nendobj\n"
+        }
+        let start = file.utf8.count
+        file += table ?? "xref\n0 6\n0000000000 65535 f \n" + places.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        return Data((file + "trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n\(start)\n%%EOF\n").utf8)
+    }
+
+    func testInksAreNotTakenForGrey() throws {
+        func color(_ space: String, _ value: String) throws -> [CGFloat]? {
+            let file = try SavedFile(raw("/C1 cs \(value) scn BT /F1 12 Tf 10 10 Td (  ) Tj ET", resources: "/Font<</F1 5 0 R>>/ColorSpace<</C1 \(space)>>"))
+            return try PageInstructions(file, page: 0).words.first?.color
+        }
+        XCTAssertNil(try color("[/Separation/Black/DeviceGray<</FunctionType 2/Domain[0 1]/N 1/C0[1]/C1[0]>>]", "1"), "Full ink is not white")
+        XCTAssertEqual(try color("[/CalGray<<>>]", "0.5"), [0.5, 0.5, 0.5])
+        XCTAssertEqual(try color("/DeviceRGB", "1 0 0"), [1, 0, 0])
+        XCTAssertNil(try color("[/Indexed/DeviceRGB 1<000000ffffff>]", "1"))
+    }
+
+    func testDamagedFilesDoNoHarm() throws {
+        let big = "99999999999999999999"
+        for words in ["\(big) Tr", "1 0 0 1 \(big) \(big) cm", String(repeating: "Q ", count: 50), String(repeating: "q ", count: 50), "/F1 \(big) Tf"] {
+            _ = try PageInstructions(SavedFile(raw("\(words) BT /F1 12 Tf (  ) Tj ET")), page: 0).lines()
+        }
+        for font in ["/FirstChar \(big)/Widths[1]", "/FirstChar -5/Widths[1]", "/Subtype/Type0/Encoding/Identity-H/DescendantFonts[<</W[-9000000000000000000 9000000000000000000 5]>>]",
+                     "/Subtype/Type0/Encoding/Identity-H/DescendantFonts[<</W[9223372036854775807[1 2]]>>]"] {
+            _ = try PageInstructions(SavedFile(raw("BT /F1 12 Tf (  ) Tj ET", font: font)), page: 0).lines()
+        }
+        for table in ["xref\n\(Int.max) 5\n", "xref\n200000000 1\n0000000009 00000 n \n", "xref\n0 2\n-000000009 00000 n \n0000000009 00000 n \n", "xref\n0 -4\n"] {
+            XCTAssertThrowsError(try SavedFile(raw("", table: table)), table)
+        }
+        // Damaged instructions make a page that can't be edited, and no crash.
+        for words in ["BT (", "BI /W 1 ID x", "[[[[[", "<<", String(repeating: "[", count: 5000), "BT <4 Tj"] {
+            XCTAssertThrowsError(try PageInstructions(SavedFile(raw(words)), page: 0), words)
+        }
+    }
+
+    func testADeletedPictureLeavesTheFile() throws {
+        let editor = try PageEditor(PDFWork.open(data("edit"))), document = try PDFWork.open(data("edit"))
+        let picture = try XCTUnwrap(editor.page(0).pictures.first)
+        let without = try editor.finished([0: PageEdit(gonePictures: [picture.id])], like: document)
+        XCTAssertNil(without.range(of: Data("/Subtype /Image".utf8)))
+        XCTAssertNil(without.range(of: Data("/Subtype/Image".utf8)))
     }
 }

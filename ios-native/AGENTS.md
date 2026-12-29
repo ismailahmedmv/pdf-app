@@ -117,8 +117,9 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
 - **Cropping hides, it doesn't remove.** The crop screen says so.
 - **Edit changes one line at a time.** The whole line gets one look and one of the app's fonts, and nothing after it moves
-  along. Slanted lines, text inside nested drawings and hidden words are left alone. Old words can still be elsewhere in the
-  file, so it must not be called a way to black something out.
+  along. Slanted lines, text inside nested drawings and hidden words are left alone. A deleted picture
+  leaves the file if nothing else uses it, but old words can still be elsewhere in it, so never call this a way to black
+  something out. `test/fixtures/edit` holds the sample files that both apps are tested with.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
 - **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a release.

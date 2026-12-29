@@ -108,9 +108,11 @@ final class PageEditor: @unchecked Sendable {
 
     /// `copy` is a separate copy of the PDF, without what is still being placed.
     init(_ copy: PDFDocument) throws {
-        var data = try copy.isEncrypted ? PDFWork.withoutPassword(copy) : PDFWork.write(copy)
+        // PDFKit leaves the password out when nobody asks for it. A PDF that didn't change may come back as it was, though.
+        // Pages in a new PDF make PDFKit write all of it itself, but that one has no form and no attachments.
+        var data = try PDFWork.plain(copy)
         if (try? SavedFile(data)) == nil {
-            // A PDF that didn't change may come back as it was. New pages make PDFKit write it itself.
+            guard !PDFWork.hasMoreThanPages(copy) else { throw PDFReader.Damaged() }
             data = try PDFWork.withoutPassword(copy)
         }
         file = try SavedFile(data)
@@ -176,10 +178,10 @@ final class PageEditor: @unchecked Sendable {
     private func change(_ index: Int, _ edit: PageEdit) throws -> SavedFile.Change {
         guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
               edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains) else { throw PDFProblem.cannotWrite }
-        let instructions = try page.instructions.without(words: edit.goneLines.flatMap { page.lines[$0] },
-                                                         pictures: edit.gonePictures.map { page.instructions.pictures[$0] })
+        let pictures = edit.gonePictures.map { page.instructions.pictures[$0] }
+        let instructions = try page.instructions.without(words: edit.goneLines.flatMap { page.lines[$0] }, pictures: pictures)
         let top = edit.added.isEmpty ? nil : try PageEditor.drawing(edit.added, box: shown.bounds(for: .mediaBox))
-        return SavedFile.Change(instructions: instructions, top: top)
+        return SavedFile.Change(instructions: instructions, top: top, unused: page.instructions.unused(without: pictures))
     }
 
     /// The new lines as a PDF of their own. The system shapes Dhivehi and Arabic, and puts the letters in the file.

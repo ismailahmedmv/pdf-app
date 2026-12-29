@@ -85,6 +85,11 @@ struct PageInstructions {
         return Array((String(repeating: "q ", count: missing + 1) + "\n").utf8) + result + Array(("\n" + String(repeating: "Q ", count: left + 1)).utf8)
     }
 
+    /// The names of pictures that nothing draws once these ones are gone.
+    func unused(without gone: [Picture]) -> Set<String> {
+        Set(gone.map(\.name)).subtracting(pictures.filter { !gone.contains($0) }.map(\.name))
+    }
+
     /// Words that stand in one line, from left to right as they are read. Slanted and mirrored words are left out.
     func lines() -> [[Words]] {
         var lines: [[Words]] = []
@@ -92,7 +97,7 @@ struct PageInstructions {
             func along(_ point: CGPoint) -> CGFloat { [point.x, point.y, -point.x, -point.y][Int(turn) / 90] }
             func across(_ point: CGPoint) -> CGFloat { [point.y, -point.x, -point.y, point.x][Int(turn) / 90] }
             var found: [(words: [Words], end: CGFloat, across: CGFloat, size: CGFloat)] = []
-            for piece in words.filter({ $0.isSeen && $0.turn == turn && $0.size > 0.5 }).sorted(by: { along($0.start) < along($1.start) }) {
+            for piece in words.filter({ $0.isSeen && $0.turn == turn && (0.5..<2000).contains($0.size) }).sorted(by: { along($0.start) < along($1.start) }) {
                 let start = along(piece.start), end = piece.end.map(along) ?? start
                 if let place = found.firstIndex(where: { line in
                     let size = min(line.size, piece.size)
@@ -103,7 +108,11 @@ struct PageInstructions {
                     found[place].size = max(found[place].size, piece.size)
                 } else { found.append(([piece], end, across(piece.start), piece.size)) }
             }
-            lines += found.map(\.words)
+            // Without its width, nobody knows which words belong to a piece when others stand beside it.
+            lines += found.filter { line in
+                line.words.allSatisfy { $0.end != nil }
+                    || line.words.count == 1 && found.filter { abs($0.across - line.across) < line.size * 0.35 }.count == 1
+            }.map(\.words)
         }
         return lines
     }
@@ -124,8 +133,15 @@ struct PageInstructions {
         var page = CGAffineTransform.identity
         var font = "", size: CGFloat = 0
         var letterGap: CGFloat = 0, wordGap: CGFloat = 0, stretch: CGFloat = 1, leading: CGFloat = 0, rise: CGFloat = 0
-        var mode = 0, isClear = false
+        var mode = 0
+        /// From 0, which can't be seen, to 1.
+        var strength: CGFloat = 1
         var color: [CGFloat]? = [0, 0, 0]
+        /// How many numbers make a colour. Nil for inks and lists of colours, whose looks only the file knows.
+        var parts: Int? = 1
+
+        /// On white paper, words that can be seen through look lighter.
+        var shownColor: [CGFloat]? { color.map { $0.map { $0 * strength + 1 - strength } } }
     }
 
     private mutating func read() throws {
@@ -188,8 +204,8 @@ struct PageInstructions {
                     }
                     words.append(Words(place: place, start: start, end: end, size: hypot(whole.c, whole.d),
                                        turn: PageInstructions.turn(whole),
-                                       isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false, isBlank: isBlank, color: state.color,
-                                       isSeen: state.mode < 3 && !state.isClear, spoken: spoken.compactMap { $0 }, instead: instead))
+                                       isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false, isBlank: isBlank, color: state.shownColor,
+                                       isSeen: state.mode < 3 && state.strength > 0, spoken: spoken.compactMap { $0 }, instead: instead))
                 }
                 if let width { text = CGAffineTransform(translationX: width, y: 0).concatenating(text) } else if !isFollowing, !words.isEmpty { unsure = words.count - 1 }
                 // More text right behind it would move.
@@ -211,7 +227,7 @@ struct PageInstructions {
             case "Tz": state.stretch = (numbers.last ?? 100) / 100
             case "TL": state.leading = numbers.last ?? 0
             case "Ts": state.rise = numbers.last ?? 0
-            case "Tr": state.mode = Int(numbers.last ?? 0)
+            case "Tr": state.mode = numbers.last.flatMap { Int(exactly: $0) } ?? 0
             case "Td": if numbers.count == 2 { down(numbers[0], numbers[1]) }
             case "TD":
                 if numbers.count == 2 {
@@ -232,20 +248,21 @@ struct PageInstructions {
             case "g": state.color = numbers.count == 1 ? [numbers[0], numbers[0], numbers[0]] : nil
             case "rg": state.color = numbers.count == 3 ? numbers : nil
             case "k": state.color = numbers.count == 4 ? numbers.prefix(3).map { (1 - $0) * (1 - numbers[3]) } : nil
-            case "cs": state.color = [0, 0, 0]
+            case "cs":
+                state.color = [0, 0, 0]
+                if case .name(let name)? = items.first { state.parts = resources.parts(ofColors: name) }
             case "sc", "scn":
-                // PDFKit gives most colours a space of their own. By the count of numbers they are nearly always one of these.
-                switch numbers.count {
-                case 1 where items.count == 1: state.color = [numbers[0], numbers[0], numbers[0]]
-                case 3 where items.count == 3: state.color = numbers
-                case 4 where items.count == 4: state.color = numbers.prefix(3).map { (1 - $0) * (1 - numbers[3]) }
+                switch numbers.count == items.count && numbers.count == state.parts ? numbers.count : 0 {
+                case 1: state.color = [numbers[0], numbers[0], numbers[0]]
+                case 3: state.color = numbers
+                case 4: state.color = numbers.prefix(3).map { (1 - $0) * (1 - numbers[3]) }
                 default: state.color = nil
                 }
             case "gs":
                 guard case .name(let name)? = items.first, let about = resources.state(name) else { break }
                 if let font = resources.font(of: about) { (state.font, state.size) = font }
                 // This is how Apple hides recognised words.
-                if let strength = about["ca"]?.number { state.isClear = strength == 0 }
+                if let strength = about["ca"]?.number { state.strength = min(max(CGFloat(strength), 0), 1) }
             case "Do":
                 if case .name(let name)? = items.first, resources.isPicture(name) { pictures.append(Picture(place: place, matrix: state.page, name: name)) }
             case "BI": try skipPicture(&reader)
@@ -309,6 +326,19 @@ private final class Resources {
         return font
     }
 
+    func parts(ofColors name: String) -> Int? {
+        let plain = ["DeviceGray": 1, "DeviceRGB": 3, "DeviceCMYK": 4]
+        if let count = plain[name] { return count }
+        guard let space = try? file.follow(item("ColorSpace", name)) else { return nil }
+        if let name = space.name { return plain[name] }
+        switch space.list?.first?.name {
+        case "CalGray"?: return 1
+        case "CalRGB"?: return 3
+        case "ICCBased"?: return (try? file.follow(space.list?.last))?.map?["N"]?.int
+        default: return nil
+        }
+    }
+
     func state(_ name: String) -> [String: PDFItem]? { try? file.follow(item("ExtGState", name))?.map }
 
     /// A graphics state can set a font too. It is rare.
@@ -329,9 +359,9 @@ private struct PageFont {
     init(_ file: SavedFile, _ map: [String: PDFItem]) throws {
         let inner = try file.follow(try file.follow(map["DescendantFonts"])?.list?.first)?.map
         let name = (map["BaseFont"]?.name ?? "").lowercased()
-        // Many files leave these marks out, so the name counts too.
+        // Many files leave these marks out, so the name counts too. For bold, the marks can't be trusted.
         let marks = try file.follow(file.follow((inner ?? map)["FontDescriptor"])?.map?["Flags"])?.int ?? 0
-        isBold = marks & 1 << 18 != 0 || ["bold", "black", "heavy", "demi"].contains(where: name.contains)
+        isBold = ["bold", "black", "heavy", "demi"].contains(where: name.contains)
         isSerif = !["sans", "arial", "helvetica"].contains(where: name.contains)
             && (marks & 2 != 0 || ["serif", "times", "georgia", "garamond", "cambria", "palatino", "roman"].contains(where: name.contains))
         func number(_ item: PDFItem?) throws -> CGFloat? { try file.follow(item)?.number.map { CGFloat($0) } }
@@ -345,10 +375,11 @@ private struct PageFont {
             while at + 1 < list.count {
                 guard let first = list[at].int else { throw PDFReader.Damaged() }
                 if let each = try file.follow(list[at + 1])?.list {
+                    guard (0..<65536).contains(first), each.count <= 65536 else { throw PDFReader.Damaged() }
                     for (index, width) in each.enumerated() { widths[first + index] = CGFloat(width.number ?? 0) / 1000 }
                     at += 2
                 } else {
-                    guard at + 2 < list.count, let last = list[at + 1].int, let width = list[at + 2].number, last - first < 65536, last >= first else { throw PDFReader.Damaged() }
+                    guard at + 2 < list.count, let last = list[at + 1].int, let width = list[at + 2].number, first >= 0, last >= first, last < 65536 else { throw PDFReader.Damaged() }
                     for code in first...last { widths[code] = CGFloat(width) / 1000 }
                     at += 3
                 }
@@ -356,7 +387,7 @@ private struct PageFont {
         } else {
             var scale: CGFloat = 0.001
             if map["Subtype"] == .name("Type3") { scale = CGFloat(try file.follow(map["FontMatrix"])?.list?.first?.number ?? 0.001) }
-            guard let list = try file.follow(map["Widths"])?.list, let first = try number(map["FirstChar"]).map({ Int($0) }) else { throw PDFReader.Damaged() }
+            guard let list = try file.follow(map["Widths"])?.list, let first = try file.follow(map["FirstChar"])?.int, (0..<256).contains(first) else { throw PDFReader.Damaged() }
             for (index, width) in list.enumerated() { widths[first + index] = (try number(width) ?? 0) * scale }
             usual = (try number(try file.follow(map["FontDescriptor"])?.map?["MissingWidth"]) ?? 0) * scale
         }

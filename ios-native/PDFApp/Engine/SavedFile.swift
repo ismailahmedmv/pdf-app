@@ -200,10 +200,13 @@ struct SavedFile {
         var word = try reader.word()
         while word != "trailer" {
             guard let first = Int(word) else { throw Damaged() }
-            for number in first..<(first + max(0, try reader.integer())) {
+            let count = try reader.integer()
+            // A file can't have more objects than bytes.
+            guard (0...bytes.count).contains(first), (0...bytes.count).contains(count) else { throw Damaged() }
+            for number in first..<(first + count) {
                 let start = try reader.integer(), round = try reader.integer()
                 if try reader.word() == "n" {
-                    guard start < table, round == 0 else { throw Damaged() }
+                    guard (1..<table).contains(start), round == 0 else { throw Damaged() }
                     starts[number] = start
                 }
             }
@@ -211,7 +214,7 @@ struct SavedFile {
         }
         guard let end = try reader.value().map else { throw Damaged() }
         // Another table or a password means that PDFKit didn't write this as it was asked to.
-        guard end["Prev"] == nil, end["Encrypt"] == nil, case .ref(let root)? = end["Root"] else { throw Damaged() }
+        guard end["Prev"] == nil, end["XRefStm"] == nil, end["Encrypt"] == nil, case .ref(let root)? = end["Root"] else { throw Damaged() }
         trailer = end
         let inOrder = starts.sorted { $0.value < $1.value }
         for (index, object) in inOrder.enumerated() { ends[object.key] = index + 1 < inOrder.count ? inOrder[index + 1].value : table }
@@ -280,7 +283,7 @@ struct SavedFile {
         guard let about = try reader.value().map, try reader.word() == "stream", let length = try follow(about["Length"])?.int else { throw Damaged() }
         if reader.at < bytes.count, bytes[reader.at] == 0x0d { reader.at += 1 }
         if reader.at < bytes.count, bytes[reader.at] == 0x0a { reader.at += 1 }
-        guard length >= 0, reader.at + length <= bytes.count else { throw Damaged() }
+        guard length >= 0, length <= bytes.count - reader.at else { throw Damaged() }
         let raw = Data(bytes[reader.at..<(reader.at + length)])
         let filter = try follow(about["Filter"])
         let filters = try filter?.list ?? filter.map { [$0] } ?? []
@@ -295,6 +298,8 @@ struct SavedFile {
         var instructions: [UInt8]
         /// A file whose first page is drawn on top.
         var top: SavedFile?
+        /// Names of pictures that the page doesn't need any more.
+        var unused = Set<String>()
     }
 
     /// The whole file again, with changed pages. The old instructions are not in it any more.
@@ -312,12 +317,15 @@ struct SavedFile {
         for (page, change) in changes.sorted(by: { $0.key < $1.key }) where only == nil || only == page {
             guard var about = try self.object(pages[page]).map else { throw Damaged() }
             var instructions = change.instructions
+            var resources = try inherited("Resources", page: page)?.map ?? [:]
+            if !change.unused.isEmpty, let pictures = try follow(resources["XObject"])?.map {
+                resources["XObject"] = .map(pictures.filter { !change.unused.contains($0.key) })
+            }
             if let top = change.top {
                 // The other file's objects move behind the ones of this file.
                 let shift = next
                 for number in try top.reached(from: top.resourceRefs(page: 0)) { new[number + shift] = try top.moved(number, by: shift) }
                 next = shift + (top.starts.keys.max() ?? 0) + 1
-                var resources = try inherited("Resources", page: page)?.map ?? [:]
                 let added = try top.inherited("Resources", page: 0)?.map ?? [:]
                 let taken = try resources.values.flatMap { try follow($0)?.map.map { Array($0.keys) } ?? [] }
                 var mark = 0
@@ -332,16 +340,15 @@ struct SavedFile {
                     }
                     resources[kind] = .map(all)
                 }
-                about["Resources"] = .ref(add(object(next, .map(resources))))
                 instructions += Array("\nq\n".utf8) + (try PageInstructions.renamed(top.instructions(of: 0), names) { "E\(mark)x\($0)" }) + Array("\nQ\n".utf8)
             }
+            about["Resources"] = .ref(add(object(next, .map(resources))))
             let packed = Packing.pack(Data(instructions))
             about["Contents"] = .ref(add(Data("\(next) 0 obj\n<</Length \(packed.data.count)\(packed.isPacked ? " /Filter /FlateDecode" : "")>>\nstream\n".utf8)
                 + packed.data + Data("\nendstream\nendobj\n".utf8)))
             new[pages[page]] = object(pages[page], .map(about))
         }
 
-        var used = Set(starts.keys)
         if let only {
             // The groups that the page is in may hold what it needs, but not the other pages.
             var child = pages[only], node = try self.object(child).map
@@ -358,13 +365,13 @@ struct SavedFile {
             let whole = try follow(trailer["Root"])?.map
             for key in ["AcroForm", "OCProperties"] { root[key] = whole?[key] }
             let first = add(object(next, .map(root)))
-            used = try reached(from: [first], new, without: Set(pages).subtracting([pages[only]]))
+            let used = try reached(from: [first], new, without: Set(pages).subtracting([pages[only]]))
             return try written(used, new, next, ["Root": .ref(first)])
         }
-        // Several pages can share their instructions.
-        let kept = Set(try pages.indices.filter { changes[$0] == nil }.flatMap { try contents(of: $0) })
-        for page in changes.keys { used.subtract(try contents(of: page).filter { !kept.contains($0) }) }
-        return try written(used.union(new.keys), new, next, trailer)
+        // Old instructions and pictures stay out, unless another page needs them.
+        var ends = PDFReader([UInt8](Data(bytesOf: PDFItem.map(trailer).written)))
+        _ = try ends.value()
+        return try written(reached(from: ends.refs.map(\.number), new), new, next, trailer)
     }
 
     private func written(_ used: Set<Int>, _ new: [Int: Data], _ count: Int, _ trailer: [String: PDFItem]) throws -> Data {
