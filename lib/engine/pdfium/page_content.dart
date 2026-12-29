@@ -19,6 +19,8 @@ class Picture {
     );
   }
 
+  Map<String, Object?> toAnswer() => {'pixels': pixels, 'width': width, 'height': height};
+
   bool get isClear => Iterable<int>.generate(width * height).every((i) => pixels[i * 4 + 3] == 0);
 
   /// Red, green, blue, alpha.

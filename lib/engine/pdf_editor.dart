@@ -72,6 +72,23 @@ abstract interface class PdfEditor {
   /// is hidden, not removed. Areas use the coordinates of [PictureStamp.rect].
   Future<Uint8List> crop(PdfFile file, Map<int, Rect> areas);
 
+  /// The lines of text and the pictures that are on a page already, for [editPages].
+  Future<PageItems> readPageItems(PdfFile file, int page);
+
+  /// Takes texts and pictures out of pages and puts new pictures on top. Everything else stays as it was. Refuses when
+  /// that cannot be done for sure.
+  Future<Uint8List> editPages(PdfFile file, List<PageEdit> edits);
+
+  /// Draws [area] of a page as it looks without the texts and pictures in [ids], with [scale] pixels a point. This is
+  /// quick, because it makes no new file.
+  Future<RgbaPicture> drawWithout(
+    PdfFile file,
+    int page,
+    Set<int> ids, {
+    required Rect area,
+    required double scale,
+  });
+
   /// Makes a copy that needs [password] to open, or none when it is null. Refuses
   /// a file with limits set by its author, unless it is open with the owner password.
   /// Then the limits and that password stay, or go too when [password] is null.
@@ -223,6 +240,86 @@ class PictureStamp {
   /// person sees it (after the page's own rotation).
   final Rect rect;
   final RgbaPicture picture;
+}
+
+/// What is on a page already and can be taken out.
+class PageItems {
+  const PageItems({required this.lines, required this.pictures, required this.canEdit, required this.isScan});
+
+  final List<PageLine> lines;
+  final List<PictureOnPage> pictures;
+
+  /// False when the page is made in a way that this app cannot change. The lists are empty then.
+  final bool canEdit;
+
+  /// Whether the page is one big picture and has no text that can be seen.
+  final bool isScan;
+}
+
+enum LetterFamily { plain, serif, fixed }
+
+/// A line of text on a page. Its places are like those of [PictureStamp.rect].
+class PageLine {
+  const PageLine({
+    required this.ids,
+    required this.text,
+    required this.box,
+    required this.baseline,
+    required this.size,
+    this.color = 0xFF000000,
+    this.isRightToLeft = false,
+    this.isLevel = true,
+    this.isBold = false,
+    this.isItalic = false,
+    this.family = LetterFamily.plain,
+  });
+
+  /// For [PageEdit.removed].
+  final Set<int> ids;
+
+  /// Empty when the file does not say which letters it shows.
+  final String text;
+
+  /// Just around the letters.
+  final Rect box;
+
+  /// How far down the page the letters stand.
+  final double baseline;
+
+  /// Of the letters, in points.
+  final double size;
+
+  /// As 0xFFRRGGBB.
+  final int color;
+  final bool isRightToLeft;
+
+  /// False when the line goes up, down or at an angle, or is seen as in a mirror.
+  final bool isLevel;
+  final bool isBold;
+  final bool isItalic;
+  final LetterFamily family;
+}
+
+class PictureOnPage {
+  const PictureOnPage({required this.id, required this.box});
+
+  /// For [PageEdit.removed].
+  final int id;
+  final Rect box;
+}
+
+/// The change to one page.
+class PageEdit {
+  const PageEdit({required this.page, this.removed = const {}, this.added = const []});
+
+  /// Page index, counting from 0.
+  final int page;
+
+  /// Ids from [PageLine.ids] and [PictureOnPage.id].
+  final Set<int> removed;
+
+  /// Their page is not used.
+  final List<PictureStamp> added;
 }
 
 enum CommentKind { highlight, underline, strikeThrough, drawing, note, other }

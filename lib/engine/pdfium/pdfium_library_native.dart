@@ -431,4 +431,57 @@ class NativePdfiumLibrary extends PdfiumLibrary {
   @override
   int fieldFontSize(int form, int annotation, int value) =>
       _pdfium.FPDFAnnot_GetFontSize(_p(form), _p(annotation), _p(value));
+
+  @override
+  int textPage(int page) => _pdfium.FPDFText_LoadPage(_p(page)).address;
+
+  @override
+  void closeTextPage(int textPage) => _pdfium.FPDFText_ClosePage(_p(textPage));
+
+  @override
+  int letterCount(int textPage) => _pdfium.FPDFText_CountChars(_p(textPage));
+
+  @override
+  int letterAt(int textPage, int index) => _pdfium.FPDFText_GetUnicode(_p(textPage), index);
+
+  @override
+  int letterIsUnknown(int textPage, int index) => _pdfium.FPDFText_HasUnicodeMapError(_p(textPage), index);
+
+  @override
+  int letterIsMade(int textPage, int index) => _pdfium.FPDFText_IsGenerated(_p(textPage), index);
+
+  @override
+  int letterObject(int textPage, int index) => _pdfium.FPDFText_GetTextObject(_p(textPage), index).address;
+
+  @override
+  int letterBox(int textPage, int index, int left, int right, int bottom, int top) =>
+      _pdfium.FPDFText_GetCharBox(_p(textPage), index, _p(left), _p(right), _p(bottom), _p(top));
+
+  @override
+  int letterOrigin(int textPage, int index, int x, int y) =>
+      _pdfium.FPDFText_GetCharOrigin(_p(textPage), index, _p(x), _p(y));
+
+  @override
+  int objectBounds(int object, int left, int bottom, int right, int top) =>
+      _pdfium.FPDFPageObj_GetBounds(_p(object), _p(left), _p(bottom), _p(right), _p(top));
+
+  @override
+  int objectColor(int object, int red, int green, int blue, int alpha) =>
+      _pdfium.FPDFPageObj_GetFillColor(_p(object), _p(red), _p(green), _p(blue), _p(alpha));
+
+  @override
+  int textMode(int text) => _pdfium.FPDFTextObj_GetTextRenderMode(_p(text)).value;
+
+  @override
+  int textSize(int text, int size) => _pdfium.FPDFTextObj_GetFontSize(_p(text), _p(size));
+
+  @override
+  int textFont(int text) => _pdfium.FPDFTextObj_GetFont(_p(text)).address;
+
+  @override
+  int fontName(int font, int buffer, int size) =>
+      _pdfium.FPDFFont_GetBaseFontName(_p(font), _p(buffer), size);
+
+  @override
+  int fontFlags(int font) => _pdfium.FPDFFont_GetFlags(_p(font));
 }

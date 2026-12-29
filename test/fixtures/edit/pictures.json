@@ -1,0 +1,11 @@
+[
+{"canEdit":true,"isScan":true,"lines":[],"pictures":[
+{"id":0,"box":[0.0,0.0,300.0,400.0]}]},
+{"canEdit":true,"isScan":false,"lines":[
+{"ids":[3],"text":"Below the pictures","box":[31.0,139.9,112.8,12.9],"baseline":150.0,"size":14.0,"color":"000000","family":"plain","isBold":false,"isItalic":false,"isRightToLeft":false,"isLevel":true}],"pictures":[
+{"id":0,"box":[30.0,40.0,60.0,60.0]},
+{"id":1,"box":[150.0,80.0,20.0,20.0]},
+{"id":2,"box":[200.0,80.0,20.0,20.0]}]},
+{"canEdit":true,"isScan":false,"lines":[
+{"ids":[0],"text":"Twice as large","box":[30.2,39.9,89.5,13.1],"baseline":50.0,"size":14.0,"color":"000000","family":"plain","isBold":false,"isItalic":false,"isRightToLeft":false,"isLevel":true},
+{"ids":[1],"text":"Left open","box":[31.1,79.8,56.4,13.1],"baseline":90.0,"size":14.0,"color":"000000","family":"plain","isBold":false,"isItalic":false,"isRightToLeft":false,"isLevel":true}],"pictures":[]}]

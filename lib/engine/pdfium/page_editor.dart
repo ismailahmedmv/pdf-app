@@ -1,0 +1,501 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'open_pdf.dart';
+import 'page_content.dart';
+import 'page_geometry.dart';
+import 'page_items.dart';
+import 'page_pieces.dart';
+import 'page_stream.dart';
+import 'pdfium_library.dart';
+import 'saved_file.dart';
+
+/// What to take off a page and what to put on it.
+class PageChange {
+  const PageChange({required this.page, required this.removed, required this.added});
+
+  factory PageChange.fromRequest(Object? request) {
+    final [page, removed, added] = request! as List;
+    return PageChange(
+      page: (page! as num).toInt(),
+      removed: {for (final id in removed! as List) (id! as num).toInt()},
+      added: [
+        for (final stamp in added! as List)
+          (
+            rect: [for (final value in (stamp! as List)[0]! as List) (value! as num).toDouble()],
+            picture: Picture.fromRequest(stamp[1]),
+          ),
+      ],
+    );
+  }
+
+  final int page;
+
+  /// Ids from `readPageItems`.
+  final Set<int> removed;
+  final List<({List<double> rect, Picture picture})> added;
+}
+
+/// Takes texts and pictures out of pages, and puts pictures on top.
+///
+/// PDFium could do both, but it then writes the page again and loses its gradients. So this changes only the
+/// instructions that draw what goes, in the saved file, and leaves every other byte of the page as it was.
+Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> changes) =>
+    using(OpenPdf.open(pdfium, source), (pdf) {
+      if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
+      final isLocked = pdf.isEncrypted;
+      final plain = SavedFile(pdf.save(withoutSecurity: true));
+      final file = isLocked ? SavedFile(pdf.save()) : plain;
+      final numbers = pageNumbers(plain);
+      final work = _NewObjects();
+      final expected = <int, List<_Look>>{};
+      for (final change in changes) {
+        final index = change.page;
+        pdf.checkPage(index);
+        if (numbers.length != pdf.pageCount) throw _unchangeable('The pages are not in order.');
+        expected[index] = pdf.withPage(index, (page) {
+          final number = numbers[index];
+          _changePage(pdf, page, plain, file, number, change, work);
+          return _expectedLooks(pdfium, page, change);
+        });
+      }
+      final places = isLocked ? _lock(pdfium, source, file, work.streams) : _number(file, work.streams);
+      final result = _write(file, work, places);
+      _check(pdfium, PdfSource(result, source.password), expected);
+      return result;
+    });
+
+EngineFailure _unchangeable(String detail) => EngineFailure(PdfEditReason.pageUnchangeable, detail: detail);
+
+/// New streams get their numbers last, because a locked file gives them. Until then, [Ref]s to them are negative.
+class _NewObjects {
+  final streams = <({Map<String, Object?> dictionary, Uint8List bytes})>[];
+  final changed = <int, Map<String, Object?>>{};
+
+  Ref add(Map<String, Object?> dictionary, Uint8List bytes) {
+    streams.add((dictionary: dictionary, bytes: deflate(bytes)));
+    return Ref(-streams.length);
+  }
+}
+
+void _changePage(
+  OpenPdf pdf,
+  int page,
+  SavedFile plain,
+  SavedFile file,
+  int number,
+  PageChange change,
+  _NewObjects work,
+) {
+  final pdfium = pdf.pdfium;
+  final PageDrawing drawing;
+  try {
+    drawing = PageDrawing.read(plain, number);
+  } on UnknownStream catch (error) {
+    throw _unchangeable(error.what);
+  }
+  final objects = itemObjects(pdfium, page);
+  // The ids of what goes come from these.
+  if (change.removed.isNotEmpty && !isSameDrawing(pdfium, drawing, objects)) {
+    throw _unchangeable('The page is drawn in another way than its instructions say.');
+  }
+  if (change.removed.any((id) => id < 0 || id >= objects.length)) {
+    throw const EngineFailure.unexpected('There is no such text or picture.');
+  }
+
+  final left = _without(pdfium, plain, drawing, objects, change.removed);
+  final before = file[number]! as Map<String, Object?>;
+  final result = {...before};
+  // A small picture of the page would still show what was there.
+  if (change.removed.isNotEmpty) result.remove('Thumb');
+
+  final pictures = {
+    if (plain.follow(drawing.lists['XObject']) case final Map<String, Object?> pictures) ...pictures,
+  };
+  final unused = _unusedPictures(plain, drawing, change.removed, pictures);
+  unused.forEach(pictures.remove);
+
+  final stream = BytesBuilder();
+  if (change.added.isEmpty) {
+    stream.add(left);
+  } else {
+    final geometry = readGeometry(pdfium, page);
+    stream
+      ..add(latin1.encode(drawing.openings))
+      ..add(left)
+      ..add(latin1.encode(drawing.endings));
+    var count = 0;
+    for (final (:rect, :picture) in change.added) {
+      String name;
+      do {
+        name = 'New${count++}';
+      } while (pictures.containsKey(name));
+      pictures[name] = _addPicture(work, picture);
+      final [x, y, width, height] = rect;
+      final matrix = geometry.pictureMatrix(x, y, width, height).map((value) => value.toStringAsFixed(4));
+      stream.add(latin1.encode('q ${matrix.join(' ')} cm /$name Do Q\n'));
+    }
+  }
+  result['Contents'] = work.add({}, stream.takeBytes());
+  if (change.added.isNotEmpty || unused.isNotEmpty) {
+    // Other pages can share the lists, so this page gets its own.
+    final lists = listsOf(file, before);
+    if (pdf.isEncrypted && !before.containsKey('Resources') || before['Resources'] is Ref) {
+      if (pdf.isEncrypted && _holdsText(lists)) throw _unchangeable('Its lists hold locked text.');
+    }
+    result['Resources'] = {...lists, 'XObject': pictures};
+  }
+  work.changed[number] = result;
+}
+
+/// Whether [value] itself has a string in it, which in a locked file can only be read where it is.
+bool _holdsText(Object? value) => switch (value) {
+  final Map<Object?, Object?> map => map.values.any(_holdsText),
+  final List<Object?> list => list.any(_holdsText),
+  final String text => text.startsWith('(') || text.startsWith('<'),
+  _ => false,
+};
+
+/// The names of pictures that the page no longer shows.
+Set<String> _unusedPictures(
+  SavedFile file,
+  PageDrawing drawing,
+  Set<int> removed,
+  Map<String, Object?> pictures,
+) {
+  final gone = {for (final id in removed) ?drawing.pieces[id].name};
+  if (gone.isEmpty) return const {};
+  // In old files, a nested drawing can borrow from the lists of its page.
+  final hasBorrower = pictures.values.map(file.follow).any((object) {
+    return object is Map && object['Subtype'] == '/Form' && !object.containsKey('Resources');
+  });
+  if (hasBorrower) return const {};
+  final kept = {
+    for (final (id, piece) in drawing.pieces.indexed)
+      if (!removed.contains(id)) ?piece.name,
+  };
+  return gone.difference(kept);
+}
+
+Ref _addPicture(_NewObjects work, Picture picture) {
+  final Picture(:pixels, :width, :height) = picture;
+  if (width <= 0 || height <= 0 || pixels.length != width * height * 4) {
+    throw const EngineFailure.unexpected('The picture is not valid.');
+  }
+  final colors = Uint8List(width * height * 3), strengths = Uint8List(width * height);
+  for (var i = 0; i < strengths.length; i++) {
+    colors[i * 3] = pixels[i * 4];
+    colors[i * 3 + 1] = pixels[i * 4 + 1];
+    colors[i * 3 + 2] = pixels[i * 4 + 2];
+    strengths[i] = pixels[i * 4 + 3];
+  }
+  Map<String, Object?> dictionary(String colorSpace) => {
+    'Type': '/XObject',
+    'Subtype': '/Image',
+    'Width': '$width',
+    'Height': '$height',
+    'BitsPerComponent': '8',
+    'ColorSpace': colorSpace,
+  };
+  final mask = strengths.any((strength) => strength < 255)
+      ? work.add(dictionary('/DeviceGray'), strengths)
+      : null;
+  return work.add({...dictionary('/DeviceRGB'), 'SMask': ?mask}, colors);
+}
+
+/// The stream of the page without the pieces in [removed].
+Uint8List _without(
+  PdfiumLibrary pdfium,
+  SavedFile file,
+  PageDrawing drawing,
+  List<int> objects,
+  Set<int> removed,
+) {
+  final PageDrawing(:stream, :pieces) = drawing;
+  final edits = <({int start, int end, String text})>[];
+  final marks = <int>{};
+  for (final id in removed) {
+    final piece = pieces[id];
+    final Instruction(:name, :operands, :start, :end) = piece.instruction;
+    marks.addAll(piece.marks);
+    final moves = [
+      // These two go to the next line first, and the second one also sets the room between words and letters.
+      if (name == "'") 'T*',
+      if (name == '"' && operands.length >= 3)
+        '${stream.textOf(operands[operands.length - 3])} Tw '
+            '${stream.textOf(operands[operands.length - 2])} Tc T*',
+      if (piece.isText && piece.hasFollower) _widthOf(pdfium, objects, pieces, id),
+    ];
+    edits.add((start: start, end: end, text: ' ${moves.join(' ')} '));
+  }
+  for (final mark in marks) {
+    final edit = _withoutSpokenText(file, drawing, stream.instructions[mark]);
+    if (edit != null) edits.add(edit);
+  }
+  edits.sort((a, b) => a.start - b.start);
+  final result = BytesBuilder();
+  var at = 0;
+  for (final (:start, :end, :text) in edits) {
+    result
+      ..add(Uint8List.sublistView(stream.bytes, at, start))
+      ..add(latin1.encode(text));
+    at = end;
+  }
+  result.add(Uint8List.sublistView(stream.bytes, at));
+  return result.takeBytes();
+}
+
+/// An instruction that moves on as far as the text [id] does, for the text that follows it.
+String _widthOf(PdfiumLibrary pdfium, List<int> objects, List<Piece> pieces, int id) {
+  var next = id + 1;
+  while (next < pieces.length && !pieces[next].isText) {
+    next++;
+  }
+  if (next == pieces.length) throw const EngineFailure.unexpected('The next text is missing.');
+  final [a, b, _, _, x, y] = matrixOf(pdfium, objects[id]);
+  final [_, _, _, _, nextX, nextY] = matrixOf(pdfium, objects[next]);
+  final size = fontSizeOf(pdfium, objects[id]), nextSize = fontSizeOf(pdfium, objects[next]);
+  final length = a * a + b * b;
+  if (length == 0 || size == 0 || pieces[id].scale == 0) throw _unchangeable('The text has no size.');
+  // How far it is between the first letters, in the units of numbers in a list: thousandths of the size, to the left.
+  final distance = -((nextX - x) * a + (nextY - y) * b) / length / size * 1000;
+  // PDFium counts from after the numbers in front of the first letter.
+  final leadAfter = pieces[id].leadAfter * nextSize * pieces[next].scale / (size * pieces[id].scale);
+  final number = distance + pieces[id].lead - leadAfter;
+  return '[${number.toStringAsFixed(3)}] TJ';
+}
+
+/// Text can have words with it for screen readers and for copying. They would still say what was taken out.
+({int start, int end, String text})? _withoutSpokenText(
+  SavedFile file,
+  PageDrawing drawing,
+  Instruction mark,
+) {
+  if (mark.name != 'BDC' || mark.operands.length < 2) return null;
+  const spoken = {'/ActualText', '/Alt', '/E'};
+  final stream = drawing.stream, facts = mark.operands.last;
+  if (facts.kind == OperandKind.name) {
+    final named = file.follow(drawing.lists['Properties']);
+    final listed = named is Map ? file.follow(named[stream.textOf(facts).substring(1)]) : null;
+    if (listed is! Map || !spoken.any((key) => listed.containsKey(key.substring(1)))) return null;
+    final number = listed['MCID'];
+    return (start: facts.start, end: facts.end, text: number is String ? '<</MCID $number>>' : '<<>>');
+  }
+  final kept = [
+    for (var i = 0; i + 1 < facts.items.length; i += 2)
+      if (!spoken.contains(stream.textOf(facts.items[i])))
+        '${stream.textOf(facts.items[i])} ${stream.textOf(facts.items[i + 1])}',
+  ];
+  if (kept.length == facts.items.length ~/ 2) return null;
+  return (start: facts.start, end: facts.end, text: '<<${kept.join(' ')}>>');
+}
+
+// Writing
+
+typedef _Streams = List<({Map<String, Object?> dictionary, Uint8List bytes})>;
+
+/// The numbers and contents of the new streams.
+typedef _Places = List<({int number, Uint8List bytes, Object filter})>;
+
+_Places _number(SavedFile file, _Streams streams) {
+  final first = file.numbers.reduce(max) + 1;
+  return [
+    for (final (i, stream) in streams.indexed)
+      (number: first + i, bytes: stream.bytes, filter: '/FlateDecode'),
+  ];
+}
+
+/// Lets PDFium lock the new streams, in a separate copy. How that is done can depend on the number of a stream, so they
+/// keep the ones they get there.
+///
+/// The only stream with free contents that PDFium can make is the look of a note, and it holds text. So they travel
+/// as hex digits. PDFium packs those again.
+_Places _lock(PdfiumLibrary pdfium, PdfSource source, SavedFile file, _Streams streams) =>
+    using(OpenPdf.open(pdfium, source), (pdf) {
+      const stamp = 13;
+      for (var i = pdf.pageCount - 1; i >= 0; i--) {
+        pdfium.deletePage(pdf.document, i);
+      }
+      pdfium.closePage(pdfium.newPage(pdf.document, 0, 1, 1));
+      pdf.withPage(0, (page) {
+        for (final stream in streams) {
+          final note = pdfium.newAnnotation(page, stamp);
+          if (note == 0) throw const EngineFailure(PdfEditReason.notWritten);
+          try {
+            // A note of no size cannot have a look.
+            final isSet =
+                pdfium.withFloats([0, 1, 1, 0], (rect) => pdfium.setAnnotationRect(note, rect)) != 0 &&
+                pdfium.withUtf16(_asHex(stream.bytes), (text) => pdfium.setAnnotationLook(note, text)) != 0;
+            if (!isSet) throw const EngineFailure(PdfEditReason.notWritten);
+          } finally {
+            pdfium.closeAnnotation(note);
+          }
+        }
+      });
+      final copy = SavedFile(pdf.save());
+      final page = copy[pageNumbers(copy).first]! as Map;
+      final notes = copy.follow(page['Annots'])! as List;
+      final taken = file.numbers.toSet();
+      final places = [
+        for (final note in notes)
+          if (copy.follow((copy.follow(note)! as Map)['AP']) case {'N': Ref(:final number)}
+              when !taken.contains(number))
+            _locked(copy, number),
+      ];
+      if (places.length != streams.length) throw const EngineFailure(PdfEditReason.notWritten);
+      return places;
+    });
+
+({int number, Uint8List bytes, Object filter}) _locked(SavedFile copy, int number) {
+  final filter = copy.follow((copy[number]! as Map)['Filter']);
+  return (
+    number: number,
+    bytes: copy.streamOf(number),
+    filter: [if (filter is List) ...filter else ?filter, '/ASCIIHexDecode', '/FlateDecode'],
+  );
+}
+
+String _asHex(Uint8List bytes) {
+  const digits = '0123456789ABCDEF';
+  final result = Uint8List(bytes.length * 2);
+  for (var i = 0; i < bytes.length; i++) {
+    result[i * 2] = digits.codeUnitAt(bytes[i] >> 4);
+    result[i * 2 + 1] = digits.codeUnitAt(bytes[i] & 0xf);
+  }
+  return latin1.decode(result);
+}
+
+/// Everything that is still needed, so that what was taken out is not left in the file.
+Uint8List _write(SavedFile file, _NewObjects work, _Places places) {
+  final numbers = {for (final (i, place) in places.indexed) -i - 1: place.number};
+  final changed = {
+    for (final MapEntry(key: number, value: object) in work.changed.entries)
+      number: redirect(object, numbers),
+  };
+  final added = {
+    for (final (i, place) in places.indexed)
+      place.number: {
+        ...redirect(work.streams[i].dictionary, numbers)! as Map<String, Object?>,
+        'Filter': place.filter,
+        'Length': '${place.bytes.length}',
+      },
+  };
+  final writer = FileWriter();
+  final seen = <int>{};
+  final waiting = <Object?>[file.trailer];
+  while (waiting.isNotEmpty) {
+    final next = waiting.removeLast();
+    if (next is Map) {
+      waiting.addAll(next.values);
+    } else if (next is List) {
+      waiting.addAll(next);
+    } else if (next is Ref && seen.add(next.number)) {
+      final number = next.number;
+      waiting.add(added[number] ?? changed[number] ?? file[number]);
+    }
+  }
+  for (final number in file.numbers) {
+    if (!seen.contains(number)) continue;
+    changed.containsKey(number)
+        ? writer.add(number, changed[number])
+        : writer.addRaw(number, file.rawOf(number));
+  }
+  for (final (:number, :bytes, filter: _) in places) {
+    if (seen.contains(number)) writer.add(number, added[number], bytes);
+  }
+  return writer.write(file.trailer);
+}
+
+// Checking
+
+/// What an object is, and where.
+typedef _Look = ({int type, List<double> bounds});
+
+_Look _lookOf(PdfiumLibrary pdfium, int object) =>
+    (type: pdfium.objectType(object), bounds: boundsOf(pdfium, object));
+
+List<_Look> _expectedLooks(PdfiumLibrary pdfium, int page, PageChange change) {
+  final gone = {
+    for (final (id, object) in itemObjects(pdfium, page).indexed)
+      if (change.removed.contains(id)) object,
+  };
+  const picture = 3;
+  final PageGeometry(:pictureMatrix) = readGeometry(pdfium, page);
+  return [
+    for (var i = 0; i < pdfium.objectCount(page); i++)
+      if (pdfium.objectAt(page, i) case final object when !gone.contains(object)) _lookOf(pdfium, object),
+    for (final (:rect, picture: _) in change.added)
+      if (pictureMatrix(rect[0], rect[1], rect[2], rect[3]) case [
+        final a,
+        final b,
+        final c,
+        final d,
+        final x,
+        final y,
+      ])
+        (
+          type: picture,
+          bounds: [
+            x + min(a, 0) + min(c, 0),
+            y + min(b, 0) + min(d, 0),
+            x + max(a, 0) + max(c, 0),
+            y + max(b, 0) + max(d, 0),
+          ],
+        ),
+  ];
+}
+
+/// Reads the changed pages again. Some files break the rules in ways that nobody can foresee, and then it is better to
+/// change nothing than to move something else.
+void _check(PdfiumLibrary pdfium, PdfSource result, Map<int, List<_Look>> expected) =>
+    using(OpenPdf.open(pdfium, result), (pdf) {
+      expected.forEach((index, looks) {
+        pdf.withPage(index, (page) {
+          final count = pdfium.objectCount(page);
+          if (count != looks.length) throw _unchangeable('$count objects instead of ${looks.length}');
+          for (final (i, look) in looks.indexed) {
+            final now = _lookOf(pdfium, pdfium.objectAt(page, i));
+            final isSame =
+                now.type == look.type &&
+                Iterable<int>.generate(4).every((side) => (now.bounds[side] - look.bounds[side]).abs() < 0.2);
+            if (!isSame) throw _unchangeable('Object $i is at ${now.bounds} and not ${look.bounds}');
+          }
+        });
+      });
+    });
+
+/// Draws [area] of a page, given as left, top, width and height, without the pieces in [removed].
+Picture drawWithout(
+  PdfiumLibrary pdfium,
+  PdfSource source,
+  int index,
+  Set<int> removed, {
+  required List<double> area,
+  required double scale,
+}) => using(OpenPdf.open(pdfium, source), (pdf) {
+  pdf.checkPage(index);
+  return pdf.withPage(index, (page) {
+    final objects = itemObjects(pdfium, page);
+    for (final id in removed) {
+      if (id < 0 || id >= objects.length) {
+        throw const EngineFailure.unexpected('There is no such text or picture.');
+      }
+      if (pdfium.removeObject(page, objects[id]) != 0) pdfium.destroyObject(objects[id]);
+    }
+    final geometry = readGeometry(pdfium, page);
+    final [x, y, width, height] = area;
+    int pixels(double length) => (length * scale).round();
+    final wide = max(1, pixels(width)), high = max(1, pixels(height));
+    return drawClear(pdfium, wide, high, (bitmap) {
+      const withAnnotations = 1;
+      final wholeWidth = pixels(geometry.displayWidth), wholeHeight = pixels(geometry.displayHeight);
+      pdfium.renderPage(bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, withAnnotations);
+      if (pdf.hasForm) {
+        pdfium.formPageLoaded(page, pdf.form);
+        pdfium.drawForm(pdf.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
+        pdfium.formPageClosing(page, pdf.form);
+      }
+    });
+  });
+});
