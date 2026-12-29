@@ -302,6 +302,9 @@ void main() {
     'engine/limited.pdf': 'owner',
     'engine/restricted.pdf': 'owner',
     'engine/comments_only.pdf': 'owner',
+    'edit/locked.pdf': 'secret',
+    'edit/locked_old.pdf': 'secret',
+    'edit/limited.pdf': 'owner',
   };
 
   for (final name in samples) {
