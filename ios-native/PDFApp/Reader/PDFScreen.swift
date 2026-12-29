@@ -237,7 +237,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         applyLayout()
         drag.isEnabled = model.mode == .highlight || model.mode == .draw
         pdfView.clearSelection()
-        if model.mode == .edit { editOverlay.start() } else { editing.stop() }
+        if model.mode == .edit { editOverlay.start() } else { editOverlay.stop() }
         takeKeys()
     }
 
