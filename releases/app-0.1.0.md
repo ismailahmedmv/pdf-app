@@ -1,7 +1,8 @@
 # Shared app 0.1.0
 
-Commit: f4939ea749a421e18100bff27db4cb0a2f861ec7
-Reviewer: four reviews by Claude Fable (security, critic, animations, speed) and one by Claude Opus of the last change to the release scripts, which did not write the code
+Commit: f6f21109ea09af160e16991da5fd6ace1fdbc7e6
+Systems: Android
+Reviewer: four reviews by Claude Fable (security, critic, animations, speed) and three by Claude Opus of everything that changed since, all separate helpers which did not write the code
 Security review: Pass with notes
 Full test: Pass with notes
 Not checked: any real phone or tablet, camera and scanner, printing, sharing, TalkBack, and an update from an earlier version, because this is the first one
@@ -19,11 +20,11 @@ The first test version. Read, comment on, fill in and sign PDF files, arrange an
 
 ## What was tested
 
-The tests ran on commit 7f0cce623ef94f020ec8d3da44eb65e174acdcec. Since then only guides, records and the scripts that send a release have changed, and the change to the scripts was reviewed. The app is the same.
+The tests ran on commit ffd7e91352dfffc1c7b428c3567f5a7e189a8b6c. After it, only the iPhone and iPad app and the release scripts with their guide changed, and that was reviewed. The saved files were checked shortly before, on commit aee1558; the PDF engine is the same.
 
 Works:
 
-- 793 tests of the PDF engine, 140 tests of screens and layouts with pictures in light, dark, large text and Dhivehi, and the code check.
+- 793 tests of the PDF engine, 188 tests of what fits on the screens in light, dark, large text and Dhivehi, and the code check. Of the 304 new or changed pictures, about a third were looked at by eye.
 - 927 saved files opened in three other PDF programs without a problem.
 - Random taps, 2,000 in each of three runs, on the phone, tablet and computer layouts.
 - The app started and was tried out on Android 7 and Android 16 emulators.
