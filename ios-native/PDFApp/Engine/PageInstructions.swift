@@ -25,8 +25,12 @@ struct PageInstructions {
         var color: [CGFloat]?
         /// Recognised words lie unseen behind a scan. Others cut out a picture.
         var isSeen: Bool
-        /// The words that the file gives to screen readers in place of these ones.
-        fileprivate var spoken: [Range<Int>]
+        /// Recognised words, which are drawn without a trace. Not the ones that cut out a picture.
+        var isHidden: Bool
+        /// Whether the font says which letters these are.
+        fileprivate var isKnown: Bool
+        /// The marked parts of the page that these words are in.
+        fileprivate var parts: [Part]
         fileprivate var instead: String?
         /// Whether it can go without moving text that stays: the width must be known if more text follows right behind it.
         var canGo: Bool { instead != nil }
@@ -42,9 +46,21 @@ struct PageInstructions {
         var name: String
     }
 
+    /// A part of the page that the file says something about, such as which words a screen reader should say.
+    fileprivate struct Part: Equatable {
+        var place: Range<Int>
+        /// The number by which the structure of the file knows it.
+        var number: Int?
+        /// What is said about it can stand in a list with names.
+        var name: String?
+        var hasWords: Bool
+    }
+
     let bytes: [UInt8]
     private(set) var words: [Words] = []
     private(set) var pictures: [Picture] = []
+    /// Where the page uses what is said about its parts under a name.
+    private var named: [Part] = []
     /// How many times the state of the page was kept and never given back, and the other way round.
     private var left = 0, missing = 0
     private let resources: Resources
@@ -66,12 +82,13 @@ struct PageInstructions {
             guard let instead = piece.instead else { throw PDFReader.Damaged() }
             changes.append((piece.place, instead))
         }
-        for place in Set(gone.flatMap(\.spoken)) {
-            var reader = PDFReader(bytes, at: place.lowerBound)
+        for part in PageInstructions.spoken(gone) {
+            var reader = PDFReader(bytes, at: part.place.lowerBound)
             let tag = try reader.value(refs: false)
-            var about = try reader.value(refs: false).map ?? [:]
-            about["ActualText"] = nil
-            changes.append((place, "\(tag.written) \(PDFItem.map(about).written) BDC"))
+            var about = try part.name.map { resources.facts($0) } ?? reader.value(refs: false).map ?? [:]
+            // References can't stand here.
+            about = about.filter { !PDFItem.words.contains($0.key) && !$0.value.hasRefs }
+            changes.append((part.place, "\(tag.written) \(PDFItem.map(about).written) BDC"))
         }
         var result = bytes
         for change in changes.sorted(by: { $0.place.lowerBound > $1.place.lowerBound }) {
@@ -79,16 +96,40 @@ struct PageInstructions {
         }
         // Better no change than one that moves other words.
         let after = try PageInstructions(result, resources)
-        let kept = words.filter { !gone.contains($0) }, keptPictures = pictures.filter { !gonePictures.contains($0) }
+        let places = Set(gone.map(\.place)), kept = words.filter { !places.contains($0.place) }, keptPictures = pictures.filter { !gonePictures.contains($0) }
         guard after.words.count == kept.count, zip(after.words, kept).allSatisfy({ $0.isSame(as: $1) }),
               after.pictures.map(\.matrix) == keptPictures.map(\.matrix) else { throw PDFReader.Damaged() }
         return Array((String(repeating: "q ", count: missing + 1) + "\n").utf8) + result + Array(("\n" + String(repeating: "Q ", count: left + 1)).utf8)
     }
 
-    /// The names of pictures that nothing draws once these ones are gone.
-    func unused(without gone: [Picture]) -> Set<String> {
-        Set(gone.map(\.name)).subtracting(pictures.filter { !gone.contains($0) }.map(\.name))
+    /// The parts that say something about these words.
+    private static func spoken(_ gone: [Words]) -> [Part] {
+        var seen = Set<Range<Int>>()
+        return gone.flatMap(\.parts).filter { $0.hasWords && seen.insert($0.place).inserted }
     }
+
+    /// Recognised words that lie on these pictures. They mean nothing without them.
+    func hidden(on gone: [Picture]) -> [Words] {
+        let boxes = gone.map { CGRect(x: 0, y: 0, width: 1, height: 1).applying($0.matrix) }
+        return words.filter { piece in
+            guard piece.isHidden else { return false }
+            let end = piece.end ?? piece.start, middle = CGPoint(x: (piece.start.x + end.x) / 2, y: (piece.start.y + end.y) / 2)
+            return boxes.contains { $0.contains(middle) }
+        }
+    }
+
+    /// The names of pictures and facts that the page doesn't use once these ones are gone.
+    func unused(words gone: [Words], pictures gonePictures: [Picture]) -> [String: Set<String>] {
+        let spoken = PageInstructions.spoken(gone), places = Set(spoken.map(\.place))
+        return ["XObject": Set(gonePictures.map(\.name)).subtracting(pictures.filter { !gonePictures.contains($0) }.map(\.name)),
+                "Properties": Set(spoken.compactMap(\.name)).subtracting(named.filter { !places.contains($0.place) }.compactMap(\.name))].filter { !$0.value.isEmpty }
+    }
+
+    /// The names that the page uses.
+    var used: [String: Set<String>] { ["XObject": Set(pictures.map(\.name)), "Properties": Set(named.compactMap(\.name))] }
+
+    /// The numbers by which the structure of the file knows the parts with these words.
+    func numbers(of gone: [Words]) -> Set<Int> { Set(gone.flatMap(\.parts).compactMap(\.number)) }
 
     /// Words that stand in one line, from left to right as they are read. Slanted and mirrored words are left out.
     func lines() -> [[Words]] {
@@ -101,7 +142,8 @@ struct PageInstructions {
                 let start = along(piece.start), end = piece.end.map(along) ?? start
                 if let place = found.firstIndex(where: { line in
                     let size = min(line.size, piece.size)
-                    return abs(line.across - across(piece.start)) < size * 0.35 && start - line.end < size * 1.2
+                    // Letters that nobody can read stay apart, or they would go without a word.
+                    return line.words[0].isKnown == piece.isKnown && abs(line.across - across(piece.start)) < size * 0.35 && start - line.end < size * 1.2
                 }) {
                     found[place].words.append(piece)
                     found[place].end = max(found[place].end, end)
@@ -146,11 +188,13 @@ struct PageInstructions {
 
     private mutating func read() throws {
         var reader = PDFReader(bytes), state = State(), kept: [State] = []
+        // Some pages are made to fill the memory.
+        reader.most = 2_000_000
         var text = CGAffineTransform.identity, line = CGAffineTransform.identity
         var items: [PDFItem] = [], first: Int?
         /// The last piece whose width isn't known, until the place of the next one is set.
         var unsure: Int?
-        var spoken: [Range<Int>?] = []
+        var parts: [Part?] = []
 
         while let next = reader.peek() {
             if first == nil { first = reader.at }
@@ -173,10 +217,10 @@ struct PageInstructions {
                 unsure = nil
             }
             func down(_ x: CGFloat, _ y: CGFloat) { goTo(CGAffineTransform(translationX: x, y: y).concatenating(line)) }
-            func write(_ parts: [PDFItem], before: String = "") {
+            func write(_ pieces: [PDFItem], before: String = "") {
                 let font = resources.font(state.font)
                 var width: CGFloat? = 0, isBlank = true
-                for part in parts {
+                for part in pieces {
                     if case .string(let codes) = part {
                         guard let font, let letters = font.letters(codes) else {
                             (width, isBlank) = (nil, false)
@@ -194,7 +238,7 @@ struct PageInstructions {
                 let start = CGPoint(x: whole.tx, y: whole.ty)
                 // Behind a piece of unknown width nobody knows where this one is.
                 // An instruction without letters only moves the place.
-                if !isFollowing, parts.contains(where: { if case .string = $0 { return true } else { return false } }) {
+                if !isFollowing, pieces.contains(where: { if case .string = $0 { return true } else { return false } }) {
                     let moved = width.map { CGAffineTransform(translationX: $0, y: 0).concatenating(text) }
                     let end = moved.map { CGPoint(x: 0, y: state.rise).applying($0).applying(state.page) }
                     var instead: String? = before
@@ -205,7 +249,8 @@ struct PageInstructions {
                     words.append(Words(place: place, start: start, end: end, size: hypot(whole.c, whole.d),
                                        turn: PageInstructions.turn(whole),
                                        isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false, isBlank: isBlank, color: state.shownColor,
-                                       isSeen: state.mode < 3 && state.strength > 0, spoken: spoken.compactMap { $0 }, instead: instead))
+                                       isSeen: state.mode < 3 && state.strength > 0, isHidden: state.mode == 3 || state.strength == 0,
+                                       isKnown: font?.isKnown ?? false, parts: parts.compactMap { $0 }, instead: instead))
                 }
                 if let width { text = CGAffineTransform(translationX: width, y: 0).concatenating(text) } else if !isFollowing, !words.isEmpty { unsure = words.count - 1 }
                 // More text right behind it would move.
@@ -215,9 +260,13 @@ struct PageInstructions {
             switch name {
             case "q": kept.append(state)
             case "Q": if let last = kept.popLast() { state = last } else { missing += 1 }
-            case "BMC": spoken.append(nil)
-            case "BDC": spoken.append(items.last?.map?["ActualText"] == nil ? nil : place)
-            case "EMC": _ = spoken.popLast()
+            case "BMC": parts.append(nil)
+            case "BDC":
+                let name = items.last?.name, about = name.map { resources.facts($0) } ?? items.last?.map ?? [:]
+                let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil })
+                if name != nil { named.append(part) }
+                parts.append(part.number == nil && !part.hasWords ? nil : part)
+            case "EMC": _ = parts.popLast()
             case "cm": if let matrix = matrix() { state.page = matrix.concatenating(state.page) }
             case "BT": goTo(.identity)
             case "Tf":
@@ -268,6 +317,7 @@ struct PageInstructions {
             case "BI": try skipPicture(&reader)
             default: break
             }
+            guard parts.count <= 200, kept.count <= 10_000, words.count <= 20_000 else { throw PDFReader.Damaged() }
             items = []
             first = nil
         }
@@ -318,6 +368,9 @@ private final class Resources {
 
     func isPicture(_ name: String) -> Bool { (try? file.follow(item("XObject", name))?.map?["Subtype"]) == .name("Image") }
 
+    /// What the file says about a part of the page.
+    func facts(_ name: String) -> [String: PDFItem] { (try? file.follow(item("Properties", name)))?.map ?? [:] }
+
     func font(_ name: String) -> PageFont? {
         if let known = fonts[name] { return known }
         let map = name.hasPrefix("ref ") ? Int(name.dropFirst(4)).flatMap { try? file.object($0).map } : try? file.follow(item("Font", name))?.map
@@ -351,7 +404,7 @@ private final class Resources {
 
 /// How wide the letters of a font are, in parts of its size.
 private struct PageFont {
-    let isSerif: Bool, isBold: Bool
+    let isSerif: Bool, isBold: Bool, isKnown: Bool
     private var widths: [Int: CGFloat] = [:]
     private var usual: CGFloat?
     private var isWide = false
@@ -361,6 +414,8 @@ private struct PageFont {
         let name = (map["BaseFont"]?.name ?? "").lowercased()
         // Many files leave these marks out, so the name counts too. For bold, the marks can't be trusted.
         let marks = try file.follow(file.follow((inner ?? map)["FontDescriptor"])?.map?["Flags"])?.int ?? 0
+        // Numbers of two bytes mean nothing without a list of letters.
+        isKnown = inner == nil || map["ToUnicode"] != nil
         isBold = ["bold", "black", "heavy", "demi"].contains(where: name.contains)
         isSerif = !["sans", "arial", "helvetica"].contains(where: name.contains)
             && (marks & 2 != 0 || ["serif", "times", "georgia", "garamond", "cambria", "palatino", "roman"].contains(where: name.contains))

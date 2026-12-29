@@ -26,6 +26,8 @@ struct EditLine: Equatable, Identifiable {
     var end: CGPoint
     /// The direction of the letters, in degrees, counterclockwise.
     var turn: Int
+    /// Whether the line as a whole runs from right to left. It can have words of the other direction in it.
+    var isLeftwards = false
 
     var length: CGFloat { hypot(end.x - start.x, end.y - start.y) }
     var isFull: Bool { size < wanted - 0.01 }
@@ -39,29 +41,32 @@ struct EditLine: Equatable, Identifiable {
     /// The same line with other words. It stays where its language starts, grows to the edge of the page, and then gets
     /// smaller letters. A line that was too long before may stay as long as it was.
     func with(_ text: String, face: TextFace, wanted: CGFloat, on page: CGRect) -> EditLine {
-        let leftwards = text.contains { !$0.isWhitespace } ? text.isRightToLeft : self.text.isRightToLeft
+        // It keeps its direction as long as one letter runs that way.
+        let ways = Set(text.unicodeScalars.filter(\.properties.isAlphabetic).map { String($0).isRightToLeft })
+        let leftwards = ways.isEmpty || ways.contains(isLeftwards) ? isLeftwards : !isLeftwards
         let step = CGPoint.zero.moved(right: leftwards ? -1 : 1, up: 0, turn: turn), from = leftwards ? end : start
         let room = step.x > 0 ? page.maxX - from.x : step.x < 0 ? from.x - page.minX : step.y > 0 ? page.maxY - from.y : from.y - page.minY
-        let natural = EditLine.width(text, face: face, size: wanted)
+        let natural = CGFloat(CTLineGetTypographicBounds(EditLine.shaped(text, face: face, size: wanted, leftwards: leftwards), nil, nil, nil))
         let size = max(1, wanted * min(1, max(room - 2, length) / max(natural, 0.1)))
         let width = natural * size / wanted
         var new = self
         new.id = UUID()
         new.number = nil
-        (new.text, new.face, new.wanted, new.size) = (text, face, wanted, size)
+        (new.text, new.face, new.wanted, new.size, new.isLeftwards) = (text, face, wanted, size, leftwards)
         if leftwards { new.start = end.moved(right: -width, up: 0, turn: turn) } else { new.end = start.moved(right: width, up: 0, turn: turn) }
         return new
     }
 
-    static func shaped(_ text: String, face: TextFace, size: CGFloat, color: [CGFloat] = [0, 0, 0]) -> CTLine {
+    static func shaped(_ text: String, face: TextFace, size: CGFloat, color: [CGFloat] = [0, 0, 0], leftwards: Bool) -> CTLine {
+        var way: CTWritingDirection = leftwards ? .rightToLeft : .leftToRight
+        let style = withUnsafePointer(to: &way) { way in
+            CTParagraphStyleCreate([CTParagraphStyleSetting(spec: .baseWritingDirection, valueSize: MemoryLayout<CTWritingDirection>.size, value: way)], 1)
+        }
         let ink = CGColor(srgbRed: color[0], green: color[1], blue: color[2], alpha: 1)
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [
             .font: face.font(size), NSAttributedString.Key(kCTForegroundColorAttributeName as String): ink,
+            NSAttributedString.Key(kCTParagraphStyleAttributeName as String): style,
         ]))
-    }
-
-    static func width(_ text: String, face: TextFace, size: CGFloat) -> CGFloat {
-        CGFloat(CTLineGetTypographicBounds(shaped(text, face: face, size: size), nil, nil, nil))
     }
 }
 
@@ -167,7 +172,7 @@ final class PageEditor: @unchecked Sendable {
         let text = (words ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
         if text.isEmpty, words?.isEmpty == false || length < main.size { return nil }
         return EditLine(number: number, text: PageEditor.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
-                        wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: first.start, end: end, turn: turn)
+                        wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: first.start, end: end, turn: turn, isLeftwards: text.isRightToLeft)
     }
 
     /// Some files give letters that mean nothing to anybody else.
@@ -179,9 +184,11 @@ final class PageEditor: @unchecked Sendable {
         guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
               edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains) else { throw PDFProblem.cannotWrite }
         let pictures = edit.gonePictures.map { page.instructions.pictures[$0] }
-        let instructions = try page.instructions.without(words: edit.goneLines.flatMap { page.lines[$0] }, pictures: pictures)
+        let words = edit.goneLines.flatMap { page.lines[$0] } + page.instructions.hidden(on: pictures)
+        let instructions = try page.instructions.without(words: words, pictures: pictures)
         let top = edit.added.isEmpty ? nil : try PageEditor.drawing(edit.added, box: shown.bounds(for: .mediaBox))
-        return SavedFile.Change(instructions: instructions, top: top, unused: page.instructions.unused(without: pictures))
+        return SavedFile.Change(instructions: instructions, top: top, unused: page.instructions.unused(words: words, pictures: pictures),
+                                numbers: page.instructions.numbers(of: words))
     }
 
     /// The new lines as a PDF of their own. The system shapes Dhivehi and Arabic, and puts the letters in the file.
@@ -196,7 +203,7 @@ final class PageEditor: @unchecked Sendable {
             context.rotate(by: CGFloat(line.turn) * .pi / 180)
             context.textMatrix = .identity
             context.textPosition = .zero
-            CTLineDraw(EditLine.shaped(line.text, face: line.face, size: line.size, color: line.color), context)
+            CTLineDraw(EditLine.shaped(line.text, face: line.face, size: line.size, color: line.color, leftwards: line.isLeftwards), context)
             context.restoreGState()
         }
         context.endPDFPage()

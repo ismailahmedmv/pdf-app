@@ -376,7 +376,7 @@
 /* Edit */
 "Edit" = "އެޑިޓްކުރޭ";
 "Text and pictures already on the page" = "ޞަފްޙާގައި މިހާރުވެސް ހުރި ލިޔުމާއި ފޮޓޯ";
-"Tap the words or a picture to edit" = "އެޑިޓްކުރުމަށް ލިޔުމަށް ނުވަތަ ފޮޓޯއަކަށް ފިއްތަވާ";
+"Tap words to change them, or a picture to delete it" = "ބަދަލުކުރުމަށް ލިޔުމަށް ފިއްތަވާ، ނުވަތަ ފޮހެލުމަށް ފޮޓޯއަށް ފިއްތަވާ";
 "This page is a scan. Its words are part of one picture, so you can't edit them." = "މި ޞަފްޙާއަކީ ސްކޭނެކެވެ. ލިޔެފައި ހުރި އެއްޗެހި ވެސް އެއީ އެ ފޮޓޯގެ ބައެއް ކަމުން އެޑިޓެއް ނުކުރެވޭނެއެވެ.";
 "There is nothing on this page that the app can edit." = "މި އެޕަށް އެޑިޓްކުރެވޭނެ އެއްޗެއް މި ޞަފްޙާއަކު ނެތެވެ.";
 "You can still put new text on top." = "އެކަމަކު އޭގެ މަތީގައި އާ ލިޔުމެއް ޖެހިދާނެއެވެ.";

@@ -1,10 +1,22 @@
+import Compression
 import Foundation
 
 /// The way PDFs pack their streams: what Apple calls zlib, between two bytes in front and a sum of four bytes behind.
 enum Packing {
-    static func unpack(_ data: Data) throws -> Data {
+    /// `most`: a few bytes can stand for a whole memory full of them, so more than this is refused.
+    static func unpack(_ data: Data, most: Int) throws -> Data {
         guard data.count > 6 else { throw PDFReader.Damaged() }
-        return try (data.subdata(in: (data.startIndex + 2)..<(data.endIndex - 4)) as NSData).decompressed(using: .zlib) as Data
+        var left = data.dropFirst(2).dropLast(4), result = Data()
+        let filter = try InputFilter(.decompress, using: .zlib) { (count: Int) -> Data? in
+            let next = Data(left.prefix(count))
+            left = left.dropFirst(count)
+            return next.isEmpty ? nil : next
+        }
+        while let part = try filter.readData(ofLength: 1 << 16), !part.isEmpty {
+            result += part
+            guard result.count <= most else { throw PDFReader.Damaged() }
+        }
+        return result
     }
 
     static func pack(_ data: Data) -> (data: Data, isPacked: Bool) {

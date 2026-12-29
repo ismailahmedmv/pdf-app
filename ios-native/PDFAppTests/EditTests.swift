@@ -114,6 +114,30 @@ final class EditTests: XCTestCase {
         XCTAssertTrue(difference.isNull || difference.height < line.size, "\(difference)")
     }
 
+    func testALineKeepsItsDirection() {
+        let page = CGRect(x: 0, y: 0, width: 400, height: 400)
+        func line(_ text: String, _ isLeftwards: Bool) -> EditLine {
+            EditLine(text: text, wanted: 14, size: 14, color: [0, 0, 0], start: CGPoint(x: 100, y: 100), end: CGPoint(x: 300, y: 100), turn: 0, isLeftwards: isLeftwards)
+        }
+        let dhivehi = line("ދިވެހި PDF", true), english = line("The word ދިވެހި", false)
+        let both = dhivehi.with("PDF ދިވެހި", face: TextFace(), wanted: 14, on: page)
+        XCTAssertTrue(both.isLeftwards)
+        XCTAssertEqual(both.end.x, 300, accuracy: 0.01)
+        XCTAssertTrue(dhivehi.with("123", face: TextFace(), wanted: 14, on: page).isLeftwards)
+        XCTAssertFalse(dhivehi.with("PDF", face: TextFace(), wanted: 14, on: page).isLeftwards)
+        XCTAssertFalse(english.with("ދިވެހި word", face: TextFace(), wanted: 14, on: page).isLeftwards)
+        XCTAssertTrue(english.with("ދިވެހި", face: TextFace(), wanted: 14, on: page).isLeftwards)
+    }
+
+    func testAnotherLookDoesNotDeleteWordsThatNobodyCanRead() {
+        let line = EditLine(number: 0, text: "", wanted: 14, size: 14, color: [0, 0, 0], start: .zero, end: CGPoint(x: 50, y: 0), turn: 0)
+        var typing = EditTool.Typing(page: 0, old: line, now: line, cursor: 0)
+        typing.now.face.isBold = true
+        XCTAssertFalse(typing.isChanged)
+        typing.now.text = "New"
+        XCTAssertTrue(typing.isChanged)
+    }
+
     func testDhivehiIsWritten() throws {
         let (editor, document) = try editor("edit")
         let page = editor.page(0)
@@ -360,7 +384,7 @@ final class EditTests: XCTestCase {
 
     /// The shared app is tested with the same files.
     func testTheSameIsFoundAsInTheOtherApp() throws {
-        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures"] {
+        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures", "tagged", "scan"] {
             let document = try PDFWork.open(made(name + ".pdf")), editor = try PageEditor(PDFWork.open(made(name + ".pdf")))
             for (index, wanted) in try JSONDecoder().decode([Expected].self, from: made(name + ".json")).enumerated() {
                 let page = editor.page(index), what = "\(name) \(index)"
@@ -386,7 +410,7 @@ final class EditTests: XCTestCase {
 
     /// Takes out each line and picture alone. Then every other line must stay, and nothing outside its place may look different.
     func testEachPartGoesAlone() throws {
-        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures"] {
+        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures", "tagged", "scan"] {
             let editor = try PageEditor(PDFWork.open(made(name + ".pdf"))), document = try PDFWork.open(made(name + ".pdf"))
             for index in 0..<document.pageCount {
                 let page = editor.page(index)
@@ -503,6 +527,68 @@ final class EditTests: XCTestCase {
         for words in ["BT (", "BI /W 1 ID x", "[[[[[", "<<", String(repeating: "[", count: 5000), "BT <4 Tj"] {
             XCTAssertThrowsError(try PageInstructions(SavedFile(raw(words)), page: 0), words)
         }
+    }
+
+    /// Everything that is in a file, with all pages unpacked.
+    private func everything(in file: SavedFile, _ data: Data) throws -> String {
+        try String(decoding: data, as: UTF8.self) + file.pages.indices.map { String(decoding: try file.instructions(of: $0), as: UTF8.self) }.joined()
+    }
+
+    /// The file without some words and pictures of a page, and all that is in it.
+    private func taken(_ data: Data, page: Int = 0, lines: [Int] = [], pictures: [Int] = []) throws -> (data: Data, all: String) {
+        let file = try SavedFile(data), instructions = try PageInstructions(file, page: page), found = instructions.lines()
+        let gone = pictures.map { instructions.pictures[$0] }, words = lines.flatMap { found[$0] } + instructions.hidden(on: gone)
+        let change = SavedFile.Change(instructions: try instructions.without(words: words, pictures: gone),
+                                      unused: instructions.unused(words: words, pictures: gone), numbers: instructions.numbers(of: words))
+        let result = try file.with([page: change])
+        return (result, try everything(in: SavedFile(result), result))
+    }
+
+    private func count(_ words: String, in all: String) -> Int {
+        let hex = words.utf8.map { String(format: "%02x", $0) }.joined()
+        return all.components(separatedBy: words).count + all.components(separatedBy: hex).count - 2
+    }
+
+    func testNothingElseInTheFileKeepsTheWords() throws {
+        let tagged = try made("tagged.pdf")
+        let noName = try taken(tagged, lines: [0]).all
+        XCTAssertEqual(count("Secret name", in: noName), 0)
+        XCTAssertEqual(count("Secret sum", in: noName), 3, "On the page, and twice for screen readers")
+        XCTAssertEqual(count("Open words", in: noName), 2)
+        XCTAssertEqual(count("Lang", in: noName), 1)
+        XCTAssertEqual(count("Secret", in: try taken(tagged, lines: [0, 1]).all), 0)
+    }
+
+    func testAScanTakesItsWordsAlong() throws {
+        let scan = try made("scan.pdf")
+        XCTAssertGreaterThan(count("Words of", in: try everything(in: SavedFile(scan), scan)), 0)
+        let without = try taken(scan, pictures: [0]).all
+        XCTAssertEqual(count("Words of", in: without), 0)
+        XCTAssertEqual(count("/Image", in: without), 0, "It is in a list for both pages")
+        XCTAssertGreaterThan(count("Another page", in: without), 0)
+    }
+
+    func testAPictureOnTwoPagesGoesWithTheSecond() throws {
+        let shared = try made("shared.pdf"), before = count("/Image", in: try everything(in: SavedFile(shared), shared))
+        let one = try taken(shared, page: 0, pictures: [0])
+        XCTAssertEqual(count("/Image", in: one.all), before)
+        let two = try taken(one.data, page: 1, pictures: [0])
+        XCTAssertEqual(count("/Image", in: two.all), before - 1)
+    }
+
+    func testPagesMadeToFillTheMemoryAreRefused() throws {
+        for words in [String(repeating: "/A BMC ", count: 20_000) + "BT /F1 9 Tf " + String(repeating: "(a) Tj ", count: 20_000) + "ET",
+                      String(repeating: "1 ", count: 1_200_000) + "ET", "BT /F1 9 Tf [" + String(repeating: "1 ", count: 2_100_000) + "(a)] TJ ET",
+                      String(repeating: "q ", count: 20_000)] {
+            XCTAssertThrowsError(try PageInstructions(SavedFile(raw(words)), page: 0), String(words.prefix(20)))
+        }
+    }
+
+    func testAPageWithVeryManyPieces() throws {
+        let words = (0..<100).flatMap { y in (0..<180).map { x in "1 0 0 1 \(5 + CGFloat(x) * 1.6) \(395 - CGFloat(y) * 3.9) Tm ( ) Tj" } }.joined(separator: " ")
+        let start = Date()
+        XCTAssertEqual(try PageInstructions(SavedFile(raw("BT /F1 2 Tf \(words) ET")), page: 0).lines().count, 100)
+        XCTAssertEqual(Date().timeIntervalSince(start) < 10, true)
     }
 
     func testADeletedPictureLeavesTheFile() throws {

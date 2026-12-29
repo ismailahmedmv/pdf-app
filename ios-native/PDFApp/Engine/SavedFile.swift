@@ -15,6 +15,18 @@ indirect enum PDFItem: Equatable {
     var list: [PDFItem]? { if case .list(let list) = self { return list } else { return nil } }
     var map: [String: PDFItem]? { if case .map(let map) = self { return map } else { return nil } }
 
+    /// Where a file keeps words for screen readers.
+    static let words = ["ActualText", "Alt", "E", "T"]
+
+    var hasRefs: Bool {
+        switch self {
+        case .ref: return true
+        case .list(let list): return list.contains(where: \.hasRefs)
+        case .map(let map): return map.values.contains(where: \.hasRefs)
+        default: return false
+        }
+    }
+
     /// As it stands in a file.
     var written: String {
         switch self {
@@ -39,6 +51,8 @@ struct PDFReader {
     var at: Int
     /// The references that were read, and where they stand.
     private(set) var refs: [(place: Range<Int>, number: Int)] = []
+    /// How many more values may be read.
+    var most = Int.max
 
     struct Damaged: Error {}
 
@@ -77,7 +91,8 @@ struct PDFReader {
     /// `refs`: a file has references such as `4 0 R`. The instructions of a page have none.
     mutating func value(refs: Bool = true, depth: Int = 0) throws -> PDFItem {
         // A damaged file could nest without end.
-        guard let first = peek(), depth < 100 else { throw Damaged() }
+        most -= 1
+        guard let first = peek(), depth < 100, most > 0 else { throw Damaged() }
         switch first {
         case UInt8(ascii: "/"): return .name(try name())
         case UInt8(ascii: "("): return .string(try plainString())
@@ -272,25 +287,56 @@ struct SavedFile {
     /// The instructions that draw a page.
     func instructions(of page: Int) throws -> [UInt8] {
         try contents(of: page).reduce(into: []) { all, number in
-            all += try stream(number)
+            // Some files are made to fill the memory.
+            let most = 32 << 20 - all.count
+            guard most > 0 else { throw Damaged() }
+            all += try stream(number, most: most)
             // One part may end in the middle of a line, but never in the middle of a word.
             all.append(0x0a)
         }
     }
 
-    func stream(_ number: Int) throws -> [UInt8] {
+    private func stream(_ number: Int, most: Int) throws -> [UInt8] {
         var reader = try self.reader(of: number)
         guard let about = try reader.value().map, try reader.word() == "stream", let length = try follow(about["Length"])?.int else { throw Damaged() }
         if reader.at < bytes.count, bytes[reader.at] == 0x0d { reader.at += 1 }
         if reader.at < bytes.count, bytes[reader.at] == 0x0a { reader.at += 1 }
         guard length >= 0, length <= bytes.count - reader.at else { throw Damaged() }
-        let raw = Data(bytes[reader.at..<(reader.at + length)])
+        var data = Data(bytes[reader.at..<(reader.at + length)])
         let filter = try follow(about["Filter"])
         let filters = try filter?.list ?? filter.map { [$0] } ?? []
         guard about["DecodeParms"] == nil else { throw Damaged() }
-        if filters.isEmpty { return [UInt8](raw) }
-        guard filters == [.name("FlateDecode")] else { throw Damaged() }
-        return [UInt8](try Packing.unpack(raw))
+        for filter in filters.prefix(4) {
+            switch filter {
+            case .name("FlateDecode"): data = try Packing.unpack(data, most: most)
+            case .name("ASCII85Decode"): data = try SavedFile.letters85(data)
+            default: throw Damaged()
+            }
+        }
+        guard filters.count <= 4, data.count <= most else { throw Damaged() }
+        return [UInt8](data)
+    }
+
+    /// Some programs write bytes as letters, five of them for four bytes.
+    private static func letters85(_ data: Data) throws -> Data {
+        var result = Data(), group: [UInt32] = []
+        func close(_ group: [UInt32]) throws {
+            let sum = (group + [84, 84, 84, 84]).prefix(5).reduce(UInt64(0)) { $0 * 85 + UInt64($1) }
+            guard group.count > 1, sum <= UInt32.max else { throw Damaged() }
+            result += [24, 16, 8, 0].prefix(group.count - 1).map { UInt8(truncatingIfNeeded: sum >> $0) }
+        }
+        for byte in data where !PDFReader.isSpace(byte) {
+            if byte == UInt8(ascii: "~") { break }
+            if byte == UInt8(ascii: "z"), group.isEmpty { result += [0, 0, 0, 0]; continue }
+            guard (33...117).contains(byte) else { throw Damaged() }
+            group.append(UInt32(byte) - 33)
+            if group.count == 5 {
+                try close(group)
+                group = []
+            }
+        }
+        if !group.isEmpty { try close(group) }
+        return result
     }
 
     /// What is new on a page.
@@ -298,8 +344,10 @@ struct SavedFile {
         var instructions: [UInt8]
         /// A file whose first page is drawn on top.
         var top: SavedFile?
-        /// Names of pictures that the page doesn't need any more.
-        var unused = Set<String>()
+        /// Names in the page's lists, such as those of pictures, that it doesn't need any more.
+        var unused: [String: Set<String>] = [:]
+        /// Parts of the page whose words the structure of the file must forget.
+        var numbers = Set<Int>()
     }
 
     /// The whole file again, with changed pages. The old instructions are not in it any more.
@@ -314,13 +362,45 @@ struct SavedFile {
         }
         func object(_ number: Int, _ item: PDFItem) -> Data { Data(bytesOf: "\(number) 0 obj\n\(item.written)\nendobj\n") }
 
+        /// The lists of a page without what nothing needs any more.
+        func cleaned(_ resources: [String: PDFItem], _ unused: [String: Set<String>], _ gone: [String: [PDFItem]]) throws -> [String: PDFItem] {
+            var resources = resources
+            for kind in Set(unused.keys).union(gone.keys) {
+                guard let group = try follow(resources[kind])?.map else { continue }
+                resources[kind] = .map(group.filter { !(unused[kind]?.contains($0.key) ?? false) && !(gone[kind]?.contains($0.value) ?? false) })
+            }
+            return resources
+        }
+        var unused: [Int: [String: Set<String>]] = [:]
+        for (page, change) in changes where !change.unused.isEmpty && !drawsWithBorrowedLists(page) { unused[page] = change.unused }
+        let gone = only == nil ? try notNeeded(unused) : [:]
+        if !gone.isEmpty {
+            // Pages can share their lists, or get them from the groups that they are in.
+            var known: [Int: Int] = [:]
+            for number in try groups().union(pages) {
+                guard var node = try self.object(number).map, let list = node["Resources"], let old = try follow(list)?.map else { continue }
+                let clean = try cleaned(old, [:], gone)
+                guard try gone.keys.contains(where: { try follow(old[$0]) != clean[$0] }) else { continue }
+                if case .ref(let shared) = list {
+                    if known[shared] == nil { known[shared] = add(object(next, .map(clean))) }
+                    node["Resources"] = .ref(known[shared]!)
+                } else { node["Resources"] = .map(clean) }
+                new[number] = object(number, .map(node))
+            }
+        }
+        if only == nil {
+            let parts = Dictionary(uniqueKeysWithValues: changes.filter { !$0.value.numbers.isEmpty }.map { (pages[$0.key], $0.value.numbers) })
+            for (number, item) in try structure(without: parts) { new[number] = object(number, item) }
+        }
+
         for (page, change) in changes.sorted(by: { $0.key < $1.key }) where only == nil || only == page {
             guard var about = try self.object(pages[page]).map else { throw Damaged() }
             var instructions = change.instructions
             var resources = try inherited("Resources", page: page)?.map ?? [:]
-            if !change.unused.isEmpty, let pictures = try follow(resources["XObject"])?.map {
-                resources["XObject"] = .map(pictures.filter { !change.unused.contains($0.key) })
-            }
+            resources = try cleaned(resources, unused[page] ?? [:], gone)
+            // Programs keep a copy of the page here, and a small picture of it.
+            about["PieceInfo"] = nil
+            about["Thumb"] = nil
             if let top = change.top {
                 // The other file's objects move behind the ones of this file.
                 let shift = next
@@ -372,6 +452,87 @@ struct SavedFile {
         var ends = PDFReader([UInt8](Data(bytesOf: PDFItem.map(trailer).written)))
         _ = try ends.value()
         return try written(reached(from: ends.refs.map(\.number), new), new, next, trailer)
+    }
+
+    /// The groups that pages are in.
+    private func groups() throws -> Set<Int> {
+        var found = Set<Int>()
+        for page in pages {
+            var node = try object(page).map
+            while case .ref(let parent)? = node?["Parent"], found.insert(parent).inserted { node = try object(parent).map }
+        }
+        return found
+    }
+
+    /// Old drawings inside a page can use its pictures without saying so.
+    private func drawsWithBorrowedLists(_ page: Int) -> Bool {
+        guard let resources = try? inherited("Resources", page: page)?.map, let drawings = try? follow(resources["XObject"])?.map else { return false }
+        return drawings.values.contains { item in
+            guard let about = try? follow(item)?.map else { return true }
+            return about["Subtype"] == .name("Form") && about["Resources"] == nil
+        }
+    }
+
+    /// Pictures and facts that no page uses, once each page does without its `unused` ones.
+    private func notNeeded(_ unused: [Int: [String: Set<String>]]) throws -> [String: [PDFItem]] {
+        var result: [String: [PDFItem]] = [:], known: [Int: [String: Set<String>]?] = [:]
+        func used(_ page: Int) -> [String: Set<String>]? {
+            if let known = known[page] { return known }
+            let used = drawsWithBorrowedLists(page) ? nil : (try? PageInstructions(self, page: page))?.used
+            known[page] = .some(used)
+            return used
+        }
+        for (page, kinds) in unused {
+            guard let lists = try inherited("Resources", page: page)?.map else { continue }
+            for (kind, names) in kinds {
+                guard let group = try follow(lists[kind])?.map else { continue }
+                for item in names.compactMap({ group[$0] }) where !(result[kind]?.contains(item) ?? false) {
+                    let isNeeded = try pages.indices.contains { other in
+                        let names = try follow(inherited("Resources", page: other)?.map?[kind])?.map?.filter { $0.value == item }.map(\.key) ?? []
+                        guard !names.isEmpty else { return false }
+                        guard let used = used(other)?[kind] else { return true }
+                        return !used.intersection(names).subtracting(unused[other]?[kind] ?? []).isEmpty
+                    }
+                    if !isNeeded { result[kind, default: []].append(item) }
+                }
+            }
+        }
+        return result
+    }
+
+    /// The objects of the structure that change when it forgets the words of some parts. A file can repeat all its words
+    /// there for screen readers: for the part itself, and for everything that it is in.
+    private func structure(without parts: [Int: Set<Int>]) throws -> [Int: PDFItem] {
+        guard !parts.isEmpty, let root = try follow(trailer["Root"])?.map, let first = root["StructTreeRoot"] else { return [:] }
+        var changed: [Int: PDFItem] = [:], seen = Set<Int>()
+        func clean(_ item: PDFItem, _ page: Int?, _ depth: Int) throws -> (item: PDFItem, isHit: Bool) {
+            guard depth < 200 else { throw Damaged() }
+            switch item {
+            case .ref(let number):
+                guard starts[number] != nil, seen.insert(number).inserted else { return (item, false) }
+                let old = try object(number), new = try clean(old, page, depth + 1)
+                if new.item != old { changed[number] = new.item }
+                return (item, new.isHit)
+            case .list(let list):
+                let new = try list.map { try clean($0, page, depth + 1) }
+                return (.list(new.map(\.item)), new.contains(where: \.isHit))
+            case .map(var map):
+                var page = page
+                if case .ref(let own)? = map["Pg"] { page = own }
+                func has(_ number: Int?) -> Bool { number.flatMap { number in page.flatMap { parts[$0]?.contains(number) } } ?? false }
+                if map["Type"] == .name("OBJR") { return (item, false) }
+                if map["MCID"] != nil { return (item, has(map["Stm"] == nil ? try follow(map["MCID"])?.int : nil)) }
+                guard let kids = map["K"] else { return (item, false) }
+                let new = try clean(kids, page, depth + 1)
+                map["K"] = new.item
+                if new.isHit { for word in PDFItem.words { map[word] = nil } }
+                return (.map(map), new.isHit)
+            case .word: return (item, item.int.flatMap { number in page.flatMap { parts[$0]?.contains(number) } } ?? false)
+            default: return (item, false)
+            }
+        }
+        _ = try clean(first, nil, 0)
+        return changed
     }
 
     private func written(_ used: Set<Int>, _ new: [Int: Data], _ count: Int, _ trailer: [String: PDFItem]) throws -> Data {

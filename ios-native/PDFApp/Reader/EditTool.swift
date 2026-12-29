@@ -13,7 +13,8 @@ final class EditTool: ObservableObject {
         var now: EditLine
         /// Where the finger was, from 0 to 1 along the line.
         var cursor: CGFloat
-        var isChanged: Bool { now.text != old.text || now.face != old.face || now.wanted != old.wanted }
+        /// Another look means nothing while nobody knows the words. The line must not go for it.
+        var isChanged: Bool { now.text != old.text || !now.text.isEmpty && (now.face != old.face || now.wanted != old.wanted) }
     }
 
     private unowned let model: ReaderModel
@@ -95,7 +96,7 @@ final class EditTool: ObservableObject {
         finishTyping()
         picture = nil
         let now = line.with(line.text, face: line.face, wanted: line.wanted, on: pages[page]?.room ?? .infinite)
-        typing = Typing(page: page, old: line, now: now, cursor: cursor ?? (line.text.isRightToLeft ? 0 : 1))
+        typing = Typing(page: page, old: line, now: now, cursor: cursor ?? (line.isLeftwards ? 0 : 1))
         show(page)
     }
 

@@ -25,7 +25,7 @@ struct EditChoices: View {
             }
             .padding(8)
         } else {
-            Text("Tap the words or a picture to edit").font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
+            Text("Tap words to change them, or a picture to delete it").font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
         }
     }
 }
@@ -218,8 +218,10 @@ final class EditOverlay: UIView, UITextViewDelegate {
         let color = UIColor(red: ink[0], green: ink[1], blue: ink[2], alpha: 1)
         if field.textColor != color { field.textColor = color }
         field.backgroundColor = UIColor.systemBlue.withAlphaComponent(isDark ? 0.25 : 0.1)
-        let leftwards = line.text.isRightToLeft || (line.text.isEmpty && typing.old.text.isRightToLeft)
-        let side: NSTextAlignment = leftwards ? .right : .left
+        let leftwards = line.isLeftwards
+        let side: NSTextAlignment = leftwards ? .right : .left, way: NSWritingDirection = leftwards ? .rightToLeft : .leftToRight
+        if !line.text.isEmpty, field.baseWritingDirection(for: field.beginningOfDocument, in: .forward) != way,
+           let all = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument) { field.setBaseWritingDirection(way, for: all) }
         if field.textAlignment != side { field.textAlignment = side }
         // A little room for the cursor.
         let width = max(line.length * scale * 1.01 + 6, 24)

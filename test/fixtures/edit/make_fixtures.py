@@ -193,6 +193,45 @@ def unknown():
     save("unknown.pdf", pages([stream(packed, "/Filter /RunLengthDecode")]))
 
 
+def tagged():
+    """The words are also in the structure for screen readers, in named facts and in what a program kept for itself."""
+    page = (
+        "/P << /MCID 0 >> BDC BT /F1 14 Tf 30 350 Td (Secret name) Tj ET EMC "
+        "/P /Facts BDC BT /F1 14 Tf 30 320 Td (Secret sum) Tj ET EMC "
+        "/P << /MCID 2 >> BDC BT /F1 14 Tf 30 290 Td (Open words) Tj ET EMC"
+    )
+    data = pdf([
+        "<< /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 7 0 R >>",
+        "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /StructParents 0 /Contents 4 0 R /PieceInfo 5 0 R "
+        f"/Resources << /Font {FONTS} /Properties << /Facts 6 0 R >> >> >>",
+        stream(page),
+        "<< /Maker << /LastModified (D:20260101) /Private (Secret name and Secret sum) >> >>",
+        "<< /MCID 1 /ActualText (Secret sum) >>",
+        "<< /Type /StructTreeRoot /K 8 0 R >>",
+        "<< /Type /StructElem /S /Document /P 7 0 R /Pg 3 0 R /K [9 0 R 10 0 R 11 0 R] /Alt (About Secret name) >>",
+        "<< /Type /StructElem /S /P /P 8 0 R /K 0 /ActualText (Secret name) /T (Secret name) /Lang (en) >>",
+        "<< /Type /StructElem /S /P /P 8 0 R /K << /Type /MCR /Pg 3 0 R /MCID 1 >> /ActualText (Secret sum) >>",
+        "<< /Type /StructElem /S /P /P 8 0 R /K [2] /ActualText (Open words) >>",
+    ])
+    save("tagged.pdf", data)
+    return data
+
+
+def scan():
+    """A scan with its words unseen on top. The lists are not in the pages, and only the first page shows the scan."""
+    seen = "BT /F1 14 Tf 30 350 Td (Another page) Tj ET"
+    page = "q 300 0 0 400 0 0 cm /Scan Do Q BT 3 Tr /F1 14 Tf 30 350 Td (Words of the scan) Tj ET"
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        f"<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /Resources << /Font {FONTS} /XObject << /Scan 5 0 R >> >> >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 6 0 R >>",
+        "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 7 0 R >>",
+        DOTS, stream(page), stream(seen),
+    ]
+    save("scan.pdf", pdf(objects))
+
+
 def locked(data):
     for name, method, limits in [("locked", "AES-256", False), ("locked_old", "RC4-128", False), ("limited", "AES-128", True)]:
         writer = PdfWriter(clone_from=PdfReader(io.BytesIO(data)))
@@ -244,6 +283,8 @@ if __name__ == "__main__":
     spoken()
     pictures()
     unknown()
+    tagged()
+    scan()
     locked(data)
     if len(sys.argv) > 1:
         browser(sys.argv[1])
