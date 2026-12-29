@@ -138,6 +138,13 @@ void main() {
           ('letter.pdf', latin1.encode('PK')),
           ('nothing.pdf', <int>[]),
           ('Photo.JPG', [255, 216, 255]),
+          // As a phone may name what is shared, or not at all.
+          ('1000012345', [255, 216, 255, 224]),
+          ('', [...latin1.encode('RIFF'), 1, 2, 3, 4, ...latin1.encode('WEBPVP8 ')]),
+          ('holiday.heic', [0, 0, 0, 24, ...latin1.encode('ftypheic')]),
+          ('film.mov', [0, 0, 0, 24, ...latin1.encode('ftypqt  ')]),
+          ('sound.wav', [...latin1.encode('RIFF'), 1, 2, 3, 4, ...latin1.encode('WAVEfmt ')]),
+          ('BMW prices', latin1.encode('BMW prices')),
         ])
           {'name': name, 'path': write('copy ${bytes.length} $name', bytes), 'temporary': true, 'more': true},
         // What the system side has looked at itself.
@@ -152,12 +159,20 @@ void main() {
       await settle();
       final arrival = got.arrivals.single;
       expect(got.files.map((file) => file.name), ['mail attachment.pdf', 'other bytes first.pdf']);
-      expect(arrival.pictures.single.name, 'Photo.JPG');
+      expect(arrival.pictures.map((file) => file.name), [
+        'Photo.JPG',
+        '1000012345',
+        'Picture',
+        'holiday.heic',
+      ]);
       expect(reasons(got.refused), [
         ('too many other bytes first.pdf', Refusal.notPdf),
         ('letter.docx', Refusal.notPdf),
         ('letter.pdf', Refusal.notPdf),
         ('nothing.pdf', Refusal.empty),
+        ('film.mov', Refusal.notPdf),
+        ('sound.wav', Refusal.notPdf),
+        ('BMW prices', Refusal.notPdf),
         ('film.mp4', Refusal.notPdf),
         ('photo.png', Refusal.picture),
         ('plan.pdf', Refusal.tooBig),
@@ -170,6 +185,34 @@ void main() {
       for (final file in got.refused) {
         expect(file.message(englishWords), startsWith(file.name.isEmpty ? 'That file' : file.name));
         expect(file.message(englishWords), endsWith('.'));
+      }
+    });
+
+    test('knows a picture by its first bytes', () {
+      Uint8List start(List<Object> parts) => Uint8List.fromList([
+        for (final part in parts) ...part is String ? latin1.encode(part) : [part as int],
+      ]);
+      for (final picture in [
+        start([0xff, 0xd8, 0xff, 0xe1]),
+        start([0x89, 'PNG', 13, 10, 26, 10]),
+        start(['GIF89a']),
+        start(['RIFF', 0, 10, 13, 0, 'WEBP']),
+        start(['BM', 54, 0, 0, 0, 0, 0, 0, 0, 54, 0]),
+        for (final kind in ['heic', 'heix', 'hevc', 'mif1', 'msf1', 'avif'])
+          start([0, 0, 0, 24, 'ftyp$kind']),
+      ]) {
+        expect(startsPicture(picture), isTrue, reason: '$picture');
+      }
+      for (final other in [
+        start([]),
+        start([0xff, 0xd8]),
+        start(['%PDF-1.7']),
+        start(['PK', 3, 4]),
+        start([0, 0, 0, 24, 'ftypisom']),
+        start([0, 0, 0, 24, 'ftypmp42']),
+        start([' ', 0xff, 0xd8, 0xff]),
+      ]) {
+        expect(startsPicture(other), isFalse, reason: '$other');
       }
     });
 

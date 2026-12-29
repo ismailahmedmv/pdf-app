@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/reader/reader_view.dart';
+import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
@@ -145,6 +148,47 @@ void main() {
     expect(find.text('Make a PDF from these 2 pictures?'), findsOneWidget);
     await app.picture('pictures computer');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('photos that are shared with a phone become a PDF without a question', (tester) async {
+    final (app, incoming) = await _start(tester);
+    final photo = AppTester.read('test/arrange/sideways.jpg');
+    incoming.addTogether([], pictures: [photo]);
+    await app.until(() => app.workspace.tabs.isNotEmpty);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(names(app), ['sideways.pdf']);
+    expect((app.workspace.active!.file.isNew, app.controller.tool), (true, null));
+
+    // Several come in the order in which they were sent, ready to be arranged.
+    incoming.addTogether(
+      [],
+      pictures: [
+        photo,
+        photo,
+        photo.copyWith(name: 'Picture'),
+      ],
+    );
+    await app.until(() => names(app).last.startsWith('Pictures '));
+    // The other file is still there when this one is closed.
+    expect(names(app), hasLength(2));
+    expect(app.controller.tool, arrangeTool);
+    expect(app.controller.file.document.pages, hasLength(3));
+
+    // What is no picture after all is named, and the others stay.
+    final other = PdfFile(name: 'broken.jpg', bytes: Uint8List.fromList([255, 216, 255, 0]));
+    incoming.addTogether([], pictures: [photo, other]);
+    await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+    expect(find.textContaining('broken.jpg'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('photos that come together with a PDF still have a question', (tester) async {
+    final (app, incoming) = await _start(tester);
+    incoming.addTogether([_pdf('beta')], pictures: [AppTester.read('test/arrange/sideways.jpg')]);
+    await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+    expect(find.text('Make a PDF from this picture?'), findsOneWidget);
+    await app.tapText('Not now');
+    expect(names(app), ['beta.pdf']);
   });
 
   for (final (what, size, text, isDark) in [

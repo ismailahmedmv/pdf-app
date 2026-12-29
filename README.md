@@ -6,7 +6,7 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 - **Write:** fill in and sign forms, highlight, underline, draw and add notes.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
-- **Scan** paper with a phone or a tablet, or make a PDF from pictures.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures. On Android you can share photos with the app.
 - **In English and Dhivehi.** The app asks which one at the first start.
 - **Unfinished work** is still there when the app was stopped.
 - **With the keyboard alone, or with a screen reader,** you can fill in, sign and save.
@@ -33,8 +33,8 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
   Files with a star stay until you remove them, up to 40 of them. Files over 100 MB are not kept. "What this
   app keeps" in the settings shows how much room everything takes and deletes each part of it. A switch there turns the
   list off and deletes the copies.
-- Android and computers hand a shared file over as a copy inside the app. It stays for at least an hour, because the other
-  app may still read it, and "What this app keeps" shows and deletes it.
+- Android and computers hand a shared file or photo over as a copy inside the app. It stays for at least an hour, because
+  the other app may still read it, and "What this app keeps" shows and deletes it.
 - Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
   what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
   a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.
@@ -47,7 +47,8 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
 - The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
   site.
 
-A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder.
+A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder. A link
+in a PDF opens in your browser, and only after the app has shown where it leads and you have said yes.
 
 ## Good to know
 

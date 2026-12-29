@@ -46,7 +46,7 @@ class _Phone {
         return null;
       case 'closeSaveStream':
         end = 'saved';
-        return '/document/lease.pdf';
+        return '/document/primary:Papers/my lease 100% #1?.pdf';
       case 'abortSaveStream':
         end = 'deleted';
         return null;
@@ -82,12 +82,43 @@ void main() {
       expect(phone.end, 'deleted');
     });
 
+    test('says what the person has called the file, or the name that was offered', () async {
+      const names = MethodChannel('saved_name');
+      addTearDown(() => _messenger.setMockMethodCallHandler(names, null));
+      final small = PdfFile(name: 'lease', bytes: Uint8List(10));
+      _Phone();
+      expect(await service.saveCopy(small), 'lease.pdf', reason: 'nobody answers');
+      for (final (answer, name) in [
+        ('My lease.pdf', 'My lease.pdf'),
+        ('My lease', 'My lease.pdf'),
+        ('ކުއްޔާއިބެހޭ.PDF', 'ކުއްޔާއިބެހޭ.PDF'),
+        ('../x/lease (1).pdf', '.. x lease (1).pdf'),
+        (' ', 'lease.pdf'),
+        (null, 'lease.pdf'),
+      ]) {
+        Object? asked;
+        _messenger.setMockMethodCallHandler(names, (call) async {
+          asked = (call.method, call.arguments);
+          return answer;
+        });
+        expect(await service.saveCopy(small), name);
+        expect(asked, ('nameOf', '/document/primary:Papers/my lease 100% #1?.pdf'));
+      }
+    });
+
     test('saves nothing when the person cancels', () async {
       final phone = _Phone(isCancelled: true);
       expect(await service.saveCopy(file), isNull);
       expect([phone.end, phone.written.length], [null, 0]);
     });
   });
+
+  test('a computer says where the file is, with its name', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(await nameOfSaved(Uri.file('/home/me/My lease 100%.pdf')), 'My lease 100%.pdf');
+    expect(await nameOfSaved(Uri.parse('https://example.com/x.pdf')), isNull);
+  }, testOn: 'linux');
 
   group('sharing', () {
     late Directory folder;

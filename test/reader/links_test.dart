@@ -1,0 +1,167 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/open_link.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../app_tester.dart';
+
+const _site = 'https://user@www.example.com:8080/a/long/path?to=www.example.com';
+const _links = [_site, 'www.example.org/x', 'mailto:someone@example.com?subject=Hello', 'tel:3001234'];
+
+void main() {
+  setUpAll(AppTester.prepare);
+
+  final launch = launchLink;
+  final opened = <String>[];
+  late bool opens;
+  String? copied;
+  setUp(() {
+    opened.clear();
+    opens = true;
+    copied = null;
+    launchLink = (link) async {
+      opened.add('$link');
+      return opens;
+    };
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') copied = (call.arguments as Map)['text'] as String;
+        return null;
+      },
+    );
+  });
+  tearDown(() => launchLink = launch);
+
+  /// Taps the link with this number.
+  Future<void> tapLink(AppTester app, int index) async {
+    final viewer = app.tester.widget<PdfViewer>(find.byType(PdfViewer)).controller!;
+    final page = viewer.layout.pageLayouts.first;
+    final place = page.topLeft + Offset(200, 20.0 + 30 * index) * (page.width / 400);
+    await app.tester.tapAt(viewer.documentToGlobal(place)!);
+    await app.settle();
+  }
+
+  Future<AppTester> start(
+    WidgetTester tester, {
+    Size size = phone,
+    double text = 1,
+    bool inDhivehi = false,
+  }) async {
+    final app = await AppTester.start(tester, size: size, text: text, inDhivehi: inDhivehi);
+    await app.openFile(PdfFile(name: 'links.pdf', bytes: _fileWithLinks()));
+    return app;
+  }
+
+  testWidgets('a website opens after a question that shows where it leads', (tester) async {
+    final app = await start(tester);
+    await tapLink(app, 0);
+    expect(find.text('Open this link?'), findsOneWidget);
+    expect(find.text('It opens in your browser, outside this app.'), findsOneWidget);
+    // The name of the site stands out, also when another part of the address looks like it.
+    final shown = tester.widget<SelectableText>(find.byType(SelectableText)).textSpan!;
+    expect(shown.toPlainText(), _site);
+    final parts = [for (final part in shown.children!.cast<TextSpan>()) (part.text, part.style?.fontWeight)];
+    expect(parts[1], ('www.example.com', FontWeight.bold));
+    expect(parts.first, ('https://user@', null));
+    expect(opened, isEmpty);
+    await app.picture('link website');
+
+    await app.tapText('Cancel');
+    expect((opened.length, copied), (0, null));
+    await tapLink(app, 0);
+    await app.tapText('Open');
+    expect(opened, [_site]);
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.byType(SnackBar), findsNothing);
+
+    await tapLink(app, 0);
+    await app.tapText('Copy link');
+    expect((opened.length, copied), (1, _site));
+    expect(find.text('Link copied'), findsOneWidget);
+  });
+
+  testWidgets('an address without its first part opens too', (tester) async {
+    final app = await start(tester);
+    await tapLink(app, 1);
+    await app.tapText('Open');
+    expect(opened, ['http://www.example.org/x']);
+  });
+
+  testWidgets('a mail opens in the mail app, and its address can be copied', (tester) async {
+    final app = await start(tester);
+    await tapLink(app, 2);
+    expect(find.text('It opens in your mail app, outside this app.'), findsOneWidget);
+    await app.tapText('Copy address');
+    expect(copied, 'someone@example.com');
+    expect(find.text('Address copied'), findsOneWidget);
+    await tapLink(app, 2);
+    await app.tapText('Open');
+    expect(opened, ['mailto:someone@example.com?subject=Hello']);
+  });
+
+  testWidgets('any other link can only be copied', (tester) async {
+    final app = await start(tester);
+    await tapLink(app, 3);
+    expect(find.textContaining('cannot open this kind of link'), findsOneWidget);
+    expect(find.text('Open'), findsNothing);
+    await app.picture('link other');
+    await app.tapText('Copy link');
+    expect((opened.length, copied), (0, 'tel:3001234'));
+  });
+
+  testWidgets('without an app for it the address is copied, and the person hears that', (tester) async {
+    opens = false;
+    final app = await start(tester);
+    await tapLink(app, 0);
+    await app.tapText('Open');
+    expect(copied, _site);
+    expect(find.textContaining('No app could open this.'), findsOneWidget);
+  });
+
+  for (final (name, size, text, variant) in dhivehiScreens) {
+    testWidgets('fits in Dhivehi on a $name', variant: variant, (tester) async {
+      final app = await start(tester, size: size, text: text, inDhivehi: true);
+      for (final (index, question) in [
+        (0, app.words.openLinkText),
+        (2, app.words.openMailText),
+        (3, app.words.linkText),
+      ]) {
+        await tapLink(app, index);
+        expect(find.text(question), findsOneWidget);
+        await app.picture('link dhivehi $name $index');
+        expect(tester.takeException(), isNull);
+        expect(app.cutOff, isEmpty);
+        await app.tapText(app.words.cancel);
+      }
+    });
+  }
+}
+
+/// One page, with [_links] from the top down, each as wide as the page.
+Uint8List _fileWithLinks() {
+  final objects = [
+    '<</Type/Catalog/Pages 2 0 R>>',
+    '<</Type/Pages/Count 1/Kids[3 0 R]/MediaBox[0 0 400 400]>>',
+    '<</Type/Page/Parent 2 0 R/Annots[${[for (var i = 0; i < _links.length; i++) '${i + 4} 0 R'].join(' ')}]>>',
+    for (final (i, link) in _links.indexed)
+      '<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[0 ${370 - 30 * i} 400 ${390 - 30 * i}]/A<</S/URI/URI($link)>>>>',
+  ];
+  final text = StringBuffer('%PDF-1.7\n');
+  final offsets = <int>[];
+  for (final (i, object) in objects.indexed) {
+    offsets.add(text.length);
+    text.write('${i + 1} 0 obj\n$object\nendobj\n');
+  }
+  final table = text.length;
+  text.write('xref\n0 ${objects.length + 1}\n0000000000 65535 f \n');
+  for (final offset in offsets) {
+    text.write('${'$offset'.padLeft(10, '0')} 00000 n \n');
+  }
+  text.write('trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n$table\n%%EOF\n');
+  return ascii.encode(text.toString());
+}

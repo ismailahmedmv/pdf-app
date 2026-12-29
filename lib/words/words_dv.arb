@@ -2718,12 +2718,12 @@
   "@signatureHint": {
     "source_text": "Tap the page where the signature goes"
   },
-  "signHintFirst": "އިތުރުކުރަން ބޭނުންފުޅުވާ އެއްޗެއް އިޚްތިޔާރުކުރައްވާފައި، ޞަފްޙާގައި ޖައްސަވާ",
+  "signHintFirst": "އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮވުމަށްފަހު، ޞަފްޙާގައި ޖައްސަވާ",
   "@signHintFirst": {
     "source_text": "Choose what to add, then tap the page",
     "description": "For somebody who has never signed or filled in a file. The buttons are beside or below the page"
   },
-  "signHintFields": "ފުރިހަމަކުރުމަށް ފީލްޑުގައި ޖައްސަވާ، ނުވަތަ އިތުރުކުރަން ބޭނުންފުޅުވާ އެއްޗެއް އިޚްތިޔާރުކުރައްވާ",
+  "signHintFields": "ފުރިހަމަކުރުމަށް ފީލްޑުގައި ޖައްސަވާ، ނުވަތަ އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮއްވަވާ",
   "@signHintFields": {
     "source_text": "Tap a field to fill it in, or choose what to add",
     "description": "Like signHintFirst, for a form"

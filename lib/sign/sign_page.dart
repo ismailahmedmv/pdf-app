@@ -690,7 +690,7 @@ class _SignPageState extends State<SignPage> {
                   ),
                 )
               else if (_firstHint case final hint?)
-                _Hint(text: hint(context.words), hasQuickBar: isComputer),
+                _Hint(text: hint(context.words), hasQuickBar: isComputer, mostLines: 3),
               Positioned(left: 0, top: 0, width: 1, height: 1, child: _News(_news)),
             ],
           ),
@@ -776,41 +776,59 @@ class _News extends StatelessWidget {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({required this.text, required this.hasQuickBar, this.label});
+  const _Hint({required this.text, required this.hasQuickBar, this.label, this.mostLines});
   final String text;
 
   /// What a screen reader says instead.
   final String? label;
   final bool hasQuickBar;
 
+  /// Where the hint would need more lines, as with large text in a small window, the page is worth more.
+  final int? mostLines;
+
+  bool _fits(BuildContext context, TextStyle style, double width) {
+    if (mostLines == null) return true;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: Theme.of(context).textTheme.bodyMedium!.merge(style)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: mostLines,
+    )..layout(maxWidth: max(0, width));
+    final fits = !painter.didExceedMaxLines && painter.minIntrinsicWidth <= width;
+    painter.dispose();
+    return fits;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final side = hasQuickBar ? 80.0 : 16.0;
+    final style = TextStyle(color: colors.onInverseSurface);
+    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
     return Positioned(
       left: side,
       right: side,
       top: 12,
       child: IgnorePointer(
-        child: Center(
-          child: Material(
-            color: colors.inverseSurface,
-            borderRadius: BorderRadius.circular(20),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: Semantics(
-                container: true,
-                liveRegion: true,
-                label: label ?? text,
-                excludeSemantics: true,
-                child: Text(
-                  text,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: colors.onInverseSurface),
+        child: LayoutBuilder(
+          builder: (context, space) => !_fits(context, style, space.maxWidth - padding.horizontal)
+              ? const SizedBox.shrink()
+              : Center(
+                  child: Material(
+                    color: colors.inverseSurface,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Padding(
+                      padding: padding,
+                      child: Semantics(
+                        container: true,
+                        liveRegion: true,
+                        label: label ?? text,
+                        excludeSemantics: true,
+                        child: Text(text, textAlign: TextAlign.center, style: style),
+                      ),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          ),
         ),
       ),
     );

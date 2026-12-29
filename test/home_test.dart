@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/app_info.dart';
+import 'package:pdf_app/core/contact.dart';
+import 'package:pdf_app/core/open_link.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/files/content_key.dart';
 import 'package:pdf_app/files/file_service.dart';
@@ -459,6 +461,26 @@ void main() {
   });
 
   group('settings', () {
+    testWidgets('leads to the privacy policy, and to a place to ask', (tester) async {
+      final launch = launchLink;
+      addTearDown(() => launchLink = launch);
+      final opened = <Uri>[];
+      launchLink = (link) async {
+        opened.add(link);
+        return opened.length < 3;
+      };
+      final app = await start(tester);
+      await app.pressButton('Settings and about');
+      // This version has no address, see `contact_test.dart`.
+      expect(find.textContaining('Opens a public page on GitHub.'), findsOneWidget);
+      await app.press('Privacy policy');
+      await app.press('Contact us');
+      expect(opened, [privacyPage, issuesPage]);
+      expect(find.byType(SnackBar), findsNothing);
+      await app.press('Contact us');
+      expect(find.textContaining('No app could open this.'), findsOneWidget);
+    });
+
     testWidgets('shows and deletes the saved signature', (tester) async {
       await tester.runAsync(() => signatureStore.save(const TypedSignature('Mariyam', InkColor.blue)));
       final app = await start(tester);

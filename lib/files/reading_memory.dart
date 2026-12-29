@@ -58,7 +58,7 @@ class ReadingSettings {
     // any of them is asked.
     'language': ?language?.name,
     'keepsFiles': keepsFiles,
-    'knowsSigning': knowsSigning,
+    if (knowsSigning) 'knowsSigning': true,
   };
 
   (bool, bool, AppLanguage?, bool, bool) get _all => (darkPages, onePage, language, keepsFiles, knowsSigning);

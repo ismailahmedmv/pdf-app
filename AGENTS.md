@@ -7,9 +7,9 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0, with testers on iPhone, iPad and Android, not public. Last updated on 29 December 2026. It is made for Android 7, iOS 15, macOS 12 and
-Windows 10, and later versions of each. The oldest Android version comes from Flutter's own default, so check it after
-upgrading Flutter.
+Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 29 December 2026. It is made for
+Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from Flutter's own
+default, so check it after upgrading Flutter.
 
 | Part | State |
 | --- | --- |
@@ -26,6 +26,8 @@ upgrading Flutter.
 | First screen, question for the language, help page, page of what the app keeps, lock on limited files | Done |
 | Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
+| Links in a PDF open after a question, and Settings leads to the privacy policy and a way to ask | Done. Not tried on a real device |
+| Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app | Written. Tested with stand-ins for Android |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
@@ -113,6 +115,15 @@ never mirrored.
   read whether it was saved. Tests set the time with `draftClock`.
 - **Done does not go on in silence when the work is not on disk.** `keepNow` gives the reason, and `_takesRisk` in
   `file_view.dart` asks first.
+- **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
+  and mail addresses pass, and the reader shows the whole address before it opens. The app itself loads nothing.
+- **`assets/contact.txt` stays empty here.** The job that makes a version for people writes the owner's address into it.
+  Without one, "Contact us" opens the public page for problems. A test fails when the file is not empty.
+- **Android does not tell the app what name a person gave a copy.** `file_picker` returns a path that is often only a
+  number, so `SavedName.kt` asks for the name. `saveCopy` returns that name, and null when nothing was saved.
+- **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file
+  that another app sends at the same moment comes first.
+- **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
 - **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
   question comes again. Tests show the question with `asksLanguage`.
@@ -215,7 +226,8 @@ Ask the owner first. It is an earlier answer and replaces no check on GitHub, be
 
 ## Before a change is merged
 
-Look at the finished change once, not after every step, with the eyes of four people:
+Somebody who did not write the change looks at it once, when it is finished and not after every step, with the eyes of
+four people:
 
 1. **An outside reviewer** who has not seen it before: what is wrong, unclear or unproven?
 2. **A professional developer:** faults, missing tests, needless code, speed, and the rules above.
@@ -273,8 +285,7 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   the page of what the app keeps does not count them.
 - A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
 - Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes when a tool opens and at
-  Done, only on Android and Linux. It does not come for files that are combined, for printing a locked file and for removing
-  an old comment. `integration_test/speed.dart` measures speed and memory.
+  Done, only on Android and Linux. It does not come for files that are combined. `integration_test/speed.dart` measures speed and memory.
 - PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
   `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
 - `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.
