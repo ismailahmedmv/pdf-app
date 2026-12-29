@@ -74,7 +74,7 @@ jobs:
             -gpu swiftshader_indirect > emulator.log 2>&1 &
           timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           timeout 400 adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-debug.apk
-          python3 tool/try_android.py emulator-5554
+          python3 tool/try_android.py emulator-5554 || { which convert || sudo apt-get install -y -q imagemagick > /dev/null; python3 tool/explore.py; exit 1; }
       - if: ${{ failure() }}
         run: |
           timeout 60 "$ANDROID_HOME/platform-tools/adb" shell dumpsys activity activities | head -60
