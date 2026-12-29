@@ -7,7 +7,7 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0, not released anywhere. Last updated on 28 December 2026. It is made for Android 7, iOS 15, macOS 12 and
+Version 0.1.0, with testers on iPhone, iPad and Android, not public. Last updated on 29 December 2026. It is made for Android 7, iOS 15, macOS 12 and
 Windows 10, and later versions of each. The oldest Android version comes from Flutter's own default, so check it after
 upgrading Flutter.
 
@@ -32,7 +32,7 @@ upgrading Flutter.
 | Saved files opened in other PDF apps, such as Apple Preview | Not tried. PDFium, Poppler, MuPDF, qpdf and pypdf read them correctly |
 | Safari and Firefox | Not tried. Chrome works |
 | Scans for leaked keys and known holes in libraries | Run on every change. See [RELEASING.md](RELEASING.md) |
-| Release from one command | `tool/release.py`. Packing for TestFlight and Google Play is rehearsed. Sending waits for accounts and keys. See [RELEASING.md](RELEASING.md) |
+| Release from one command | `tool/release.py`. Used for the first versions in TestFlight and Google Play's internal testing. The Mac app and the public stores have not been tried yet. See [RELEASING.md](RELEASING.md) |
 | Packages for the Microsoft Store and the Snap Store, store pages | Not started |
 
 ## What the app must stay
