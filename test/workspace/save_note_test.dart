@@ -12,7 +12,7 @@ const _text = 'Your changes are not saved yet.';
 
 class _TurnsBack extends FakeFileService {
   @override
-  Future<bool> saveCopy(PdfFile file) async => false;
+  Future<String?> saveCopy(PdfFile file) async => null;
 }
 
 void main() {

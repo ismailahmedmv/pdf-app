@@ -3,6 +3,7 @@ import 'dart:io' show File, Platform;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path/path.dart' as p;
 import 'package:printing/printing.dart';
@@ -42,14 +43,14 @@ class FileService {
     return files;
   }
 
-  /// Asks where to save. Returns false when the person cancels.
-  Future<bool> saveCopy(PdfFile file) async {
-    final name = file.name.toLowerCase().endsWith('.pdf') ? file.name : '${file.name}.pdf';
-    return saveFile(name, file.bytes, mimeType: 'application/pdf');
+  /// Asks where to save, and under which name. Returns the name that the person has chosen, or null when they cancel.
+  Future<String?> saveCopy(PdfFile file) async {
+    final name = await saveFile(pdfName(file.name), file.bytes, mimeType: 'application/pdf');
+    return name == null ? null : pdfName(name);
   }
 
   /// Like [saveCopy], for a file that is not a PDF. [name] includes the extension.
-  Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
+  Future<String?> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
     final extension = p.extension(name).substring(1).toLowerCase();
     // Android takes only small pieces. It deletes a new file again when something goes wrong on the way.
     final saved = FilePicker.supportsSaveFileFromStream
@@ -69,7 +70,8 @@ class FileService {
             linuxOptions: LinuxOptions(saveExtensions: [extension]),
           );
     // A browser starts a download and cannot say where it went.
-    return kIsWeb || saved != null;
+    if (kIsWeb) return name;
+    return saved == null ? null : await nameOfSaved(saved) ?? name;
   }
 
   /// Whether [saveFiles] works. A phone lets an app write only into files that the person names one by one.
@@ -135,6 +137,36 @@ class FileService {
     await Printing.layoutPdf(name: file.nameWithoutExtension, onLayout: (_) => file.bytes);
   }
 }
+
+/// What the person has called the file at [place] in the window for saving. Null when nobody says it.
+@visibleForTesting
+Future<String?> nameOfSaved(Uri place) async {
+  try {
+    // Android gives a part of an address, and the names of its places are not the names of files.
+    final name = defaultTargetPlatform == TargetPlatform.android
+        ? await const MethodChannel('saved_name')
+              .invokeMethod<String>(
+                'nameOf',
+                place.isScheme('file') ? place.toFilePath() : Uri.decodeFull('$place'),
+              )
+              .timeout(const Duration(seconds: 2))
+        : p.basename(place.toFilePath());
+    final clean = cleanName(name ?? '');
+    return clean.isEmpty ? null : clean;
+  } on Object {
+    return null;
+  }
+}
+
+/// Only what is safe in the name of a file. Other apps choose some of the names.
+String cleanName(String name) => name.replaceAll(RegExp(r'[/\\\x00-\x1f\x7f]'), ' ').trim();
+
+/// [name] with the extension of a PDF.
+String pdfName(String name) => name.isEmpty
+    ? 'Document.pdf'
+    : name.toLowerCase().endsWith('.pdf')
+    ? name
+    : '$name.pdf';
 
 /// Systems take names of up to 255 bytes, and a letter of Dhivehi has two. The rest is for what is added later, such as the
 /// number of a page.

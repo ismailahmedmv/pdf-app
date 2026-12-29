@@ -206,7 +206,8 @@ class DraftKeeper {
   /// Tells the person only once until the work can be kept again, because they can do little about it.
   void _fail(Wording problem, {required bool isSilent}) {
     _problem = problem;
-    if (!_hasTold && !isSilent) _tell(problem);
+    if (_hasTold || isSilent) return;
     _hasTold = true;
+    _tell(problem);
   }
 }

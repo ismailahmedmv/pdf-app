@@ -68,6 +68,7 @@ class SignSession extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get areFieldsRead => _areFieldsRead;
   bool _areFieldsRead = false;
   Map<String, PdfField> _fieldsById = const {};
 

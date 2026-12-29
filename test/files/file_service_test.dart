@@ -70,7 +70,7 @@ void main() {
 
     test('gets a file in small pieces', () async {
       final phone = _Phone();
-      expect(await service.saveCopy(file), isTrue);
+      expect(await service.saveCopy(file), 'lease.pdf');
       expect(phone.largestPiece, lessThan(5000000));
       expect(phone.end, 'saved');
       expect(phone.written.takeBytes(), file.bytes);
@@ -84,7 +84,7 @@ void main() {
 
     test('saves nothing when the person cancels', () async {
       final phone = _Phone(isCancelled: true);
-      expect(await service.saveCopy(file), isFalse);
+      expect(await service.saveCopy(file), isNull);
       expect([phone.end, phone.written.length], [null, 0]);
     });
   });

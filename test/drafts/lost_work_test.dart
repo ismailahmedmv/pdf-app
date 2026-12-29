@@ -26,7 +26,7 @@ import 'letter_tool.dart';
 /// The person takes for ever to choose a place.
 class _SlowFiles extends FakeFileService {
   @override
-  Future<bool> saveCopy(PdfFile file) => Completer<bool>().future;
+  Future<String?> saveCopy(PdfFile file) => Completer<String?>().future;
 }
 
 void main() {

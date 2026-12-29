@@ -13,6 +13,7 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import '../files/reading_memory.dart';
 import '../reader/reader_dialogs.dart';
 import '../tools/document_tools.dart';
 import '../words/words.dart';
@@ -535,6 +536,9 @@ class _SignPageState extends State<SignPage> {
   void _sessionChanged() {
     _showQuickTool();
     final session = _session;
+    if (session.canUndo && !readingMemory.current.value.knowsSigning) {
+      readingMemory.changeSettings((old) => old.copyWith(knowsSigning: true)).ignore();
+    }
     final editing = session.editing;
     final field = session.activeField;
     final height = editing?.size.height ?? 0;
@@ -646,6 +650,15 @@ class _SignPageState extends State<SignPage> {
 
   // Layout
 
+  /// How to begin, for somebody who has never put anything into a file. Null once that is done, or under way.
+  Wording? get _firstHint {
+    if (readingMemory.current.value.knowsSigning || !_session.areFieldsRead || _session.canUndo) return null;
+    if (_session.shownTool != null || _session.activeField != null || _session.selected != null) return null;
+    final hasFields = _session.editableFields.isNotEmpty;
+    if (_isOnlyForFields) return hasFields ? (words) => words.signHintOnlyFields : null;
+    return hasFields ? (words) => words.signHintFields : (words) => words.signHintFirst;
+  }
+
   @override
   Widget build(BuildContext context) {
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
@@ -671,9 +684,13 @@ class _SignPageState extends State<SignPage> {
                   valueListenable: _keys,
                   builder: (context, hasKeys, _) => _Hint(
                     text: hasKeys ? context.words.enterHint : tool.hint(context.words),
+                    // Who cannot see the page does not tap a place on it.
+                    label: context.words.goesInMiddle,
                     hasQuickBar: isComputer,
                   ),
-                ),
+                )
+              else if (_firstHint case final hint?)
+                _Hint(text: hint(context.words), hasQuickBar: isComputer),
               Positioned(left: 0, top: 0, width: 1, height: 1, child: _News(_news)),
             ],
           ),
@@ -759,8 +776,11 @@ class _News extends StatelessWidget {
 }
 
 class _Hint extends StatelessWidget {
-  const _Hint({required this.text, required this.hasQuickBar});
+  const _Hint({required this.text, required this.hasQuickBar, this.label});
   final String text;
+
+  /// What a screen reader says instead.
+  final String? label;
   final bool hasQuickBar;
 
   @override
@@ -781,8 +801,7 @@ class _Hint extends StatelessWidget {
               child: Semantics(
                 container: true,
                 liveRegion: true,
-                // Who cannot see the page does not tap a place on it.
-                label: context.words.goesInMiddle,
+                label: label ?? text,
                 excludeSemantics: true,
                 child: Text(
                   text,
