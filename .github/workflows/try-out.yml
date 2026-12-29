@@ -99,8 +99,6 @@ jobs:
           done
           exit "$result"
       - name: Try what only Android can show
-        # The window for saving of Android 7 does not take a name from the script yet.
-        if: ${{ matrix.api == 36 }}
         timeout-minutes: 20
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
