@@ -68,7 +68,7 @@ enum PDFWork {
     static func hasMoreThanPages(_ document: PDFDocument) -> Bool {
         guard let catalog = document.documentRef?.catalog else { return true }
         var part: CGPDFObjectRef?
-        return ["AcroForm", "Names", "Dests", "PageLabels", "OCProperties"].contains { CGPDFDictionaryGetObject(catalog, $0, &part) }
+        return ["AcroForm", "Names", "Dests", "PageLabels", "OCProperties"].contains { (name: String) in CGPDFDictionaryGetObject(catalog, name, &part) }
     }
 
     /// PDFKit forgets the limits of a file when it writes a changed copy, and may forget its password. So both are set
