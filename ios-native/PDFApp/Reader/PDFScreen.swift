@@ -6,7 +6,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     let model: ReaderModel
     let pdfView = MarkablePDFView()
     private let overlay = Overlay()
-    private lazy var editing = EditOverlay(screen: self)
+    private lazy var editOverlay = EditOverlay(screen: self)
     private let liveStroke = CAShapeLayer()
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
     private lazy var drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
@@ -51,9 +51,9 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         overlay.smaller = { [weak self] in self?.model.resizeSelected(by: 0.87) }
         view.addSubview(overlay)
 
-        editing.frame = view.bounds
-        editing.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        view.addSubview(editing)
+        editOverlay.frame = view.bounds
+        editOverlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(editOverlay)
 
         liveStroke.fillColor = nil
         liveStroke.lineCap = .round
@@ -99,12 +99,12 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         super.viewDidDisappear(animated)
         link?.invalidate()
         link = nil
-        editing.stop()
+        editOverlay.stop()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if model.mode == .edit { editing.start() }
+        if model.mode == .edit { editOverlay.start() }
         selectionChanged()
     }
 
@@ -237,7 +237,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         applyLayout()
         drag.isEnabled = model.mode == .highlight || model.mode == .draw
         pdfView.clearSelection()
-        if model.mode == .edit { editing.start() } else { editing.stop() }
+        if model.mode == .edit { editOverlay.start() } else { editing.stop() }
         takeKeys()
     }
 
@@ -533,7 +533,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         guard additionalSafeAreaInsets != insets else { return }
         additionalSafeAreaInsets = insets
         view.layoutIfNeeded()
-        editing.showCursor()
+        editOverlay.showCursor()
     }
 
     /// Scrolls as little as needed to bring a place on the screen in sight.
