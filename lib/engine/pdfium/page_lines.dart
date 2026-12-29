@@ -162,9 +162,10 @@ List<TextLine> joinLines(List<TextPiece> pieces) {
   }
 
   final alone = <TextPiece>[];
+  final near = _Groups(groups);
   for (final piece in pieces) {
     if (!piece.isBlank && !piece.isExtra) continue;
-    final group = _nearest(groups, piece);
+    final group = near.nearest(piece);
     if (group != null) {
       group.add(piece);
     } else if (!piece.isBlank && piece.box != null) {
@@ -184,23 +185,54 @@ bool _belongs(List<TextPiece> group, TextPiece piece) {
   return size < smaller * 1.7 && piece.start - _endOf(group) < size * 1.3;
 }
 
-/// The line that a vowel sign or a space is in.
-List<TextPiece>? _nearest(List<List<TextPiece>> groups, TextPiece piece) {
-  List<TextPiece>? nearest;
-  var distance = double.infinity;
-  for (final group in groups) {
-    final first = group.first;
-    if ((first.angle - piece.angle).abs() > 0.02) continue;
-    final middle = (piece.start + piece.end) / 2, room = first.size * (piece.isBlank ? 0.7 : 0.4);
-    final start = group.map((piece) => piece.start).reduce(min);
-    if (middle < start - room || middle > _endOf(group) + room) continue;
-    final away = (piece.baseline - first.baseline).abs();
-    if (away < first.size * (piece.isBlank ? 0.15 : 0.9) && away < distance) {
-      nearest = group;
-      distance = away;
+typedef _Group = ({List<TextPiece> pieces, TextPiece first, double start, double end});
+
+/// Lines in the order of their height, so that finding one near a place is quick on pages with very many.
+class _Groups {
+  _Groups(List<List<TextPiece>> groups)
+    : _groups = [
+        for (final group in groups)
+          (
+            pieces: group,
+            first: group.first,
+            start: group.map((piece) => piece.start).reduce(min),
+            end: _endOf(group),
+          ),
+      ]..sort((a, b) => a.first.baseline.compareTo(b.first.baseline)),
+      _largest = groups.fold(0, (size, group) => max(size, group.first.size));
+
+  final List<_Group> _groups;
+  final double _largest;
+
+  /// The line that a vowel sign or a space is in.
+  List<TextPiece>? nearest(TextPiece piece) {
+    final reach = piece.isBlank ? 0.15 : 0.9;
+    var low = 0, high = _groups.length;
+    while (low < high) {
+      final middle = (low + high) ~/ 2;
+      _groups[middle].first.baseline < piece.baseline - _largest * reach ? low = middle + 1 : high = middle;
     }
+    List<TextPiece>? nearest;
+    var distance = double.infinity;
+    for (final (:pieces, :first, :start, :end) in _groups.skip(low)) {
+      if (first.baseline > piece.baseline + _largest * reach) break;
+      if ((first.angle - piece.angle).abs() > 0.02) continue;
+      final middle = (piece.start + piece.end) / 2, room = first.size * (piece.isBlank ? 0.7 : 0.4);
+      if (middle < start - room || middle > end + room) continue;
+      final away = (piece.baseline - first.baseline).abs();
+      // Only signs stand far above or below their line. Longer or smaller text without letters could be another line.
+      final isSign =
+          piece.letters.isNotEmpty ||
+          piece.end - piece.start < first.size &&
+              piece.size > first.size * 0.8 &&
+              piece.size < first.size * 1.25;
+      if (away < first.size * (isSign ? reach : 0.15) && away < distance) {
+        nearest = pieces;
+        distance = away;
+      }
+    }
+    return nearest;
   }
-  return nearest;
 }
 
 /// Lines of letters for which PDFium gives no text at all.

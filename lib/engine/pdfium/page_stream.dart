@@ -45,6 +45,7 @@ class PageStream {
   final Uint8List bytes;
   int _at = 0;
 
+  /// Those that matter for finding text and pictures. The others can be very many, as in maps.
   late final List<Instruction> instructions = _readAll();
 
   String textOf(Operand operand) => latin1.decode(Uint8List.sublistView(bytes, operand.start, operand.end));
@@ -76,6 +77,15 @@ class PageStream {
 
   bool get _isAtEnd => _at >= bytes.length;
 
+  static const _kept = {
+    ...{'q', 'Q', 'BT', 'ET', 'Tz', 'Tf', 'BMC', 'BDC', 'EMC', 'Td', 'TD', 'Tm', 'T*'},
+    ...{'Tj', 'TJ', "'", '"', 'BI', 'Do'},
+  };
+
+  /// Far more than any page has. A small file could otherwise fill the memory.
+  static const _mostKept = 2000000, _mostInFront = 1000000;
+  int _count = 0;
+
   List<Instruction> _readAll() {
     final found = <Instruction>[];
     var operands = <Operand>[];
@@ -85,6 +95,9 @@ class PageStream {
       final start = _at;
       final operand = _operand(0);
       if (operand != null) {
+        if (operands.length > _mostInFront) {
+          throw const UnknownStream('Too much is in front of an instruction.');
+        }
         operands.add(operand);
         continue;
       }
@@ -92,7 +105,11 @@ class PageStream {
       if (_at == start) _at++;
       final name = latin1.decode(Uint8List.sublistView(bytes, start, _at));
       if (name == 'BI') _skipPicture();
-      found.add(Instruction(name, operands, operands.isEmpty ? start : operands.first.start, _at));
+      if (_kept.contains(name)) {
+        _count += 1 + operands.length;
+        if (_count > _mostKept) throw const UnknownStream('It has too many instructions.');
+        found.add(Instruction(name, operands, operands.isEmpty ? start : operands.first.start, _at));
+      }
       operands = [];
     }
   }
@@ -144,6 +161,7 @@ class PageStream {
       }
       final start = _at, item = _operand(depth + 1);
       if (_at == start) throw const UnknownStream('A list has a wrong bracket.');
+      if (++_count > _mostKept) throw const UnknownStream('Its lists are too long.');
       items.add(item ?? Operand(OperandKind.other, start, _at));
     }
   }
@@ -213,10 +231,10 @@ class PageStream {
 }
 
 /// More than any page needs. A small damaged file could otherwise fill the memory.
-const _largestStream = 1 << 27;
+const _largestStream = 1 << 25;
 
 /// What the stream [number] holds, without the ways it was made smaller.
-Uint8List unpackStream(SavedFile file, int number) {
+Uint8List unpackStream(SavedFile file, int number, {int limit = _largestStream}) {
   final dictionary = file[number];
   if (dictionary is! Map) throw const UnknownStream('This is not a stream.');
   List<Object?> listOf(String key) => switch (file.follow(dictionary[key])) {
@@ -233,18 +251,19 @@ Uint8List unpackStream(SavedFile file, int number) {
       throw const UnknownStream('It is packed like a picture.');
     }
     bytes = switch (name) {
-      '/FlateDecode' || '/Fl' => _inflate(bytes),
+      '/FlateDecode' || '/Fl' => _inflate(bytes, limit),
       '/ASCIIHexDecode' || '/AHx' => _fromHex(bytes),
       '/ASCII85Decode' || '/A85' => _fromBase85(bytes),
       _ => throw UnknownStream('It is packed with $name.'),
     };
   }
+  if (bytes.length > limit) throw const UnknownStream('It is too large.');
   return bytes;
 }
 
-Uint8List _inflate(Uint8List bytes) {
+Uint8List _inflate(Uint8List bytes, int limit) {
   try {
-    final result = const ZLibDecoder().decodeBytes(bytes, maxOutputSize: _largestStream);
+    final result = const ZLibDecoder().decodeBytes(bytes, maxOutputSize: limit);
     if (result.isEmpty && bytes.length > 16) throw const UnknownStream('It is damaged.');
     return result;
   } on UnknownStream {

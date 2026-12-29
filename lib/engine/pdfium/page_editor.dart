@@ -6,6 +6,7 @@ import 'open_pdf.dart';
 import 'page_content.dart';
 import 'page_geometry.dart';
 import 'page_items.dart';
+import 'page_leftovers.dart';
 import 'page_pieces.dart';
 import 'page_stream.dart';
 import 'pdfium_library.dart';
@@ -55,10 +56,16 @@ Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> cha
         pdf.checkPage(index);
         if (numbers.length != pdf.pageCount) throw _unchangeable('The pages are not in order.');
         expected[index] = pdf.withPage(index, (page) {
-          final number = numbers[index];
-          _changePage(pdf, page, plain, file, number, change, work);
-          return _expectedLooks(pdfium, page, change);
+          final removed = withUnseenText(pdfium, itemObjects(pdfium, page), change.removed);
+          final whole = PageChange(page: index, removed: removed, added: change.added);
+          _changePage(pdf, page, plain, file, numbers[index], whole, work);
+          return _expectedLooks(pdfium, page, whole);
         });
+      }
+      try {
+        removeLeftovers(work.left, plain: plain, file: file, pages: numbers, changed: work.changed);
+      } on UnknownStream catch (error) {
+        throw _unchangeable(error.what);
       }
       final places = isLocked ? _lock(pdfium, source, file, work.streams) : _number(file, work.streams);
       final result = _write(file, work, places);
@@ -71,7 +78,8 @@ EngineFailure _unchangeable(String detail) => EngineFailure(PdfEditReason.pageUn
 /// New streams get their numbers last, because a locked file gives them. Until then, [Ref]s to them are negative.
 class _NewObjects {
   final streams = <({Map<String, Object?> dictionary, Uint8List bytes})>[];
-  final changed = <int, Map<String, Object?>>{};
+  final changed = <int, Object?>{};
+  final left = Leftovers();
 
   Ref add(Map<String, Object?> dictionary, Uint8List bytes) {
     streams.add((dictionary: dictionary, bytes: deflate(bytes)));
@@ -108,13 +116,34 @@ void _changePage(
   final before = file[number]! as Map<String, Object?>;
   final result = {...before};
   // A small picture of the page would still show what was there.
-  if (change.removed.isNotEmpty) result.remove('Thumb');
+  if (change.removed.isNotEmpty) {
+    // So could what the program that made it has kept for itself.
+    result
+      ..remove('Thumb')
+      ..remove('PieceInfo');
+  }
 
   final pictures = {
     if (plain.follow(drawing.lists['XObject']) case final Map<String, Object?> pictures) ...pictures,
   };
-  final unused = _unusedPictures(plain, drawing, change.removed, pictures);
-  unused.forEach(pictures.remove);
+  final facts = {
+    if (plain.follow(drawing.lists['Properties']) case final Map<String, Object?> facts) ...facts,
+  };
+  final replaced = _namedFacts(plain, drawing, change.removed);
+  final stillNamed = namesIn(drawing, without: change.removed).difference(replaced);
+  work.left.names[number] = stillNamed;
+  final mayGo = !hasBorrower(plain, drawing.lists);
+  final unused = {
+    for (final id in change.removed)
+      if (drawing.pieces[id].name case final name? when mayGo && !stillNamed.contains(name)) name,
+  };
+  for (final name in unused) {
+    if (pictures.remove(name) case Ref(number: final picture)) work.left.pictures.add(picture);
+  }
+  for (final name in replaced) {
+    if (facts.remove(name) case Ref(number: final list)) work.left.facts.add(list);
+  }
+  work.left.marks[number] = _marksOf(plain, drawing, change.removed);
 
   final stream = BytesBuilder();
   if (change.added.isEmpty) {
@@ -138,13 +167,13 @@ void _changePage(
     }
   }
   result['Contents'] = work.add({}, stream.takeBytes());
-  if (change.added.isNotEmpty || unused.isNotEmpty) {
+  if (change.added.isNotEmpty || unused.isNotEmpty || replaced.isNotEmpty) {
     // Other pages can share the lists, so this page gets its own.
     final lists = listsOf(file, before);
     if (pdf.isEncrypted && !before.containsKey('Resources') || before['Resources'] is Ref) {
       if (pdf.isEncrypted && _holdsText(lists)) throw _unchangeable('Its lists hold locked text.');
     }
-    result['Resources'] = {...lists, 'XObject': pictures};
+    result['Resources'] = {...lists, 'XObject': pictures, if (replaced.isNotEmpty) 'Properties': facts};
   }
   work.changed[number] = result;
 }
@@ -157,25 +186,44 @@ bool _holdsText(Object? value) => switch (value) {
   _ => false,
 };
 
-/// The names of pictures that the page no longer shows.
-Set<String> _unusedPictures(
-  SavedFile file,
-  PageDrawing drawing,
-  Set<int> removed,
-  Map<String, Object?> pictures,
-) {
-  final gone = {for (final id in removed) ?drawing.pieces[id].name};
-  if (gone.isEmpty) return const {};
-  // In old files, a nested drawing can borrow from the lists of its page.
-  final hasBorrower = pictures.values.map(file.follow).any((object) {
-    return object is Map && object['Subtype'] == '/Form' && !object.containsKey('Resources');
-  });
-  if (hasBorrower) return const {};
+/// The parts of the page around [removed] that have a list of facts, such as a number or the words for a screen reader.
+Iterable<Instruction> _marksAround(PageDrawing drawing, Set<int> removed) =>
+    {for (final id in removed) ...drawing.pieces[id].marks}
+        .map((mark) => drawing.stream.instructions[mark])
+        .where((mark) => mark.name == 'BDC' && mark.operands.length > 1);
+
+/// The numbers of those parts.
+Set<String> _marksOf(SavedFile file, PageDrawing drawing, Set<int> removed) => {
+  for (final Instruction(:operands) in _marksAround(drawing, removed))
+    if (operands.last.kind == OperandKind.name)
+      if (_factsOf(file, drawing, operands.last)['MCID'] case final String number) number else ...<String>{}
+    else
+      for (var i = 0; i + 1 < operands.last.items.length; i += 2)
+        if (drawing.stream.textOf(operands.last.items[i]) == '/MCID')
+          drawing.stream.textOf(operands.last.items[i + 1]),
+};
+
+/// The names of the lists that [_withoutSpokenText] takes the place of, unless something that stays needs them.
+Set<String> _namedFacts(SavedFile file, PageDrawing drawing, Set<int> removed) {
+  final Set<Instruction> around = {..._marksAround(drawing, removed)};
+  String? nameOf(Instruction mark) => mark.name == 'BDC' && mark.operands.lastOrNull?.kind == OperandKind.name
+      ? drawing.stream.textOf(mark.operands.last).substring(1)
+      : null;
   final kept = {
-    for (final (id, piece) in drawing.pieces.indexed)
-      if (!removed.contains(id)) ?piece.name,
+    for (final mark in drawing.stream.instructions)
+      if (!around.contains(mark)) ?nameOf(mark),
   };
-  return gone.difference(kept);
+  return {
+    for (final mark in around)
+      if (_withoutSpokenText(file, drawing, mark) != null)
+        if (nameOf(mark) case final name? when !kept.contains(name)) name,
+  };
+}
+
+Map<Object?, Object?> _factsOf(SavedFile file, PageDrawing drawing, Operand name) {
+  final named = file.follow(drawing.lists['Properties']);
+  final facts = named is Map ? file.follow(named[drawing.stream.textOf(name).substring(1)]) : null;
+  return facts is Map ? facts : const {};
 }
 
 Ref _addPicture(_NewObjects work, Picture picture) {
@@ -276,9 +324,8 @@ String _widthOf(PdfiumLibrary pdfium, List<int> objects, List<Piece> pieces, int
   const spoken = {'/ActualText', '/Alt', '/E'};
   final stream = drawing.stream, facts = mark.operands.last;
   if (facts.kind == OperandKind.name) {
-    final named = file.follow(drawing.lists['Properties']);
-    final listed = named is Map ? file.follow(named[stream.textOf(facts).substring(1)]) : null;
-    if (listed is! Map || !spoken.any((key) => listed.containsKey(key.substring(1)))) return null;
+    final listed = _factsOf(file, drawing, facts);
+    if (!spoken.any((key) => listed.containsKey(key.substring(1)))) return null;
     final number = listed['MCID'];
     return (start: facts.start, end: facts.end, text: number is String ? '<</MCID $number>>' : '<<>>');
   }
@@ -369,7 +416,7 @@ String _asHex(Uint8List bytes) {
 /// Everything that is still needed, so that what was taken out is not left in the file.
 Uint8List _write(SavedFile file, _NewObjects work, _Places places) {
   final numbers = {for (final (i, place) in places.indexed) -i - 1: place.number};
-  final changed = {
+  final changed = <int, Object?>{
     for (final MapEntry(key: number, value: object) in work.changed.entries)
       number: redirect(object, numbers),
   };
@@ -392,7 +439,7 @@ Uint8List _write(SavedFile file, _NewObjects work, _Places places) {
       waiting.addAll(next);
     } else if (next is Ref && seen.add(next.number)) {
       final number = next.number;
-      waiting.add(added[number] ?? changed[number] ?? file[number]);
+      waiting.add(added[number] ?? (changed.containsKey(number) ? changed[number] : file[number]));
     }
   }
   for (final number in file.numbers) {

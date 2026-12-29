@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -40,6 +41,27 @@ double fontSizeOf(PdfiumLibrary pdfium, int text) => pdfium.withMemory(4, (size)
   return pdfium.textSize(text, size) == 0 ? 0 : pdfium.readFloats(size, 1).single;
 });
 
+/// [ids] and the unseen words over the pictures in it. Scans often have them, for searching and copying.
+Set<int> withUnseenText(PdfiumLibrary pdfium, List<int> objects, Set<int> ids) {
+  final areas = [
+    for (final id in ids)
+      if (id >= 0 && id < objects.length && !isTextObject(pdfium, objects[id])) boundsOf(pdfium, objects[id]),
+  ];
+  if (areas.isEmpty) return ids;
+  const unseen = 3;
+  return {
+    ...ids,
+    for (final (id, object) in objects.indexed)
+      if (isTextObject(pdfium, object) && pdfium.textMode(object) == unseen)
+        if (boundsOf(pdfium, object) case [final left, final bottom, final right, final top])
+          if (areas.any((area) {
+            final x = (left + right) / 2, y = (bottom + top) / 2;
+            return x >= area[0] && x <= area[2] && y >= area[1] && y <= area[3];
+          }))
+            id,
+  };
+}
+
 /// Whether the instructions in [drawing] are those that PDFium has made [objects] from.
 bool isSameDrawing(PdfiumLibrary pdfium, PageDrawing drawing, List<int> objects) =>
     drawing.pieces.length == objects.length &&
@@ -52,7 +74,7 @@ bool isSameDrawing(PdfiumLibrary pdfium, PageDrawing drawing, List<int> objects)
 Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int index) =>
     using(OpenPdf.open(pdfium, source), (pdf) {
       pdf.checkPage(index);
-      final drawing = pdf.isDynamicForm ? null : _drawingOf(pdf, index);
+      final drawing = pdf.isDynamicForm ? null : _drawingOf(pdf, source, index);
       return pdf.withPage(index, (page) {
         final geometry = readGeometry(pdfium, page);
         final objects = itemObjects(pdfium, page);
@@ -81,9 +103,40 @@ Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int i
       });
     });
 
-PageDrawing? _drawingOf(OpenPdf pdf, int index) {
+typedef _Plain = ({int length, int sum, String? password, SavedFile file, List<int> pages});
+
+/// The file that was read last. Its next page often comes soon, and saving a large file again takes seconds.
+_Plain? _last;
+Timer? _forgetting;
+
+(SavedFile, List<int>) _plainOf(OpenPdf pdf, PdfSource source) {
+  final PdfSource(:bytes, :password) = source;
+  final sum = _sumOf(bytes);
+  _forgetting?.cancel();
+  _forgetting = Timer(const Duration(seconds: 20), () => _last = null);
+  if (_last case final last?
+      when last.length == bytes.length && last.sum == sum && last.password == password) {
+    return (last.file, last.pages);
+  }
+  _last = null;
   final file = SavedFile(pdf.save(withoutSecurity: true));
   final pages = pageNumbers(file);
+  _last = (length: bytes.length, sum: sum, password: password, file: file, pages: pages);
+  return (file, pages);
+}
+
+int _sumOf(Uint8List bytes) {
+  // Small enough for the numbers of a browser.
+  var a = 1, b = 0;
+  for (var i = 0; i < bytes.length; i++) {
+    a = (a * 31 + bytes[i]) & 0xfffffff;
+    b = (b + a) & 0xfffffff;
+  }
+  return a * 16777216 + (b & 0xffffff);
+}
+
+PageDrawing? _drawingOf(OpenPdf pdf, PdfSource source, int index) {
+  final (file, pages) = _plainOf(pdf, source);
   if (pages.length != pdf.pageCount) return null;
   try {
     return PageDrawing.read(file, pages[index]);

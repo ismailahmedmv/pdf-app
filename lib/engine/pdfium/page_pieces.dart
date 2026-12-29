@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'page_stream.dart';
@@ -95,8 +96,9 @@ class PageDrawing {
         number,
     ];
     final bytes = BytesBuilder();
+    const most = 1 << 25;
     for (final part in parts) {
-      bytes.add(unpackStream(file, part));
+      bytes.add(unpackStream(file, part, limit: max(0, most - bytes.length)));
       bytes.addByte(0x0a);
     }
     return _Reader(file, listsOf(file, dictionary), PageStream(bytes.takeBytes())).read();
@@ -133,7 +135,8 @@ class _Reader {
     final pieces = <Piece>[];
     final instructions = stream.instructions;
     final kept = <_State>[];
-    final marks = <int>[];
+    // Not changed but replaced, because the pieces keep it.
+    var marks = const <int>[];
     _State state = (scale: 1, isDownward: false);
     var missing = 0, isInText = false;
 
@@ -159,9 +162,10 @@ class _Reader {
           final way = encoding is Map ? encoding['WMode'] : null;
           state = (scale: state.scale, isDownward: '$encoding'.endsWith('-V') || way == '1');
         case 'BMC' || 'BDC':
-          marks.add(index);
+          if (marks.length > 200) throw const UnknownStream('Marks are too deep.');
+          marks = [...marks, index];
         case 'EMC':
-          if (marks.isNotEmpty) marks.removeLast();
+          if (marks.isNotEmpty) marks = marks.sublist(0, marks.length - 1);
         case 'Tj' || "'" || '"' || 'TJ' when last != null && _showsText(last):
           final (after, hasFollower) = _follower(index);
           pieces.add(
@@ -173,16 +177,16 @@ class _Reader {
               leadAfter: after,
               hasFollower: hasFollower,
               isDownward: state.isDownward,
-              marks: [...marks],
+              marks: marks,
             ),
           );
         case 'BI':
-          pieces.add(Piece(instruction: instruction, isText: false, marks: [...marks]));
+          pieces.add(Piece(instruction: instruction, isText: false, marks: marks));
         case 'Do' when last?.kind == OperandKind.name:
           final picture = stream.textOf(last!);
           if (_listed('XObject', picture) case {'Subtype': '/Image'}) {
             pieces.add(
-              Piece(instruction: instruction, isText: false, marks: [...marks], name: picture.substring(1)),
+              Piece(instruction: instruction, isText: false, marks: marks, name: picture.substring(1)),
             );
           }
       }

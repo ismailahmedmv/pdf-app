@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -76,7 +77,7 @@ String everythingIn(PdfFile file) {
   for (final number in saved.numbers) {
     final object = saved[number];
     all.writeln(asText(object));
-    if (object case {'Filter': '/FlateDecode'}) {
+    if (object case {'Filter': '/FlateDecode' || [..., '/FlateDecode']}) {
       all.writeln(latin1.decode(unpackStream(saved, number)));
     } else if (object case {'Length': _}) {
       all.writeln(latin1.decode(saved.streamOf(number)));
@@ -85,7 +86,38 @@ String everythingIn(PdfFile file) {
   return '$all';
 }
 
-const _files = ['browser', 'instructions', 'layout', 'turned', 'shared', 'spoken', 'pictures', 'unknown'];
+/// A file with one page that draws [content], given as often as [times].
+PdfFile page(String content, {int times = 1}) {
+  const font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  final stream = deflate(latin1.encode(content));
+  final bytes = BytesBuilder()
+    ..add(
+      latin1.encode(
+        '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
+        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 $font >> >> '
+        '/Contents [${'4 0 R ' * times}] >>\nendobj\n'
+        '4 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n',
+      ),
+    )
+    ..add(stream)
+    // PDFium finds the objects without a table.
+    ..add(latin1.encode('\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n'));
+  return PdfFile(name: 'page.pdf', bytes: bytes.takeBytes());
+}
+
+const _files = [
+  'browser',
+  'instructions',
+  'layout',
+  'turned',
+  'shared',
+  'spoken',
+  'pictures',
+  'unknown',
+  'tagged',
+  'scan',
+];
 
 void main() {
   setUpAll(pdfrxInitialize);
@@ -179,8 +211,7 @@ void main() {
     final spoken = open('spoken');
     final lines = (await pdfEditor.readPageItems(spoken, 0)).lines;
     final after = await remove(spoken, {...lines[0].ids, ...lines[1].ids});
-    // Only the list that names them still has it, for other pages.
-    expect(everythingIn(after), isNot(contains('Secret one')));
+    expect(everythingIn(after), isNot(contains('Secret')));
     expect(await texts(after), [contains('Stays')]);
     expect((await texts(after)).single, isNot(contains('Secret')));
 
@@ -190,6 +221,89 @@ void main() {
     final other = await remove(pictures, items.lines.first.ids);
     expect(everythingIn(other), contains('/Subtype /Image'));
     expect(everythingIn(without), isNot(contains('/Subtype /Image')));
+  });
+
+  for (final isLocked in [false, true]) {
+    test('screen readers and programs do not keep the words${isLocked ? ' of a locked file' : ''}', () async {
+      const password = 'secret';
+      var file = open('tagged');
+      if (isLocked) file = result(await pdfEditor.setPassword(file, password), password: password);
+      final [name, sum, _] = (await pdfEditor.readPageItems(file, 0)).lines;
+      Future<String> without(Set<int> ids) async {
+        final after = await remove(file, ids);
+        return everythingIn(result(await pdfEditor.setPassword(after, null)));
+      }
+
+      final noName = await without(name.ids);
+      expect(noName, isNot(contains('Secret name')));
+      expect(
+        'Secret sum'.allMatches(noName),
+        hasLength(3),
+        reason: 'on the page, and twice for screen readers',
+      );
+      expect(noName, allOf(contains('/ActualText (Open words)'), contains('/Lang (en)')));
+      expect(await without({...name.ids, ...sum.ids}), isNot(contains('Secret')));
+    });
+  }
+
+  test('a deleted scan takes its unseen words with it, also out of lists for all pages', () async {
+    final file = open('scan');
+    final scan = await pdfEditor.readPageItems(file, 0);
+    expect(scan.isScan, isTrue);
+    expect((await texts(file)).first, contains('Words of the scan'));
+    final after = await remove(file, {scan.pictures.single.id});
+    expect(everythingIn(after), allOf(isNot(contains('Words of')), isNot(contains('/Subtype /Image'))));
+    expect((await texts(after))[1], contains('Another page'));
+    expect((await draw(after, 1)).sameAs(await draw(file, 1)), isTrue);
+  });
+
+  test('a picture on two pages goes with the second one', () async {
+    var file = open('shared');
+    final count = '/Subtype /Image'.allMatches(everythingIn(file)).length;
+    for (final (page, left) in [(0, count), (1, count - 1)]) {
+      final picture = (await pdfEditor.readPageItems(file, page)).pictures.single;
+      file = await remove(file, {picture.id}, page: page);
+      expect('/Subtype /Image'.allMatches(everythingIn(file)), hasLength(left), reason: 'after page $page');
+    }
+  });
+
+  test('keeps small text apart whose letters are not known', () async {
+    final file = page(
+      '/Span << /ActualText (Big) >> BDC BT /F1 24 Tf 30 350 Td (Big title) Tj ET '
+      'BT /F1 8 Tf 30 338 Td (small line below) Tj ET EMC',
+    );
+    final lines = (await pdfEditor.readPageItems(file, 0)).lines;
+    expect(
+      [for (final line in lines) line.ids],
+      [
+        {0},
+        {1},
+      ],
+    );
+  });
+
+  test('pages that are made to fill the memory cannot be edited', () async {
+    final deep = page('${'/A BMC ' * 20000}BT /F1 9 Tf ${'(a) Tj ' * 20000}ET');
+    final numbers = page('1 ' * 3000000);
+    final long = page('BT /F1 9 Tf [${'1 ' * 3000000}(a)] TJ ET');
+    final repeated = page('q Q ' * 1000000, times: 60);
+    for (final file in [deep, numbers, long, repeated]) {
+      final watch = Stopwatch()..start();
+      expect((await pdfEditor.readPageItems(file, 0)).canEdit, isFalse);
+      expect(watch.elapsed, lessThan(const Duration(seconds: 10)));
+    }
+  });
+
+  test('a page with very many pieces is read quickly', () async {
+    final rows = [
+      for (var y = 0; y < 100; y++)
+        for (var x = 0; x < 180; x++)
+          '1 0 0 1 ${5 + x * 1.6} ${395 - y * 3.9} Tm (${x.isOdd ? ' ' : 'a'}) Tj',
+    ];
+    final watch = Stopwatch()..start();
+    final items = await pdfEditor.readPageItems(page('BT /F1 2 Tf ${rows.join(' ')} ET'), 0);
+    expect((items.canEdit, items.lines.length), (true, 100));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 3)));
   });
 
   test('puts pictures on top, upright, however the page is turned', () async {

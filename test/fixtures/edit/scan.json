@@ -1,0 +1,5 @@
+[
+{"canEdit":true,"isScan":true,"lines":[],"pictures":[
+{"id":0,"box":[0.0,0.0,300.0,400.0]}]},
+{"canEdit":true,"isScan":false,"lines":[
+{"ids":[0],"text":"Another page","box":[30.2,39.9,83.3,13.1],"baseline":50.0,"size":14.0,"color":"000000","family":"plain","isBold":false,"isItalic":false,"isRightToLeft":false,"isLevel":true}],"pictures":[]}]
