@@ -24,6 +24,10 @@ on:
         type: choice
         options: [rehearsal, testers]
         default: rehearsal
+      lowest-build:
+        description: Only when a store says that a build number was used already. The build gets at least this number
+        type: string
+        default: ''
   # A change to the release itself is rehearsed. Its other checks run by themselves.
   pull_request:
     paths:
@@ -53,9 +57,6 @@ defaults:
 env:
   APP: ${{ inputs.app || 'both' }}
   TO: ${{ inputs.to || 'rehearsal' }}
-  # Stores want a higher build number each time. It is this plus the number of the run. Raise it if a build was ever
-  # uploaded by hand, or if this file gets another name, because GitHub then counts from 1 again.
-  BUILD_BASE: 100
 
 jobs:
   gate:
@@ -91,12 +92,17 @@ jobs:
       contents: read
       # To prove to Google which job this is.
       id-token: write
+    # The next build number, 1 for the first. Only the store knows which ones it has.
+    outputs:
+      build: ${{ steps.key.outputs.build }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 tool/play_store.py check
+      - id: key
+        run: python3 tool/play_store.py check
         env:
+          LOWEST_BUILD: ${{ inputs.lowest-build }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           PLAY_WORKLOAD_PROVIDER: ${{ secrets.PLAY_WORKLOAD_PROVIDER }}
@@ -109,12 +115,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     environment: testflight
+    outputs:
+      ios: ${{ steps.key.outputs.ios }}
+      mac: ${{ steps.key.outputs.mac }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: python3 tool/app_store.py check
+      - id: key
+        run: python3 tool/app_store.py check
         env:
+          LOWEST_BUILD: ${{ inputs.lowest-build }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -158,9 +169,12 @@ jobs:
           key: gradle-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/*.properties', 'pubspec.lock') }}
           restore-keys: gradle-
       - name: Build
-        run: >-
-          flutter build appbundle --release --android-project-arg=unsigned=true
-          --build-number="$((BUILD_BASE + GITHUB_RUN_NUMBER))"
+        env:
+          # A rehearsal asks no store, so it is build 1.
+          BUILD: ${{ inputs.to == 'testers' && needs.google-key.outputs.build || inputs.to != 'testers' && '1' || '' }}
+        run: |
+          [[ "$BUILD" =~ ^[1-9][0-9]*$ ]] || { echo "::error::There is no build number"; exit 1; }
+          flutter build appbundle --release --android-project-arg=unsigned=true --build-number="$BUILD"
       - name: Rehearse the signing
         run: python3 tool/play_store.py rehearse build/app/outputs/bundle/release/app-release.aab
       - id: sum
@@ -192,12 +206,17 @@ jobs:
         if: ${{ inputs.app != 'ios' }}
       - name: Make the archives and look into them
         id: pack
+        env:
+          IOS_BUILD: ${{ inputs.to == 'testers' && needs.apple-key.outputs.ios || inputs.to != 'testers' && '1' || '' }}
+          MAC_BUILD: ${{ inputs.to == 'testers' && needs.apple-key.outputs.mac || inputs.to != 'testers' && '1' || '' }}
         run: |
           mkdir "$RUNNER_TEMP/archives"
           case "$APP" in app) systems=mac ;; ios) systems=ios ;; *) systems='ios mac' ;; esac
           for system in $systems; do
             archive="$RUNNER_TEMP/archives/$system.xcarchive"
-            tool/archive_apple.sh "$system" "$archive" "$((BUILD_BASE + GITHUB_RUN_NUMBER))"
+            case "$system" in ios) build=$IOS_BUILD ;; mac) build=$MAC_BUILD ;; esac
+            [[ "$build" =~ ^[1-9][0-9]*$ ]] || { echo "::error::There is no build number"; exit 1; }
+            tool/archive_apple.sh "$system" "$archive" "$build"
             tool/send_to_testflight.sh --check "$system" "$archive"
             # tar keeps the links and rights that an artifact would lose.
             tar -czf "$RUNNER_TEMP/archives/$system.tar.gz" -C "$RUNNER_TEMP/archives" "$system.xcarchive"
@@ -264,7 +283,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "by-hand-$((BUILD_BASE + GITHUB_RUN_NUMBER))" "$RUNNER_TEMP/play/app-release.aab" --draft \
+          gh release create "by-hand-$GITHUB_RUN_NUMBER" "$RUNNER_TEMP/play/app-release.aab" --draft \
             --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Android bundle to upload by hand" \
             --notes "Never publish this draft. RELEASING.md, 'When Google wants the first bundle by hand', says what to do."
           echo "The signed bundle waits in a draft that only the owner sees, under Releases." >> "$GITHUB_STEP_SUMMARY"

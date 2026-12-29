@@ -363,7 +363,7 @@ class PlayTest(StoreTest):
     def test_trying_the_key_changes_nothing(self):
         play_store.main(["check"])
         edits = [name for name, _ in self.calls if "/edits" in name]
-        self.assertEqual(edits, [f"POST {self.API}", f"DELETE {self.API}/7"])
+        self.assertEqual(edits, [f"POST {self.API}", f"GET {self.API}/7/bundles", f"DELETE {self.API}/7"])
         self.answers[f"POST {self.API}"] = (404, {"error": {"message": "Package not found"}})
         play_store.main(["check"])
         self.assertIn("::warning::", self.log.getvalue())
@@ -377,6 +377,24 @@ class PlayTest(StoreTest):
         with mock.patch.dict(os.environ, {"ANDROID_KEYSTORE_PASSWORD": "very wrong"}), self.assertRaises(Stop) as stop:
             play_store.main(["check"])
         self.assertIn("ANDROID_KEYSTORE_PASSWORD", str(stop.exception))
+
+    def test_the_next_build_is_one_higher_than_any_at_google(self):
+        def number(**more):
+            output = self.folder / "output"
+            output.write_text("")
+            with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": str(output), **more}):
+                play_store.main(["check"])
+            return output.read_text()
+
+        self.assertEqual(number(), "build=102\n")
+        self.assertEqual(number(LOWEST_BUILD="150"), "build=150\n")
+        for wrong in ("0", "x", "-1", "1\nios=9"):
+            with self.assertRaises(Stop):
+                number(LOWEST_BUILD=wrong)
+        self.answers[f"GET {self.API}/7/bundles"] = {}
+        self.assertEqual(number(), "build=1\n")
+        self.answers[f"POST {self.API}"] = (404, {"error": {"message": "Package not found"}})
+        self.assertEqual(number(), "build=1\n")
 
     def test_a_rehearsal_leaves_the_bundle_alone_and_calls_nobody(self):
         bundle = self.bundle()
@@ -489,10 +507,38 @@ class AppStoreTest(StoreTest):
             app_store.main(["check"])
         with mock.patch.dict(os.environ, {"APPLE_TEAM_ID": "ABCDE12345"}):
             app_store.main(["check"])
-            self.assertEqual([name for name, _ in self.calls], ["GET /v1/apps"])
+            self.assertEqual([name for name, _ in self.calls], ["GET /v1/apps", "GET /v1/builds", "GET /v1/builds"])
             self.answers["GET /v1/apps"] = {"data": []}
             with self.assertRaises(Stop):
                 app_store.main(["check"])
+
+    def test_iphones_count_from_1_with_each_version_and_macs_do_not(self):
+        output = self.folder / "output"
+        asked = []
+        find = app_store.Store.find
+
+        def listen(store, path, **filters):
+            asked.append(filters)
+            return find(store, path, **filters)
+
+        def builds(*versions):
+            return {"data": [{"type": "builds", "id": "2", "attributes": {"version": version}} for version in versions]}
+
+        with (
+            mock.patch.dict(os.environ, {"APPLE_TEAM_ID": "ABCDE12345", "GITHUB_OUTPUT": str(output)}),
+            mock.patch.object(app_store.Store, "find", listen),
+        ):
+            # Apple lists the newest first, and 9 is not higher than 10.
+            for answer, expected in ((builds(), 1), (builds("9", "10", "2.1"), 11)):
+                output.write_text("")
+                self.answers["GET /v1/builds"] = answer
+                app_store.main(["check"])
+                self.assertEqual(output.read_text(), f"ios={expected}\nmac={expected}\n")
+        ios, mac = asked[1:3]
+        version = release_check.version_of(release_check.ROOT, "ios")
+        self.assertEqual((ios["filter_preReleaseVersion__platform"], ios["filter_preReleaseVersion__version"]), ("IOS", version))
+        self.assertEqual(mac["filter_preReleaseVersion__platform"], "MAC_OS")
+        self.assertNotIn("filter_preReleaseVersion__version", mac)
 
     def test_nothing_is_submitted_when_something_is_wrong(self):
         wrong = {

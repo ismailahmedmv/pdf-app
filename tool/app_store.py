@@ -4,7 +4,7 @@
   app_store.py start ios 1.0.0    the Swift app for iPhone and iPad
   app_store.py start mac 1.0.0    the shared app for the Mac
   app_store.py halt ios 1.0.0     pause the release in parts
-  app_store.py check              try the key, without changing anything
+  app_store.py check              try the key, and give the workflow the next build numbers. Changes nothing
 
 After Apple's yes the version comes out by itself: an update over 7 days, the first version for everybody at once.
 The page in the store (texts, pictures, price, privacy, age) must exist already. Needs ASC_KEY_ID, ASC_ISSUER_ID and
@@ -20,8 +20,9 @@ import time
 import urllib.parse
 from pathlib import Path
 
+import release_check
 import release_notes
-from store_call import APP_ID, Stop, call, setting
+from store_call import APP_ID, Stop, call, give, next_build, setting
 
 SYSTEMS = {"ios": ("IOS", "ios"), "mac": ("MAC_OS", "app")}
 PUBLIC = ("READY_FOR_DISTRIBUTION", "REPLACED_WITH_NEW_VERSION", "READY_FOR_SALE")
@@ -173,9 +174,26 @@ def halt(system, version):
     print("Paused. People can still update by hand.")
 
 
+def next_build_of(store, app, system):
+    """iPhone and iPad count from 1 again with each version. The Mac may not: there Apple wants a higher number than ever."""
+    platform, record = SYSTEMS[system]
+    version = release_check.version_of(release_check.ROOT, record)
+    only = {"filter_preReleaseVersion__version": version} if system == "ios" else {}
+    builds = store.find(
+        "builds", filter_app=app["id"], filter_preReleaseVersion__platform=platform, **only, sort="-uploadedDate", limit=200
+    )
+    # A build that was sent by hand may be called 1.2.3.
+    build = next_build(int(item["attributes"]["version"].split(".")[0]) for item in builds)
+    print(f"The next build for {system} is {version} ({build}).")
+    return build
+
+
 def check():
     setting("APPLE_TEAM_ID", r"[A-Z0-9]{10}")
-    find_app(Store(sign_in()))
+    store = Store(sign_in())
+    app = find_app(store)
+    for system in SYSTEMS:
+        give(system, next_build_of(store, app, system))
     print("Apple let the key in, and it sees the app. Only signing a build shows whether its role is Admin.")
 
 

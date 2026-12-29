@@ -24,6 +24,21 @@ def setting(name, pattern):
     return value
 
 
+def give(name, value):
+    """Hands a value to the next jobs of the workflow."""
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+            output.write(f"{name}={value}\n")
+
+
+def next_build(used):
+    """The number after the highest in use, so the first build is 1. LOWEST_BUILD can ask for a higher one."""
+    lowest = os.environ.get("LOWEST_BUILD", "").strip() or "1"
+    if not re.fullmatch(r"[1-9]\d{0,5}", lowest):
+        raise Stop("The lowest build number must be a whole number from 1 to 999999")
+    return max([int(lowest), *(number + 1 for number in used)])
+
+
 def private(text, secrets=()):
     """The words of a store without what names the account, because everybody can read the log."""
     for secret in secrets:

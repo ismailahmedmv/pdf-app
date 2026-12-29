@@ -24,7 +24,7 @@ from pathlib import Path
 
 import release_check
 import release_notes
-from store_call import APP_ID, Stop, StoreError, call, setting
+from store_call import APP_ID, Stop, StoreError, call, give, next_build, setting
 
 ALIAS = "upload"
 API = f"androidpublisher/v3/applications/{APP_ID}"
@@ -253,8 +253,12 @@ def release_of(releases, version):
     return max(found, key=lambda release: max(map(int, release["versionCodes"])), default=None)
 
 
+def used_builds(edit):
+    return [item["versionCode"] for item in edit.get("bundles").get("bundles", [])]
+
+
 def check():
-    """Tries the key and the way into Google Play. Changes nothing there."""
+    """Tries the key and the way into Google Play, and gives the workflow the next build number. Changes nothing there."""
     with tempfile.TemporaryDirectory() as folder:
         trial = Path(folder, "trial.zip")
         with zipfile.ZipFile(trial, "w") as archive:
@@ -269,8 +273,13 @@ def check():
         if "(404: " not in str(problem):
             raise
         print(f"::warning::{problem}. If no bundle was ever uploaded, this can be normal.")
+        give("build", next_build([]))
         return
+    # Google never takes a number twice, also not for another version. Its users see only the version.
+    build = next_build(used_builds(edit))
     edit.ask("DELETE", edit.path)
+    give("build", build)
+    print(f"The next build is {release_check.version_of(release_check.ROOT, 'app')} ({build}).")
     print("Google Play opened the app. Nothing was changed.")
 
 
@@ -278,14 +287,12 @@ def testers(bundle):
     code, version = look_inside(bundle)
     with tempfile.TemporaryDirectory() as folder:
         sign_with_the_real_key(bundle, folder)
-    if os.environ.get("GITHUB_OUTPUT"):
-        # From here on, release.yml keeps the signed bundle for the owner if Google does not take it.
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            output.write("signed=yes\n")
+    # From here on, release.yml keeps the signed bundle for the owner if Google does not take it.
+    give("signed", "yes")
     edit = Edit(sign_in())
-    used = [item["versionCode"] for item in edit.get("bundles").get("bundles", [])]
+    used = used_builds(edit)
     if used and code <= max(used):
-        raise Stop(f"Google Play already has build {max(used)}, and this is {code}. Raise BUILD_BASE in release.yml")
+        raise Stop(f"Google Play already has build {max(used)}, and this is {code}. Start a new release, which takes the next number")
     # Google's guide calls this track "qa", and its answers say "internal". Never name another one here.
     name, _ = edit.track("internal", "qa")
     edit.ask("POST", f"upload/{edit.path}/bundles?uploadType=media", Path(bundle).read_bytes())

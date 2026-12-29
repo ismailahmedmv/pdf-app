@@ -35,9 +35,21 @@ python3 tool/release.py 1.0.0        # both apps. Add app, android or ios for on
 `--to rehearsal` does the whole of step 5 except signing and sending. It needs no key and no record. A change to the release
 scripts rehearses the packing by itself.
 
-If one job fails for a reason outside the app, such as no free Mac, press "Re-run failed jobs" on the same run. A new run gets
-a new build number, and a store refuses a second build with the same number. The tags come from GitHub's own token, which
+If one job fails for a reason outside the app, such as no free Mac, press "Re-run failed jobs" on the same run. A new run takes
+the next build number. The tags come from GitHub's own token, which
 starts no other workflow. So `safety.yml` runs inside the release, and by itself only for a tag that somebody sets by hand.
+
+**Build numbers** are short, as in 1.0.0 (1). The job that tries the key asks the store which number comes next:
+
+- iPhone and iPad: 1, 2, 3, and from 1 again with each new version.
+- Mac: 1, 2, 3, and on through all versions, because Apple refuses a lower number there even for a new version.
+- Android: the same as the Mac, because Google never takes a number twice. Its users see only the version.
+
+If a store says that a number was used although it does not list it, press "Run workflow" and give a higher one under "Only when
+a store says that a build number was used already".
+
+**Fewer and bigger versions.** Collect finished changes and send them to the testers together. A version for one repair is only
+for something serious, such as a weakness, a crash or lost data.
 
 `android` sends the shared app only to Google Play's testers, after the same records and checks. It repeats only the checks of
 Android, because the other systems had theirs before the merge and do not go out with it. It sets the tag `app-v1.0.0`
