@@ -51,13 +51,22 @@ class EditedLine {
 
   bool get isDeleted => isRemoved || text.trim().isEmpty;
 
-  /// Whether nothing is different from the page.
+  /// Whether nothing is different from the page. Another look for a line that nobody has typed yet changes nothing.
   bool get isUnchanged =>
-      !isRemoved && text == line.text && family == line.family && isBold == line.isBold && size == line.size;
+      !isRemoved &&
+      text == line.text &&
+      (text.isEmpty || family == line.family && isBold == line.isBold && size == line.size);
+
+  static final _letter = RegExp(r'\p{L}', unicode: true);
+  static final _leftward = RegExp('[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]');
 
   bool get isRightToLeft {
-    final hasDirection = text.contains(RegExp(r'\p{L}', unicode: true));
-    return hasDirection ? directionOf(text) == TextDirection.rtl : line.isRightToLeft;
+    // A line with words of both kinds must not turn around, whichever comes first.
+    final hasLeft = text.contains(_leftward), hasRight = text.replaceAll(_leftward, '').contains(_letter);
+    if (line.text.isNotEmpty && (line.isRightToLeft ? hasLeft || !hasRight : hasRight || !hasLeft)) {
+      return line.isRightToLeft;
+    }
+    return hasLeft || hasRight ? directionOf(text) == TextDirection.rtl : line.isRightToLeft;
   }
 
   TextDirection get direction => isRightToLeft ? TextDirection.rtl : TextDirection.ltr;
@@ -148,8 +157,13 @@ class EditedLine {
   void paint(Canvas canvas) => _painter.paint(canvas, textBox.topLeft - area.topLeft);
 
   /// The place in the text that is nearest to [point] on the page.
-  TextPosition positionAt(Offset point) =>
-      _painter.getPositionForOffset(Offset(point.dx - textBox.left, _painter.height / 2));
+  TextPosition positionAt(Offset point) {
+    // Until something is typed, the person taps the letters of the file. They can be wider or narrower than these.
+    final x = isUnchanged && line.box.width > 0
+        ? (point.dx - line.box.left) / line.box.width * textBox.width
+        : point.dx - textBox.left;
+    return _painter.getPositionForOffset(Offset(x, _painter.height / 2));
+  }
 
   /// Where the cursor stands at [offset] in the text, on the page.
   Rect cursorAt(int offset) {

@@ -130,7 +130,7 @@ class _EditBarState extends State<EditBar> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Text(
-                  words.editHint,
+                  _hintFor(words, session, page),
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
@@ -188,13 +188,19 @@ class EditPanel extends StatelessWidget {
           ] else if (notice != null)
             _NoticeText(notice: notice, onAddText: onAddText)
           else ...[
-            Text(words.editHint),
+            Text(session.isReading(page) ? words.editReading : words.editHint),
             InfoNote(words.editNote),
           ],
         ],
       ),
     );
   }
+}
+
+/// After the first change, what becomes of it is more useful to know than how to start.
+String _hintFor(Words words, EditSession session, int page) {
+  if (session.isReading(page)) return words.editReading;
+  return session.hasTypedLines ? words.editNote : words.editHint;
 }
 
 /// Something to know about the line being typed in.
@@ -245,6 +251,7 @@ List<Widget> _styleButtons(Words words, EditSession session, EditedLine line) =>
     (LetterFamily.plain, words.editPlain),
     // A browser gives the app no fonts of the device.
     if (!kIsWeb) (LetterFamily.serif, words.editSerif),
+    if (!kIsWeb && line.line.family == LetterFamily.fixed) (LetterFamily.fixed, words.editFixed),
   ])
     ChoiceChip(
       label: Text(name),

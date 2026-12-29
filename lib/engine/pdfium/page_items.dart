@@ -204,8 +204,8 @@ double _length(double x, double y) => sqrt(x * x + y * y);
 
 int _colorOf(PdfiumLibrary pdfium, int object) => pdfium.withMemory(16, (parts) {
   if (pdfium.objectColor(object, parts, parts + 4, parts + 8, parts + 12) == 0) return 0xFF000000;
-  final [red, green, blue, _] = Uint8List.fromList(pdfium.view(parts, 16)).buffer.asUint32List();
-  return 0xFF000000 | red << 16 | green << 8 | blue;
+  final [red, green, blue, strength] = Uint8List.fromList(pdfium.view(parts, 16)).buffer.asUint32List();
+  return strength << 24 | red << 16 | green << 8 | blue;
 });
 
 FontLook _lookOf(PdfiumLibrary pdfium, int font, {required bool isThick}) {

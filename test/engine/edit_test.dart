@@ -78,7 +78,11 @@ String everythingIn(PdfFile file) {
     final object = saved[number];
     all.writeln(asText(object));
     if (object case {'Filter': '/FlateDecode' || [..., '/FlateDecode']}) {
-      all.writeln(latin1.decode(unpackStream(saved, number)));
+      try {
+        all.writeln(latin1.decode(unpackStream(saved, number)));
+      } on UnknownStream {
+        all.writeln(latin1.decode(saved.streamOf(number)));
+      }
     } else if (object case {'Length': _}) {
       all.writeln(latin1.decode(saved.streamOf(number)));
     }

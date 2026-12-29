@@ -40,6 +40,8 @@ class EditSession extends ChangeNotifier implements ToolWork {
   PageItems? itemsOn(int page) => _items[page];
   bool isUnreadable(int page) => _failed.contains(page);
 
+  bool isReading(int page) => !_items.containsKey(page) && !_failed.contains(page);
+
   /// Reads what is on [page], which is in sight. The page asked for last comes first.
   void want(int page) {
     if (_items.containsKey(page) || _failed.contains(page)) return;
@@ -95,6 +97,12 @@ class EditSession extends ChangeNotifier implements ToolWork {
     _after.clear();
     _step = step;
     _now = (lines: lines ?? _now.lines, pictures: pictures ?? _now.pictures);
+    // Typed and taken back again. There is nothing to undo then.
+    if (_before.last case (lines: final before, pictures: final gone)
+        when mapEquals(before, _now.lines) && setEquals(gone, _now.pictures)) {
+      _before.removeLast();
+      _step = null;
+    }
   }
 
   // Typing
@@ -225,6 +233,8 @@ class EditSession extends ChangeNotifier implements ToolWork {
   @override
   bool get hasChanges => _now.pictures.isNotEmpty || _now.lines.isNotEmpty;
 
+  bool get hasTypedLines => _now.lines.values.any((line) => !line.isDeleted);
+
   @override
   String get change => 'edited';
 
@@ -321,7 +331,9 @@ class EditSession extends ChangeNotifier implements ToolWork {
               text: text,
               family: LetterFamily.values.asNameMap()[family],
               isBold: isBold,
-              size: size.toDouble().clamp(EditedLine.smallestSize, EditedLine.largestSize),
+              size: size == line.size
+                  ? line.size
+                  : size.toDouble().clamp(EditedLine.smallestSize, EditedLine.largestSize),
             );
       }
     }

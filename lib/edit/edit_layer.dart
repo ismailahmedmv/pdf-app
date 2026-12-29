@@ -32,8 +32,12 @@ class EditLayer extends StatefulWidget {
   State<EditLayer> createState() => _EditLayerState();
 }
 
+typedef _Left = ({List<({PageLine line, Rect box})> lines, List<PictureOnPage> pictures});
+
 /// A part of the page without what was there.
-typedef _Patch = ({Rect area, Set<int> removed, double sharpness, ui.Image? image});
+///
+/// `gone` is what was gone when it was drawn, by id.
+typedef _Patch = ({Rect area, Map<int, Rect> gone, double sharpness, ui.Image? image});
 
 class _EditLayerState extends State<EditLayer> {
   EditSession get _session => widget.session;
@@ -84,9 +88,9 @@ class _EditLayerState extends State<EditLayer> {
 
   // Patches
 
-  /// The places on this page where something is gone, by id.
+  /// The places on this page where something is gone, by id. The line being typed in comes first, because it waits.
   Map<int, Rect> get _gone => {
-    for (final line in [..._session.changedLines(_page), ?_editingHere]) line.line.ids.first: line.line.box,
+    for (final line in [?_editingHere, ..._session.changedLines(_page)]) line.line.ids.first: line.line.box,
     for (final picture in _session.itemsOn(_page)?.pictures ?? const <PictureOnPage>[])
       if (_session.isPictureDeleted((page: _page, id: picture.id))) picture.id: picture.box,
   };
@@ -105,10 +109,9 @@ class _EditLayerState extends State<EditLayer> {
         for (final id in _patches.keys.toList()) {
           if (!gone.containsKey(id)) setState(() => _patches.remove(id)?.image?.dispose());
         }
-        final removed = _session.removedOn(_page);
-        final next = gone.entries.where((entry) => _isOld(entry.key, entry.value, removed)).firstOrNull;
+        final next = gone.entries.where((entry) => _isOld(entry.key, entry.value, gone)).firstOrNull;
         if (next == null) return;
-        await _drawPatch(next.key, next.value, removed);
+        await _drawPatch(next.key, next.value, gone);
       }
     } finally {
       _isDrawing = false;
@@ -121,14 +124,19 @@ class _EditLayerState extends State<EditLayer> {
     return min(needed, 4000 / max(area.longestSide, 1));
   }
 
-  bool _isOld(int id, Rect box, Set<int> removed) {
+  bool _isOld(int id, Rect box, Map<int, Rect> gone) {
     final patch = _patches[id];
-    if (patch == null || !setEquals(patch.removed, removed)) return true;
+    if (patch == null) return true;
+    bool isMissing(Map<int, Rect> one, Map<int, Rect> other) => one.entries.any((entry) {
+      return !other.containsKey(entry.key) && entry.value.inflate(2).overlaps(patch.area);
+    });
+    if (isMissing(gone, patch.gone) || isMissing(patch.gone, gone)) return true;
     // While zooming, a little too blurred is better than drawing it again and again.
     return patch.image != null && patch.sharpness * 1.5 < _sharpnessFor(box);
   }
 
-  Future<void> _drawPatch(int id, Rect box, Set<int> removed) async {
+  Future<void> _drawPatch(int id, Rect box, Map<int, Rect> gone) async {
+    final removed = _session.removedOn(_page);
     final sharpness = _sharpnessFor(box);
     final size = _session.pageSizes[_page];
     // Whole pixels, so that the patch lies exactly over what it covers.
@@ -160,7 +168,7 @@ class _EditLayerState extends State<EditLayer> {
     if (!mounted) return image?.dispose();
     setState(() {
       _patches[id]?.image?.dispose();
-      _patches[id] = (area: area, removed: removed, sharpness: sharpness, image: image);
+      _patches[id] = (area: area, gone: gone, sharpness: sharpness, image: image);
     });
   }
 
@@ -205,22 +213,88 @@ class _EditLayerState extends State<EditLayer> {
     return changed.isDeleted ? null : changed.textBox;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final items = _session.itemsOn(_page);
-    final editing = _editingHere;
-    final selected = _session.selected;
-    final lines = [
-      for (final line in items?.lines ?? const <PageLine>[])
-        if (line.ids.first != editing?.line.ids.first)
-          if (_boxOf(line) case final box?) (line: line, box: box),
+  _Left? _left;
+  Object? _leftFor;
+
+  /// The lines and pictures that can be tapped. The same ones for as long as only the line being typed in changes, because
+  /// there can be thousands.
+  _Left get _whatIsLeft {
+    final items = _session.itemsOn(_page), editing = _editingHere?.line.ids.first;
+    final others = [
+      for (final line in _session.changedLines(_page))
+        if (line.line.ids.first != editing) line,
     ];
     final pictures = [
       for (final picture in items?.pictures ?? const <PictureOnPage>[])
         if (!_session.isPictureDeleted((page: _page, id: picture.id))) picture,
     ];
+    if (_leftFor case (final PageItems? oldItems, final int? oldEditing, final List<EditedLine> oldOthers)
+        when identical(oldItems, items) &&
+            oldEditing == editing &&
+            listEquals(oldOthers, others) &&
+            listEquals(_left?.pictures, pictures)) {
+      return _left!;
+    }
+    _leftFor = (items, editing, others);
+    return _left = (
+      lines: [
+        for (final line in items?.lines ?? const <PageLine>[])
+          if (line.ids.first != editing)
+            if (_boxOf(line) case final box?) (line: line, box: box),
+      ],
+      pictures: pictures,
+    );
+  }
+
+  Widget? _targets;
+  Object? _targetsKey;
+
+  /// What a screen reader finds. Flutter skips it when it is the same as before.
+  Widget _targetsFor(List<({PageLine line, Rect box})> lines, List<PictureOnPage> pictures) {
+    final selected = _session.selected, words = context.words;
+    final key = (lines, pictures, selected, _scale, words.localeName);
+    if (key == _targetsKey) return _targets!;
+    _targetsKey = key;
+    return _targets = Stack(
+      clipBehavior: Clip.none,
+      children: [
+        for (final (:line, :box) in lines)
+          Positioned.fromRect(
+            rect: _scaled(box),
+            child: Semantics(
+              button: true,
+              selected: selected == line.keyOn(_page),
+              label: switch (_session.changedLine(line.keyOn(_page))?.text ?? line.text) {
+                '' => words.editUnknownLine,
+                final text => text,
+              },
+              onTapHint: words.editLineTapHint,
+              sortKey: OrdinalSortKey(box.top),
+              onTap: () => _session.edit(_page, line),
+            ),
+          ),
+        for (final picture in pictures)
+          Positioned.fromRect(
+            rect: _scaled(picture.box),
+            child: Semantics(
+              button: true,
+              image: true,
+              selected: selected == (page: _page, id: picture.id),
+              label: words.editPicture,
+              sortKey: OrdinalSortKey(picture.box.top),
+              onTap: () => _session.select((page: _page, id: picture.id)),
+            ),
+          ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = _editingHere;
+    final selected = _session.selected;
+    final (:lines, :pictures) = _whatIsLeft;
     bool isReady(EditedLine line) => _patches.containsKey(line.line.ids.first);
-    final words = context.words;
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -277,38 +351,12 @@ class _EditLayerState extends State<EditLayer> {
                 ),
               ),
             ),
-            for (final (:line, :box) in lines)
-              Positioned.fromRect(
-                rect: _scaled(box),
-                child: Semantics(
-                  button: true,
-                  selected: selected == line.keyOn(_page),
-                  label: switch (_session.changedLine(line.keyOn(_page))?.text ?? line.text) {
-                    '' => words.editUnknownLine,
-                    final text => text,
-                  },
-                  onTapHint: words.editLineTapHint,
-                  sortKey: OrdinalSortKey(box.top),
-                  onTap: () => _session.edit(_page, line),
-                ),
-              ),
-            for (final picture in pictures)
-              Positioned.fromRect(
-                rect: _scaled(picture.box),
-                child: Semantics(
-                  button: true,
-                  image: true,
-                  selected: selected == (page: _page, id: picture.id),
-                  label: words.editPicture,
-                  sortKey: OrdinalSortKey(picture.box.top),
-                  onTap: () => _session.select((page: _page, id: picture.id)),
-                ),
-              ),
+            Positioned.fill(child: _targetsFor(lines, pictures)),
             if (editing != null) ...[
               Positioned(
                 left: editing.textBox.left * _scale,
                 top: editing.textBox.bottom * _scale,
-                width: editing.textBox.width * _scale + _LineField.caretRoom,
+                width: editing.textBox.width * _scale + _LineField.caretRoom(_scale),
                 height: 2,
                 child: const IgnorePointer(child: ColoredBox(color: _blue)),
               ),
@@ -316,7 +364,7 @@ class _EditLayerState extends State<EditLayer> {
                 key: ValueKey('edit ${editing.line.ids.first}'),
                 left: editing.textBox.left * _scale,
                 top: editing.textBox.top * _scale,
-                width: editing.textBox.width * _scale + _LineField.caretRoom,
+                width: editing.textBox.width * _scale + _LineField.caretRoom(_scale),
                 height: editing.textBox.height * _scale,
                 child: Semantics(
                   sortKey: OrdinalSortKey(editing.line.box.top),
@@ -418,7 +466,10 @@ class _LineField extends StatefulWidget {
   final bool isVisible;
 
   static const _cursorWidth = 2.0;
-  static const caretRoom = _cursorWidth + 1;
+
+  /// What a text field keeps free after its text, in pixels: the cursor and one point. A little more, so that the text
+  /// always fits on one line.
+  static double caretRoom(double scale) => _cursorWidth + 1.1 * scale;
 
   @override
   State<_LineField> createState() => _LineFieldState();
@@ -446,6 +497,17 @@ class _LineFieldState extends State<_LineField> {
     _controller.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  static final _breaks = RegExp('[\r\n\t\u000b\u000c\u0085\u2028\u2029]+');
+
+  static TextEditingValue _inOneLine(TextEditingValue value) {
+    if (!value.text.contains(_breaks)) return value;
+    final before = value.text.substring(0, max(0, value.selection.extentOffset));
+    return TextEditingValue(
+      text: value.text.replaceAll(_breaks, ' '),
+      selection: TextSelection.collapsed(offset: before.replaceAll(_breaks, ' ').length),
+    );
   }
 
   void _follow() {
@@ -479,12 +541,16 @@ class _LineFieldState extends State<_LineField> {
                 fit: BoxFit.fill,
                 alignment: Alignment.topLeft,
                 child: SizedBox(
-                  width: line.textBox.width + _LineField.caretRoom / widget.scale,
+                  width: line.textBox.width + _LineField.caretRoom(widget.scale) / widget.scale,
                   height: line.textBox.height,
                   child: TextField(
                     controller: _controller,
                     focusNode: _focus,
                     selectAllOnFocus: false,
+                    // A field for one line would join the words of lines that are pasted. This one never gets a second line.
+                    maxLines: null,
+                    keyboardType: TextInputType.text,
+                    textInputAction: TextInputAction.done,
                     style: widget.isVisible ? line.style : line.style.copyWith(color: Colors.transparent),
                     strutStyle: StrutStyle.disabled,
                     textDirection: line.direction,
@@ -494,7 +560,8 @@ class _LineFieldState extends State<_LineField> {
                     // The bar has buttons for the line, and a tap elsewhere on the page ends typing.
                     onTapOutside: (_) {},
                     inputFormatters: [
-                      FilteringTextInputFormatter.singleLineFormatter,
+                      // Lines that are pasted become one, with room between their words.
+                      TextInputFormatter.withFunction((_, next) => _inOneLine(next)),
                       TextInputFormatter.withFunction(
                         (old, next) => widget.session.hasRoomFor(next.text) ? next : old,
                       ),

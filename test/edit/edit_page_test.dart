@@ -14,7 +14,7 @@ void main() {
 
   testWidgets('types in the line itself, where it was tapped', (tester) async {
     await open(tester);
-    expect(find.text('Tap the words or a picture to edit'), findsOneWidget);
+    expect(find.text('Tap words to change them, or a picture to delete it'), findsOneWidget);
     await app.picture('edit phone');
     final title = line('Ferry times');
     await tapPage(title.box.centerLeft + const Offset(1, 0));
@@ -196,5 +196,46 @@ void main() {
     await tester.runAsync(() => again.goOnWith(draft));
     expect(again.draft!.content, draft.content);
     again.dispose();
+  });
+
+  testWidgets('says what becomes of a changed line', (tester) async {
+    await open(tester);
+    await tapPage(line('Ferry times').box.center);
+    await tester.enterText(find.byType(TextField), 'Boats');
+    await app.settle();
+    await app.tapButton('Finish typing');
+    expect(find.textContaining('After Done, search does not find'), findsOneWidget);
+    await app.picture('edit phone note');
+  });
+
+  testWidgets('what is typed and taken back leaves nothing to undo', (tester) async {
+    await open(tester);
+    await tapPage(line('Ferry times').box.center);
+    for (final text in ['Ferry timess', 'Ferry times']) {
+      await tester.enterText(find.byType(TextField), text);
+      await tester.pump();
+    }
+    expect((session().canUndo, session().hasChanges), (false, false));
+    await tester.enterText(find.byType(TextField), 'Ferry');
+    await app.settle();
+    await app.tapButton('Undo');
+    expect((session().canUndo, session().hasChanges), (false, false));
+  });
+
+  testWidgets('pasted lines become one, with room between the words', (tester) async {
+    await open(tester);
+    await tapPage(line('Ferry times').box.center);
+    await tester.enterText(find.byType(TextField), 'one\ntwo\r\nthree\tfour\u2028five');
+    await app.settle();
+    expect(session().editing!.text, 'one two three four five');
+    expect(field().selection.baseOffset, 'one two three four five'.length);
+    // The field stays as high as its line, and the letters stand where they will be drawn.
+    final editable = tester.state<EditableTextState>(find.byType(EditableText)).renderEditable;
+    final last = editable.getLocalRectForCaret(const TextPosition(offset: 23));
+    expect(last.top, lessThan(1));
+    expect(last.left, moreOrLessEquals(session().editing!.textBox.width, epsilon: 0.6));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await app.settle();
+    expect(find.byType(TextField), findsNothing);
   });
 }
