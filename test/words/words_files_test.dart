@@ -142,6 +142,9 @@ void main() {
     const others = {
       ...{'Combined.pdf', 'Document.pdf', 'Pictures', 'Scan', r'$_name page $number.${_type.extension}'},
       ...{'Noto Sans Thaana', 'Noto Sans Arabic', 'Dancing Script', 'Files', 'English'},
+      ...{'Arial', 'Helvetica', 'Liberation Sans', 'Roboto', 'Times New Roman', 'Times', 'Noto Serif'},
+      ...{'Liberation Serif', 'DejaVu Serif', 'Courier New', 'Courier', 'Noto Sans Mono', 'Liberation Mono'},
+      'DejaVu Sans Mono',
       // For the texts to choose from.
       ...{'Dhivehi', 'Arabic'},
       // On the keys of a keyboard.
