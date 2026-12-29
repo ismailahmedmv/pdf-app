@@ -47,7 +47,7 @@ void main() {
     incoming.addTogether([], refused: const [RefusedFile('letter.docx', Refusal.notPdf)]);
     await app.settle();
     expect(find.text('This file cannot be opened'), findsOneWidget);
-    expect(find.textContaining('letter.docx is not a PDF.'), findsOneWidget);
+    expect(find.textContaining('letter.docx is not a PDF or a picture'), findsOneWidget);
     await app.picture('refused phone');
     await app.tapText('OK');
     expect(names(app), ['beta.pdf']);
@@ -113,7 +113,7 @@ void main() {
     );
     await app.settle(20);
     expect(names(app), ['beta.pdf', 'form.pdf']);
-    expect(find.textContaining('song.mp3 is not a PDF.'), findsOneWidget);
+    expect(find.textContaining('song.mp3 is not a PDF or a picture'), findsOneWidget);
     // The message has the keyboard, and then the file.
     expect(ModalRoute.of(primaryFocus!.context!)!.isFirst, isFalse);
     await app.tapText('OK');

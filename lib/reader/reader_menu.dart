@@ -32,6 +32,10 @@ class MoreButton extends StatelessWidget {
     final words = context.words;
     // There is none while a tool shows its own pages.
     final reader = controller.reader;
+    // The pages can come anew while the menu is open, as after an undo, and then with another reader.
+    VoidCallback inReader(void Function(BuildContext context, ReaderActions reader) action) => () {
+      if (controller.reader case final reader?) action(reader.context, reader);
+    };
     final facts = file.facts;
     final limitsPrinting = facts != null && facts.isKnown && !facts.allowsPrinting;
     final look = [
@@ -39,17 +43,17 @@ class MoreButton extends StatelessWidget {
         _Choice(
           Icons.tune,
           words.viewSettings,
-          () => showViewSettings(reader.context, reader),
+          inReader(showViewSettings),
           note: isPhone ? words.viewSettingsHintPhone : words.viewSettingsHint,
         ),
     ];
     final place = [
       if (reader != null) ...[
-        _bookmarkChoice(reader.context, file, reader.pages.page.value),
+        _bookmarkChoice(words, file, reader.pages.page.value, inReader),
         _Choice(
           Icons.volume_up_outlined,
           words.readAloud,
-          reader.toggleReadAloud,
+          inReader((_, reader) => reader.toggleReadAloud()),
           isPossible: canReadAloud,
           note: canReadAloud
               ? null
@@ -79,7 +83,11 @@ class MoreButton extends StatelessWidget {
     ];
     return [
       if (hasLimits && reader != null)
-        _Choice(limitsIcon(file), limitsTitle(words, file), () => showLimits(reader.context, controller)),
+        _Choice(
+          limitsIcon(file),
+          limitsTitle(words, file),
+          inReader((context, _) => showLimits(context, controller)),
+        ),
       if (kind != ScreenKind.computer) ...[
         if (file.canUndo) _Choice(Icons.undo, words.undoLast, controller.undo),
         if (file.canRedo) _Choice(Icons.redo, words.redo, controller.redo),
@@ -87,13 +95,8 @@ class MoreButton extends StatelessWidget {
       if (isPhone) ...[
         ...look,
         if (reader != null) ...[
-          _Choice(
-            Icons.format_list_bulleted,
-            words.contentsPagesBookmarks,
-            () => showFindPlace(reader.context, reader),
-          ),
-          if (hasComments)
-            _Choice(Icons.forum_outlined, words.comments, () => showComments(reader.context, reader)),
+          _Choice(Icons.format_list_bulleted, words.contentsPagesBookmarks, inReader(showFindPlace)),
+          if (hasComments) _Choice(Icons.forum_outlined, words.comments, inReader(showComments)),
         ],
         ...place,
         ...star,
@@ -123,12 +126,17 @@ class MoreButton extends StatelessWidget {
     ];
   }
 
-  static _Choice _bookmarkChoice(BuildContext context, WorkingFile file, int page) {
+  static _Choice _bookmarkChoice(
+    Words words,
+    WorkingFile file,
+    int page,
+    VoidCallback Function(void Function(BuildContext context, ReaderActions reader)) inReader,
+  ) {
     final hasBookmark = file.reading.bookmarkOn(page) != null;
     return _Choice(
       hasBookmark ? Icons.bookmark : Icons.bookmark_border,
-      hasBookmark ? context.words.changeBookmark : context.words.bookmarkThisPage,
-      () => editBookmark(context, file, page),
+      hasBookmark ? words.changeBookmark : words.bookmarkThisPage,
+      inReader((context, _) => editBookmark(context, file, page)),
     );
   }
 
