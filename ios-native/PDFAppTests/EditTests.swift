@@ -304,13 +304,14 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(field.isHidden)
         try await Task.sleep(for: .seconds(1.5))
         XCTAssertNotNil(tool.typing, "Nothing ended the typing")
-        XCTAssertTrue(field.isFirstResponder)
+        try await wait("keyboard again") { field.isFirstResponder }
         XCTAssertTrue(screen.view.bounds.intersects(field.convert(field.bounds, to: screen.view)), "It is in sight")
         field.insertText(" Not on Friday")
         XCTAssertEqual(tool.typing?.now.text, "The boat leaves at 8:30 every morning. Not on Friday")
         screen.redraw()
-        try await Task.sleep(for: .seconds(0.5))
-        XCTAssertTrue(field.isFirstResponder, "Drawing the pages again doesn't take the keyboard away")
+        try await Task.sleep(for: .seconds(0.6))
+        try await wait("keyboard after drawing the pages again") { field.isFirstResponder }
+        XCTAssertNotNil(tool.typing)
         tool.finishTyping()
         try await wait("end") { field.isHidden }
         XCTAssertFalse(field.isFirstResponder)

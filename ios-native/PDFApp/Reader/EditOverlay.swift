@@ -339,6 +339,8 @@ private final class EditBar: UIInputView {
         self.overlay = overlay
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 76), inputViewStyle: .keyboard)
         allowsSelfSizing = false
+        // New versions of iOS let the page shine through, which makes the names hard to read.
+        backgroundColor = .secondarySystemBackground
         autoresizingMask = .flexibleWidth
         hint.font = .preferredFont(forTextStyle: .caption1)
         hint.textColor = .secondaryLabel
