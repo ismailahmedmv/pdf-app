@@ -220,7 +220,8 @@ struct SavedFile {
             guard (0...bytes.count).contains(first), (0...bytes.count).contains(count) else { throw Damaged() }
             for number in first..<(first + count) {
                 let start = try reader.integer(), round = try reader.integer()
-                if try reader.word() == "n" {
+                // PDFKit lists some objects that it never writes, such as for the structure, at zero.
+                if try reader.word() == "n", start != 0 {
                     guard (1..<table).contains(start), round == 0 else { throw Damaged() }
                     starts[number] = start
                 }
