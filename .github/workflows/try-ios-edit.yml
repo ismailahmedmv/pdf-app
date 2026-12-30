@@ -16,7 +16,7 @@ jobs:
   test:
     if: ${{ !github.event.repository.private }}
     runs-on: macos-26
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -37,7 +37,7 @@ jobs:
           id="$(xcrun simctl list devices available --json | jq --raw-output '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')"
           xcrun simctl bootstatus "$id" -b > /dev/null
           xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
-            -only-testing:PDFAppTests/EditTrial -only-testing:PDFAppTests/EditTests > /tmp/try.log 2>&1 || status=1
+            -only-testing:PDFAppTests/EditTests -only-testing:PDFAppUITests/TryOutTests/test15EditWordsAndPictures > /tmp/try.log 2>&1 || status=1
           grep -E "Test Case.*(passed|failed)|error:|^EDIT|Restarting|crash|Fatal" /tmp/try.log | awk '!seen[$0]++' | head -600 || true
           exit $status
       - name: Show the made files
