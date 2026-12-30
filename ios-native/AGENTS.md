@@ -64,6 +64,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   again. `SavedFile` reads only the plain form that PDFKit writes: never give it somebody's file.
   PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These three files and
   nothing else in the app read raw PDF. They need no Apple parts besides `Packing`, so they can be tried on Linux.
+- **A line that was changed in the app for the other systems is a picture here.** Its words are also in the name of a marked
+  part, `/EditedLine`, and in unseen text with a font of its own. When the picture goes, all of that goes.
 - **While Edit is open, the PDF itself doesn't change.** `EditTool` holds what is gone and new for each page, and
   `DarkPage.standIn` shows a file with only that page in its place. Done makes one new version and one step to undo.
 - **Give a new document its delegate before anything asks for a page.** Otherwise its pages aren't `DarkPage`, and can't be
