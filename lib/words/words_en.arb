@@ -2958,7 +2958,7 @@
   },
   "notSaved": "Not saved",
   "@notSaved": {
-    "description": "For screen readers, on a dot beside the name of a file"
+    "description": "The title of a message, and for screen readers on a dot beside the name of a file"
   },
   "makingChanges": "Making your changes…",
   "@makingChanges": {
@@ -3036,6 +3036,27 @@
     }
   },
   "copyNotSaved": "The copy could not be saved. Check that there is enough space, or try another folder.",
+  "lostSaveText": "{name} was not saved, because your device closed this app while you chose a place for it. Please save it again.",
+  "@lostSaveText": {
+    "description": "{name} is a file, or thatFile when nobody knows its name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lostSaveWithWork": "{name} was not saved, because your device closed this app while you chose a place for it. Look for your work under “{unfinished}” on the home screen, and save it again.",
+  "@lostSaveWithWork": {
+    "description": "{name} is a file, or thatFile when nobody knows its name. {unfinished} is unfinishedWork",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "unfinished": {
+        "type": "String"
+      }
+    }
+  },
   "useThePanel": "Use the buttons in the panel, so that the copy gets its password.",
   "@useThePanel": {
     "description": "When somebody saves with the keyboard while the tool for passwords is open"

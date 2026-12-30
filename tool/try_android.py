@@ -4,8 +4,10 @@
   python3 tool/try_android.py [emulator-5554]
 
 A photo that another app hands over becomes a PDF, the app takes the name that was typed in the system's window for
-saving, and the file in sight comes back after Android has stopped the app. The tests in Dart have stand-ins for all of
-this. Ends in one line for each part, and with what was on the screen when one of them fails. Uses only made-up files.
+saving, and the file in sight comes back after Android has stopped the app. So does a file that is chosen when Android
+has stopped the app behind the window for it, and a file that is saved then leaves nothing empty behind. The tests in Dart
+have stand-ins for all of this. Ends in one line for each part, and with what was on the screen when one of them fails.
+Uses only made-up files.
 """
 import re
 import subprocess
@@ -31,11 +33,23 @@ class Phone:
     def push(self, file, place):
         subprocess.run([*self.start, "push", str(file), place], check=True, capture_output=True, timeout=60)
 
-    def screen(self):
-        """What a screen reader would find, as (text, id, middle, app)."""
+    def nodes(self):
         self.run("rm", "-f", "/sdcard/screen.xml")
         self.run("uiautomator", "dump", "/sdcard/screen.xml")
-        return parts_of(self.run("cat", "/sdcard/screen.xml"))
+        xml = self.run("cat", "/sdcard/screen.xml")
+        try:
+            return list(ET.fromstring(xml[xml.index("<") :]).iter("node"))
+        except (ValueError, ET.ParseError):
+            return []  # The screen was moving, or there is none yet.
+
+    def screen(self):
+        """What a screen reader would find, as (text, id, middle, app)."""
+        return [part_of(node) for node in self.nodes()]
+
+    def has_focus(self, text):
+        """Whether the keys go to a part with this text in it."""
+        focused = [node for node in self.nodes() if node.get("focused") == "true"]
+        return any(inner.get("text") == text for node in focused for inner in node.iter() if inner is not node)
 
     def wait_for(self, *wanted, patience=PATIENCE, elsewhere=False):
         """Waits for a part of this app with one of these texts, and returns it. With `elsewhere` for one of another app,
@@ -72,21 +86,13 @@ class Phone:
             time.sleep(5)
             if not self.is_running():
                 return
-        raise SystemExit("FAILED: the phone did not stop the app, so nothing shows whether the file comes back.")
+        raise SystemExit("FAILED: the phone did not stop the app, so nothing shows what comes back.")
 
 
-def parts_of(xml):
-    try:
-        root = ET.fromstring(xml[xml.index("<") :])
-    except (ValueError, ET.ParseError):
-        return []  # The screen was moving, or there is none yet.
-    parts = []
-    for node in root.iter("node"):
-        left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
-        text = node.get("text") or node.get("content-desc") or ""
-        middle = ((left + right) // 2, (top + bottom) // 2)
-        parts.append((text, node.get("resource-id", ""), middle, node.get("package", "")))
-    return parts
+def part_of(node):
+    left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
+    text = node.get("text") or node.get("content-desc") or ""
+    return text, node.get("resource-id", ""), ((left + right) // 2, (top + bottom) // 2), node.get("package", "")
 
 
 def find(parts, wanted):
@@ -124,15 +130,56 @@ def hand_over(phone, action, *words):
         raise SystemExit(f"FAILED: the phone does not hand the photo over.\n{said}")
 
 
+def open_downloads(phone):
+    """In the window for saving. Android 7 begins with a list of recent files, where nothing can be saved."""
+    phone.wait_for("android:id/title", elsewhere=True)
+    if not find(phone.screen(), "Recent"):
+        return
+    phone.tap(phone.wait_for("Show roots", elsewhere=True))
+    phone.tap(phone.wait_for("Downloads", elsewhere=True))
+    # The list stays open over the field for the name. A tap beside it, in the dark part above Save, closes it.
+    (right, _) = phone.wait_for("android:id/button1", elsewhere=True)[2]
+    phone.run("input", "tap", str(right), "900")
+    time.sleep(1)
+    # The keyboard is there already and covers the field, until the field is tapped.
+    phone.put_keyboard_away()
+
+
+def field_for_name(phone):
+    """In the window for saving. The files in its list have the same id, and are above the field."""
+    while True:
+        phone.wait_for("android:id/title", elsewhere=True)
+        if fields := [part for part in phone.screen() if part[1] == "android:id/title"]:
+            return max(fields, key=lambda part: part[2][1])
+
+
+def choose(phone, name, is_taken):
+    """A file in the list of the system's window."""
+    phone.tap(phone.wait_for(name, elsewhere=True))
+    time.sleep(3)
+    if is_taken():
+        return
+    # Android 7 does not take the taps of a script here, but it takes keys.
+    for key in ("DOWN", "UP", "UP", "DOWN", "DOWN"):
+        phone.run("input", "keyevent", f"KEYCODE_DPAD_{key}")
+        time.sleep(1)
+        if phone.has_focus(name):
+            phone.run("input", "keyevent", "KEYCODE_ENTER")
+            time.sleep(3)
+            if is_taken():
+                return
+    phone.wait_for(f"{name}, taken by the window", patience=0)  # Fails, and shows the screen.
+
+
 def type_name(phone, name):
     """Into the window for saving. It moves for a while after it has come, and then a tap goes past the field."""
     for _ in range(5):
         time.sleep(2)
-        phone.tap(phone.wait_for("android:id/title", elsewhere=True))
+        phone.tap(field_for_name(phone))
         phone.run("input", "keyevent", "KEYCODE_MOVE_END")
         phone.run("input", "keyevent", *["KEYCODE_DEL"] * 30)
         phone.run("input", "text", name)
-        if phone.wait_for("android:id/title", elsewhere=True)[0] == name:
+        if field_for_name(phone)[0] == name:
             return
     raise SystemExit(f"FAILED: the window for saving does not take the name {name}.")
 
@@ -149,24 +196,15 @@ def main():
     # Opening gives the app the right to read the photo, which the shell cannot give with a photo that is only sent.
     hand_over(phone, "VIEW", "-t", "application/octet-stream", "-d", photo, "--grant-read-uri-permission")
     phone.wait_for("Receipt")
-    print("A photo that another app opens here becomes a PDF.")
+    print("A photo that another app opens here becomes a PDF.", flush=True)
 
     phone.tap(phone.wait_for("Save"))
-    phone.wait_for("android:id/title", elsewhere=True)
-    if find(phone.screen(), "Recent"):  # Android 7 begins with this list, where nothing can be saved.
-        phone.tap(phone.wait_for("Show roots", elsewhere=True))
-        phone.tap(phone.wait_for("Downloads", elsewhere=True))
-        # The list stays open over the field for the name. A tap beside it, in the dark part above Save, closes it.
-        (right, _) = phone.wait_for("android:id/button1", elsewhere=True)[2]
-        phone.run("input", "tap", str(right), "900")
-        time.sleep(1)
-        # The keyboard is there already and covers the field, until the field is tapped.
-        phone.put_keyboard_away()
+    open_downloads(phone)
     type_name(phone, "Lease")
     phone.put_keyboard_away()
     phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
     phone.wait_for("Lease")
-    print("The app takes the name that was typed while saving.")
+    print("The app takes the name that was typed while saving.", flush=True)
 
     # Time for the list of recent files.
     time.sleep(5)
@@ -174,11 +212,50 @@ def main():
     phone.stop_app()
     open_from_icon(phone)
     phone.wait_for("Lease")
-    print("The file in sight comes back after the phone has stopped the app.")
+    print("The file in sight comes back after the phone has stopped the app.", flush=True)
+
+    phone.run("input", "keyevent", "KEYCODE_BACK")
+    phone.tap(phone.wait_for("Open a PDF"))
+    phone.wait_for("Lease.pdf", elsewhere=True)
+    # The icon would close the window, so the person stays in it.
+    phone.stop_app()
+    choose(phone, "Lease.pdf", lambda: not find([part for part in phone.screen() if part[3] != APP], "Lease.pdf"))
+    # The title. The list on the home screen has the whole name.
+    phone.wait_for("Lease")
+    print("A file opens although the phone stopped the app while it was chosen.", flush=True)
 
     hand_over(phone, "SEND", "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", photo)
     phone.wait_for("Receipt")
-    print("A photo that another app sends becomes a PDF.")
+    print("A photo that another app sends becomes a PDF.", flush=True)
+
+    phone.tap(phone.wait_for("Save"))
+    open_downloads(phone)
+    phone.stop_app()
+    type_name(phone, "Later")
+    phone.put_keyboard_away()
+    phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
+    phone.wait_for("Not saved")
+    if not any("Later.pdf was not saved" in text for text, *_ in phone.screen()):
+        raise SystemExit("FAILED: the app does not say which file was not saved.")
+    if "Later" in (files := phone.run("ls", "/sdcard/Download")):
+        raise SystemExit(f"FAILED: an empty file is left behind.\n{files}")
+    print("A file that cannot be saved any more is told, and leaves no empty file behind.", flush=True)
+
+    before = phone.run("md5sum", "/sdcard/Download/Lease.pdf")
+    phone.tap(phone.wait_for("OK"))
+    phone.tap(phone.wait_for("Go on with Receipt.pdf"))
+    phone.tap(phone.wait_for("Save"))
+    open_downloads(phone)
+    phone.stop_app()
+    phone.put_keyboard_away()
+    choose(phone, "Lease.pdf", lambda: field_for_name(phone)[0] == "Lease.pdf")
+    phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
+    if ok := find([part for part in phone.screen() if part[3] != APP], "OK"):
+        phone.tap(ok)  # Newer phones ask before they replace a file.
+    phone.wait_for("Not saved")
+    if phone.run("md5sum", "/sdcard/Download/Lease.pdf") != before:
+        raise SystemExit("FAILED: the file that was to be replaced is not as it was.")
+    print("The file that it was to replace stays as it was.", flush=True)
 
 
 if __name__ == "__main__":
