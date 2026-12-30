@@ -33,11 +33,23 @@ class Phone:
     def push(self, file, place):
         subprocess.run([*self.start, "push", str(file), place], check=True, capture_output=True, timeout=60)
 
-    def screen(self):
-        """What a screen reader would find, as (text, id, middle, app)."""
+    def nodes(self):
         self.run("rm", "-f", "/sdcard/screen.xml")
         self.run("uiautomator", "dump", "/sdcard/screen.xml")
-        return parts_of(self.run("cat", "/sdcard/screen.xml"))
+        xml = self.run("cat", "/sdcard/screen.xml")
+        try:
+            return list(ET.fromstring(xml[xml.index("<") :]).iter("node"))
+        except (ValueError, ET.ParseError):
+            return []  # The screen was moving, or there is none yet.
+
+    def screen(self):
+        """What a screen reader would find, as (text, id, middle, app)."""
+        return [part_of(node) for node in self.nodes()]
+
+    def has_focus(self, text):
+        """Whether the keys go to a part with this text in it."""
+        focused = [node for node in self.nodes() if node.get("focused") == "true"]
+        return any(inner.get("text") == text for node in focused for inner in node.iter() if inner is not node)
 
     def wait_for(self, *wanted, patience=PATIENCE, elsewhere=False):
         """Waits for a part of this app with one of these texts, and returns it. With `elsewhere` for one of another app,
@@ -77,18 +89,10 @@ class Phone:
         raise SystemExit("FAILED: the phone did not stop the app, so nothing shows what comes back.")
 
 
-def parts_of(xml):
-    try:
-        root = ET.fromstring(xml[xml.index("<") :])
-    except (ValueError, ET.ParseError):
-        return []  # The screen was moving, or there is none yet.
-    parts = []
-    for node in root.iter("node"):
-        left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
-        text = node.get("text") or node.get("content-desc") or ""
-        middle = ((left + right) // 2, (top + bottom) // 2)
-        parts.append((text, node.get("resource-id", ""), middle, node.get("package", "")))
-    return parts
+def part_of(node):
+    left, top, right, bottom = map(int, re.findall(r"-?\d+", node.get("bounds", "[0,0][0,0]")))
+    text = node.get("text") or node.get("content-desc") or ""
+    return text, node.get("resource-id", ""), ((left + right) // 2, (top + bottom) // 2), node.get("package", "")
 
 
 def find(parts, wanted):
@@ -149,6 +153,24 @@ def field_for_name(phone):
             return max(fields, key=lambda part: part[2][1])
 
 
+def choose(phone, name, is_taken):
+    """A file in the list of the system's window."""
+    phone.tap(phone.wait_for(name, elsewhere=True))
+    time.sleep(3)
+    if is_taken():
+        return
+    # Android 7 does not take the taps of a script here, but it takes keys.
+    for key in ("DOWN", "UP", "UP", "DOWN", "DOWN"):
+        phone.run("input", "keyevent", f"KEYCODE_DPAD_{key}")
+        time.sleep(1)
+        if phone.has_focus(name):
+            phone.run("input", "keyevent", "KEYCODE_ENTER")
+            time.sleep(3)
+            if is_taken():
+                return
+    phone.wait_for(f"{name}, taken by the window", patience=0)  # Fails, and shows the screen.
+
+
 def type_name(phone, name):
     """Into the window for saving. It moves for a while after it has come, and then a tap goes past the field."""
     for _ in range(5):
@@ -197,12 +219,7 @@ def main():
     phone.wait_for("Lease.pdf", elsewhere=True)
     # The icon would close the window, so the person stays in it.
     phone.stop_app()
-    for _ in range(5):  # A tap can go past it while the window moves.
-        phone.tap(phone.wait_for("Lease.pdf", elsewhere=True))
-        time.sleep(3)
-        if not find([part for part in phone.screen() if part[3] != APP], "Lease.pdf"):
-            break
-        print("(The window for choosing has not taken the tap.)", file=sys.stderr)
+    choose(phone, "Lease.pdf", lambda: not find([part for part in phone.screen() if part[3] != APP], "Lease.pdf"))
     # The title. The list on the home screen has the whole name.
     phone.wait_for("Lease")
     print("A file opens although the phone stopped the app while it was chosen.", flush=True)
@@ -231,10 +248,7 @@ def main():
     open_downloads(phone)
     phone.stop_app()
     phone.put_keyboard_away()
-    for _ in range(5):
-        phone.tap(phone.wait_for("Lease.pdf", elsewhere=True))
-        if field_for_name(phone)[0] == "Lease.pdf":
-            break
+    choose(phone, "Lease.pdf", lambda: field_for_name(phone)[0] == "Lease.pdf")
     phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
     phone.tap(phone.wait_for("OK", elsewhere=True))  # To replace it.
     phone.wait_for("Not saved")
