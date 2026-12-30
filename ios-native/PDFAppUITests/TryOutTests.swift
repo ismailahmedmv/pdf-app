@@ -464,6 +464,18 @@ final class TryOutTests: XCTestCase {
     /// A line or picture on the page, by its words.
     private func part(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
 
+    /// Typing makes small letters larger, so the other parts can be beside the screen. A finger brings them back.
+    private func tapPart(_ part: XCUIElement) {
+        let width = app.windows.firstMatch.frame.width
+        for _ in 0..<6 {
+            let at = part.frame.midX
+            if at > 20, at < width - 20 { break }
+            place(at < 20 ? 0.3 : 0.7, 0.7).press(forDuration: 0.05, thenDragTo: place(at < 20 ? 0.75 : 0.25, 0.7))
+            Thread.sleep(forTimeInterval: 1)
+        }
+        middle(of: part).tap()
+    }
+
     func test15EditWordsAndPictures() {
         start(open: "edit.pdf")
         waitForReader()
@@ -485,10 +497,10 @@ final class TryOutTests: XCTestCase {
         tap("Done typing")
         XCTAssertTrue(part("The boat leaves at 8:30 every morning. Not on").waitForExistence(timeout: 5))
         shot("54-edit-finished")
-        part("Tickets").tap()
+        tapPart(part("Tickets"))
         XCTAssertTrue(line.waitForExistence(timeout: 5))
         tap("Delete")
-        part("Picture").tap()
+        tapPart(part("Picture"))
         shot("55-edit-picture")
         tap("Delete")
         XCTAssertFalse(part("Tickets").waitForExistence(timeout: 2))
@@ -500,7 +512,7 @@ final class TryOutTests: XCTestCase {
         let words = NSPredicate(format: "label MATCHES %@", ".*[\u{0780}-\u{07B1}].*")
         let dhivehi = app.buttons.matching(words).firstMatch
         if dhivehi.exists {
-            dhivehi.tap()
+            tapPart(dhivehi)
             shot("57-edit-dhivehi")
             tap("Done typing")
         }
