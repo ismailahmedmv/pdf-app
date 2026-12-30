@@ -16,6 +16,9 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     private var firstLayout = true
     private var shownLayout: PageLayout?
     private var redrawing = false
+    private var drawnAgainAt = Date.distantPast
+    /// PDFKit takes the keyboard from other views when it gets its pages again, also a moment later.
+    var wasJustDrawnAgain: Bool { redrawing || Date().timeIntervalSince(drawnAgainAt) < 0.5 }
     private var width: CGFloat = 0
 
     init(model: ReaderModel) {
@@ -202,7 +205,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     private func reload(_ document: PDFDocument, at page: PDFPage) {
         let scale = pdfView.scaleFactor, fits = pdfView.autoScales, place = scroller?.contentOffset
         redrawing = true
-        defer { redrawing = false }
+        defer { (redrawing, drawnAgainAt) = (false, Date()) }
         pdfView.document = nil
         pdfView.document = document
         if fits { pdfView.autoScales = true } else { pdfView.scaleFactor = scale }
@@ -217,6 +220,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         let mark = PDFAnnotation(bounds: CGRect(origin: page.bounds(for: .cropBox).origin, size: CGSize(width: 1, height: 1)), forType: .square, withProperties: nil)
         mark.color = .clear
         model.waitForDraft()
+        drawnAgainAt = Date()
         page.addAnnotation(mark)
         page.removeAnnotation(mark)
         pdfView.annotationsChanged(on: page)
