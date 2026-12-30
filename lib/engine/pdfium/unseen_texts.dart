@@ -146,7 +146,7 @@ class _Words {
     var wasWord = false;
     for (final line in lines) {
       var isAfterRoom = true;
-      for (final (text: letter, :isAfterGap, :ids) in lettersOf(line)) {
+      for (final (text: letter, :isAfterGap, :ids, box: _) in lettersOf(line)) {
         isAfterRoom = isAfterRoom || isAfterGap;
         final small = letter.trim().toLowerCase();
         if (small.isEmpty) {

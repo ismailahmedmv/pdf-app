@@ -119,9 +119,15 @@ never mirrored.
   of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
   words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
   scan. `unseen_texts.dart` finds the copies of a line that nobody sees, over it, elsewhere or beside the page. Those in a
-  nested drawing stay, and `leavesWords` says so. Think of all this when a new kind of thing can go. `test/fixtures/edit`
+  nested drawing stay, and `leavesWords` says so. `page_links.dart` takes off a link whose words went or say something
+  else, and never a comment or a form field. Think of all this when a new kind of thing can go. `test/fixtures/edit`
   has a list of what is on each sample page (`.json`), which the tests of the Swift app read too.
   `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
+- **When it is not clear whether texts are one line, they stay two.** A PDF only says where each text stands.
+  `page_lines.dart` looks at the room between them, at lines between them, and at what starts in the same place above
+  and below. A line taken for two is a small nuisance, but one that reaches into the next column or cell loses words
+  there. A sign that the file does not explain, such as a box to tick, is always a line of its own, because typing
+  cannot bring it back.
 - **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
   knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
   seconds, and when another tool needs the memory. Then it is sent again.
@@ -330,7 +336,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   device, and is a picture with unseen words over it. Search can miss a phrase in a changed line that goes from
   left-to-right to right-to-left words or back, because PDFium puts such parts in its own order. It finds the words on
   either side. Words that a file keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A
-  page with more than 32 MB of instructions cannot be edited. A screen reader hears the words of a page twice, once
+  page with more than 32 MB of instructions cannot be edited. Cells of a table with no more room between them than words
+  have, and nothing drawn there, are still one line. A screen reader hears the words of a page twice, once
   from the viewer of `pdfrx`.
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen

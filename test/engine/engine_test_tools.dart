@@ -177,12 +177,13 @@ String everythingIn(PdfFile file) {
 }
 
 /// A file with one page that draws [content], given as often as [times]. [lists] come on top of the font, and can point to
-/// the objects in [more], which start at number 5.
+/// the objects in [more], which start at number 5. [facts] are what else the page has, such as its annotations.
 PdfFile page(
   String content, {
   int times = 1,
   String font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
   String lists = '',
+  String facts = '',
   List<String> more = const [],
 }) {
   final stream = deflate(latin1.encode(content));
@@ -192,7 +193,7 @@ PdfFile page(
         '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
         '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
         '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 $font >> $lists >> '
-        '/Contents [${'4 0 R ' * times}] >>\nendobj\n'
+        '/Contents [${'4 0 R ' * times}] $facts >>\nendobj\n'
         '4 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n',
       ),
     )

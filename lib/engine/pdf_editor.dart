@@ -273,7 +273,7 @@ class PageItems {
   /// False when the page is made in a way that this app cannot change. The lists are empty then.
   final bool canEdit;
 
-  /// Whether the page is one big picture and has no text that can be seen.
+  /// Whether the page is one big picture. It can still have a small line of text in [lines], as scanner apps add.
   final bool isScan;
 }
 

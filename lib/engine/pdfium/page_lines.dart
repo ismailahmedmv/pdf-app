@@ -28,6 +28,8 @@ class Letter {
 
   /// Whether PDFium finds that a word ends before it.
   final bool isAfterSpace;
+
+  Letter asUnknown() => Letter(unicode: 0, index: index, x: x, y: y, box: box, isAfterSpace: isAfterSpace);
 }
 
 /// What one instruction writes. Many files have only a letter or a few in each.
@@ -71,8 +73,39 @@ class TextPiece {
   double get start => _ends.$1;
   double get end => _ends.$2;
 
+  /// The same without spaces.
+  double get inkStart => _ink?.start ?? start;
+  double get inkEnd => _ink?.end ?? end;
+
+  /// The room between its letters, in parts of their size.
+  List<double> get gaps => _ink?.gaps ?? const [];
+
+  /// Where the first of its letters starts, with the room that belongs to that letter. Texts under each other share it.
+  double get origin => _ink?.origin ?? start;
+
+  late final ({double start, double end, double origin, List<double> gaps})? _ink = () {
+    final seen = letters.where(_isSeen).toList();
+    if (seen.isEmpty || size <= 0) return null;
+    final places = [for (final letter in seen) rangeOf(letter.box, along)!]
+      ..sort((a, b) => a.$1.compareTo(b.$1));
+    var last = places.first.$2;
+    final gaps = <double>[];
+    for (final (from, to) in places.skip(1)) {
+      gaps.add((from - last) / size);
+      last = max(last, to);
+    }
+    final origin = seen.map((letter) => along(letter.x, letter.y)).reduce(min);
+    return (start: places.first.$1, end: last, origin: origin, gaps: gaps);
+  }();
+
+  static bool _isSeen(Letter letter) =>
+      letter.box[2] > 0 && letter.box[3] > 0 && letter.unicode != 0x20 && letter.unicode != 0xa0;
+
   bool get isBlank =>
       box == null && letters.every((letter) => letter.unicode <= 0x20 || letter.unicode == 0xa0);
+
+  /// Whether the file does not say what some of its signs are, such as the boxes to tick in many forms.
+  late final bool isUnread = letters.any((letter) => _isSeen(letter) && !_isKnown(_cleaned(letter.unicode)));
 
   /// Whether it only adds to letters that are elsewhere. Browsers often write vowel signs on their own, and PDFium leaves
   /// out letters that are drawn twice to look bold.
@@ -131,14 +164,22 @@ class TextLine {
 /// More than any page has. A small file could otherwise keep the app busy for hours.
 const mostLines = 5000, _mostInLine = 5000;
 
-/// Puts together what a person sees as one line. The parts of a table that are far from each other stay apart. Null when
-/// there are too many lines, or too many letters in one.
-List<TextLine>? joinLines(List<TextPiece> pieces) {
+/// Something drawn at a right angle to the text beside it, such as the line between two cells of a table. An edge of a
+/// coloured area is no [isLine].
+typedef Rule = ({double x1, double y1, double x2, double y2, bool isLine});
+
+/// Puts together what a person sees as one line. Columns and the cells of a table stay apart, and so do signs that the
+/// file does not explain, because a line that is typed in again would lose them. Null when there are too many lines, or
+/// too many letters in one.
+///
+/// When it is not clear, the texts stay apart: that is a small nuisance, but words lost in the next column are not.
+List<TextLine>? joinLines(List<TextPiece> pieces, {List<Rule> rules = const []}) {
   final groups = <List<TextPiece>>[];
   final whole = [
     for (final piece in pieces)
       if (!piece.isBlank && !piece.isExtra) piece,
   ];
+  final order = {for (final (i, piece) in (whole..sort((a, b) => a.id - b.id)).indexed) piece: i};
   int quarter(TextPiece piece) => (piece.angle * 50).round();
   whole.sort((a, b) {
     final byAngle = quarter(a) - quarter(b);
@@ -146,6 +187,7 @@ List<TextLine>? joinLines(List<TextPiece> pieces) {
     final byPlace = a.baseline.compareTo(b.baseline);
     return byPlace != 0 ? byPlace : a.id - b.id;
   });
+  final rows = <_Row>[], drawnRules = _Rules(rules);
   for (var i = 0; i < whole.length;) {
     // Those on the same height, whatever their order.
     var end = i + 1;
@@ -155,19 +197,11 @@ List<TextLine>? joinLines(List<TextPiece> pieces) {
         whole[end].baseline - whole[i].baseline < 0.15 * min(whole[i].size, whole[end].size)) {
       end++;
     }
-    final row = whole.sublist(i, end)..sort((a, b) => a.start.compareTo(b.start));
+    rows.add(_Row(whole.sublist(i, end)..sort((a, b) => a.inkStart.compareTo(b.inkStart)), order));
     i = end;
-    final open = <_Open>[];
-    for (final piece in row) {
-      open.removeWhere((group) => group.isPassedBy(piece));
-      final group = open.where((group) => group.takes(piece)).firstOrNull;
-      if (group != null) {
-        group.add(piece);
-      } else {
-        open.add(_Open(piece));
-        groups.add(open.last.pieces);
-      }
-    }
+  }
+  for (final i in Iterable<int>.generate(rows.length)) {
+    groups.addAll(_joinRow(rows, i, drawnRules));
   }
   if (groups.length > mostLines) return null;
 
@@ -191,27 +225,227 @@ List<TextLine>? joinLines(List<TextPiece> pieces) {
   return lines..sort((a, b) => a.pieces.first.id - b.pieces.first.id);
 }
 
+/// Room between texts, in parts of the size of the letters. Words usually have 0.2 to 0.4 between them. [_noticed] can be
+/// a justified line, but also two cells, and more than [_wide] is hardly ever the room between two words.
+const _noticed = 0.35, _wide = 0.6, _mostRoom = 1.3;
+
+/// All texts at one height, in the order of their places.
+class _Row {
+  _Row(this.pieces, Map<TextPiece, int> order) {
+    final all = [for (final piece in pieces) ...piece.gaps];
+    var end = pieces.first.inkEnd;
+    for (final (i, piece) in pieces.indexed.skip(1)) {
+      all.add((piece.inkStart - end) / max(pieces[i - 1].size, piece.size));
+      end = max(end, piece.inkEnd);
+    }
+    all.sort();
+    // Letters can be set apart, as in headings. Then words are too. Numbers are more likely in cells, and dots lead to one.
+    final usual = all.length < 5 ? 0.0 : all[all.length ~/ 2];
+    final letters = pieces
+        .expand((piece) => piece.letters)
+        .where((letter) => _goesRight(letter.unicode) || _goesLeft(letter.unicode));
+    spacing = usual > 0.18 && usual < 0.8 && letters.length * 2 > all.length ? (usual - 0.1) * 2 : 0;
+
+    end = pieces.first.inkEnd;
+    _starts.add(pieces.first.origin);
+    _rooms.addAll(roomsIn(pieces.first));
+    for (final (i, piece) in pieces.indexed.skip(1)) {
+      final room = roomBetween(pieces[i - 1], piece, end);
+      if (room >= _noticed) _starts.add(piece.origin);
+      _rooms
+        ..add(room)
+        ..addAll(roomsIn(piece));
+      end = max(end, piece.inkEnd);
+    }
+    _starts.sort();
+    _rooms.sort();
+
+    final drawn = [...pieces]..sort((a, b) => order[a]! - order[b]!);
+    for (final (i, piece) in drawn.indexed) {
+      _drawn[piece] = order[piece]! - i;
+    }
+  }
+
+  final List<TextPiece> pieces;
+  TextPiece get first => pieces.first;
+
+  /// How much more room letters have than usual, on both sides of a space.
+  late final double spacing;
+
+  /// Where a column could start.
+  final _starts = <double>[];
+
+  /// Whether something starts in the same place as [piece], but for how numbers are rounded.
+  bool hasStart(TextPiece piece) {
+    final next = _countBefore(_starts, (start) => start < piece.origin - piece.size * 0.02);
+    return next < _starts.length && _starts[next] <= piece.origin + piece.size * 0.02;
+  }
+
+  final _rooms = <double>[];
+
+  /// Whether several others are like [room], as in a justified line.
+  bool isUsual(double room) =>
+      _countBefore(_rooms, (other) => other <= room * 1.15) -
+          _countBefore(_rooms, (other) => other < room * 0.85) >
+      3;
+
+  /// How many texts at other heights are drawn before each.
+  final _drawn = <TextPiece, int>{};
+
+  /// How many texts at other heights are drawn between two. A small number above the line is one too.
+  int countDrawnBetween(TextPiece a, TextPiece b) => (_drawn[a]! - _drawn[b]!).abs();
+
+  /// The room between [a], or what reaches further to [end], and [b], less what their letters need anyway.
+  double roomBetween(TextPiece a, TextPiece b, double end) =>
+      (b.inkStart - end) / max(a.size, b.size) -
+      spacing -
+      (_isFixed(a) && _isFixed(b) ? _fixedRoom : 0) -
+      (_isHalfEmpty(a, b) ? 0.5 : 0);
+
+  Iterable<double> roomsIn(TextPiece piece) =>
+      piece.gaps.map((gap) => gap - spacing - (_isFixed(piece) ? _fixedRoom : 0));
+
+  /// Where all letters are as wide as an m, a space is too.
+  static const _fixedRoom = 0.35;
+  static bool _isFixed(TextPiece piece) => piece.look.family == 'fixed';
+
+  /// Chinese and Japanese signs such as the full stop fill only half of their place.
+  static bool _isHalfEmpty(TextPiece a, TextPiece b) =>
+      a.letters.isNotEmpty && '、。，．；：！？）」』】》'.contains(String.fromCharCode(a.letters.last.unicode)) ||
+      b.letters.isNotEmpty && '（「『【《'.contains(String.fromCharCode(b.letters.first.unicode));
+}
+
+/// The lines in the row at [index].
+List<List<TextPiece>> _joinRow(List<_Row> rows, int index, _Rules rules) {
+  final row = rows[index];
+  final found = <_Open>[], open = <_Open>[];
+  for (final piece in row.pieces) {
+    open.removeWhere((group) => group.isPassedBy(piece));
+    final group = open.where((group) => group.takes(piece)).firstOrNull;
+    if (group != null && !_isOtherColumn(rows, index, group, piece, rules)) {
+      group.add(piece);
+    } else {
+      open.remove(group);
+      found.add(_Open(row, piece));
+      open.add(found.last);
+    }
+  }
+  return [for (final group in found) ..._splitAtWideRoom(row, group.pieces)];
+}
+
+/// Whether the page shows that [piece] is in another column than the texts before it: by a line between them, by the
+/// order in which it is drawn, or by lines above and below, where something starts in the same place.
+bool _isOtherColumn(List<_Row> rows, int index, _Open group, TextPiece piece, _Rules rules) {
+  final row = rows[index], last = group.pieces.last, size = max(last.size, piece.size);
+  final room = row.roomBetween(last, piece, group.end);
+  // One word can have a colour behind it. Next to that there is only the room of a space.
+  if (rules.isBetween(piece, group.end, hasRoom: room >= 0.45)) return true;
+  if (room < _noticed) return false;
+  if (row.countDrawnBetween(last, piece) > (room >= _wide ? 0 : 5)) return true;
+  if (room < _wide && row.isUsual(room)) return false;
+  var count = 0;
+  for (final step in const [-1, 1]) {
+    for (var i = index + step; i >= 0 && i < rows.length && (i - index).abs() <= 3; i += step) {
+      final other = rows[i];
+      if ((other.first.angle - piece.angle).abs() > 0.02) break;
+      if ((other.first.baseline - piece.baseline).abs() > size * 12) break;
+      // One can be there by chance.
+      if (other.hasStart(piece) && ++count == 2) return true;
+    }
+  }
+  return false;
+}
+
+/// A justified line can have wide room between all of its words. Where only some of it is wide, something else starts.
+List<List<TextPiece>> _splitAtWideRoom(_Row row, List<TextPiece> pieces) {
+  final rooms = <double>[];
+  var end = pieces.first.inkEnd;
+  for (final (i, piece) in pieces.indexed.skip(1)) {
+    rooms.add(row.roomBetween(pieces[i - 1], piece, end));
+    end = max(end, piece.inkEnd);
+  }
+  if (rooms.every((room) => room < _wide)) return [pieces];
+  List<double> betweenWords(Iterable<double> rooms) => rooms.where((room) => room > 0.15).toList()..sort();
+  final here = betweenWords(rooms), inTexts = betweenWords(pieces.expand(row.roomsIn));
+  int countFrom(List<double> rooms, double room) =>
+      rooms.length - _countBefore(rooms, (other) => other < room);
+  final found = [
+    [pieces.first],
+  ];
+  for (final (i, room) in rooms.indexed) {
+    // The one itself does not count. Room as wide in the middle of a text is surely between words.
+    final count = here.length + inTexts.length - 1;
+    final sure = countFrom(inTexts, room * 0.7), alike = countFrom(here, room * 0.7) + sure - 1;
+    final areSame = count >= 2 && here.first > room * 0.9 && here.last < room * 1.1 && inTexts.isEmpty;
+    final isUsual = areSame || (alike >= 3 || sure > 0) && alike * 3 >= count * 2;
+    room < _wide || isUsual ? found.last.add(pieces[i + 1]) : found.add([pieces[i + 1]]);
+  }
+  return found;
+}
+
 /// A line that can go on with the next text at its height.
 class _Open {
-  _Open(TextPiece piece) : pieces = [piece], end = piece.end;
+  _Open(this.row, TextPiece piece) : pieces = [piece], end = piece.inkEnd;
 
+  final _Row row;
   final List<TextPiece> pieces;
   double end;
 
-  static const _mostLarger = 1.7, _mostRoom = 1.3;
+  static const _mostLarger = 1.7;
 
   /// The next text starts further along than all in [pieces].
   bool takes(TextPiece next) {
     final size = max(pieces.last.size, next.size), smaller = min(pieces.last.size, next.size);
-    return size < smaller * _mostLarger && next.start - end < size * _mostRoom;
+    return next.isUnread == pieces.last.isUnread &&
+        size < smaller * _mostLarger &&
+        row.roomBetween(pieces.last, next, end) < _mostRoom;
   }
 
-  /// Whether it takes neither [next] nor what comes after that, whatever its size.
-  bool isPassedBy(TextPiece next) => next.start - end >= pieces.last.size * _mostLarger * _mostRoom;
+  /// Whether it takes neither [next] nor what comes after that, whatever its size. A sign that is not known ends the line
+  /// too, so that it stays between the two parts.
+  bool isPassedBy(TextPiece next) =>
+      next.inkStart - end >= pieces.last.size * _mostLarger * (_mostRoom + row.spacing + 1) ||
+      next.isUnread != pieces.last.isUnread && next.inkStart > end - next.size * 0.2;
 
   void add(TextPiece next) {
     pieces.add(next);
-    end = max(end, next.end);
+    end = max(end, next.inkEnd);
+  }
+}
+
+/// The [Rule]s of a page, in the order of their places along the text.
+class _Rules {
+  _Rules(this._all);
+
+  final List<Rule> _all;
+  final _byAngle = <int, List<({double at, double top, double bottom, bool isLine})>>{};
+  int _seen = 0;
+
+  /// Whether one stands between [end] and the start of [next]. When there is only the edge of a coloured area, there has
+  /// to be room as well, because words in a line can have a colour behind them.
+  bool isBetween(TextPiece next, double end, {required bool hasRoom}) {
+    if (_all.isEmpty || next.inkStart <= end) return false;
+    // Far more than on any page.
+    if (_seen > 10000000) return true;
+    final rules = _byAngle[(next.angle * 50).round()] ??= [
+      for (final Rule(:x1, :y1, :x2, :y2, :isLine) in _all)
+        if ((next.along(x1, y1) - next.along(x2, y2)).abs() < 1)
+          (
+            at: next.along(x1, y1),
+            top: min(next.across(x1, y1), next.across(x2, y2)),
+            bottom: max(next.across(x1, y1), next.across(x2, y2)),
+            isLine: isLine,
+          ),
+    ]..sort((a, b) => a.at.compareTo(b.at));
+    var edges = 0;
+    for (var i = _countBefore(rules, (rule) => rule.at < end - 0.5); i < rules.length; i++) {
+      final (:at, :top, :bottom, :isLine) = rules[i];
+      _seen++;
+      if (at > next.inkStart + 0.5) return false;
+      if (top > next.baseline - next.size * 0.5 || bottom < next.baseline - next.size * 0.15) continue;
+      if (isLine || hasRoom || ++edges == 2) return true;
+    }
+    return false;
   }
 }
 
@@ -382,7 +616,7 @@ bool _isKnown(int unicode) =>
     unicode >= 0x20 && !(unicode >= 0xe000 && unicode <= 0xf8ff) && unicode != 0xffff && unicode != 0xfffd;
 
 /// The text of [line] in the order in which it is read, and whether that is from right to left. The text is empty when the
-/// file does not say what the letters are.
+/// file does not say what all of the letters are.
 (String, bool) textOf(TextLine line) {
   final (:places, :isRightToLeft, :isKnown) = _read(line);
   if (!isKnown) return ('', isRightToLeft);
@@ -395,10 +629,18 @@ bool _isKnown(int unicode) =>
 }
 
 /// The letters of [line] that are known, in the order in which they are read, with the ids of the texts that draw them.
-Iterable<({String text, bool isAfterGap, List<int> ids})> lettersOf(TextLine line) => _read(line).places
-    .map((place) => (text: String.fromCharCodes(place.units), isAfterGap: place.isAfterGap, ids: place.ids));
+Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lettersOf(TextLine line) =>
+    _read(line).places.map((place) {
+      return (
+        text: String.fromCharCodes(place.units),
+        isAfterGap: place.isAfterGap,
+        box: place.letter.box,
+        ids: place.ids,
+      );
+    });
 
-/// Files keep letters in any order, so this goes by their places. The line is not known when too many of them are not.
+/// Files keep letters in any order, so this goes by their places. The line is not known when one of them is not, because
+/// that one would be lost when the line is typed in again.
 ({List<_Place> places, bool isRightToLeft, bool isKnown}) _read(TextLine line) {
   final pieces = [...line.pieces]..sort((a, b) => a.start.compareTo(b.start));
   final places = <_Place>[];
@@ -418,8 +660,7 @@ Iterable<({String text, bool isAfterGap, List<int> ids})> lettersOf(TextLine lin
     for (final place in places)
       if (place.units.every(_isKnown)) place,
   ];
-  final unread = line.pieces.any((piece) => piece.letters.isEmpty) && places.isEmpty;
-  final isKnown = !unread && known.length >= places.length * 0.8;
+  final isKnown = places.isNotEmpty && !line.pieces.any((piece) => piece.isUnread);
 
   final size = line.pieces.map((piece) => piece.size).reduce(max);
   final List<_Place> ordered;

@@ -201,6 +201,21 @@ void main() {
     expect((await draw(after, 1)).sameAs(await draw(file, 1)), isTrue);
   });
 
+  test('a scan can have a small line of text on it, but no title', () async {
+    const picture = 'q 300 0 0 400 0 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID a EI Q ';
+    for (final (size, isScan) in [(6, true), (30, false)]) {
+      final items = await pdfEditor.readPageItems(
+        page('$picture BT /F1 $size Tf 20 20 Td (Scanned with it) Tj ET'),
+        0,
+      );
+      expect((items.isScan, items.canEdit), (isScan, true));
+      expect(items.lines.single.text, 'Scanned with it');
+      expect(items.pictures, hasLength(1));
+    }
+    final items = await pdfEditor.readPageItems(page('BT /F1 6 Tf 20 20 Td (Small) Tj ET'), 0);
+    expect(items.isScan, isFalse);
+  });
+
   group('a deleted line takes its unseen copies with it', () {
     const seen = 'BT /F1 20 Tf 0 Tr 30 300 Td (Secret 4711) Tj ET ';
     const other = 'BT /F1 20 Tf 30 200 Td (Stays 12) Tj ET ';
@@ -364,7 +379,7 @@ void main() {
     final rows = [
       for (var y = 0; y < 100; y++)
         for (var x = 0; x < 180; x++)
-          '1 0 0 1 ${5 + x * 1.6} ${395 - y * 3.9} Tm (${x.isOdd ? ' ' : 'a'}) Tj',
+          '1 0 0 1 ${5 + x * 0.84} ${395 - y * 3.9} Tm (${x.isOdd ? ' ' : 'a'}) Tj',
     ];
     final watch = Stopwatch()..start();
     final items = await pdfEditor.readPageItems(page('BT /F1 2 Tf ${rows.join(' ')} ET'), 0);

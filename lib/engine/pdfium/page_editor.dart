@@ -8,6 +8,7 @@ import 'page_content.dart';
 import 'page_geometry.dart';
 import 'page_items.dart';
 import 'page_leftovers.dart';
+import 'page_links.dart';
 import 'page_pieces.dart';
 import 'page_stream.dart';
 import 'pdfium_library.dart';
@@ -225,6 +226,22 @@ void _changePage(
       if (hasNewFonts) 'Font': fonts,
       if (replaced.isNotEmpty) 'Properties': facts,
     };
+  }
+  if (change.removed.isNotEmpty) {
+    try {
+      changeLinks(
+        plain: plain,
+        file: file,
+        number: number,
+        page: result,
+        changed: work.changed,
+        geometry: readGeometry(pdfium, page),
+        see: () => seenOn(pdfium, page, change.removed, drawing: drawing),
+        newLines: [for (final (:line, rect: _, picture: _) in change.added) ?line],
+      );
+    } on UnknownStream catch (error) {
+      throw _unchangeable(error.what);
+    }
   }
   work.changed[number] = result;
 }

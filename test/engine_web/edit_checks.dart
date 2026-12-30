@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui';
 
@@ -93,4 +94,21 @@ Future<void> runEditChecks(
   final found = (await document.pages.first.loadText())!.fullText;
   await document.dispose();
   check('search finds a changed line', (found.contains('Boat'), found.contains('މިއަދު')), (true, true));
+
+  // Only the lines around its cells keep these two apart.
+  const cells =
+      'BT /F1 10 Tf 40 300 Td (no) Tj 13 0 Td (12) Tj ET 0.5 w 20 310 31.5 -14 re 51.5 310 31.5 -14 re S';
+  final table = PdfFile(
+    name: 'table.pdf',
+    bytes: latin1.encode(
+      '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+      '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
+      '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Contents 4 0 R /Resources '
+      '<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> >>\nendobj\n'
+      '4 0 obj\n<< /Length ${cells.length} >>\nstream\n$cells\nendstream\nendobj\n'
+      'trailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n',
+    ),
+  );
+  final inCells = [for (final line in (await pdfEditor.readPageItems(table, 0)).lines) line.text];
+  check('cells stay apart', inCells.join('|'), 'no|12');
 }

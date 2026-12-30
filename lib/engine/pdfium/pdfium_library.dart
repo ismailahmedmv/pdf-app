@@ -142,6 +142,13 @@ abstract class PdfiumLibrary {
   int textFont(int text);
   int fontName(int font, int buffer, int size);
   int fontFlags(int font);
+
+  /// A drawn shape. Its points are numbers for its own matrix, which [objectMatrix] tells.
+  int pathDrawMode(int path, int fill, int stroke);
+  int segmentCount(int path);
+  int segmentAt(int path, int index);
+  int segmentType(int segment);
+  int segmentPoint(int segment, int x, int y);
 }
 
 extension PdfiumMemory on PdfiumLibrary {
