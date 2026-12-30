@@ -159,7 +159,8 @@ never mirrored.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
   as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
-- **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
+- **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it. It also
+  belongs in `test/update/leave.dart`, which leaves it for the version after this one, and in `find_test.dart` beside it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
   question comes again. Tests show the question with `asksLanguage`.
 - **Do not put a `Localizations` inside another one.** It changes the language of the whole app for a screen reader.
@@ -237,8 +238,9 @@ A test waits with `app.until` for the result of anything that uses the disk or P
 seconds for it. A fixed number of rounds with `app.settle` is only enough for what the app draws.
 
 `python3 tool/full_test.py --only pictures --before origin/main` shows only the screens that a change made different,
-side by side. It and `tool/ios_test_log.py` for the Swift app end in a few lines: read those, not the logs. Do not test
-by hand what a script can: write the test.
+side by side. `python3 tool/update_test.py --before app-v1.0.0` updates from that version, with the code of both: run it with
+the last release after a change to what is kept. These and `tool/ios_test_log.py` for the Swift app end in a few lines: read
+those, not the logs. Do not test by hand what a script can: write the test.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.
