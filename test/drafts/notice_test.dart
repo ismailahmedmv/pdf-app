@@ -57,6 +57,8 @@ void main() {
       for (final beside in file.parent.listSync()) {
         if (p.extension(beside.path) == '.pdf') beside.deleteSync();
       }
+      // The app counts the days of damaged work from the time of this file, and the real day may be another one by now.
+      file.setLastModifiedSync(now);
     }
     return device;
   }
