@@ -4,10 +4,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/crop/crop_work.dart';
+import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 
 import '../app_tester.dart';
@@ -39,11 +41,21 @@ void main() {
     await tester.restoreFrom(kept);
     workspace = Workspace(recentFiles: RecentFiles(memory: readingMemory));
     incoming = FakeIncoming();
-    await tester.pumpWidget(PdfApp(key: UniqueKey(), workspace: workspace, incomingFiles: incoming));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: const ValueKey('screen'),
+        child: PdfApp(key: UniqueKey(), workspace: workspace, incomingFiles: incoming),
+      ),
+    );
   }
 
-  Future<AppTester> start(WidgetTester tester, {Size size = phone}) async {
-    final app = await AppTester.start(tester, size: size);
+  Future<AppTester> start(
+    WidgetTester tester, {
+    Size size = phone,
+    double text = 1,
+    bool inDhivehi = false,
+  }) async {
+    final app = await AppTester.start(tester, size: size, text: text, inDhivehi: inDhivehi);
     workspace = app.workspace;
     return app;
   }
@@ -207,4 +219,37 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  for (final (what, size, text, inDhivehi) in [
+    ('phone', phone, 1.0, false),
+    ('small phone', smallPhone, 2.0, false),
+    ('small phone in Dhivehi', smallPhone, 2.0, true),
+  ]) {
+    testWidgets('a file that was not saved is told over the file in sight on a $what', (tester) async {
+      await AppTester.loadFonts(tester);
+      final app = await start(tester, size: size, text: text, inDhivehi: inDhivehi);
+      await openListed(app, 'form.pdf');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var lost = ['Lease.pdf'];
+      messenger.setMockMethodCallHandler(savedNameChannel, (call) async {
+        final names = lost;
+        lost = [];
+        return names;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(savedNameChannel, null));
+      await comeBack(app);
+      final words = app.words;
+      final message = find.text(words.lostSaveText(words.apart('Lease.pdf')));
+      await app.until(() => message.evaluate().isNotEmpty && workspace.tabs.isNotEmpty);
+      await app.settle();
+      expect(names(), ['form.pdf']);
+      expect(find.text(words.notSaved), findsOneWidget);
+      expect(app.cutOff, isEmpty);
+      await app.picture('not saved $what');
+      await app.tap(find.text(words.ok));
+      await app.settle();
+      expect(message, findsNothing);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  }
 }

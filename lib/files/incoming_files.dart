@@ -11,6 +11,7 @@ import '../core/pdf_file.dart';
 import '../words/words.dart';
 import 'dropped_files.dart';
 import 'file_service.dart';
+import 'lost_answers.dart';
 
 /// Why the app does not take a file. The system side of Android uses these names too.
 enum Refusal { notPdf, picture, empty, tooBig, tooBigForMemory, tooMuch, folder, unreadable }
@@ -48,7 +49,8 @@ class Arrival {
   final refused = <RefusedFile>[];
 }
 
-/// Files handed to the app by the system, for example with "Open with", or dropped on its window.
+/// Files handed to the app by the system, for example with "Open with", or dropped on its window. Also those that the
+/// person has chosen in a window of the system when Android had stopped the app behind it.
 ///
 /// The system side sends them over a channel, and keeps each one until it is
 /// asked for. Windows and Linux also start the app with the file's path in the
@@ -57,6 +59,7 @@ class IncomingFiles {
   IncomingFiles({
     List<String> arguments = const [],
     @visibleForTesting MethodChannel channel = const MethodChannel('incoming_files'),
+    @visibleForTesting this._takeLost = takeLostChoice,
   }) : _arguments = _hasPathArguments ? [...arguments.where((a) => !a.startsWith('-'))] : [],
        _channel = kIsWeb ? null : channel {
     _arrivals = StreamController.broadcast(onListen: _start, onCancel: _stop);
@@ -72,6 +75,10 @@ class IncomingFiles {
   final List<String> _arguments;
   final MethodChannel? _channel;
   final _dropped = <OfferedFile>[];
+
+  /// Asked once, because a later choice comes to the one who waits for it.
+  Future<List<Map<String, Object?>>> Function()? _takeLost;
+  final _lost = <Map<String, Object?>>[];
   late final StreamController<Arrival> _arrivals;
   void Function()? _stopDrops;
   bool _delivering = false;
@@ -143,6 +150,11 @@ class IncomingFiles {
       final path = _pathOf(_arguments.removeAt(0));
       return _Entry(OfferedFile.onDisk(path), hasMore: _arguments.isNotEmpty);
     }
+    if (_takeLost case final takeLost?) {
+      _takeLost = null;
+      _lost.addAll(await takeLost());
+    }
+    if (_lost.isNotEmpty) return _Entry.fromReply(_lost.removeAt(0));
     if (_dropped.isNotEmpty) return _Entry(_dropped.removeAt(0), hasMore: _dropped.isNotEmpty);
     try {
       final reply = await _channel?.invokeMapMethod<String, Object?>('next');

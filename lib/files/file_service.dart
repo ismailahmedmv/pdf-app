@@ -138,13 +138,16 @@ class FileService {
   }
 }
 
+/// To the part of the app that gets the answers of the window for saving on Android.
+const savedNameChannel = MethodChannel('saved_name');
+
 /// What the person has called the file at [place] in the window for saving. Null when nobody says it.
 @visibleForTesting
 Future<String?> nameOfSaved(Uri place) async {
   try {
     // Android gives a part of an address, and the names of its places are not the names of files.
     final name = defaultTargetPlatform == TargetPlatform.android
-        ? await const MethodChannel('saved_name')
+        ? await savedNameChannel
               .invokeMethod<String>(
                 'nameOf',
                 place.isScheme('file') ? place.toFilePath() : Uri.decodeFull('$place'),
