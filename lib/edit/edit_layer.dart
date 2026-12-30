@@ -170,7 +170,7 @@ class _EditLayerState extends State<EditLayer> {
     final point = position / _scale;
     final line = _nearest(point, [
       for (final line in _session.itemsOn(_page)?.lines ?? const <PageLine>[])
-        if (_boxOf(line) case final box?) (item: line, box: box),
+        if (_session.boxOf(_page, line) case final box?) (item: line, box: box),
     ]);
     final picture = _nearest(point, [
       for (final picture in _session.itemsOn(_page)?.pictures.reversed ?? const <PictureOnPage>[])
@@ -183,7 +183,7 @@ class _EditLayerState extends State<EditLayer> {
     } else if (picture != null) {
       _session.select((page: _page, id: picture.item.id));
     } else {
-      _session.select(null);
+      _session.miss(_page);
     }
   }
 
@@ -196,13 +196,6 @@ class _EditLayerState extends State<EditLayer> {
       nearest = (item: item, distance: distance);
     }
     return nearest;
-  }
-
-  /// Where [line] is now. Null when it was deleted.
-  Rect? _boxOf(PageLine line) {
-    final changed = _session.changedLine(line.keyOn(_page));
-    if (changed == null) return line.box;
-    return changed.isDeleted ? null : changed.textBox;
   }
 
   _Left? _left;
@@ -232,7 +225,7 @@ class _EditLayerState extends State<EditLayer> {
       lines: [
         for (final line in items?.lines ?? const <PageLine>[])
           if (line.ids.first != editing)
-            if (_boxOf(line) case final box?) (line: line, box: box),
+            if (_session.boxOf(_page, line) case final box?) (line: line, box: box),
       ],
       pictures: pictures,
     );
@@ -328,12 +321,8 @@ class _EditLayerState extends State<EditLayer> {
                         if (!line.isRemoved && !isReady(line)) line.line,
                     ],
                     // While typing, only the line itself stands out.
-                    boxes: editing != null
-                        ? const []
-                        : [
-                            for (final (line: _, :box) in lines) box,
-                            for (final picture in pictures) picture.box,
-                          ],
+                    words: editing != null ? const [] : lines,
+                    pictures: editing != null ? const [] : pictures,
                     selected: switch (selected) {
                       final key? when key.page == _page => [
                         for (final (:line, :box) in lines)
@@ -396,7 +385,8 @@ class _EditPainter extends CustomPainter {
   _EditPainter({
     required this.lines,
     required this.covers,
-    required this.boxes,
+    required this.words,
+    required this.pictures,
     required this.selected,
     required this.scale,
   });
@@ -404,7 +394,10 @@ class _EditPainter extends CustomPainter {
 
   /// Lines on the page that no patch hides yet.
   final List<PageLine> covers;
-  final List<Rect> boxes;
+
+  /// What can be tapped.
+  final List<({PageLine line, Rect box})> words;
+  final List<PictureOnPage> pictures;
   final Rect? selected;
   final double scale;
 
@@ -415,11 +408,9 @@ class _EditPainter extends CustomPainter {
       ..clipRect(Offset.zero & size)
       ..scale(scale);
     for (final line in covers) {
-      // Light letters stand on something dark, and would not show on white.
-      final isLight = Color(line.color).computeLuminance() > 0.7;
       canvas.drawRect(
         line.area.inflate(1),
-        Paint()..color = isLight ? const Color(0xFF555555) : Colors.white,
+        Paint()..color = _isLight(line) ? const Color(0xFF555555) : Colors.white,
       );
     }
     for (final line in lines) {
@@ -429,15 +420,35 @@ class _EditPainter extends CustomPainter {
       line.paint(canvas);
       canvas.restore();
     }
+    // A tint, because there is no room for a frame between the lines of a text. Where two of them meet, it is one.
+    final onLight = Path(), onDark = Path();
+    for (final (:line, :box) in words) {
+      (_isLight(line) ? onDark : onLight).addRect(
+        Rect.fromLTRB(box.left - 2 / scale, box.top, box.right + 2 / scale, box.bottom),
+      );
+    }
+    canvas
+      ..drawPath(onLight, Paint()..color = _blue.withValues(alpha: 0.12))
+      ..drawPath(onDark, Paint()..color = Colors.white.withValues(alpha: 0.2));
     final pen = Paint()
       ..color = _blue.withValues(alpha: 0.6)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1 / scale;
-    final dashes = Path();
-    for (final box in boxes) {
-      _addDashes(dashes, box.inflate(2 / scale));
+    for (final picture in pictures) {
+      final frame = picture.box.inflate(2 / scale);
+      canvas.save();
+      for (final (line: _, :box) in words) {
+        // Words can stand on the edge of a picture.
+        if (box.overlaps(frame) && frame.intersect(box) != box) {
+          canvas.clipRect(box, clipOp: ui.ClipOp.difference);
+        }
+      }
+      final dashes = Path();
+      _addDashes(dashes, frame);
+      canvas
+        ..drawPath(dashes, pen)
+        ..restore();
     }
-    canvas.drawPath(dashes, pen);
     if (selected case final box?) {
       canvas.drawRect(
         box.inflate(2 / scale),
@@ -448,6 +459,9 @@ class _EditPainter extends CustomPainter {
     }
     canvas.restore();
   }
+
+  /// Light letters stand on something dark, and would not show on white.
+  static bool _isLight(PageLine line) => Color(line.color).computeLuminance() > 0.7;
 
   void _addDashes(Path path, Rect box) {
     final dash = 4 / scale, step = 7 / scale;
@@ -473,7 +487,8 @@ class _EditPainter extends CustomPainter {
   bool shouldRepaint(_EditPainter old) =>
       !listEquals(old.lines, lines) ||
       !listEquals(old.covers, covers) ||
-      !listEquals(old.boxes, boxes) ||
+      !listEquals(old.words, words) ||
+      !listEquals(old.pictures, pictures) ||
       old.selected != selected ||
       old.scale != scale;
 }
@@ -588,9 +603,11 @@ class _LineFieldState extends State<_LineField> {
                     inputFormatters: [
                       // Lines that are pasted become one, with room between their words.
                       TextInputFormatter.withFunction((_, next) => _inOneLine(next)),
-                      TextInputFormatter.withFunction(
-                        (old, next) => widget.session.hasRoomFor(next.text) ? next : old,
-                      ),
+                      TextInputFormatter.withFunction((old, next) {
+                        if (widget.session.hasRoomFor(next.text)) return next;
+                        widget.session.refuse();
+                        return old;
+                      }),
                     ],
                     decoration: const InputDecoration.collapsed(hintText: null),
                     onEditingComplete: widget.session.finishEditing,

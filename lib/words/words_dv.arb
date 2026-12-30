@@ -483,7 +483,12 @@
   "editLineFull": "ފޮޅުވަތް ފުރިއްޖެއެވެ. އެހެންކަމުން އަކުރުތައް ކުޑަވަނީއެވެ",
   "@editLineFull": {
     "source_text": "The line is full, so its letters get smaller",
-    "description": "When a line reaches the edge of the page"
+    "description": "When a line reaches the edge of the page or what is beside it"
+  },
+  "editTooLong": "މި ލިޔުން މި ފޮޅުވަތަށްވުރެ ދިގުކަމުން އިތުރެއް ނުކުރެވުނެވެ.",
+  "@editTooLong": {
+    "source_text": "That text is too long for this line, so it was not added.",
+    "description": "After pasting or typing more than fits"
   },
   "editUnknownLetters": "މިއީ ކޮން އަކުރުތަކެއްކަން ފައިލުން އެނގެން ނެތެވެ. ފޮޅުވަތް އަލުން ލިޔުއްވާ، ނުވަތަ ފޮހެލައްވާށެވެ.",
   "@editUnknownLetters": {
@@ -493,6 +498,16 @@
   "@editOnlyDelete": {
     "source_text": "This line is not level, so you can only delete it.",
     "description": "For a line of text that goes up, down or at an angle"
+  },
+  "editLeavesWords": "މި ލިޔުން މި އެޕަކަށް ބަދަލުނުކުރެވޭ، ޞަފްޙާގެ ނުފެންނަ ބައެއްގައި ވެސް އެބައޮތެވެ. އެހެންކަމުން ހޯދާއިރު އެ ލިޔުން އަދި ވެސް ފެންނާނެއެވެ.",
+  "@editLeavesWords": {
+    "source_text": "These words are also in an unseen part of the page that this app can’t change, so a search can still find them.",
+    "description": "For a line or a picture that is selected, changed or deleted"
+  },
+  "editMissed": "މިތަނުގައި މި އެޕަކަށް ބަދަލުކުރެވޭނެ އެއްޗެއް ނެތެވެ.",
+  "@editMissed": {
+    "source_text": "The app can’t change anything here.",
+    "description": "After a tap where there are no words and no picture, in place of editHint. As short as that"
   },
   "editScan": "މި ޞަފްޙާއަކީ ސްކޭނެކެވެ. އޭގެ ލިޔުމަކީ އެއް ފޮޓޯއެއްގެ ބައެއް ކަމުން، އެޑިޓެއް ނުކުރެވޭނެއެވެ.",
   "@editScan": {

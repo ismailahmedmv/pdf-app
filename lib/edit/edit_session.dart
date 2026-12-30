@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
@@ -179,14 +180,48 @@ class EditSession extends ChangeNotifier implements ToolWork {
   PageLine? lineOf(ItemKey key) =>
       _items[key.page]?.lines.where((line) => line.ids.first == key.id).firstOrNull;
 
+  /// Where [line] is now. Null when it was deleted.
+  Rect? boxOf(int page, PageLine line) {
+    final changed = changedLine(line.keyOn(page));
+    if (changed == null) return line.box;
+    return changed.isDeleted ? null : changed.textBox;
+  }
+
+  /// See [EditedLine.next]. A column or a cell of a table ends where the next one begins.
+  double? _nextTo(int page, PageLine line) {
+    final items = _items[page], box = line.box;
+    if (items == null) return null;
+    double? next;
+    var nearest = double.infinity;
+    for (final other in [
+      for (final other in items.lines)
+        if (other != line) ?boxOf(page, other),
+      for (final picture in items.pictures)
+        if (!isPictureDeleted((page: page, id: picture.id))) picture.box,
+    ]) {
+      // The lines above and below reach a little into the height of this one.
+      final shared = min(other.bottom, box.bottom) - max(other.top, box.top);
+      if (shared < min(other.height, box.height) / 3) continue;
+      final distance = line.isRightAligned ? box.left - other.right : other.left - box.right;
+      // What lies over or below the line itself, such as a picture behind it, is not beside it.
+      if (distance < -line.size * 0.2 || distance >= nearest) continue;
+      nearest = distance;
+      next = line.isRightAligned ? other.right : other.left;
+    }
+    return next;
+  }
+
   /// Starts typing in a line, with the cursor at [point] on the page, or at the end.
   void edit(int page, PageLine line, {Offset? point}) {
     final key = line.keyOn(page);
     if (_editing?.line.keyOn(_editing!.page) == key) return;
+    if (!line.isLevel) return select(key);
+    _forgetNews();
     _endTyping();
     _selected = null;
-    if (!line.isLevel) return select(key);
-    final edited = _now.lines[key] ?? EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
+    final before = _now.lines[key] ?? EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
+    // What was beside it can have changed since.
+    final edited = before.copyWith(next: () => _nextTo(page, line));
     _editing = edited;
     wantsKeyboard = true;
     _typing = Object();
@@ -195,10 +230,74 @@ class EditSession extends ChangeNotifier implements ToolWork {
   }
 
   void select(ItemKey? key) {
+    _forgetNews();
     _endTyping();
     _selected = key;
     notifyListeners();
   }
+
+  // What the person should know about what they have just done
+
+  bool _isTooLong = false;
+
+  /// Whether the last words were not taken because the line has no room for them.
+  bool get isTooLong => _isTooLong;
+
+  void refuse() {
+    _isTooLong = true;
+    notifyListeners();
+  }
+
+  int? _missedOn;
+
+  /// Whether the last tap on [page] hit nothing that can be changed.
+  bool hasMissed(int page) => _missedOn == page;
+
+  /// A tap on [page] where there is neither a line nor a picture. The first one only ends what the person was
+  /// doing.
+  void miss(int page) {
+    final wasBusy = _editing != null || _selected != null || _leftWordsOn != null;
+    select(null);
+    if (wasBusy) return;
+    _missedOn = page;
+    notifyListeners();
+  }
+
+  int? _leftWordsOn;
+
+  /// Whether words that were just changed or deleted on [page] are also where the app cannot change them. See
+  /// [PageLine.leavesWords].
+  bool hasLeftWords(int page) => _leftWordsOn == page && _editing == null && _selected == null;
+
+  /// Whether that is so for the words of what is selected.
+  bool get selectionLeavesWords => switch (_selected) {
+    null => false,
+    final key =>
+      lineOf(key)?.leavesWords ??
+          _items[key.page]!.pictures.any((picture) => picture.id == key.id && picture.leavesWords),
+  };
+
+  /// Whether the selected picture is a scan, on which its app has put a line or two of its own.
+  bool get isScanSelected {
+    final key = _selected, items = _items[key?.page];
+    if (key == null || items == null || items.lines.length > 3) return false;
+    final page = Offset.zero & pageSizes[key.page];
+    return items.pictures.any((picture) {
+      final seen = picture.box.intersect(page);
+      return picture.id == key.id &&
+          !seen.isEmpty &&
+          seen.width * seen.height > page.width * page.height * 0.8;
+    });
+  }
+
+  /// News that is in sight has been read when the person goes on.
+  void _forgetNews() {
+    _isTooLong = false;
+    _missedOn = null;
+    if (_editing == null && _selected == null) _leftWordsOn = null;
+  }
+
+  // Changes
 
   /// Called for every letter.
   void type(String text, int cursor) {
@@ -222,6 +321,8 @@ class EditSession extends ChangeNotifier implements ToolWork {
   void _put(EditedLine line, Object step) {
     final key = line.line.keyOn(line.page);
     _editing = line;
+    _isTooLong = false;
+    if (line.line.leavesWords) _leftWordsOn = line.isUnchanged ? null : line.page;
     final lines = {..._now.lines};
     // A line without words stays for as long as it is being typed in.
     line.isUnchanged ? lines.remove(key) : lines[key] = line;
@@ -237,6 +338,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
 
   void _endTyping() {
     _editing = null;
+    _isTooLong = false;
     _step = null;
   }
 
@@ -249,6 +351,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
     }
     final key = _selected;
     if (key == null) return;
+    if (selectionLeavesWords) _leftWordsOn = key.page;
     _selected = null;
     if (lineOf(key) case final line?) return _deleteLine(key.page, line);
     _change(pictures: {..._now.pictures, key}, step: Object());
@@ -257,6 +360,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
 
   void _deleteLine(int page, PageLine line) {
     final old = EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
+    if (line.leavesWords) _leftWordsOn = page;
     _change(lines: {..._now.lines, line.keyOn(page): old.copyWith(isRemoved: true)}, step: Object());
     notifyListeners();
   }
@@ -278,6 +382,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
     _now = from.removeLast();
     _endTyping();
     _selected = null;
+    _forgetNews();
     notifyListeners();
   }
 

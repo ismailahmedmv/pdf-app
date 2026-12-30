@@ -19,6 +19,7 @@ Map<String, Object?> writeLineDraft(EditedLine line, {required int was}) => {
     'family': line.family.name,
     'isBold': line.isBold,
     'size': line.size,
+    'next': ?line.next,
   },
 };
 
@@ -29,7 +30,13 @@ EditedLine? readLineDraft(
   required int page,
   required double pageWidth,
 }) {
-  final old = EditedLine.of(line, page: page, pageWidth: pageWidth);
+  final next = json['next'];
+  final old = EditedLine.of(
+    line,
+    page: page,
+    pageWidth: pageWidth,
+    next: next is num ? next.toDouble() : null,
+  );
   if (json['isRemoved'] == true) return old.copyWith(isRemoved: true);
   final text = withOldWords(json['text'], line.text), size = json['size'];
   if (text == null || size is! num) return null;

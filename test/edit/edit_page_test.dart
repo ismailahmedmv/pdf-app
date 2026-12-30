@@ -106,7 +106,7 @@ void main() {
     await app.tapText('11');
     await app.tapButton('Larger text');
     expect(session().editing!.isBold, isTrue);
-    expect(session().editing!.size, 11);
+    expect(session().editing!.size, 12);
     expect(find.text('Bold'), findsNothing);
     expect(session().editing!.textBox.right, dhivehi.box.right);
     await app.picture('edit phone dhivehi');

@@ -78,7 +78,6 @@ class _EditBarState extends State<EditBar> {
     final words = context.words;
     final editing = session.editing;
     if (editing == null) _showsSize = false;
-    final notice = EditNotice.of(session, page);
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
@@ -88,7 +87,7 @@ class _EditBarState extends State<EditBar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (editing != null) ...[
-              if (_newsFor(words, editing) case final news?)
+              if (_newsFor(context, session, editing) case final news?)
                 Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _News(news)),
               Row(
                 children: [
@@ -117,18 +116,24 @@ class _EditBarState extends State<EditBar> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: _News(words.editOnlyDelete),
                 ),
-              Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: TextButton.icon(
-                    onPressed: session.delete,
-                    icon: const Icon(Icons.delete_outline),
-                    label: Text(words.delete),
-                  ),
+              Padding(
+                padding: const EdgeInsets.all(8),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 16,
+                  children: [
+                    TextButton.icon(
+                      onPressed: session.delete,
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(words.delete),
+                    ),
+                    if (session.isScanSelected)
+                      OutlinedButton(onPressed: onAddText, child: Text(words.addText)),
+                  ],
                 ),
               ),
             ] else
-              _PageRow(notice: notice, isReading: session.isReading(page), onAddText: onAddText),
+              _PageRow(session: session, page: page, onAddText: onAddText),
           ],
         ),
       ),
@@ -136,17 +141,18 @@ class _EditBarState extends State<EditBar> {
   }
 }
 
-/// What the bar says about the page in view. It is always as high as the highest of the three. Otherwise the pages would
+/// What the bar says about the page in view. It is always as high as the highest of the four. Otherwise the pages would
 /// have less room on one page than on the next, which could bring the other one into view and the bar to and fro.
 class _PageRow extends StatelessWidget {
-  const _PageRow({required this.notice, required this.isReading, required this.onAddText});
-  final EditNotice? notice;
-  final bool isReading;
+  const _PageRow({required this.session, required this.page, required this.onAddText});
+  final EditSession session;
+  final int page;
   final VoidCallback onAddText;
 
   @override
   Widget build(BuildContext context) {
     final words = context.words;
+    final notice = EditNotice.of(session, page), hint = _hintFor(words, session, page);
     Widget only({required bool when, required Widget child}) => Visibility(
       visible: when,
       maintainState: true,
@@ -165,8 +171,8 @@ class _PageRow extends StatelessWidget {
     return Stack(
       alignment: Alignment.center,
       children: [
-        only(when: notice == null && isReading, child: text(words.editReading)),
-        only(when: notice == null && !isReading, child: text(words.editHint)),
+        for (final other in [words.editReading, words.editMissed, words.editHint])
+          only(when: notice == null && other == hint, child: text(other)),
         // What it belongs to is in [EditNoticeBox], just above.
         only(when: notice != null, child: _AddText(onAddText)),
       ],
@@ -174,8 +180,8 @@ class _PageRow extends StatelessWidget {
   }
 }
 
-/// Why nothing can be edited on the page in view, over the pages of a phone and a tablet. It looks like a part of the bar
-/// below, and is not in it because the pages would change their size then.
+/// Why nothing can be edited on the page in view, or what else [_noteFor] has to say, over the pages of a phone and a
+/// tablet. It looks like a part of the bar below, and is not in it because the pages would change their size then.
 class EditNoticeBox extends StatelessWidget {
   const EditNoticeBox({super.key, required this.session, required this.page, required this.viewHeight});
   final EditSession session;
@@ -184,8 +190,8 @@ class EditNoticeBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final notice = EditNotice.of(session, page);
-    if (notice == null || session.editing != null || session.selected != null) return const SizedBox.shrink();
+    final note = _noteFor(context.words, session, page);
+    if (note == null) return const SizedBox.shrink();
     return Semantics(
       container: true,
       // After the page that it is about.
@@ -195,10 +201,7 @@ class EditNoticeBox extends StatelessWidget {
         child: ConstrainedBox(
           // Large letters on a small phone would cover the whole page.
           constraints: BoxConstraints(maxHeight: viewHeight * 0.4),
-          child: PanelScroll(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: InfoNote(notice.inFull(context.words)),
-          ),
+          child: PanelScroll(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: InfoNote(note)),
         ),
       ),
     );
@@ -231,7 +234,11 @@ class EditPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final words = context.words;
     final editing = session.editing;
-    final notice = EditNotice.of(session, page);
+    final note = _noteFor(words, session, page);
+    final addText = Align(
+      alignment: AlignmentDirectional.centerEnd,
+      child: OutlinedButton(onPressed: onAddText, child: Text(words.addText)),
+    );
     final delete = OutlinedButton.icon(
       onPressed: session.delete,
       icon: const Icon(Icons.delete_outline),
@@ -253,7 +260,7 @@ class EditPanel extends StatelessWidget {
                 _SizeButtons(session: session, line: editing),
               ],
             ),
-            if (_newsFor(words, editing) case final news?) _News(news),
+            if (_newsFor(context, session, editing) case final news?) _News(news),
             delete,
             FilledButton.icon(
               onPressed: session.finishEditing,
@@ -262,15 +269,13 @@ class EditPanel extends StatelessWidget {
             ),
           ] else if (session.selected case final selected?) ...[
             if (session.lineOf(selected) != null) _News(words.editOnlyDelete),
+            if (note != null) InfoNote(note),
             delete,
-          ] else if (notice != null) ...[
-            InfoNote(notice.inFull(words)),
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: OutlinedButton(onPressed: onAddText, child: Text(words.addText)),
-            ),
-          ] else
-            Text(session.isReading(page) ? words.editReading : words.editHint),
+            if (session.isScanSelected) addText,
+          ] else ...[
+            if (note != null) InfoNote(note),
+            if (EditNotice.of(session, page) == null) Text(_hintFor(words, session, page)) else addText,
+          ],
         ],
       ),
     );
@@ -278,10 +283,36 @@ class EditPanel extends StatelessWidget {
 }
 
 /// Something to know about the line being typed in.
-String? _newsFor(Words words, EditedLine line) {
-  if (line.isFull) return words.editLineFull;
-  return line.line.text.isEmpty && line.text.isEmpty ? words.editUnknownLetters : null;
+String? _newsFor(BuildContext context, EditSession session, EditedLine line) {
+  final words = context.words;
+  if (session.isTooLong) return words.editTooLong;
+  // Letters that are a little wider than those of the file do not matter before anything is typed.
+  if (line.isFull && !line.isUnchanged) return words.editLineFull;
+  if (line.line.text.isEmpty && line.text.isEmpty) return words.editUnknownLetters;
+  // It is long, and on a small phone the line itself matters more. [_noteFor] says it after the typing.
+  final room = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
+  final hasRoom = room >= 360 * MediaQuery.textScalerOf(context).scale(1);
+  return line.line.leavesWords && hasRoom ? words.editLeavesWords : null;
 }
+
+/// Something to know about what is selected, or about the page in view while nothing is in use.
+String? _noteFor(Words words, EditSession session, int page) {
+  if (session.editing != null) return null;
+  final leavesWords = session.selectionLeavesWords || session.hasLeftWords(page);
+  final notice = session.isScanSelected
+      ? EditNotice.scan
+      : session.selected == null
+      ? EditNotice.of(session, page)
+      : null;
+  final all = [?notice?.inFull(words), if (leavesWords) words.editLeavesWords];
+  return all.isEmpty ? null : all.join(' ');
+}
+
+String _hintFor(Words words, EditSession session, int page) => session.isReading(page)
+    ? words.editReading
+    : session.hasMissed(page)
+    ? words.editMissed
+    : words.editHint;
 
 /// Read out when it appears.
 class _News extends StatelessWidget {
@@ -336,8 +367,8 @@ class _SizeButtons extends StatelessWidget {
       children: [
         IconButton(
           tooltip: words.smallerText,
-          onPressed: line.shownSize > EditedLine.smallestSize
-              ? () => session.setSize((line.shownSize - 1).ceilToDouble())
+          onPressed: line.shownSize.round() > EditedLine.smallestSize
+              ? () => session.setSize(line.shownSize.round() - 1)
               : null,
           icon: const Icon(Icons.text_decrease),
         ),
@@ -350,9 +381,10 @@ class _SizeButtons extends StatelessWidget {
         IconButton(
           tooltip: words.largerText,
           // A full line has no room for larger letters.
-          onPressed: line.isFull || line.size >= EditedLine.largestSize
+          onPressed: line.isFull || line.size.round() >= EditedLine.largestSize
               ? null
-              : () => session.setSize((line.size + 1).floorToDouble()),
+              // Counted from the number that is shown, which is a round one.
+              : () => session.setSize(line.size.round() + 1),
           icon: const Icon(Icons.text_increase),
         ),
       ],
