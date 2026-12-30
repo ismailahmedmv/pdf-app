@@ -3336,7 +3336,7 @@
   "notSaved": "ސޭވްކޮށްފައެއް ނެތް",
   "@notSaved": {
     "source_text": "Not saved",
-    "description": "For screen readers, on a dot beside the name of a file"
+    "description": "The title of a message, and for screen readers on a dot beside the name of a file"
   },
   "makingChanges": "ބަދަލުތައް ގެންނަނީ…",
   "@makingChanges": {
@@ -3436,6 +3436,16 @@
   "copyNotSaved": "ކޮޕީއެއް ސޭވެއް ނުކުރެވުނެވެ. އެކަށީގެންވާ ވަރަށް ހުސްޖާގަ ހުރިތޯ ބައްލަވާށެވެ. ނުވަތަ އެހެން ފޯލްޑަރެއްގައި ސޭވްކުރައްވާށެވެ.",
   "@copyNotSaved": {
     "source_text": "The copy could not be saved. Check that there is enough space, or try another folder."
+  },
+  "lostSaveText": "{name} ސޭވެއް ނުކުރެވުނެވެ. އެއީ ސޭވްކުރައްވާނެ ތަނެއް އިޚްތިޔާރުކުރައްވަނިކޮށް ޑިވައިސްއިން މި އެޕް ބަންދުކުރުމުންނެވެ. އަލުން ސޭވްކުރައްވާށެވެ.",
+  "@lostSaveText": {
+    "source_text": "{name} was not saved, because your device closed this app while you chose a place for it. Please save it again.",
+    "description": "{name} is a file, or thatFile when nobody knows its name"
+  },
+  "lostSaveWithWork": "{name} ސޭވެއް ނުކުރެވުނެވެ. އެއީ ސޭވްކުރައްވާނެ ތަނެއް އިޚްތިޔާރުކުރައްވަނިކޮށް ޑިވައިސްއިން މި އެޕް ބަންދުކުރުމުންނެވެ. މަސައްކަތް \"ހޯމް\" ގައިވާ \"{unfinished}\" އިން ބައްލަވައި، އަލުން ސޭވްކުރައްވާށެވެ.",
+  "@lostSaveWithWork": {
+    "source_text": "{name} was not saved, because your device closed this app while you chose a place for it. Look for your work under “{unfinished}” on the home screen, and save it again.",
+    "description": "{name} is a file, or thatFile when nobody knows its name. {unfinished} is unfinishedWork"
   },
   "useThePanel": "ކޮޕީގައި ޕާސްވޯޑް ޖެހުމަށް، މި ޓޫލުގެ ބަޓަންތައް ބޭނުންކުރައްވާށެވެ.",
   "@useThePanel": {
