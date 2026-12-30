@@ -6,7 +6,7 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 - **Write:** fill in and sign forms, highlight, underline, draw and add notes.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
-- **Scan** paper with a phone or a tablet, or make a PDF from pictures.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures. On Android you can share photos with the app.
 - **In English and Dhivehi.** The app asks which one at the first start.
 - **Unfinished work** is still there when the app was stopped.
 - **With the keyboard alone, or with a screen reader,** you can fill in, sign and save.
@@ -43,11 +43,14 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
-  removes them for all files but the starred ones you keep.
+  removes them for all files but the starred ones you keep. It also remembers that you have filled in or signed a file once,
+  so that a hint for beginners stays away. When Android stops the app in the background, it keeps the number of the file in
+  sight, so that the file opens again.
 - The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
   site.
 
-A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder.
+A file leaves the device only when you send it yourself, for example by sharing it or saving it to a cloud folder. A link
+in a PDF opens outside the app, and only after the app has shown where it leads and you have said yes.
 
 ## Good to know
 

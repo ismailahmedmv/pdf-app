@@ -13,13 +13,15 @@ class ReadingSettings {
     this.onePage = false,
     this.language,
     this.keepsFiles = true,
+    this.knowsSigning = false,
   });
 
   ReadingSettings.fromJson(Map<String, Object?> json)
     : darkPages = json['darkPages'] == true,
       onePage = json['onePage'] == true,
       language = AppLanguage.values.asNameMap()[json['language']],
-      keepsFiles = json['keepsFiles'] != false;
+      keepsFiles = json['keepsFiles'] != false,
+      knowsSigning = json['knowsSigning'] == true;
 
   final bool darkPages;
 
@@ -32,13 +34,22 @@ class ReadingSettings {
   /// Whether there is a list of recent files, with a private copy, the page and the bookmarks of each.
   final bool keepsFiles;
 
-  ReadingSettings copyWith({bool? darkPages, bool? onePage, AppLanguage? language, bool? keepsFiles}) =>
-      ReadingSettings(
-        darkPages: darkPages ?? this.darkPages,
-        onePage: onePage ?? this.onePage,
-        language: language ?? this.language,
-        keepsFiles: keepsFiles ?? this.keepsFiles,
-      );
+  /// Whether the person has filled in or placed something before, and so needs no hint how to begin.
+  final bool knowsSigning;
+
+  ReadingSettings copyWith({
+    bool? darkPages,
+    bool? onePage,
+    AppLanguage? language,
+    bool? keepsFiles,
+    bool? knowsSigning,
+  }) => ReadingSettings(
+    darkPages: darkPages ?? this.darkPages,
+    onePage: onePage ?? this.onePage,
+    language: language ?? this.language,
+    keepsFiles: keepsFiles ?? this.keepsFiles,
+    knowsSigning: knowsSigning ?? this.knowsSigning,
+  );
 
   Map<String, Object?> toJson() => {
     'darkPages': darkPages,
@@ -47,9 +58,10 @@ class ReadingSettings {
     // any of them is asked.
     'language': ?language?.name,
     'keepsFiles': keepsFiles,
+    if (knowsSigning) 'knowsSigning': true,
   };
 
-  (bool, bool, AppLanguage?, bool) get _all => (darkPages, onePage, language, keepsFiles);
+  (bool, bool, AppLanguage?, bool, bool) get _all => (darkPages, onePage, language, keepsFiles, knowsSigning);
 
   @override
   bool operator ==(Object other) => other is ReadingSettings && other._all == _all;

@@ -140,7 +140,14 @@ void main() {
   test('no English text is left in the code', () {
     // Names of files, fonts and parts of a system, and those that are the same in every language.
     const others = {
-      ...{'Combined.pdf', 'Document.pdf', 'Pictures', 'Scan', r'$_name page $number.${_type.extension}'},
+      ...{
+        'Combined.pdf',
+        'Document.pdf',
+        'Picture',
+        'Pictures',
+        'Scan',
+        r'$_name page $number.${_type.extension}',
+      },
       ...{'Noto Sans Thaana', 'Noto Sans Arabic', 'Dancing Script', 'Files', 'English'},
       // For the texts to choose from.
       ...{'Dhivehi', 'Arabic'},

@@ -296,6 +296,7 @@ class PlayTest(StoreTest):
         with zipfile.ZipFile(file, "w") as archive:
             root = message((3, "manifest"), *parts, (5, message((1, application))))
             archive.writestr("base/manifest/AndroidManifest.xml", message((1, root)))
+            archive.writestr(play_store.CONTACT, "\n")
             for name in extra:
                 archive.writestr(name, "x")
         return str(file)
@@ -377,6 +378,33 @@ class PlayTest(StoreTest):
         with mock.patch.dict(os.environ, {"ANDROID_KEYSTORE_PASSWORD": "very wrong"}), self.assertRaises(Stop) as stop:
             play_store.main(["check"])
         self.assertIn("ANDROID_KEYSTORE_PASSWORD", str(stop.exception))
+
+    def test_the_contact_address_is_only_in_the_bundle(self):
+        def inside(bundle):
+            with zipfile.ZipFile(bundle) as archive:
+                self.assertIsNone(archive.testzip())
+                return {name: archive.read(name) for name in archive.namelist() if not name.startswith("META-INF/")}
+
+        extra = ["base/dex/classes.dex", "base/lib/arm64-v8a/libapp.so"]
+        before = inside(self.bundle(extra=extra))
+        with mock.patch.dict(os.environ, {"CONTACT_EMAIL": " somebody@example.invalid\n"}):
+            play_store.testers(self.bundle(extra=extra))
+        self.assertEqual(inside(self.folder / "app.aab"), {**before, play_store.CONTACT: b"somebody@example.invalid"})
+        self.assertNotIn("somebody", self.log.getvalue())
+        self.assertNotIn("CONTACT_EMAIL", self.log.getvalue())
+        # A version without an address goes out too.
+        play_store.testers(self.bundle(extra=extra))
+        self.assertEqual(inside(self.folder / "app.aab"), before)
+        self.assertIn("::warning::CONTACT_EMAIL is missing", self.log.getvalue())
+        sent = self.committed()
+        with mock.patch.dict(os.environ, {"CONTACT_EMAIL": "somebody at example"}), self.assertRaises(Stop) as stop:
+            play_store.testers(self.bundle())
+        self.assertNotIn("somebody", str(stop.exception))
+        self.assertEqual(self.committed(), sent)
+        filled = self.bundle()
+        play_store.put_in_contact(filled, "somebody@example.invalid")
+        with self.assertRaises(Stop):
+            play_store.put_in_contact(filled, "other@example.invalid")
 
     def test_the_next_build_is_one_higher_than_any_at_google(self):
         def number(**more):

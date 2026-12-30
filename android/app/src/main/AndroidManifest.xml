@@ -43,7 +43,8 @@
             <!-- PDFs from other apps. Many apps do not know what they send: they call it a stream of bytes or a
                  download, or say nothing, and only the name ends in .pdf. A content: address often does not show
                  the name, so no pattern can find them. That is why these filters take the names for "unknown", and
-                 the app looks at the file itself. Photos and music have names of their own, which are not here.
+                 the app looks at the file itself. Photos and music have names of their own, which are not here:
+                 opening a photo is for apps that show photos. Sending one to this app is another matter, see below.
                  "Any kind" fits every filter that names a kind. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>
@@ -83,10 +84,12 @@
                 <category android:name="android.intent.category.DEFAULT"/>
                 <data android:scheme="file" android:host="*" android:pathPrefix="/data/"/>
             </intent-filter>
+            <!-- PDFs that another app sends, and photos, which become a PDF. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>
                 <action android:name="android.intent.action.SEND_MULTIPLE"/>
                 <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
                 <data android:mimeType="application/pdf"/>
                 <data android:mimeType="application/x-pdf"/>
                 <data android:mimeType="application/octet-stream"/>

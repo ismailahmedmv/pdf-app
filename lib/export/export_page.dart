@@ -154,8 +154,9 @@ class _ExportPageState extends State<ExportPage> {
       final file = _asText
           ? await _makeText(job)
           : (await _forEachPage(job, _makePicture).toList()).firstOrNull;
-      if (file == null || !await fileService.saveFile(file.name, file.bytes, mimeType: mimeType)) return null;
-      return currentWords.savedName(currentWords.apart(file.name));
+      if (file == null) return null;
+      final name = await fileService.saveFile(file.name, file.bytes, mimeType: mimeType);
+      return name == null ? null : currentWords.savedName(currentWords.apart(name));
     }
     if (!await fileService.saveFiles(_forEachPage(job, _makePicture), mimeType: mimeType)) return null;
     if (!job.isStopped) return currentWords.picturesSaved(job.done);

@@ -1,6 +1,6 @@
 # Privacy policy
 
-This policy is for the PDF app in this repository, on every system. It was last changed on 28 December 2026.
+This policy is for the PDF app in this repository, on every system. It was last changed on 29 December 2026.
 
 **The app sends us nothing.** It has no account, no server, no advertising and no tracking. Your PDFs, pictures, signature
 and words stay on your device, and we can't see them.
@@ -50,7 +50,7 @@ The [README](README.md#privacy) says what the app for Android, Mac, Windows, Lin
 
 ## Questions
 
-"Contact us" in the Settings of the iPhone and iPad app shows how to reach us. When you write to us, we use your address
+"Contact us" in the settings of the app shows how to reach us. When you write to us, we use your address
 and your words only to answer. You can also ask on the [issues page](https://github.com/ismailahmedmv/pdf-app/issues). That
 page is public, so don't put private details or documents there. If this policy changes, the new version will be on this
 page, with its earlier versions in the history.

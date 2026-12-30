@@ -306,6 +306,21 @@ void main() {
       expect(device.workspace.recentFiles.files, hasLength(3));
     });
 
+    testWidgets('work that cannot be read, which may be a new file too', (tester) async {
+      final device = _Device(tester)..prepare();
+      await tester.runAsync(() => device.addWork('Scan 1.pdf'));
+      for (final file in Directory(p.join(device.folder.path, 'drafts')).listSync(recursive: true)) {
+        if (p.basename(file.path) == 'draft.json') File(file.path).writeAsStringSync('{');
+      }
+      await device.start();
+      await device.show();
+      await device.delete(work);
+      expect(find.textContaining('A new file that you never saved'), findsOneWidget);
+      await device.answer('Cancel');
+      await device.app.tapText('Delete everything');
+      expect(find.textContaining('A new file that you never saved'), findsOneWidget);
+    });
+
     testWidgets('no work in a file that is open, and names it separately', (tester) async {
       final device = await open(tester);
       await device.app.openFile(AppTester.read('test/fixtures/beta.pdf'));
