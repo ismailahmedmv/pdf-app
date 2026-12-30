@@ -662,8 +662,27 @@ final class EditTests: XCTestCase {
         // Something else of the page is in the part, so only the words go.
         XCTAssertEqual(count("0 0 9 9 re f", in: try without("\(facts)\n\(picture)\n\(unseen)\n0 0 9 9 re f\nEMC")), 1)
         XCTAssertEqual(count("0 0 9 9 re f", in: try without("\(facts)\n\(picture)\n\(unseen) /Other BMC q 0 0 9 9 re f Q EMC\nEMC")), 1)
-        // The part is never closed.
-        _ = try without("\(facts)\n\(picture)\n\(unseen)")
+        for other in ["q 0 0 9 9 re f Q", "q BI /W 1 /H 1 ID x EI 0 0 9 9 re f Q"] {
+            XCTAssertEqual(count("0 0 9 9 re f", in: try without("\(facts)\n\(picture)\n\(unseen)\n\(other)\nEMC")), 1)
+        }
+        // The mark has words for screen readers too, and what follows it stays whole.
+        let spoken = facts.replacingOccurrences(of: ">> BDC", with: " /ActualText (Sea and a lot more words than before) /MCID 3>> BDC")
+        let all = try without("\(spoken)\n\(picture)\n\(unseen)\n0 0 9 9 re f EMC")
+        XCTAssertEqual(count("Sea", in: all), 0)
+        XCTAssertEqual(count("/MCID 3", in: all), 1)
+        XCTAssertEqual(count("q 60 0 0 20 30 30 cm", in: all), 1)
+        // A line in a line, as nobody writes it.
+        _ = try without("\(facts)\n\(facts)\n\(picture)\n\(unseen)\nEMC\nEMC")
+        // The part is never closed. Unseen words far away are not its own.
+        let far = "BT 3 Tr /F1 12 Tf 10 150 Td (!!) Tj ET"
+        XCTAssertEqual(count("(!!)", in: try without("\(facts)\n\(picture)\n\(unseen)\n\(far)")), 1)
+
+        // Only a photo behind the line goes.
+        let photo = "q 100 0 0 90 10 10 cm /P1 Do Q"
+        let kept = try taken(raw("\(photo)\n\(facts)\n\(picture)\n\(unseen)\nEMC", resources: lists, font: font), pictures: [0]).all
+        XCTAssertEqual(count("<2021>", in: kept), 1)
+        XCTAssertEqual(count("83 101 97", in: kept), 1)
+        XCTAssertEqual(count("/P1 Do", in: kept), 1)
     }
 
     func testAPictureOnTwoPagesGoesWithTheSecond() throws {

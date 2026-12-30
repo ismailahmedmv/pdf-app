@@ -67,7 +67,9 @@ struct PageInstructions {
         var level: Int, depth: Int
         /// From the mark to its end. Nil when other things are drawn in it too.
         var whole: Range<Int>?
-        var isPlain = true
+        var isPlain = true, isClosed = false
+        /// What the file knows it by.
+        var number: Int?
         var words: Set<Int> = [], pictures: Set<Int> = []
     }
 
@@ -111,7 +113,11 @@ struct PageInstructions {
             if let whole = line.whole {
                 changes.removeAll { whole.contains($0.place.lowerBound) }
                 changes.append((whole, ""))
-            } else { changes.append((line.mark, "/EditedLine BMC")) }
+            } else {
+                // The words can be in here for screen readers too.
+                changes.removeAll { $0.place == line.mark }
+                changes.append((line.mark, line.number.map { "/EditedLine <</MCID \($0)>> BDC" } ?? "/EditedLine BMC"))
+            }
         }
         var result = bytes
         for change in changes.sorted(by: { $0.place.lowerBound > $1.place.lowerBound }) {
@@ -139,10 +145,13 @@ struct PageInstructions {
     /// Recognised words that lie on these pictures. They mean nothing without them.
     func hidden(on gone: [Picture]) -> [Words] {
         let boxes = gone.map { CGRect(x: 0, y: 0, width: 1, height: 1).applying($0.matrix) }
-        let changed = changed(gone).reduce(into: Set<Int>()) { $0.formUnion($1.words) }
+        // The words of a changed line go with its own picture, and stay when only one behind it goes.
+        let lines = changedLines.filter { $0.isClosed && !$0.pictures.isEmpty }
+        let all = lines.reduce(into: Set<Int>()) { $0.formUnion($1.words) }
+        let changed = changed(gone).filter(\.isClosed).reduce(into: Set<Int>()) { $0.formUnion($1.words) }
         return words.enumerated().filter { number, piece in
             guard piece.isHidden else { return false }
-            if changed.contains(number) { return true }
+            if all.contains(number) { return changed.contains(number) }
             let end = piece.end ?? piece.start, middle = CGPoint(x: (piece.start.x + end.x) / 2, y: (piece.start.y + end.y) / 2)
             return boxes.contains { $0.contains(middle) }
         }.map(\.element)
@@ -174,7 +183,7 @@ struct PageInstructions {
     func unused(words gone: [Words], pictures gonePictures: [Picture]) -> [String: Set<String>] {
         let spoken = PageInstructions.spoken(gone), places = Set(spoken.map(\.place)), wordPlaces = Set(gone.map(\.place))
         // Such a font is made for one line and says which letters it has. Other fonts can stay.
-        let own = changed(gonePictures).flatMap(\.words).map { words[$0].font }
+        let own = changed(gonePictures).flatMap(\.words).map { words[$0] }.filter { wordPlaces.contains($0.place) }.map(\.font)
         return ["Font": Set(own).subtracting(words.filter { !wordPlaces.contains($0.place) }.map(\.font)),
                 "XObject": Set(gonePictures.map(\.name)).subtracting(pictures.filter { !gonePictures.contains($0) }.map(\.name)),
                 "Properties": Set(spoken.compactMap(\.name)).subtracting(named.filter { !places.contains($0.place) }.compactMap(\.name))].filter { !$0.value.isEmpty }
@@ -249,7 +258,7 @@ struct PageInstructions {
         var items: [PDFItem] = [], first: Int?
         /// The last piece whose width isn't known, until the place of the next one is set.
         var unsure: Int?
-        var parts: [Part?] = [], open: ChangedLine?, isInText = false
+        var parts: [Part?] = [], open: [ChangedLine] = [], isInText = false
         var letterCount = 0
 
         while let next = reader.peek() {
@@ -311,31 +320,37 @@ struct PageInstructions {
                                        isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false || state.mode == 2, isBlank: isBlank, color: state.shownColor,
                                        isSeen: state.mode < 3 && state.strength > 0, isHidden: state.mode == 3 || state.strength == 0,
                                        isKnown: font?.isKnown ?? false, shapes: width == nil ? [] : shapes, parts: parts.compactMap { $0 }, font: state.font, instead: instead))
-                    open?.words.insert(words.count - 1)
+                    for index in open.indices {
+                        open[index].words.insert(words.count - 1)
+                        if !words[words.count - 1].isHidden { open[index].isPlain = false }
+                    }
                 }
                 if let width { text = CGAffineTransform(translationX: width, y: 0).concatenating(text) } else if !isFollowing, !words.isEmpty { unsure = words.count - 1 }
                 // More text right behind it would move.
                 if isFollowing, let unsure { words[unsure].instead = nil }
             }
 
-            if let line = open, !["q", "Q", "EMC"].contains(name), kept.count <= line.depth || ["BMC", "BDC"].contains(name) { open?.isPlain = false }
+            // Whatever else is drawn in a changed line belongs to somebody else, and has to stay.
+            for index in open.indices where !["q", "Q", "EMC"].contains(name)
+                && (kept.count <= open[index].depth || !["cm", "BT", "ET", "Tr", "Tf", "Tm", "Tj", "Do"].contains(name)) { open[index].isPlain = false }
             switch name {
             case "q": kept.append(state)
             case "Q": if let last = kept.popLast() { state = last } else { missing += 1 }
-                if let line = open, kept.count < line.depth { open?.isPlain = false }
+                for index in open.indices where kept.count < open[index].depth { open[index].isPlain = false }
             case "BMC": parts.append(nil)
             case "BDC":
                 let name = items.last?.name, about = name.map { resources.facts($0) } ?? items.last?.map ?? [:]
                 let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil })
                 if name != nil { named.append(part) }
-                if open == nil, items.first?.name == "EditedLine" { open = ChangedLine(mark: place, level: parts.count, depth: kept.count) }
+                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts.count, depth: kept.count, number: part.number)) }
                 parts.append(part.number == nil && !part.hasWords ? nil : part)
             case "EMC":
                 _ = parts.popLast()
-                if var line = open, parts.count <= line.level {
+                if var line = open.last, parts.count <= line.level {
+                    line.isClosed = true
                     if line.isPlain, !isInText, kept.count == line.depth { line.whole = line.mark.lowerBound..<place.upperBound }
                     changedLines.append(line)
-                    open = nil
+                    open.removeLast()
                 }
             case "cm": if let matrix = matrix() { state.page = matrix.concatenating(state.page) }
             case "BT":
@@ -391,8 +406,8 @@ struct PageInstructions {
             case "Do":
                 if case .name(let name)? = items.first, resources.isPicture(name) {
                     pictures.append(Picture(place: place, matrix: state.page, name: name))
-                    open?.pictures.insert(pictures.count - 1)
-                }
+                    for index in open.indices { open[index].pictures.insert(pictures.count - 1) }
+                } else { for index in open.indices { open[index].isPlain = false } }
             case "BI": try skipPicture(&reader)
             default: break
             }
@@ -400,7 +415,7 @@ struct PageInstructions {
             items = []
             first = nil
         }
-        if let open { changedLines.append(open) }
+        changedLines += open
         left = kept.count
     }
 
