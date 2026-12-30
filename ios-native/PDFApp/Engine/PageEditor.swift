@@ -113,8 +113,8 @@ final class PageEditor: @unchecked Sendable {
 
     /// `copy` is a separate copy of the PDF, without what is still being placed.
     init(_ copy: PDFDocument) throws {
-        // PDFKit leaves the password out when nobody asks for it. A PDF that didn't change may come back as it was, though.
-        // Pages in a new PDF make PDFKit write all of it itself, but that one has no form and no attachments.
+        // PDFKit writes a file with a password with one again. Pages in a new PDF have none, but there the form and the
+        // attachments are lost, so a file that has both can't be edited.
         var data = try PDFWork.plain(copy)
         if (try? SavedFile(data)) == nil {
             guard !PDFWork.hasMoreThanPages(copy) else { throw PDFReader.Damaged() }

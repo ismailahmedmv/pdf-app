@@ -449,12 +449,18 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(String(decoding: try result.instructions(of: 0), as: UTF8.self).contains("ActualText (Secret one"))
     }
 
-    /// A file with a password goes through more hands, so its form and links are counted there too.
+    /// A file with a password goes through more hands. It keeps its links, or it isn't edited at all.
     func testALockedFormKeepsItsParts() throws {
         for name in ["form", "guide"] {
             let password = "sun&sea"
             let locked = try PDFWork.locked(PDFWork.open(data(name)), password: password)
-            let document = try PDFWork.open(locked, password: password), editor = try PageEditor(PDFWork.open(locked, password: password))
+            let document = try PDFWork.open(locked, password: password)
+            if PDFWork.hasMoreThanPages(document) {
+                XCTAssertThrowsError(try PageEditor(PDFWork.open(locked, password: password)), name)
+                continue
+            }
+            XCTAssertEqual(name, "guide", "A form is more than pages")
+            let editor = try PageEditor(PDFWork.open(locked, password: password))
             let number = try XCTUnwrap(editor.page(0).lines.first?.number)
             let result = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [number])], like: document), password: password)
             func parts(_ document: PDFDocument) -> [String] {
@@ -470,11 +476,12 @@ final class EditTests: XCTestCase {
         }
     }
 
-    /// PDFKit may hand back a file that didn't change as it was. Then `SavedFile` sees what somebody else wrote.
+    /// PDFKit must write a file again that nobody changed. Otherwise `SavedFile` would see what somebody else wrote.
     func testWhatPDFKitDoesWithAnUnchangedFile() throws {
         for name in ["edit", "beta", "form", "guide", "borrowed", "old_font"] {
             let bytes = try data(name), plain = try PDFWork.plain(PDFWork.open(bytes))
-            print("EDIT unchanged", name, plain == bytes ? "as it was" : "written again", (try? SavedFile(plain)) != nil)
+            XCTAssertNotEqual(plain, bytes, name)
+            XCTAssertNoThrow(try SavedFile(plain), name)
         }
         let locked = try PDFWork.plain(PDFWork.open(data("locked"), password: "secret"))
         print("EDIT unchanged locked", (try? SavedFile(locked)) != nil, PDFDocument(data: locked)?.isEncrypted ?? false)
