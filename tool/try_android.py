@@ -60,13 +60,25 @@ class Phone:
         by its text or id."""
         ends = time.monotonic() + patience
         while True:
-            parts = self.screen()
+            parts = self.answer_for_others(self.screen())
             for text in wanted:
                 if part := find([part for part in parts if (part[3] != APP) == elsewhere], text):
                     return part
             if time.monotonic() > ends:
                 seen = "\n  ".join(f"{text!r} {name} ({app})" for text, name, _, app in parts if text or name)
                 raise SystemExit(f"FAILED: nothing on the screen says {' or '.join(wanted)}. It shows:\n  {seen}")
+
+    def answer_for_others(self, parts):
+        """A phone that has just started can say that its own home screen does not respond, over the app. Like a person, this
+        lets it go on, and returns what is on the screen then. The same about this app is a failure."""
+        if not (button := find(parts, "android:id/aerr_wait")):
+            return parts
+        title = (find(parts, "android:id/alertTitle") or button)[0]
+        if NAME in title:
+            raise SystemExit(f"FAILED: the phone says: {title}")
+        print(f"The phone said: {title}", flush=True)
+        self.tap(button)
+        return self.screen()
 
     def tap(self, part):
         self.run("input", "tap", *map(str, part[2]))

@@ -64,6 +64,10 @@ class DraftStore extends ChangeNotifier {
   List<UnfinishedWork> get unfinished => _unfinished;
   List<UnfinishedWork> _unfinished = const [];
 
+  /// Whether the first look for it has ended, also when that failed.
+  bool get isLoaded => _isLoaded;
+  bool _isLoaded = false;
+
   /// The folders that this window of the app works with. It must not open their locks a second time, because some
   /// systems then let go of them.
   final _own = <String>{};
@@ -106,7 +110,11 @@ class DraftStore extends ChangeNotifier {
   /// At the start of the app: [load], and deletes the work that nobody has touched for too long, unless it is nowhere
   /// else. That never happens later on, when the person may just be looking at it. See [DraftStay].
   Future<void> start() async {
-    if (!kIsWeb) await _queue.add(() => _load(deletesOld: true));
+    try {
+      if (!kIsWeb) await _queue.add(() => _load(deletesOld: true));
+    } finally {
+      _isLoaded = true;
+    }
   }
 
   /// Looks for work that was left behind, and deletes what is of no use.

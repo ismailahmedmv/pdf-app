@@ -163,7 +163,7 @@ void main() {
     app.controller.open(shrinkTool).ignore();
     await app.settle();
     await app.tap(find.text('Make smaller').last);
-    expect(find.text('Look at the pages'), findsOneWidget);
+    await app.until(() => find.text('Look at the pages').evaluate().isNotEmpty);
     expect(note, findsNothing);
     await app.tapButton('Close');
     expect(find.text('Keep the smaller pictures?'), findsOneWidget);
