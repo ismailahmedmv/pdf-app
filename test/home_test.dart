@@ -410,6 +410,7 @@ void main() {
       fileService = files;
       await app.press('Files');
       await app.press('Make a PDF from pictures');
+      await app.press('Same shape as the photo');
       await app.rest();
       expect(find.textContaining('cannot read: broken.jpg.'), findsOneWidget);
       await app.press('OK');
@@ -430,6 +431,7 @@ void main() {
 
       files.pictures = [PdfFile(name: 'beach.jpg', bytes: picture)];
       await app.press('Make a PDF from pictures');
+      await app.press('Same shape as the photo');
       await app.rest();
       expect(app.controller.tool, isNull);
       expect(app.controller.file.file.name, 'beach.pdf');

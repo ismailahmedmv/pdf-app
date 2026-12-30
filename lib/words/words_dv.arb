@@ -949,9 +949,9 @@
     "source_text": "Keep a list of recent files",
     "description": "A switch"
   },
-  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ",
+  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތަކާއި، ކޮމްޕިއުޓަރެއްގައި ނަމަ ހުޅުވިފައި ހުރި ފައިލްތައް މި އެޕުގައި ރައްކާކުރޭ",
   "@keepRecentOn": {
-    "source_text": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
+    "source_text": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
     "description": "Below the switch while it is on"
   },
   "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއި، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
@@ -2632,10 +2632,30 @@
   "@usePicturesText": {
     "source_text": "This app opens only PDFs. It can make a new one with a page for each picture. The pictures stay as they are."
   },
-  "usePictures": "ޕީޑީއެފް އެއް ހަދާ",
-  "@usePictures": {
-    "source_text": "Make a PDF",
-    "description": "Button. See usePicturesText"
+  "photoPagesTitle": "ޞަފްޙާތައް ހުންނަންވީ ކިހިނެއް؟",
+  "@photoPagesTitle": {
+    "source_text": "How should the pages look?",
+    "description": "Title of a question when photos become pages. The answers are photoOwnShape and photoOnA4"
+  },
+  "photoOwnShape": "ފޮޓޯގެ ބައްޓަމަށް",
+  "@photoOwnShape": {
+    "source_text": "Same shape as the photo",
+    "description": "Answer. The page has the shape of the photo"
+  },
+  "photoOwnShapeHint": "ވަށައިގެން ހުދު ޖާގައެއް ނުހުންނާނެ",
+  "@photoOwnShapeHint": {
+    "source_text": "No white around it",
+    "description": "Below photoOwnShape"
+  },
+  "photoOnA4": "ފުރިހަމަ A4 ޞަފްޙާ",
+  "@photoOnA4": {
+    "source_text": "Full A4 page",
+    "description": "Answer. The page has the size of a sheet of paper"
+  },
+  "photoOnA4Hint": "ފޮޓޯގެ ވަށައިގެން ހުދު، ޕްރިންޓުކުރުމަށް ރަނގަޅު",
+  "@photoOnA4Hint": {
+    "source_text": "White around the photo, good for printing",
+    "description": "Below photoOnA4"
   },
   "dropHere": "ހުޅުއްވުމަށް ޕީޑީއެފްތައް މިތަނަށް ދޫކޮށްލައްވާ",
   "@dropHere": {
@@ -3331,7 +3351,7 @@
   "notSaved": "ސޭވްކޮށްފައެއް ނެތް",
   "@notSaved": {
     "source_text": "Not saved",
-    "description": "For screen readers, on a dot beside the name of a file"
+    "description": "The title of a message, and for screen readers on a dot beside the name of a file"
   },
   "makingChanges": "ބަދަލުތައް ގެންނަނީ…",
   "@makingChanges": {
@@ -3432,6 +3452,16 @@
   "@copyNotSaved": {
     "source_text": "The copy could not be saved. Check that there is enough space, or try another folder."
   },
+  "lostSaveText": "{name} ސޭވެއް ނުކުރެވުނެވެ. އެއީ ސޭވްކުރައްވާނެ ތަނެއް އިޚްތިޔާރުކުރައްވަނިކޮށް ޑިވައިސްއިން މި އެޕް ބަންދުކުރުމުންނެވެ. އަލުން ސޭވްކުރައްވާށެވެ.",
+  "@lostSaveText": {
+    "source_text": "{name} was not saved, because your device closed this app while you chose a place for it. Please save it again.",
+    "description": "{name} is a file, or thatFile when nobody knows its name"
+  },
+  "lostSaveWithWork": "{name} ސޭވެއް ނުކުރެވުނެވެ. އެއީ ސޭވްކުރައްވާނެ ތަނެއް އިޚްތިޔާރުކުރައްވަނިކޮށް ޑިވައިސްއިން މި އެޕް ބަންދުކުރުމުންނެވެ. މަސައްކަތް \"ހޯމް\" ގައިވާ \"{unfinished}\" އިން ބައްލަވައި، އަލުން ސޭވްކުރައްވާށެވެ.",
+  "@lostSaveWithWork": {
+    "source_text": "{name} was not saved, because your device closed this app while you chose a place for it. Look for your work under “{unfinished}” on the home screen, and save it again.",
+    "description": "{name} is a file, or thatFile when nobody knows its name. {unfinished} is unfinishedWork"
+  },
   "useThePanel": "ކޮޕީގައި ޕާސްވޯޑް ޖެހުމަށް، މި ޓޫލުގެ ބަޓަންތައް ބޭނުންކުރައްވާށެވެ.",
   "@useThePanel": {
     "source_text": "Use the buttons in the panel, so that the copy gets its password.",
@@ -3485,6 +3515,26 @@
   "@unfinishedWork": {
     "source_text": "Unfinished work",
     "description": "Title on the first screen"
+  },
+  "lastFilesTitle": "{count, plural, =1{އެންމެ ފަހުން ހުޅުވާފައި އޮތް ފައިލް} other{އެންމެ ފަހުން ހުޅުވާފައި ހުރި ފައިލްތައް}}",
+  "@lastFilesTitle": {
+    "source_text": "{count, plural, =1{The file you had open} other{The files you had open}}",
+    "description": "Title of a notice on the home screen of a computer, when the app starts. The names of the files that were open last time are below"
+  },
+  "lastFilesMore": "އަދި އިތުރު {count}",
+  "@lastFilesMore": {
+    "source_text": "and {count} more",
+    "description": "Below the first names under lastFilesTitle"
+  },
+  "openLastFiles": "{count, plural, =1{އަލުން ހުޅުވާ} other{ހުރިހާ {count} ފައިލް ހުޅުވާ}}",
+  "@openLastFiles": {
+    "source_text": "{count, plural, =1{Open it again} other{Open all {count}}}",
+    "description": "Button. See lastFilesTitle"
+  },
+  "someFilesGone": "މީގެ ތެރެއިން ބައެއް ފައިލް މި އެޕަކު ނެތެވެ.",
+  "@someFilesGone": {
+    "source_text": "Some of these files are no longer in this app.",
+    "description": "Message after openLastFiles"
   },
   "goOnWithIt": "ކުރިއަށް ގެންދޭ",
   "@goOnWithIt": {

@@ -4,6 +4,7 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../arrange/photo_pages.dart';
 import '../core/change_document.dart';
 import '../core/cover.dart';
 import '../core/open_document.dart';
@@ -11,8 +12,12 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
 import '../files/incoming_files.dart';
+import '../files/lost_saves.dart';
+import '../home/file_previews.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
+import '../home/icon_shortcuts.dart';
+import '../home/pick_file.dart';
 import '../reader/dark_pages.dart';
 import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
@@ -39,11 +44,15 @@ class WorkspacePage extends StatefulWidget {
 class _WorkspacePageState extends State<WorkspacePage> {
   StreamSubscription<Arrival>? _incoming;
   final _homeView = ValueNotifier(HomeView.home);
+  late final _previews = FilePreviews(_workspace.recentFiles);
 
   /// The first is for a computer, where the person closes the window of the app.
   late final _lifecycle = AppLifecycleListener(
     onExitRequested: _mayExit,
-    onResume: () => _quietly(_workspace.drafts.loadOnNewDay),
+    onResume: () {
+      unawaited(_quietly(_workspace.drafts.loadOnNewDay));
+      if (ScreenKind.hasWindows) unawaited(_quietly(_workspace.lastFiles.writeAgain));
+    },
   );
   late final _stopAsking = askBeforeLeaving(() => _workspace.hasUnsavedWork);
 
@@ -56,6 +65,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
     _stopAsking;
     // The home screen shows it as soon as it is found. A file from another app does not wait for that.
     unawaited(_quietly(_workspace.drafts.start));
+    if (ScreenKind.hasWindows) unawaited(_quietly(_workspace.lastFiles.start));
     unawaited(
       _quietly(
         () => keepLateScans(
@@ -66,7 +76,17 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ),
       ),
     );
+    unawaited(_quietly(() => listenForLostSaves(_tellLostSave)));
+    unawaited(_quietly(() => listenForIconShortcuts(_startShortcut)));
     _incoming = widget.incomingFiles.arrivals.listen(_receive);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Again whenever the app is in another language.
+    final words = context.words;
+    unawaited(_quietly(() => nameIconShortcuts(words)));
   }
 
   @override
@@ -89,6 +109,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   Future<AppExitResponse> _mayExit() async {
     if (!await _workspace.mayClose(_workspace.tabs)) return AppExitResponse.cancel;
+    await _quietly(_workspace.lastFiles.noteEnd);
     await _workspace.discardDrafts();
     return AppExitResponse.exit;
   }
@@ -105,32 +126,94 @@ class _WorkspacePageState extends State<WorkspacePage> {
     });
   });
 
-  Future<void> _receive(Arrival arrival) async {
+  /// Waits for a tap, because a short message would go unseen while the file that was in sight comes back.
+  Future<void> _tellLostSave(String name) async {
+    await _returning;
     if (!mounted) return;
+    final words = context.words;
+    final file = name.isEmpty ? words.thatFile : words.apart(name);
+    final drafts = _workspace.drafts;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(words.notSaved),
+        // The list of unfinished work may come later than the message.
+        content: ListenableBuilder(
+          listenable: drafts,
+          builder: (context, _) => Text(
+            _workspace.tabs.isEmpty && drafts.unfinished.isNotEmpty
+                ? words.lostSaveWithWork(file, words.unfinishedWork)
+                : words.lostSaveText(file),
+          ),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(words.ok))],
+      ),
+    );
+  }
+
+  /// What the person wants now goes before the file that was in sight when the system stopped the app.
+  Future<void> _stopReturning() async {
     _hasArrival = true;
     if (_returning case final returning?) {
-      // A question for the password of the other file would be in the way.
+      // A question for the password of that file would be in the way.
       Navigator.of(context).popUntil((route) => route.isFirst);
       await returning;
-      if (!mounted) return;
     }
-    final Arrival(:pdfs, :pictures, :refused) = arrival;
+  }
+
+  /// Ends when the photos that have come so far are pages, or the person does not want that.
+  Future<void> _photosDone = Future.value();
+
+  /// While there is a question about photos, the next thing waits. It would close the question, and the photos would be
+  /// gone without a word.
+  Future<void> _receive(Arrival arrival) async {
+    final before = _photosDone;
+    final done = Completer<void>();
+    if (arrival.pictures.isNotEmpty) _photosDone = done.future;
+    try {
+      await before;
+      await _take(arrival);
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<void> _take(Arrival arrival) async {
+    if (!mounted) return;
+    await _stopReturning();
+    if (!mounted) return;
+    final Arrival(:pdfs, :pictures, :refused, :wasChosen) = arrival;
     if (pdfs.isNotEmpty) await _openArrived(pdfs);
     // A file that comes in sight takes the keyboard, and a question after it needs that.
     if (pdfs.isNotEmpty) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    // Who sends photos to the app on a phone has said what they want. On a computer they may have dropped the wrong file.
-    final isMeant = !ScreenKind.hasWindows && pdfs.isEmpty;
-    if (pictures.isNotEmpty &&
-        (isMeant || await askToUsePictures(context, pictures)) &&
-        await _leaveScreens(pictures)) {
-      if (mounted) await startFileTool(context, _workspace, picturesTool, files: pictures);
+    // Who sends photos to the app on a phone has said what they want. On a computer they may have dropped the wrong file,
+    // and a photo that was chosen may have been for a signature.
+    final isMeant = !ScreenKind.hasWindows && !wasChosen && pdfs.isEmpty;
+    if (pictures.isNotEmpty) {
+      final photoPages = isMeant
+          ? await askForPhotoPages(context)
+          : await askToUsePictures(context, pictures);
+      if (photoPages != null && await _makeRoomFor(pictures) && mounted) {
+        await startFileTool(context, _workspace, picturesTool, files: pictures, photoPages: photoPages);
+      }
     }
     if (mounted && refused.isNotEmpty) await showRefused(context, refused);
   }
 
+  Future<bool> _makeRoomFor(List<PdfFile> files) {
+    final words = context.words;
+    return _leaveScreens(
+      title: files.length == 1
+          ? words.openNameTitle(words.apart(files.first.name))
+          : words.openFilesTitle(files.length),
+      yes: words.open,
+    );
+  }
+
   Future<void> _openArrived(List<PdfFile> files) async {
-    if (!await _leaveScreens(files) || !mounted) return;
+    if (!await _makeRoomFor(files) || !mounted) return;
     // A phone and a tablet show one file at a time.
     if (ScreenKind.hasWindows || files.length == 1) {
       for (final file in files) {
@@ -145,8 +228,34 @@ class _WorkspacePageState extends State<WorkspacePage> {
         : await _workspace.open(context, files.first, closesOthers: true);
   }
 
-  /// Closes what is open over the files, because it would hide the new one. False when the person wants to stay there.
-  Future<bool> _leaveScreens(List<PdfFile> files) async {
+  /// The same as the button on the home screen, from wherever the person was in the app.
+  Future<void> _startShortcut(IconShortcut shortcut) async {
+    await _photosDone;
+    if (!mounted) return;
+    await _stopReturning();
+    if (!mounted) return;
+    if (!await _leaveScreens(title: shortcut.label(context.words), yes: context.words.goOn)) return;
+    if (!mounted) return;
+    switch (shortcut) {
+      case IconShortcut.scan:
+        await startFileTool(context, _workspace, scanTool);
+      case IconShortcut.open:
+        await _open();
+      case IconShortcut.sign:
+        final file = await pickFileFor(
+          context,
+          signTool,
+          recentFiles: _workspace.recentFiles,
+          previews: _previews,
+        );
+        if (file == null || !mounted) return;
+        await _workspace.open(context, file, tool: signTool, closesOthers: true);
+    }
+  }
+
+  /// Closes what is open over the files, because it would hide the new one. Asks with [title] and [yes] when that is work.
+  /// False when the person wants to stay there.
+  Future<bool> _leaveScreens({required String title, required String yes}) async {
     if (!mounted) return false;
     // Whoever has opened it learns first that it is gone.
     var holdsWork = false;
@@ -159,12 +268,10 @@ class _WorkspacePageState extends State<WorkspacePage> {
       final words = context.words;
       final opens = await askYesOrNo(
         context,
-        title: files.length == 1
-            ? words.openNameTitle(words.apart(files.first.name))
-            : words.openFilesTitle(files.length),
+        title: title,
         text: words.openClosesOthers,
         no: words.notNow,
-        yes: words.open,
+        yes: yes,
       );
       if (!opens || !mounted) return false;
       Navigator.of(context).popUntil((route) => route.isFirst);
@@ -176,7 +283,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
   Future<void> _open([DocumentTool? tool]) async {
     try {
       final file = await fileService.pickPdf();
-      if (file != null && mounted) await _workspace.open(context, file, tool: tool);
+      if (file == null || !mounted) return;
+      await _workspace.open(context, file, tool: tool, closesOthers: !ScreenKind.hasWindows);
     } on Object {
       if (mounted) showMessage(context, context.words.fileNotRead);
     }

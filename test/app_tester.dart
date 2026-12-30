@@ -176,10 +176,13 @@ class AppTester {
     );
     final app = AppTester._(tester, files, workspace);
     await app.settle(4);
-    // The home screen waits for the list of recent files, and a busy computer can take long to read it.
-    for (var i = 0; i < 500 && !workspace.recentFiles.isLoaded; i++) {
+    // The home screen waits for the list of recent files and shows unfinished work when it has been found. A busy
+    // computer can take long to read both.
+    for (var i = 0; i < 500 && !(workspace.recentFiles.isLoaded && workspace.drafts.isLoaded); i++) {
       await app.settle(1);
     }
+    // Then the button to open a file leaves its place over the list.
+    if (workspace.drafts.unfinished.isNotEmpty) await app.settle(4);
     return app;
   }
 

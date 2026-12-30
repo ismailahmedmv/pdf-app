@@ -11,6 +11,18 @@ struct LineText: Equatable {
         var text: String?
         var from: CGFloat
         var to: CGFloat
+
+        var isSpace: Bool { text?.allSatisfy(\.isWhitespace) ?? false }
+        /// A sign above or below another letter, such as the vowels of Dhivehi.
+        var isMark: Bool { text.map { LineText.isMark($0) } ?? false }
+        var isKnown: Bool { text.map { LineText.isReadable(LineText.plain($0)) } ?? false }
+    }
+
+    static func isMark(_ text: String) -> Bool { !text.isEmpty && text.unicodeScalars.allSatisfy { $0.properties.generalCategory == .nonspacingMark } }
+
+    /// Some files give letters that mean nothing to anybody else.
+    static func isReadable(_ text: String) -> Bool {
+        !text.unicodeScalars.contains { $0.value == 0xFFFD || $0.value == 0xFFFF || $0.value < 0x20 || (0xE000...0xF8FF).contains($0.value) }
     }
 
     private(set) var text = ""
@@ -30,7 +42,7 @@ struct LineText: Equatable {
         var pieces: [Piece] = [], marks: [(text: String, at: CGFloat)] = []
         for shape in shapes.sorted(by: { $0.from < $1.from }) {
             guard let text = shape.text.map(LineText.plain) else { return nil }
-            if !text.isEmpty, text.unicodeScalars.allSatisfy({ $0.properties.generalCategory == .nonspacingMark }) {
+            if LineText.isMark(text) {
                 marks.append((text, (shape.from + shape.to) / 2))
                 continue
             }
@@ -39,10 +51,13 @@ struct LineText: Equatable {
             pieces.append(Piece(text: text, from: shape.from, to: shape.to, kind: LineText.kind(text)))
         }
         // A sign above or below belongs to the letter that it stands at. It starts where that letter starts.
+        let letters = pieces.indices.filter { pieces[$0].kind == .left || pieces[$0].kind == .right }, starts = letters.map { pieces[$0].from }
         for mark in marks {
             let at = mark.at + (mark.text.isRightToLeft || LineText.isThaana(mark.text) ? size : -size) * 0.03
             func distance(_ piece: Piece) -> CGFloat { max(piece.from - at, 0, at - piece.to) }
-            guard let near = pieces.indices.filter({ pieces[$0].kind == .left || pieces[$0].kind == .right }).min(by: { distance(pieces[$0]) < distance(pieces[$1]) }) else { return nil }
+            // Only those beside it, or a long line would take minutes.
+            let next = PageLines.countBefore(starts) { $0 <= at }
+            guard let near = letters[max(0, next - 8)..<min(letters.count, next + 1)].min(by: { distance(pieces[$0]) < distance(pieces[$1]) }) else { return nil }
             pieces[near].text += mark.text
         }
         // Where there is room for a space, there is one.
@@ -107,6 +122,8 @@ struct LineText: Equatable {
 
     /// Fonts have shapes for letters at the end of a word, or for two letters in one. People type the plain ones.
     private static func plain(_ text: String) -> String {
+        // The dot in front of list items, in the font that office programs use for it.
+        if text == "\u{F0B7}" { return "•" }
         guard text.unicodeScalars.contains(where: { (0xFB00...0xFDFF).contains($0.value) || (0xFE70...0xFEFC).contains($0.value) || $0.value == 0xA0 }) else { return text }
         return text.precomposedStringWithCompatibilityMapping
     }

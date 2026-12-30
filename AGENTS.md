@@ -7,7 +7,7 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 29 December 2026. It is made for
+Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 30 December 2026. It is made for
 Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from Flutter's own
 default, so check it after upgrading Flutter.
 
@@ -28,7 +28,10 @@ default, so check it after upgrading Flutter.
 | Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
 | Links in a PDF open after a question, and Settings leads to the privacy policy and a way to ask | Done. Not tried on a real device |
-| Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app | Done. Tried on emulators by `tool/try_android.py` |
+| Holding the app's icon on Android gives shortcuts to scan, open and sign | Done. Tried on emulators by `tool/try_android.py` |
+| A computer offers the files that were open last, and shows where the link under the mouse leads | Done. Tested on Linux only |
+| Photos get pages of their own shape or full A4 pages, as the person chooses | Done |
+| Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app, as does a file that was being chosen | Done. Tried on emulators by `tool/try_android.py` |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
@@ -55,8 +58,8 @@ default, so check it after upgrading Flutter.
 
 | Folder | What it holds |
 | --- | --- |
-| `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, and `tool_frame.dart` the screen of a tool |
-| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers |
+| `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, `tool_frame.dart` the screen of a tool, and `last_files.dart` what was open last on a computer |
+| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers, and `icon_shortcuts.dart` starts what the shortcuts on Android's icon say |
 | `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write, and `draft_stay.dart` when old work goes |
 | `lib/words` | Every text that a person can see, in `words_en.arb` and `words_dv.arb`. `words.dart` has the ways to reach them |
 | `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices |
@@ -129,13 +132,27 @@ never mirrored.
   `file_view.dart` asks first.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
   and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
+  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question. It leaves
+  out what stands before the real site, and keeps the end of a long name.
 - **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
   Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
   us" opens the public page for problems. A test fails when the file here is not empty.
 - **Android does not tell the app what name a person gave a copy.** `file_picker` returns a path that is often only a
   number, so `SavedName.kt` asks for the name. `saveCopy` returns that name, and null when nothing was saved.
+- **Android may stop the app behind its own windows.** `MainActivity` remembers which are open. A file that was chosen then
+  comes in like one from another app, by `IncomingFiles`. A file that was to be saved is only told, because its contents
+  are gone, and `SavedName` deletes the empty file that the window has made. The package has `retrieveLostData` for the
+  first, but it holds up all other files while a slow one is copied.
 - **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file
   that another app sends at the same moment comes first.
+- **The shortcuts on Android's icon are set while the app runs,** not in the manifest. Their words follow the language of the
+  app, which can differ from that of the phone, and Android closes the whole app before it opens a fixed one.
+- **Of the files that were open last, a computer keeps only their numbers,** in `open.json` beside the list of recent files.
+  Files that are not in that list, new files and files with unsaved work are never in it. The app offers them and opens
+  none by itself. Every window on Windows and Linux is an app of its own: the first one holds `open.lock`, and the others
+  neither offer nor keep files until it is gone.
+- **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer. While that
+  question is open for a photo from outside, whatever else comes in waits, because it would close the question.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
   as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
@@ -213,6 +230,9 @@ see the top of `test/engine_web/run.mjs`. When the random taps fail, the message
 `test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts` before the app starts, because
 every letter is a wide box otherwise. Dhivehi words with large letters are the widest: try both together.
 
+A test waits with `app.until` for the result of anything that uses the disk or PDFium, because a busy computer can take
+seconds for it. A fixed number of rounds with `app.settle` is only enough for what the app draws.
+
 `python3 tool/full_test.py --only pictures --before origin/main` shows only the screens that a change made different,
 side by side. It and `tool/ios_test_log.py` for the Swift app end in a few lines: read those, not the logs. Do not test
 by hand what a script can: write the test.
@@ -223,9 +243,9 @@ one folder. Worktrees share one `git stash`, so commit instead.
 On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
 (`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
 `build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. On
-Android, `tool/try_android.py` then hands it a photo, saves under another name and stops it in the background. A
-newer push ends the older checks of the same branch. Merge only when "Everything passed" is green, and the scans too. The
-finished apps are kept for five days at the bottom of each Checks run.
+Android, `tool/try_android.py` then hands it a photo, uses its shortcuts, saves under another name and stops it in the background
+and behind the windows for choosing and saving. A newer push ends the older checks of the same branch. Merge only when
+"Everything passed" is green, and the scans too. The finished apps are kept for five days at the bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
@@ -273,6 +293,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   message. A new file is deleted when saving it fails.
 - In one-page view a page that is only a little larger than the screen can move once when the bars come and go. When a phone
   is turned upright while they are hidden, the page sits 40 points too low until the next tap.
+- When Android stops the app while a file is chosen for a tool, the PDF opens as one of its own, without the tool, and a
+  picture only after a question.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser

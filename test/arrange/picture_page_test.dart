@@ -4,6 +4,10 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/arrange/picture_page.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../app_tester.dart';
 
 Future<Uint8List> png(int width, int height, ui.Color color) async {
   final recorder = ui.PictureRecorder();
@@ -13,7 +17,7 @@ Future<Uint8List> png(int width, int height, ui.Color color) async {
 }
 
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(AppTester.prepare);
 
   test('a sideways photo comes out upright', () async {
     // Stored 120 by 80 with red on its left, marked to be turned right.
@@ -48,6 +52,35 @@ void main() {
       final size = pictureToPageSize(width, height);
       expect(size.width, closeTo(pageWidth, 0.01));
       expect(size.height, closeTo(pageHeight, 0.01));
+    }
+  });
+
+  test('and is never larger, not even by a hair, for any picture', () {
+    for (var width = 1; width <= maxPictureSide; width += 7) {
+      for (var height = 1; height <= maxPictureSide; height += 11) {
+        final size = pictureToPageSize(width, height);
+        if (size.longestSide > 841.89 || size.shortestSide > 595.28) fail('$width x $height gives $size');
+      }
+    }
+  });
+
+  test('photos of every common shape get a full A4 page', () async {
+    for (final (width, height) in [
+      (720, 1600),
+      (1080, 1920),
+      (1600, 900),
+      (1680, 1050),
+      (3000, 4000),
+      (50, 50),
+    ]) {
+      final photo = PdfFile(name: 'photo.png', bytes: await png(width, height, const ui.Color(0xFF0000FF)));
+      final pdf = await pictureAsPdf(photo, pages: PhotoPages.a4);
+      final document = await PdfDocument.openData(pdf.bytes);
+      final page = document.pages.single;
+      final isWide = width > height;
+      expect(page.width, closeTo(isWide ? 841.89 : 595.28, 0.01), reason: '$width x $height');
+      expect(page.height, closeTo(isWide ? 595.28 : 841.89, 0.01), reason: '$width x $height');
+      await document.dispose();
     }
   });
 }

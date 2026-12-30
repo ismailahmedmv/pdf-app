@@ -820,7 +820,7 @@
   "@keepRecent": {
     "description": "A switch"
   },
-  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
+  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
   "@keepRecentOn": {
     "description": "Below the switch while it is on"
   },
@@ -2365,9 +2365,25 @@
     }
   },
   "usePicturesText": "This app opens only PDFs. It can make a new one with a page for each picture. The pictures stay as they are.",
-  "usePictures": "Make a PDF",
-  "@usePictures": {
-    "description": "Button. See usePicturesText"
+  "photoPagesTitle": "How should the pages look?",
+  "@photoPagesTitle": {
+    "description": "Title of a question when photos become pages. The answers are photoOwnShape and photoOnA4"
+  },
+  "photoOwnShape": "Same shape as the photo",
+  "@photoOwnShape": {
+    "description": "Answer. The page has the shape of the photo"
+  },
+  "photoOwnShapeHint": "No white around it",
+  "@photoOwnShapeHint": {
+    "description": "Below photoOwnShape"
+  },
+  "photoOnA4": "Full A4 page",
+  "@photoOnA4": {
+    "description": "Answer. The page has the size of a sheet of paper"
+  },
+  "photoOnA4Hint": "White around the photo, good for printing",
+  "@photoOnA4Hint": {
+    "description": "Below photoOnA4"
   },
   "dropHere": "Drop your PDFs here to open them",
   "@dropHere": {
@@ -2958,7 +2974,7 @@
   },
   "notSaved": "Not saved",
   "@notSaved": {
-    "description": "For screen readers, on a dot beside the name of a file"
+    "description": "The title of a message, and for screen readers on a dot beside the name of a file"
   },
   "makingChanges": "Making your changes…",
   "@makingChanges": {
@@ -3036,6 +3052,27 @@
     }
   },
   "copyNotSaved": "The copy could not be saved. Check that there is enough space, or try another folder.",
+  "lostSaveText": "{name} was not saved, because your device closed this app while you chose a place for it. Please save it again.",
+  "@lostSaveText": {
+    "description": "{name} is a file, or thatFile when nobody knows its name",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lostSaveWithWork": "{name} was not saved, because your device closed this app while you chose a place for it. Look for your work under “{unfinished}” on the home screen, and save it again.",
+  "@lostSaveWithWork": {
+    "description": "{name} is a file, or thatFile when nobody knows its name. {unfinished} is unfinishedWork",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "unfinished": {
+        "type": "String"
+      }
+    }
+  },
   "useThePanel": "Use the buttons in the panel, so that the copy gets its password.",
   "@useThePanel": {
     "description": "When somebody saves with the keyboard while the tool for passwords is open"
@@ -3080,6 +3117,37 @@
   "unfinishedWork": "Unfinished work",
   "@unfinishedWork": {
     "description": "Title on the first screen"
+  },
+  "lastFilesTitle": "{count, plural, =1{The file you had open} other{The files you had open}}",
+  "@lastFilesTitle": {
+    "description": "Title of a notice on the home screen of a computer, when the app starts. The names of the files that were open last time are below",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lastFilesMore": "and {count} more",
+  "@lastFilesMore": {
+    "description": "Below the first names under lastFilesTitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "openLastFiles": "{count, plural, =1{Open it again} other{Open all {count}}}",
+  "@openLastFiles": {
+    "description": "Button. See lastFilesTitle",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "someFilesGone": "Some of these files are no longer in this app.",
+  "@someFilesGone": {
+    "description": "Message after openLastFiles"
   },
   "goOnWithIt": "Go on",
   "@goOnWithIt": {

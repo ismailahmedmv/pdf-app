@@ -104,6 +104,28 @@ void main() {
       expect(got.files.map((f) => f.name), ['a.pdf', 'b.pdf']);
     });
 
+    test('tells whether the person has chosen the files here', () async {
+      final got = <Arrival>[];
+      final listening = IncomingFiles().arrivals.listen(got.add);
+      addTearDown(listening.cancel);
+      await settle();
+      for (final isChosen in [true, false]) {
+        waiting.addAll([
+          for (final hasMore in [true, false])
+            {
+              'name': 'a.pdf',
+              'path': write('$isChosen $hasMore'),
+              'temporary': true,
+              'more': hasMore,
+              'chosen': isChosen,
+            },
+        ]);
+      }
+      await announce();
+      await settle();
+      expect([for (final arrival in got) (arrival.pdfs.length, arrival.wasChosen)], [(2, true), (2, false)]);
+    });
+
     test('files are kept while nobody listens', () async {
       final incoming = IncomingFiles();
       await listen(incoming).subscription.cancel();

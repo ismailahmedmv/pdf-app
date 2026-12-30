@@ -71,6 +71,30 @@ class RecentFile {
 /// What to tell a file by. The [content] is what `contentKey` gives, or null when it is not known yet.
 typedef FileMark = ({String name, String? content});
 
+/// Files that are open together, each by its [RecentFile.id].
+@immutable
+class OpenFiles {
+  const OpenFiles(this.ids, {this.inSight});
+
+  OpenFiles.fromJson(Map<String, Object?> json)
+    : ids = [for (final id in json['open']! as List<Object?>) id! as String],
+      inSight = json['inSight'] as String?;
+
+  static const none = OpenFiles([]);
+  final List<String> ids;
+
+  /// Null when that is the home screen, or a file that is not among them.
+  final String? inSight;
+
+  Map<String, Object?> toJson() => {'open': ids, 'inSight': ?inSight};
+
+  @override
+  bool operator ==(Object other) =>
+      other is OpenFiles && listEquals(other.ids, ids) && other.inSight == inSight;
+  @override
+  int get hashCode => Object.hash(Object.hashAll(ids), inSight);
+}
+
 /// The files whose name has every word of [search], in any order.
 List<RecentFile> findByName(List<RecentFile> files, String search) {
   final words = search.toLowerCase().split(RegExp(r'\s+'));
@@ -122,6 +146,36 @@ class RecentFiles extends ChangeNotifier {
   late final _storage = FolderStorage(_dir);
 
   static const _index = 'index.json';
+  static const _open = 'open.json';
+
+  /// Held by the window of the app that [lastOpen] is about. The system lets go of it when that window is gone.
+  RandomAccessFile? _openLock;
+
+  /// Lets go of that lock, after all that was asked for is written. Windows deletes no file that is open.
+  Future<void> close() => _queue.add(() async => _openLock?.close());
+
+  @override
+  void dispose() {
+    close().ignore();
+    super.dispose();
+  }
+
+  Future<bool> _isFirstWindow() async {
+    if (_openLock != null) return true;
+    final file = await File(p.join((await _dir()).path, 'open.lock')).open(mode: FileMode.append);
+    try {
+      _openLock = await file.lock();
+      return true;
+    } on FileSystemException {
+      await file.close();
+      return false;
+    }
+  }
+
+  Future<void> _deleteOpen() async {
+    final open = File(p.join((await _dir()).path, _open));
+    if (await open.exists()) await open.delete();
+  }
 
   Future<Directory> _dir() async =>
       _directory ??= await Directory(p.join((await appFolder()).path, 'recent')).create(recursive: true);
@@ -293,6 +347,36 @@ class RecentFiles extends ChangeNotifier {
     if (content != null && !_files.any((f) => f.content == content)) await memory?.forget(content);
   });
 
+  /// Which files were open when a computer last had the app open. None when nobody can read that, and while another window
+  /// of the app has them open.
+  Future<OpenFiles> lastOpen() => _queue.add(() async {
+    if (kIsWeb) return OpenFiles.none;
+    try {
+      if (!await _isFirstWindow()) return OpenFiles.none;
+      if (!await keepsFiles()) {
+        await _deleteOpen();
+        return OpenFiles.none;
+      }
+      final text = await _storage.read(_open);
+      return text == null ? OpenFiles.none : OpenFiles.fromJson(jsonDecode(text) as Map<String, Object?>);
+    } on Object {
+      return OpenFiles.none;
+    }
+  });
+
+  /// For [lastOpen], those of [files] that are in the list. Of several windows of the app, the first one counts.
+  Future<void> keepOpen(OpenFiles files) => _queue.add(() async {
+    if (kIsWeb || !await _isFirstWindow()) return;
+    // The stored list, because another window may have emptied it.
+    final listed = await keepsFiles()
+        ? {for (final file in await _read() ?? _files) file.id}
+        : const <String>{};
+    final ids = [...files.ids.where(listed.contains)];
+    if (ids.isEmpty) return _deleteOpen();
+    final inSight = listed.contains(files.inSight) ? files.inSight : null;
+    await _storage.write(_open, jsonEncode(OpenFiles(ids, inSight: inSight)));
+  });
+
   /// Empties the list and [memory], if wished with the exception of starred files.
   Future<void> clear({bool keepStarred = false}) => _change(() async {
     await _keep([
@@ -301,6 +385,8 @@ class RecentFiles extends ChangeNotifier {
           if (file.isStarred) file,
     ], isWished: true);
     await _deleteUnlisted();
+    // Its numbers say when each file was opened first.
+    await _deleteOpen();
     await memory?.forgetAll(except: {for (final file in _files) ?file.content});
   });
 

@@ -162,6 +162,7 @@ void main() {
     await app.settle();
     expect(listed(tester), ['beta.pdf', 'turned.pdf', 'form.pdf']);
     await app.press('Combine');
+    await app.until(() => app.workspace.tabs.isNotEmpty);
     expect(editor.lastOrder, startsWith('0:0 0:1 1:0'));
     expect(app.workspace.tabs.single.file.file.name, 'Combined.pdf');
   });
@@ -186,6 +187,10 @@ void main() {
       PdfFile(name: 'notes.txt', bytes: Uint8List.fromList([1, 2, 3])),
     ];
     await app.press('Add pictures');
+    await app.press('Cancel');
+    expect(find.text('Add another file to join.'), findsOneWidget);
+    await app.press('Add pictures');
+    await app.press('Same shape as the photo');
     expect(find.textContaining('notes.txt could not be added'), findsOneWidget);
     await app.press('OK');
     expect(find.text('One file, 4 pages'), findsOneWidget);

@@ -66,6 +66,39 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  for (final (what, size, text, inDhivehi) in [
+    ('phone', phone, 1.0, false),
+    ('small phone in Dhivehi', smallPhone, 2.0, true),
+  ]) {
+    testWidgets('whoever could not save it is told where it is on a $what', (tester) async {
+      await AppTester.loadFonts(tester);
+      final device = DraftTester(tester);
+      var app = await device.start(size: size, text: text, inDhivehi: inDhivehi);
+      await app.open('form.pdf');
+      await device.turnPage();
+      await device.wait();
+      final messenger = tester.binding.defaultBinaryMessenger;
+      var lost = ['Lease.pdf'];
+      messenger.setMockMethodCallHandler(savedNameChannel, (call) async {
+        final names = lost;
+        lost = [];
+        return names;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(savedNameChannel, null));
+      app = await device.stopAndStart(size: size, text: text, inDhivehi: inDhivehi);
+      final words = app.words;
+      await app.until(() => find.text(words.notSaved).evaluate().isNotEmpty);
+      await app.settle();
+      final message = find.text(words.lostSaveWithWork(words.apart('Lease.pdf'), words.unfinishedWork));
+      expect(message, findsOneWidget);
+      await app.picture('not saved with work $what');
+      await app.tap(find.text(words.ok));
+      await app.settle();
+      expect(find.text(words.unfinishedWork), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('what is typed is kept while the person goes on typing', (tester) async {
     final device = DraftTester(tester);
     var app = await device.start();

@@ -593,6 +593,12 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     }
 
     static func mayOpen(_ url: URL) -> Bool { ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") }
+
+    /// The address as a question shows it. A very long one from a made-up file could keep the screen busy for minutes.
+    static func shown(_ url: URL) -> String {
+        let address = url.absoluteString
+        return address.utf8.count > 300 ? String(decoding: Array(address.utf8.prefix(300)), as: UTF8.self) + "…" : address
+    }
 }
 
 /// Keeps the display link from holding on to the screen.

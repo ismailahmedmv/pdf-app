@@ -617,6 +617,18 @@ void main() {
       expect(drawing.at(197, 97), closeColour(const Color(0xffffffff)));
     });
 
+    test('leaves the rest of a larger page white', () async {
+      final file = result(
+        await pdfEditor.pictureToPdf(quarters(), width: 200, height: 100, page: const Size(200, 300)),
+      );
+      expect(await sizes(file), [const Size(200, 300)]);
+      final drawing = await draw(file);
+      expect(drawing.at(2, 97), closeColour(const Color(0xffffffff)));
+      expect(drawing.at(2, 103), closeColour(const Color(0xffff0000)));
+      expect(drawing.at(2, 197), closeColour(const Color(0xff0000ff)));
+      expect(drawing.at(2, 203), closeColour(const Color(0xffffffff)));
+    });
+
     test('can then be joined to other pages', () async {
       final page = result(await pdfEditor.pictureToPdf(quarters(), width: 200, height: 100));
       final file = result(
@@ -645,6 +657,9 @@ void main() {
     test('refuses a page without a size', () async {
       await expectLater(pdfEditor.pictureToPdf(quarters(), width: 0, height: 10), refused);
       await expectLater(pdfEditor.pictureToPdf(quarters(), width: double.nan, height: 10), refused);
+      for (final page in const [Size(9, 20), Size(20, double.nan), Size(20, double.infinity)]) {
+        await expectLater(pdfEditor.pictureToPdf(quarters(), width: 10, height: 10, page: page), refused);
+      }
     });
   });
 }

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../arrange/photo_pages.dart';
+import '../arrange/picture_page.dart';
 import '../core/change_document.dart';
 import '../core/pdf_file.dart';
 import '../files/incoming_files.dart';
@@ -38,11 +40,9 @@ Future<bool?> askToCombine(BuildContext context, List<PdfFile> files) => askWhic
   yes: context.words.combineThem,
 );
 
-/// Whether to make a PDF from [pictures], which cannot be opened as they are.
-Future<bool> askToUsePictures(BuildContext context, List<PdfFile> pictures) => askYesOrNo(
+/// Whether to make a PDF from [pictures], which cannot be opened as they are, and with what pages. Null for none.
+Future<PhotoPages?> askToUsePictures(BuildContext context, List<PdfFile> pictures) => askForPhotoPages(
   context,
   title: context.words.usePicturesTitle(pictures.length),
   text: context.words.usePicturesText,
-  no: context.words.notNow,
-  yes: context.words.usePictures,
 );

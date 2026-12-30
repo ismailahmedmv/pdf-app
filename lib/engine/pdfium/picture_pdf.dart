@@ -6,17 +6,28 @@ import 'package:image/image.dart' as img;
 import 'open_pdf.dart';
 import 'page_content.dart';
 
-/// Makes a PDF whose only page is [picture], stored as a JPEG.
+/// Makes a PDF whose only page is [picture], stored as a JPEG. On a larger page it is in the middle, and the rest is white.
 ///
 /// The file is written here rather than by PDFium, which can only store pixels
 /// without photo compression. That makes a photo about ten times as large.
-Uint8List pictureToPdf(Picture picture, {required double width, required double height}) {
-  if (!(width > 0 && height > 0 && width.isFinite && height.isFinite)) {
+Uint8List pictureToPdf(
+  Picture picture, {
+  required double width,
+  required double height,
+  double? pageWidth,
+  double? pageHeight,
+}) {
+  pageWidth ??= width;
+  pageHeight ??= height;
+  if (!(width > 0 && height > 0 && pageWidth >= width && pageHeight >= height) ||
+      !pageWidth.isFinite ||
+      !pageHeight.isFinite) {
     throw const EngineFailure.unexpected('The page size is not valid.');
   }
   final jpeg = encodeJpeg(picture, quality: 88, chroma: img.JpegChroma.yuv444);
-  final page = '${width.toStringAsFixed(2)} 0 0 ${height.toStringAsFixed(2)} 0 0';
-  final drawing = latin1.encode('q $page cm /P Do Q');
+  String number(double value) => value.toStringAsFixed(2);
+  final place = [width, 0.0, 0.0, height, (pageWidth - width) / 2, (pageHeight - height) / 2];
+  final drawing = latin1.encode('q ${place.map(number).join(' ')} cm /P Do Q');
   final file = BytesBuilder(copy: false);
   final offsets = <int>[];
 
@@ -36,7 +47,7 @@ Uint8List pictureToPdf(Picture picture, {required double width, required double 
   object('<</Type/Catalog/Pages 2 0 R>>');
   object('<</Type/Pages/Count 1/Kids[3 0 R]>>');
   object(
-    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width.toStringAsFixed(2)} ${height.toStringAsFixed(2)}]'
+    '<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${number(pageWidth)} ${number(pageHeight)}]'
     '/Resources<</XObject<</P 5 0 R>>>>/Contents 4 0 R>>',
   );
   object('<</Length ${drawing.length}>>', drawing);

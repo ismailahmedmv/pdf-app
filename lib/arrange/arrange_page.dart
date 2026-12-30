@@ -19,6 +19,7 @@ import '../workspace/working_file.dart';
 import 'arrange_actions.dart';
 import 'arrange_model.dart';
 import 'page_grid.dart';
+import 'photo_pages.dart';
 import 'source_files.dart';
 
 /// Moves, turns and deletes pages, adds others, and makes a new file of some of them.
@@ -91,8 +92,10 @@ class _ArrangePageState extends State<ArrangePage> {
     try {
       final picked = await pick();
       if (picked.isEmpty || !mounted) return;
+      final photoPages = arePictures ? await askForPhotoPages(context) : null;
+      if (arePictures && photoPages == null || !mounted) return;
       setState(() => _busy = context.words.adding);
-      final added = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
+      final added = await openSourceFiles(context, picked, photoPages: photoPages, notes: notes);
       if (!mounted) {
         for (final source in added) {
           source.document.dispose();

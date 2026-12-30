@@ -285,6 +285,9 @@ struct SavedFile {
         }
     }
 
+    /// The links, comments and fields of a page, as they stand in its list.
+    func annotations(of page: Int) throws -> [PDFItem] { try follow(object(pages[page]).map?["Annots"])?.list ?? [] }
+
     /// The instructions that draw a page.
     func instructions(of page: Int) throws -> [UInt8] {
         try contents(of: page).reduce(into: []) { all, number in
@@ -349,6 +352,8 @@ struct SavedFile {
         var unused: [String: Set<String>] = [:]
         /// Parts of the page whose words the structure of the file must forget.
         var numbers = Set<Int>()
+        /// Links that change, by their places in the page's list. Nil for those that go.
+        var links: [Int: PDFItem?] = [:]
     }
 
     /// The whole file again, with changed pages. The old instructions are not in it any more.
@@ -402,6 +407,17 @@ struct SavedFile {
             // Programs keep a copy of the page here, and a small picture of it.
             about["PieceInfo"] = nil
             about["Thumb"] = nil
+            if !change.links.isEmpty {
+                var list = try annotations(of: page).map { Optional($0) }
+                for (index, link) in change.links where list.indices.contains(index) {
+                    // Something else can point to it, such as the structure for screen readers. Then it is empty.
+                    if case .ref(let number)? = list[index] {
+                        new[number] = object(number, link ?? .word("null"))
+                        if link == nil { list[index] = nil }
+                    } else { list[index] = link }
+                }
+                about["Annots"] = .list(list.compactMap { $0 })
+            }
             if let top = change.top {
                 // The other file's objects move behind the ones of this file.
                 let shift = next

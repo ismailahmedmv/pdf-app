@@ -23,6 +23,7 @@ import '../workspace/view_place.dart';
 import '../workspace/working_file.dart';
 import 'dark_pages.dart';
 import 'even_width_layout.dart';
+import 'link_address.dart';
 import 'one_page_view.dart';
 import 'page_controls.dart';
 import 'reader_bar.dart';
@@ -63,6 +64,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     onFit: fit,
   );
   final _lightPages = LightPages();
+  final _links = PageLinks();
   final _searchFocus = FocusNode(debugLabel: 'Search');
   final _spokenMark = SpokenMark();
   @override
@@ -128,6 +130,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _searcher.dispose();
     _viewer.removeListener(_noteView);
     _lightPages.dispose();
+    _links.dispose();
     pages.dispose();
     _searchFocus.dispose();
     hasSelection.dispose();
@@ -466,11 +469,15 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                   ),
                   child: Listener(
                     onPointerDown: (event) => _lastTouch = event.position,
-                    child: PdfViewer(
-                      _documentRef,
-                      controller: _viewer,
-                      initialPageNumber: _page.value,
-                      params: _viewerParams(background),
+                    child: LinkAddress(
+                      viewer: _viewer,
+                      links: _links,
+                      child: PdfViewer(
+                        _documentRef,
+                        controller: _viewer,
+                        initialPageNumber: _page.value,
+                        params: _viewerParams(background),
+                      ),
                     ),
                   ),
                 ),
@@ -540,6 +547,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
       linkHandlerParams: PdfLinkHandlerParams(
         onLinkTap: _onLinkTap,
         customPainter: (canvas, pageRect, page, links) {
+          _links[page.pageNumber] = links;
           final paint = Paint()..color = dark ? const Color(0x40FF8F8A) : const Color(0x22B3122A);
           // The others are comments and form fields, see [_onLinkTap].
           for (final link in links.where((link) => link.dest != null || link.url != null)) {

@@ -268,8 +268,9 @@ final class EditTests: XCTestCase {
         return ReaderModel(document: document, file: copy, recent: recent, password: nil, library: library)
     }
 
+    /// Long, because the simulators are sometimes twenty times slower than usual. It goes on as soon as it can.
     private func wait(_ what: String = "", until done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<1200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(done(), "Waited too long: \(what)")
     }
 
@@ -555,20 +556,20 @@ final class EditTests: XCTestCase {
 
     /// A page with these instructions. `start` and `table` can spoil the list of objects.
     private func raw(_ instructions: String, resources: String = "/Font<</F1 5 0 R>>", font: String = "/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[250 300]",
-                     table: String? = nil) -> Data {
+                     table: String? = nil, page: String = "", more: String? = nil) -> Data {
         let objects = [
             "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
-            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<<\(resources)>>>>",
+            "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<<\(resources)>>\(page)>>",
             "<</Length \(instructions.utf8.count)>>\nstream\n\(instructions)\nendstream", "<</Type/Font\(font)>>",
-        ]
+        ] + (more.map { [$0] } ?? [])
         var file = "%PDF-1.4\n", places: [Int] = []
         for (number, object) in objects.enumerated() {
             places.append(file.utf8.count)
             file += "\(number + 1) 0 obj\n\(object)\nendobj\n"
         }
         let start = file.utf8.count
-        file += table ?? "xref\n0 6\n0000000000 65535 f \n" + places.map { String(format: "%010d 00000 n \n", $0) }.joined()
-        return Data((file + "trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n\(start)\n%%EOF\n").utf8)
+        file += table ?? "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n" + places.map { String(format: "%010d 00000 n \n", $0) }.joined()
+        return Data((file + "trailer\n<</Size \(objects.count + 1)/Root 1 0 R>>\nstartxref\n\(start)\n%%EOF\n").utf8)
     }
 
     func testInksAreNotTakenForGrey() throws {
@@ -606,11 +607,13 @@ final class EditTests: XCTestCase {
     }
 
     /// The file without some words and pictures of a page, and all that is in it.
-    private func taken(_ data: Data, page: Int = 0, lines: [Int] = [], pictures: [Int] = []) throws -> (data: Data, all: String) {
-        let file = try SavedFile(data), instructions = try PageInstructions(file, page: page), found = instructions.lines()
-        let gone = pictures.map { instructions.pictures[$0] }, words = lines.flatMap { found[$0] } + instructions.hidden(on: gone)
+    private func taken(_ data: Data, page: Int = 0, lines: [Int] = [], pictures: [Int] = [], new: [PageLinks.NewLine] = []) throws -> (data: Data, all: String) {
+        let file = try SavedFile(data), instructions = try PageInstructions(file, page: page), found = instructions.lines() ?? []
+        let gone = pictures.map { instructions.pictures[$0] }, goneLines = lines.map { found[$0] }
+        let words = try goneLines.flatMap { $0 } + instructions.hidden(on: gone) + (instructions.copies(of: goneLines, in: CGRect(x: 0, y: 0, width: 400, height: 400)))
         let change = SavedFile.Change(instructions: try instructions.without(words: words, pictures: gone),
-                                      unused: instructions.unused(words: words, pictures: gone), numbers: instructions.numbers(of: words))
+                                      unused: instructions.unused(words: words, pictures: gone), numbers: instructions.numbers(of: words),
+                                      links: try PageLinks(instructions, lines: goneLines, pictures: gone, new: new).changes(in: file, page: page))
         let result = try file.with([page: change])
         return (result, try everything(in: SavedFile(result), result))
     }
@@ -648,7 +651,7 @@ final class EditTests: XCTestCase {
         let font = "/Subtype/Type3/FontMatrix[0.001 0 0 0.001 0 0]/FirstChar 32/Widths[400 400]/Encoding<</Differences[32/OwnLetter/OwnLetter]>>"
         func without(_ part: String) throws -> String {
             let data = raw(rest + "\n" + part + "\n" + rest, resources: lists, font: font), page = try PageInstructions(SavedFile(data), page: 0)
-            XCTAssertEqual(page.lines().count, 1, "Unseen words are no line")
+            XCTAssertEqual(page.lines()?.count, 0, "Unseen words are no line")
             let all = try taken(data, pictures: [0]).all
             XCTAssertEqual(count("OwnLetter", in: all), 0, "Its font names its letters")
             XCTAssertEqual(count("NewText1 5", in: all), 0)
@@ -702,10 +705,184 @@ final class EditTests: XCTestCase {
     }
 
     func testAPageWithVeryManyPieces() throws {
-        let words = (0..<100).flatMap { y in (0..<180).map { x in "1 0 0 1 \(5 + CGFloat(x) * 1.6) \(395 - CGFloat(y) * 3.9) Tm ( ) Tj" } }.joined(separator: " ")
+        let words = (0..<100).flatMap { y in (0..<180).map { x in "1 0 0 1 \(5 + CGFloat(x) * 1.6) \(395 - CGFloat(y) * 3.9) Tm (!) Tj" } }.joined(separator: " ")
         let start = Date()
-        XCTAssertEqual(try PageInstructions(SavedFile(raw("BT /F1 2 Tf \(words) ET")), page: 0).lines().count, 100)
+        XCTAssertEqual(try PageInstructions(SavedFile(raw("BT /F1 2 Tf \(words) ET")), page: 0).lines()?.count, 100)
         XCTAssertEqual(Date().timeIntervalSince(start) < 10, true)
+    }
+
+    // MARK: Columns, links and copies
+
+    func testALongerLineKeepsOutOfTheNextColumn() throws {
+        let editor = try PageEditor(PDFWork.open(raw(at(20, 100, "one bee") + at(70, 100, "a hound") + at(20, 80, "alone"), font: EditTests.even)))
+        let page = editor.page(0)
+        XCTAssertEqual(page.lines.map(\.text), ["one bee", "a hound", "alone"])
+        for (line, most) in [(page.lines[0], CGFloat(70)), (page.lines[2], page.room.maxX)] {
+            let new = line.with("many more words than there is any room for here", face: line.face, wanted: line.wanted,
+                                on: line.room(beside: page.lines.filter { $0.id != line.id }, in: page.room))
+            XCTAssertLessThan(new.box.maxX, most + 0.5)
+            XCTAssertLessThan(new.size, line.size)
+        }
+    }
+
+    /// Unfinished work of a file with a password must not hold words that anybody can read.
+    func testUnfinishedWorkOfALockedFileIsLocked() throws {
+        let words = "Ferry times tomorrow", document = try PDFWork.open(data("edit")), editor = try PageEditor(document)
+        let line = try XCTUnwrap(editor.page(0).lines.first { !$0.text.isEmpty })
+        let new = try editor.finished([0: PageEdit(goneLines: [XCTUnwrap(line.number)], added: [line.with(words, face: line.face, wanted: line.wanted, on: .infinite)])], like: document)
+        let locked = try PDFWork.locked(PDFWork.open(new), password: "secret")
+        for text in [words, line.text] { XCTAssertNil(locked.range(of: Data(text.utf8))) }
+        XCTAssertTrue(try XCTUnwrap(PDFDocument(data: locked)).isLocked)
+    }
+
+    func testAVeryLongAddressIsShownInPart() throws {
+        let long = try XCTUnwrap(URL(string: "https://example.com/" + String(repeating: "a", count: 100_000)))
+        XCTAssertEqual(PDFScreen.shown(long).count, 301)
+        XCTAssertTrue(PDFScreen.shown(long).hasPrefix("https://example.com/a"))
+        XCTAssertEqual(PDFScreen.shown(try XCTUnwrap(URL(string: "https://example.com/b"))), "https://example.com/b")
+    }
+
+
+    /// Letters that are all 5.56 wide at a size of 10. A space is half of that.
+    private static let even = "/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[278 \(String(repeating: "556 ", count: 94))]"
+    private func at(_ x: CGFloat, _ y: CGFloat, _ text: String, _ how: String = "/F1 10 Tf") -> String { "BT \(how) \(x) \(y) Td (\(text)) Tj ET " }
+    private func width(_ text: String) -> CGFloat { text.reduce(0) { $0 + ($1 == " " ? 2.78 : 5.56) } }
+    private func found(_ content: String, resources: String = "/Font<</F1 5 0 R>>") throws -> [String]? {
+        try PageInstructions(SavedFile(raw(content, resources: resources, font: EditTests.even)), page: 0).lines()?.map { PageInstructions.text(of: $0)?.text ?? "" }
+    }
+
+    func testColumnsAndCellsStayApart() throws {
+        let left = ["one dog and a hen", "one bee", "on and on and bang", "an ebb and a pond"], right = ["a hound had a bone", "e gap", "gone on a bend", "no end"]
+        for room in [CGFloat(12), 5] {
+            let x = 20 + left.map(width).max()! + room
+            let rows = left.indices.map { at(20, 180 - CGFloat($0) * 12, left[$0]) + at(x, 180 - CGFloat($0) * 12, right[$0]) }.joined()
+            let columns = left.indices.map { at(20, 180 - CGFloat($0) * 12, left[$0]) }.joined() + right.indices.map { at(x, 180 - CGFloat($0) * 12, right[$0]) }.joined()
+            for content in [rows, columns] { XCTAssertEqual(try found(content)?.sorted(), (left + right).sorted(), "\(room)") }
+        }
+        let names = ["banana", "bread", "egg"], counts = ["100", "20", "3"]
+        func table(_ room: CGFloat) -> String {
+            names.indices.map { at(60 - width(names[$0]) - room / 2, 180 - CGFloat($0) * 14, names[$0]) + at(60 + room / 2, 180 - CGFloat($0) * 14, counts[$0]) }.joined()
+        }
+        for (before, after, room) in [("", "0 g 59.8 80 0.4 120 re f", CGFloat(4)), ("", "0.5 w 20 190 80 -14 re 20 176 80 -14 re 20 162 80 -14 re 60 190 m 60 148 l S", 4),
+                                      ("0.8 g 20 148 40 42 re f 0.9 g 60 148 40 42 re f 0 g ", "", 4), ("", "", 9)] {
+            XCTAssertEqual(try found(before + table(room) + after)?.sorted(), (names + counts).sorted(), "\(before)\(after)")
+        }
+        // A page that is written sideways has columns too.
+        XCTAssertEqual(try found("0 1 -1 0 200 0 cm " + table(9))?.sorted(), (names + counts).sorted())
+    }
+
+    func testWordsOfALineStayTogether() throws {
+        let words = ["one", "dog", "and", "a", "hen", "had", "a", "bone"], whole = words.joined(separator: " ")
+        func row(_ room: CGFloat) -> String {
+            var x: CGFloat = 5
+            return words.map { word in
+                defer { x += width(word) + room }
+                return at(x, 100, word)
+            }.joined()
+        }
+        for content in [row(2.78), row(8), "BT /F1 10 Tf 7 Tw 5 100 Td (\(whole)) Tj ET", row(2.78) + "0 g 5 98.5 190 0.5 re f", "1 1 0 rg 23 97 19 12 re f 0 g " + row(2.78)] {
+            XCTAssertEqual(try found(content), [whole], content)
+        }
+        XCTAssertEqual(try found("BT /F1 10 Tf 4 Tc 5 100 Td (a bone) Tj ( and a hen) Tj ET"), ["a bone and a hen"], "Letters that are set apart")
+        XCTAssertEqual(try found(at(5, 124, "on and on and bang") + at(5, 112, "a hound had a bone") + row(4.5) + at(5, 88, "an ebb and a pond"))?.contains(whole), true)
+    }
+
+    /// Fonts of signs have a box where others have an o. Typing the line again would lose it.
+    func testABoxToTickStaysAsItIs() throws {
+        let fonts = "/Font<</F1 5 0 R/F2<</Type/Font/Subtype/TrueType/BaseFont/ABCDEF+Wingdings-Regular/Encoding/WinAnsiEncoding/FirstChar 111/Widths[890]>>>>"
+        let content = at(5, 100, "I agree:") + at(52, 100, "o", "/F2 10 Tf") + at(63, 100, "Yes") + at(83, 100, "o", "/F2 10 Tf") + at(94, 100, "No, never")
+        XCTAssertEqual(try found(content, resources: fonts), ["I agree:", "", "Yes", "", "No, never"])
+        let all = try taken(raw(content, resources: fonts, font: EditTests.even), lines: [2]).all
+        XCTAssertEqual(count("Yes", in: all), 0)
+        XCTAssertEqual(count("(o)", in: all), 2)
+    }
+
+    /// Programs that recognise words write them unseen over what people see.
+    func testUnseenCopiesOfALineGoToo() throws {
+        let line = at(20, 100, "Secret 4711"), other = at(20, 80, "Open words")
+        for copy in [at(20, 100, "Secret 4711", "3 Tr /F1 10 Tf"), at(22, 102, "Secret 4711", "3 Tr /F1 9 Tf"), at(20, 100, "Secret", "3 Tr /F1 10 Tf") + at(56, 100, "4711", "3 Tr /F1 10 Tf"),
+                     at(20, 30, "secret 4711", "3 Tr /F1 10 Tf"), at(20, 100, "S3cret", "3 Tr /F1 10 Tf"), at(900, 100, "Secret 4711"), "/G1 gs " + at(20, 100, "Secret 4711") + "/G2 gs "] {
+            for content in [line + other + copy, "q \(copy)Q " + line + other] {
+                let data = raw(content, resources: "/Font<</F1 5 0 R>>/ExtGState<</G1<</ca 0>>/G2<</ca 1>>>>", font: EditTests.even)
+                let index = try XCTUnwrap(PageInstructions(SavedFile(data), page: 0).lines()?.firstIndex { PageInstructions.text(of: $0)?.text == "Secret 4711" && $0[0].start.x < 400 })
+                let all = try taken(data, lines: [index]).all
+                for word in ["ecret", "4711", "S3cret"] { XCTAssertEqual(count(word, in: all), 0, copy) }
+                XCTAssertEqual(count("Open words", in: all), 1)
+            }
+        }
+        // The copy of a line that stays, even with the same words.
+        let twice = raw(line + at(20, 80, "Secret 4711") + at(20, 100, "Secret 4711", "3 Tr /F1 10 Tf") + at(20, 80, "Secret 4711", "3 Tr /F1 10 Tf"), font: EditTests.even)
+        XCTAssertEqual(count("Secret 4711", in: try taken(twice, lines: [0]).all), 2)
+    }
+
+    private static let address = "https://www.harbour.example/rules"
+    private func link(_ rect: String, _ more: String = "/A<</S/URI/URI(\(EditTests.address))>>") -> String { "<</Type/Annot/Subtype/Link/Rect[\(rect)]\(more)>>" }
+    /// "Read www.harbour.example/rules now" above another line. The address goes from 28 to 184.
+    private func linked(_ annotations: String, _ more: String = "") -> Data {
+        raw(at(5, 100, "Read www.harbour.example/rules now", "/F1 9 Tf") + at(5, 80, "Another line of words", "/F1 9 Tf") + more, font: EditTests.even, page: "/Annots[\(annotations)]")
+    }
+
+    private func newLine(_ text: String) -> PageLinks.NewLine {
+        PageLinks.NewLine(text: text, box: CGRect(x: 5, y: 98, width: CGFloat(text.count) * 5, height: 10)) { part in
+            CGRect(x: 5 + CGFloat(text.distance(from: text.startIndex, to: part.lowerBound)) * 5, y: 98, width: CGFloat(text[part].count) * 5, height: 10)
+        }
+    }
+
+    func testALinkGoesWithItsWords() throws {
+        let words = "27 98 158 108"
+        let one = try taken(linked(link(words)), lines: [0]).all
+        XCTAssertEqual(count("harbour", in: one), 0)
+        XCTAssertEqual(count("harbour", in: try taken(linked(link(words)), lines: [1]).all), 2, "Another line has nothing to do with it")
+        for kind in ["Text/Contents(Note)", "Widget/FT/Tx/T(Name)", "Highlight/QuadPoints[27 108 158 108 27 98 158 98]"] {
+            let all = try taken(linked("\(link(words)) <</Type/Annot/Subtype/\(kind.replacingOccurrences(of: "Text/", with: "Text /"))/Rect[\(words)]>>"), lines: [0]).all
+            XCTAssertEqual(count("/Rect", in: all), 1, "Comments and fields stay: \(kind)")
+        }
+        // Something else can point to it. Then it must not keep the address either.
+        let pointed = raw(at(5, 100, "Read this", "/F1 9 Tf"), font: EditTests.even, page: "/Annots[6 0 R]/Other[6 0 R]", more: link("4 98 60 108"))
+        XCTAssertEqual(count("harbour", in: try taken(pointed, lines: [0]).all), 0)
+        // With a changed line, it stays only on the same words or its own address.
+        for (text, isKept) in [("Read www.dock.example/rules now", false), ("Read www.harbour.example/rules/2027 now", false), ("Read www.harbour.example.org now", false),
+                               ("Please read www.harbour.example/rules, now", true), ("Read https://www.harbour.example/rules.", true)] {
+            let all = try taken(linked(link(words)), lines: [0], new: [newLine(text)]).all
+            XCTAssertEqual(count("harbour", in: all), isKept ? 1 : 0, text)
+            if text.hasPrefix("Please") { XCTAssertEqual(count("65.000 98.000 190.000 108.000", in: all), 1) }
+        }
+        let contents = linked(link(words, "/Dest[3 0 R/Fit]"))
+        XCTAssertEqual(count("/Link", in: try taken(contents, lines: [0], new: [newLine("New words")]).all), 1, "It leads to a page that is still there")
+        XCTAssertEqual(count("/Link", in: try taken(contents, lines: [0]).all), 0)
+        // It is on the other line too.
+        let quads = "/QuadPoints[27 108 158 108 27 98 158 98 5 88 50 88 5 78 50 78]/A<</S/URI/URI(\(EditTests.address))>>"
+        XCTAssertEqual(count("5.000 78.000 50.000 88.000", in: try taken(linked(link("5 78 158 108", quads)), lines: [0]).all), 1)
+        XCTAssertEqual(count("/Link", in: try taken(linked(link("3 75 190 112")), lines: [0]).all), 1)
+        let picture = "q 40 0 0 40 150 140 cm BI /W 1 /H 1 ID x EI Q "
+        XCTAssertEqual(count("harbour", in: try taken(linked(link(words), picture), lines: [0]).all), 0)
+    }
+
+    /// Small files that would keep the app busy for minutes or fill its memory.
+    func testFilesMadeToHangTheAppAreRefused() throws {
+        func time(_ most: Double, _ what: String, _ work: () throws -> Void) rethrows {
+            let start = Date()
+            try work()
+            XCTAssertEqual(Date().timeIntervalSince(start) < most, true, what)
+        }
+        let signs = "/Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica/FirstChar 97/Widths[500 0]/Encoding<</Differences[97/uni0628/uni064E]>>>>>>"
+        try time(10, "Vowel signs") {
+            let lines = (0..<50).map { "1 0 0 1 5 \(5 + $0 * 9) Tm (\(String(repeating: "ab", count: 2400))) Tj" }.joined(separator: " ")
+            XCTAssertEqual(try found("BT /F1 1 Tf \(lines) ET", resources: signs)?.count, 50)
+        }
+        try time(10, "One line") {
+            XCTAssertNil(try found("BT /F1 1 Tf 5 5 Td (\(String(repeating: "ab", count: 64000))) Tj ET", resources: signs))
+            XCTAssertNil(try found("BT /F1 1 Tf \((0..<19_000).map { "1 0 0 1 \($0) 5 Tm (a) Tj" }.joined(separator: " ")) ET"))
+        }
+        try time(10, "Parts") {
+            _ = try found(String(repeating: "/A <</MCID 1>> BDC ", count: 190) + "BT /F1 9 Tf " + String(repeating: "/A <</MCID 1>> BDC (a) Tj EMC ", count: 4900) + "ET")
+        }
+        try time(60, "Lines, copies and links") {
+            let many = (0..<4900).map { "1 0 0 1 \(($0 % 70) * 30) \(($0 / 70) * 9) Tm (a\($0)) Tj" }.joined(separator: " ")
+            let data = raw("BT /F1 1 Tf 3 Tr \(many) 0 Tr \(many) ET", font: EditTests.even, page: "/Annots[\(String(repeating: link("0 0 9 9"), count: 2000))]")
+            XCTAssertEqual(try PageInstructions(SavedFile(data), page: 0).lines()?.count, 4900)
+            _ = try taken(data, lines: Array(0..<20))
+        }
     }
 
     func testADeletedPictureLeavesTheFile() throws {

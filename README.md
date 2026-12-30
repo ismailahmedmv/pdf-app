@@ -7,7 +7,8 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 - **Edit:** type in a line that is on the page already, or delete a line or a picture.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
-- **Scan** paper with a phone or a tablet, or make a PDF from pictures. On Android you can share photos with the app.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures, in their own shape or on full A4 pages.
+  On Android you can share photos with the app, and hold its icon to scan, open or sign.
 - **In English and Dhivehi.** The app asks which one at the first start.
 - **Unfinished work** is still there when the app was stopped.
 - **With the keyboard alone, or with a screen reader,** you can fill in, sign and save.
@@ -46,7 +47,8 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
   removes them for all files but the starred ones you keep. It also remembers that you have filled in or signed a file once,
   so that a hint for beginners stays away. When Android stops the app in the background, it keeps the number of the file in
-  sight, so that the file opens again.
+  sight, so that the file opens again. On a computer it keeps the numbers of the files that are open, so that it can offer
+  them the next time.
 - The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
   site.
 

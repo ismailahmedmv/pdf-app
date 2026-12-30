@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
@@ -54,8 +54,18 @@ class PdfiumEditor implements PdfEditor {
   Future<Uint8List> copyForPrinter(PdfFile file) => _ask('copyForPrinter', {'file': _file(file)});
 
   @override
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>
-      _ask('pictureToPdf', {'picture': _picture(picture), 'width': width, 'height': height});
+  Future<Uint8List> pictureToPdf(
+    RgbaPicture picture, {
+    required double width,
+    required double height,
+    Size? page,
+  }) => _ask('pictureToPdf', {
+    'picture': _picture(picture),
+    'width': width,
+    'height': height,
+    'pageWidth': page?.width,
+    'pageHeight': page?.height,
+  });
 
   @override
   Future<List<PdfField>> readFields(PdfFile file) async {

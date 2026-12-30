@@ -14,6 +14,8 @@ import '../files/file_service.dart';
 import '../words/name_text.dart';
 import '../words/words.dart';
 import 'page_grid.dart';
+import 'photo_pages.dart';
+import 'picture_page.dart';
 import 'source_files.dart';
 
 /// Joined files, and whether the person wants to arrange the pages next.
@@ -63,7 +65,7 @@ class _CombinePageState extends State<_CombinePage> {
   void initState() {
     super.initState();
     // Dialogs need the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _open(widget.files, arePictures: false));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _open(widget.files));
   }
 
   @override
@@ -74,11 +76,11 @@ class _CombinePageState extends State<_CombinePage> {
     super.dispose();
   }
 
-  Future<void> _open(List<PdfFile> picked, {required bool arePictures}) async {
+  Future<void> _open(List<PdfFile> picked, {PhotoPages? photoPages}) async {
     final notes = <String>[];
     var opened = const <SourceFile>[];
     try {
-      opened = await openSourceFiles(context, picked, arePictures: arePictures, notes: notes);
+      opened = await openSourceFiles(context, picked, photoPages: photoPages, notes: notes);
     } on Object {
       notes.add(currentWords.filesNotAdded);
     }
@@ -99,9 +101,11 @@ class _CombinePageState extends State<_CombinePage> {
     try {
       final picked = await pick();
       if (picked.isEmpty || !mounted) return;
+      final photoPages = arePictures ? await askForPhotoPages(context) : null;
+      if (arePictures && photoPages == null || !mounted) return;
       setState(() => _busy = (words) => words.adding);
       _isChanged = true;
-      await _open(picked, arePictures: arePictures);
+      await _open(picked, photoPages: photoPages);
     } on Object {
       if (!mounted) return;
       setState(() => _busy = null);

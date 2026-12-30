@@ -28,11 +28,17 @@ struct PageInstructions {
         /// Recognised words, which are drawn without a trace. Not the ones that cut out a picture.
         var isHidden: Bool
         /// Whether the font says which letters these are.
-        fileprivate var isKnown: Bool
+        var isKnown: Bool
+        /// Whether the font has pictures instead of letters.
+        var isSign: Bool
+        /// Whether all letters are as wide as each other.
+        var isFixed: Bool
+        /// The room that is added to each letter.
+        var spread: CGFloat
         /// Its letters, counted from `start`.
         var shapes: [LineText.Shape]
         /// The marked parts of the page that these words are in.
-        fileprivate var parts: [Part]
+        fileprivate var parts: Parts?
         fileprivate var font: String
         fileprivate var instead: String?
         /// Whether it can go without moving text that stays: the width must be known if more text follows right behind it.
@@ -59,6 +65,26 @@ struct PageInstructions {
         var hasWords: Bool
     }
 
+    /// The parts that are open at one place. Those further out are shared, because a small file can have very many.
+    fileprivate final class Parts: Equatable {
+        let part: Part?, outer: Parts?, count: Int
+        init(_ part: Part?, in outer: Parts?) { (self.part, self.outer, count) = (part, outer, (outer?.count ?? 0) + 1) }
+        static func == (one: Parts, other: Parts) -> Bool { one === other }
+    }
+
+    /// All parts that these words are in, each once.
+    private static func parts(of gone: [Words]) -> [Part] {
+        var seen = Set<ObjectIdentifier>(), found: [Part] = []
+        for piece in gone {
+            var next = piece.parts
+            while let here = next, seen.insert(ObjectIdentifier(here)).inserted {
+                if let part = here.part { found.append(part) }
+                next = here.outer
+            }
+        }
+        return found
+    }
+
     /// A line that was changed in the app for the other systems. That app draws it as a picture, with the words over it as
     /// unseen text and once more in the name of the part, so everything has to go together.
     private struct ChangedLine {
@@ -76,6 +102,10 @@ struct PageInstructions {
     let bytes: [UInt8]
     private(set) var words: [Words] = []
     private(set) var pictures: [Picture] = []
+    /// Lines and edges that are drawn along the page or down.
+    private(set) var rules: [PageRule] = []
+    /// Where drawings are that the page only refers to.
+    private(set) var drawings: [CGRect] = []
     /// Where the page uses what is said about its parts under a name.
     private var named: [Part] = []
     private var changedLines: [ChangedLine] = []
@@ -133,8 +163,7 @@ struct PageInstructions {
 
     /// The parts that say something about these words.
     private static func spoken(_ gone: [Words]) -> [Part] {
-        var seen = Set<Range<Int>>()
-        return gone.flatMap(\.parts).filter { $0.hasWords && seen.insert($0.place).inserted }
+        parts(of: gone).filter(\.hasWords)
     }
 
     /// The changed lines whose pictures go.
@@ -142,12 +171,14 @@ struct PageInstructions {
         changedLines.filter { !$0.pictures.isEmpty && $0.pictures.allSatisfy { gone.contains(pictures[$0]) } }
     }
 
+    /// The words that the shared app has put over the pictures of its changed lines.
+    var writtenWords: Set<Int> { changedLines.filter { $0.isClosed && !$0.pictures.isEmpty }.reduce(into: []) { $0.formUnion($1.words) } }
+
     /// Recognised words that lie on these pictures. They mean nothing without them.
     func hidden(on gone: [Picture]) -> [Words] {
         let boxes = gone.map { CGRect(x: 0, y: 0, width: 1, height: 1).applying($0.matrix) }
         // The words of a changed line go with its own picture, and stay when only one behind it goes.
-        let lines = changedLines.filter { $0.isClosed && !$0.pictures.isEmpty }
-        let all = lines.reduce(into: Set<Int>()) { $0.formUnion($1.words) }
+        let all = writtenWords
         let changed = changed(gone).filter(\.isClosed).reduce(into: Set<Int>()) { $0.formUnion($1.words) }
         return words.enumerated().filter { number, piece in
             guard piece.isHidden else { return false }
@@ -193,35 +224,11 @@ struct PageInstructions {
     var used: [String: Set<String>] { ["Font": fonts, "XObject": Set(pictures.map(\.name)), "Properties": Set(named.compactMap(\.name))] }
 
     /// The numbers by which the structure of the file knows the parts with these words.
-    func numbers(of gone: [Words]) -> Set<Int> { Set(gone.flatMap(\.parts).compactMap(\.number)) }
+    func numbers(of gone: [Words]) -> Set<Int> { Set(PageInstructions.parts(of: gone).compactMap(\.number)) }
 
     /// Words that stand in one line, from left to right as they are read. Slanted and mirrored words are left out.
-    func lines() -> [[Words]] {
-        var lines: [[Words]] = []
-        for turn in [CGFloat(0), 90, 180, 270] {
-            func along(_ point: CGPoint) -> CGFloat { [point.x, point.y, -point.x, -point.y][Int(turn) / 90] }
-            func across(_ point: CGPoint) -> CGFloat { [point.y, -point.x, -point.y, point.x][Int(turn) / 90] }
-            var found: [(words: [Words], end: CGFloat, across: CGFloat, size: CGFloat)] = []
-            for piece in words.filter({ $0.isSeen && $0.turn == turn && (0.5..<2000).contains($0.size) }).sorted(by: { along($0.start) < along($1.start) }) {
-                let start = along(piece.start), end = piece.end.map(along) ?? start
-                if let place = found.firstIndex(where: { line in
-                    let size = min(line.size, piece.size)
-                    // Letters that nobody can read stay apart, or they would go without a word.
-                    return line.words[0].isKnown == piece.isKnown && abs(line.across - across(piece.start)) < size * 0.35 && start - line.end < size * 1.2
-                }) {
-                    found[place].words.append(piece)
-                    found[place].end = max(found[place].end, end)
-                    found[place].size = max(found[place].size, piece.size)
-                } else { found.append(([piece], end, across(piece.start), piece.size)) }
-            }
-            // Without its width, nobody knows which words belong to a piece when others stand beside it.
-            lines += found.filter { line in
-                line.words.allSatisfy { $0.end != nil }
-                    || line.words.count == 1 && found.filter { abs($0.across - line.across) < line.size * 0.35 }.count == 1
-            }.map(\.words)
-        }
-        return lines
-    }
+    /// Nil when there are more than any page has.
+    func lines() -> [[Words]]? { PageLines.join(words.filter { $0.isSeen && (0.5..<2000).contains($0.size) }, rules: rules) }
 
     /// The same instructions with other names for fonts and colours.
     static func renamed(_ bytes: [UInt8], _ names: Set<String>, _ new: (String) -> String) throws -> [UInt8] {
@@ -258,8 +265,8 @@ struct PageInstructions {
         var items: [PDFItem] = [], first: Int?
         /// The last piece whose width isn't known, until the place of the next one is set.
         var unsure: Int?
-        var parts: [Part?] = [], open: [ChangedLine] = [], isInText = false
-        var letterCount = 0
+        var parts: Parts?, open: [ChangedLine] = [], isInText = false
+        var letterCount = 0, path = Path()
 
         while let next = reader.peek() {
             if first == nil { first = reader.at }
@@ -298,7 +305,7 @@ struct PageInstructions {
                             isBlank = isBlank && (letter.isSpace || letter.text?.allSatisfy(\.isWhitespace) ?? false)
                             let from = width!
                             width! += (letter.width * state.size + state.letterGap + (letter.isSpace ? state.wordGap : 0)) * state.stretch
-                            shapes.append(LineText.Shape(text: letter.text, from: from * scale, to: width! * scale))
+                            shapes.append(LineText.Shape(text: letter.text ?? (letter.isSpace ? " " : nil), from: from * scale, to: width! * scale))
                         }
                         letterCount += letters.count
                     } else if let number = part.number { width! -= CGFloat(number) / 1000 * state.size * state.stretch }
@@ -319,7 +326,8 @@ struct PageInstructions {
                                        turn: PageInstructions.turn(whole),
                                        isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false || state.mode == 2, isBlank: isBlank, color: state.shownColor,
                                        isSeen: state.mode < 3 && state.strength > 0, isHidden: state.mode == 3 || state.strength == 0,
-                                       isKnown: font?.isKnown ?? false, shapes: width == nil ? [] : shapes, parts: parts.compactMap { $0 }, font: state.font, instead: instead))
+                                       isKnown: font?.isKnown ?? false, isSign: font?.isSign ?? false, isFixed: font?.isFixed ?? false,
+                                       spread: state.letterGap * state.stretch * scale, shapes: width == nil ? [] : shapes, parts: parts, font: state.font, instead: instead))
                     for index in open.indices {
                         open[index].words.insert(words.count - 1)
                         if !words[words.count - 1].isHidden { open[index].isPlain = false }
@@ -337,16 +345,16 @@ struct PageInstructions {
             case "q": kept.append(state)
             case "Q": if let last = kept.popLast() { state = last } else { missing += 1 }
                 for index in open.indices where kept.count < open[index].depth { open[index].isPlain = false }
-            case "BMC": parts.append(nil)
+            case "BMC": parts = Parts(nil, in: parts)
             case "BDC":
                 let name = items.last?.name, about = name.map { resources.facts($0) } ?? items.last?.map ?? [:]
                 let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil })
                 if name != nil { named.append(part) }
-                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts.count, depth: kept.count, number: part.number)) }
-                parts.append(part.number == nil && !part.hasWords ? nil : part)
+                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts?.count ?? 0, depth: kept.count, number: part.number)) }
+                parts = Parts(part.number == nil && !part.hasWords ? nil : part, in: parts)
             case "EMC":
-                _ = parts.popLast()
-                if var line = open.last, parts.count <= line.level {
+                parts = parts?.outer
+                if var line = open.last, parts?.count ?? 0 <= line.level {
                     line.isClosed = true
                     if line.isPlain, !isInText, kept.count == line.depth { line.whole = line.mark.lowerBound..<place.upperBound }
                     changedLines.append(line)
@@ -407,16 +415,75 @@ struct PageInstructions {
                 if case .name(let name)? = items.first, resources.isPicture(name) {
                     pictures.append(Picture(place: place, matrix: state.page, name: name))
                     for index in open.indices { open[index].pictures.insert(pictures.count - 1) }
-                } else { for index in open.indices { open[index].isPlain = false } }
+                } else {
+                    if case .name(let name)? = items.first, let area = resources.area(name) { drawings.append(area.applying(state.page)) }
+                    for index in open.indices { open[index].isPlain = false }
+                }
+            case "m", "l", "h", "re": path.add(name, numbers, state.page)
+            case "c", "v", "y": path.curve(numbers, state.page)
+            case "S", "s", "B", "B*", "b", "b*", "f", "F", "f*":
+                path.draw(isLine: !name.lowercased().hasPrefix("f"), into: &rules)
+                path = Path()
+            case "n": path = Path()
             case "BI": try skipPicture(&reader)
             default: break
             }
-            guard parts.count <= 200, kept.count <= 10_000, words.count <= 20_000, letterCount <= 300_000 else { throw PDFReader.Damaged() }
+            guard parts?.count ?? 0 <= 200, open.count <= 10, kept.count <= 10_000, pictures.count <= PageLines.mostLines, drawings.count <= 20_000, words.count <= 20_000, letterCount <= 300_000 else { throw PDFReader.Damaged() }
             items = []
             first = nil
         }
         changedLines += open
         left = kept.count
+    }
+
+    /// A shape that is being drawn, as far as it can be a line of a table.
+    private struct Path {
+        private var parts: [[CGPoint]] = []
+        private var hasCurve: Set<Int> = []
+        private var count = 0
+
+        mutating func add(_ name: String, _ numbers: [CGFloat], _ page: CGAffineTransform) {
+            // Maps can have very many.
+            guard count < 100_000 else { return }
+            count += 1
+            switch (name, numbers.count) {
+            case ("m", 2): parts.append([CGPoint(x: numbers[0], y: numbers[1]).applying(page)])
+            case ("l", 2): if !parts.isEmpty { parts[parts.count - 1].append(CGPoint(x: numbers[0], y: numbers[1]).applying(page)) }
+            case ("h", 0): if let first = parts.last?.first { parts[parts.count - 1].append(first) }
+            case ("re", 4):
+                let (x, y, width, height) = (numbers[0], numbers[1], numbers[2], numbers[3])
+                parts.append([(x, y), (x + width, y), (x + width, y + height), (x, y + height), (x, y)].map { CGPoint(x: $0.0, y: $0.1).applying(page) })
+            default: break
+            }
+        }
+
+        mutating func curve(_ numbers: [CGFloat], _ page: CGAffineTransform) {
+            guard numbers.count >= 4, !parts.isEmpty else { return }
+            hasCurve.insert(parts.count - 1)
+        }
+
+        /// In points. Shorter ones are not between two cells, and thinner shapes are lines.
+        private static let shortest: CGFloat = 4, thickest: CGFloat = 3
+
+        func draw(isLine: Bool, into rules: inout [PageRule]) {
+            for (number, points) in parts.enumerated() where !hasCurve.contains(number) && points.count > 1 && rules.count < 100_000 {
+                let xs = points.map(\.x), ys = points.map(\.y), left = xs.min()!, right = xs.max()!, low = ys.min()!, high = ys.max()!
+                guard max(right - left, high - low) >= Path.shortest else { continue }
+                if right - left <= Path.thickest {
+                    let middle = (left + right) / 2
+                    rules.append(PageRule(from: CGPoint(x: middle, y: low), to: CGPoint(x: middle, y: high), isLine: true))
+                } else if high - low <= Path.thickest {
+                    let middle = (low + high) / 2
+                    rules.append(PageRule(from: CGPoint(x: left, y: middle), to: CGPoint(x: right, y: middle), isLine: true))
+                } else {
+                    // What is filled is closed, whether the file says so or not.
+                    for (from, to) in zip(points, points.dropFirst() + (isLine ? [] : [points[0]])) {
+                        let wide = abs(from.x - to.x), tall = abs(from.y - to.y)
+                        if min(wide, tall) < 0.5, max(wide, tall) >= Path.shortest { rules.append(PageRule(from: from, to: to, isLine: isLine)) }
+                    }
+                }
+            }
+        }
     }
 
     private static func turn(_ matrix: CGAffineTransform) -> CGFloat? {
@@ -450,6 +517,7 @@ private final class Resources {
     private let file: SavedFile
     private let items: [String: PDFItem]
     private var fonts: [String: PageFont?] = [:]
+    private var groups: [String: [String: PDFItem]] = [:], maps: [String: [String: PDFItem]] = [:]
 
     init(file: SavedFile, items: [String: PDFItem]) {
         self.file = file
@@ -457,14 +525,33 @@ private final class Resources {
     }
 
     private func item(_ kind: String, _ name: String) -> PDFItem? {
-        guard let group = try? file.follow(items[kind])?.map else { return nil }
-        return group[name]
+        // Reading the list again for each word would take the square of the time.
+        if groups[kind] == nil { groups[kind] = (try? file.follow(items[kind])?.map) ?? [:] }
+        return groups[kind]?[name]
     }
 
-    func isPicture(_ name: String) -> Bool { (try? file.follow(item("XObject", name))?.map?["Subtype"]) == .name("Image") }
+    private func map(_ kind: String, _ name: String) -> [String: PDFItem] {
+        let key = kind + "/" + name
+        if let known = maps[key] { return known }
+        let map = (try? file.follow(item(kind, name))?.map) ?? [:]
+        maps[key] = map
+        return map
+    }
+
+    func isPicture(_ name: String) -> Bool { map("XObject", name)["Subtype"] == .name("Image") }
+
+    /// Where a drawing with a list of its own can draw.
+    func area(_ name: String) -> CGRect? {
+        let about = map("XObject", name)
+        func numbers(_ key: String) -> [CGFloat] { ((try? file.follow(about[key]))?.list ?? []).compactMap { ((try? file.follow($0))?.number).map { CGFloat($0) } } }
+        let box = numbers("BBox"), matrix = numbers("Matrix")
+        guard about["Subtype"] == .name("Form"), box.count == 4 else { return nil }
+        let area = CGRect(x: min(box[0], box[2]), y: min(box[1], box[3]), width: abs(box[2] - box[0]), height: abs(box[3] - box[1]))
+        return matrix.count == 6 ? area.applying(CGAffineTransform(a: matrix[0], b: matrix[1], c: matrix[2], d: matrix[3], tx: matrix[4], ty: matrix[5])) : area
+    }
 
     /// What the file says about a part of the page.
-    func facts(_ name: String) -> [String: PDFItem] { (try? file.follow(item("Properties", name)))?.map ?? [:] }
+    func facts(_ name: String) -> [String: PDFItem] { map("Properties", name) }
 
     func font(_ name: String) -> PageFont? {
         if let known = fonts[name] { return known }
@@ -487,7 +574,7 @@ private final class Resources {
         }
     }
 
-    func state(_ name: String) -> [String: PDFItem]? { try? file.follow(item("ExtGState", name))?.map }
+    func state(_ name: String) -> [String: PDFItem]? { map("ExtGState", name) }
 
     /// A graphics state can set a font too. It is rare.
     func font(of state: [String: PDFItem]) -> (String, CGFloat)? {
@@ -499,7 +586,7 @@ private final class Resources {
 
 /// How wide the letters of a font are, in parts of its size.
 private struct PageFont {
-    let isSerif: Bool, isBold: Bool, isKnown: Bool
+    let isSerif: Bool, isBold: Bool, isKnown: Bool, isFixed: Bool, isSign: Bool
     private var widths: [Int: CGFloat] = [:]
     private var usual: CGFloat?
     private var isWide = false
@@ -512,6 +599,7 @@ private struct PageFont {
         let marks = try file.follow(file.follow((inner ?? map)["FontDescriptor"])?.map?["Flags"])?.int ?? 0
         // Numbers of two bytes mean nothing without a list of letters.
         isKnown = inner == nil || map["ToUnicode"] != nil
+        isFixed = marks & 1 != 0 || ["courier", "mono", "consolas"].contains(where: name.contains)
         isBold = ["bold", "black", "heavy", "demi"].contains(where: name.contains)
         isSerif = !["sans", "arial", "helvetica"].contains(where: name.contains)
             && (marks & 2 != 0 || ["serif", "times", "georgia", "garamond", "cambria", "palatino", "roman"].contains(where: name.contains))
@@ -534,6 +622,11 @@ private struct PageFont {
                 }
             }
         }
+        // These have pictures such as a box to tick where other fonts have letters, and a file can say that it is an o.
+        if ["wingding", "webding", "dingbat", "icons", "awesome", "marlett"].contains(where: name.contains) {
+            texts = texts.filter { !$0.value.unicodeScalars.contains { (0x21..<0x100).contains($0.value) } }
+            isSign = true
+        } else { isSign = false }
         func number(_ item: PDFItem?) throws -> CGFloat? { try file.follow(item)?.number.map { CGFloat($0) } }
         if map["Subtype"] == .name("Type0") {
             // Only the plain way of numbering letters, two bytes for each. Nearly all files use it.

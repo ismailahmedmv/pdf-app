@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Offset, Rect, Size;
 
 import '../core/pdf_file.dart';
 import 'pdf_edit_reason.dart';
@@ -37,9 +37,14 @@ abstract interface class PdfEditor {
   /// Makes a copy without a password, because a printer cannot ask for one. Refuses a file that may not be printed.
   Future<Uint8List> copyForPrinter(PdfFile file);
 
-  /// Makes a one-page PDF from a picture. [picture] fills the whole page and is
+  /// Makes a one-page PDF from a picture. [picture] fills the whole page, or is in the middle of a larger [page]. It is
   /// stored as a JPEG, so clear parts become white.
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height});
+  Future<Uint8List> pictureToPdf(
+    RgbaPicture picture, {
+    required double width,
+    required double height,
+    Size? page,
+  });
 
   /// The form fields in [file], in page order. Empty when it has none.
   Future<List<PdfField>> readFields(PdfFile file);
