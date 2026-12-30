@@ -149,10 +149,82 @@ void main() {
     final again = await read();
     await again.goOnWith(_onDisk(other.draft!));
     expect((again.writing?.id, again.written), (plain.id, 'Plain and simple'));
+    // It has words that only the file can tell.
     final late = start();
-    await late.goOnWith(_onDisk(other.draft!));
+    final goesOn = late.goOnWith(_onDisk(other.draft!));
     late.addFromFile(await pdfEditor.readComments(commented));
+    await goesOn;
     expect(late.comments.map((comment) => comment.text), contains('Plain and simple'));
+  });
+
+  test('words of the file are not written down, also not with a new colour', () async {
+    final session = await read();
+    final plain = session.comments.firstWhere((comment) => comment.text == 'Plain');
+    final other = session.comments.firstWhere((comment) => comment.text == 'Look\nhere');
+    expect(session.canRedraw(plain), isTrue);
+    session
+      ..choose(plain)
+      ..color = lightColors[1]
+      ..startWriting(other)
+      ..write('Look over here, my friend')
+      ..finishWriting();
+    final draft = _onDisk(session.draft!), text = jsonEncode(draft.content);
+    for (final word in ['Plain', 'Look', 'here']) {
+      expect(text, isNot(contains(word)));
+    }
+    expect(text, contains(', my friend'));
+    final after = await read();
+    await after.goOnWith(draft);
+    expect(after.added.single.color, lightColors[1]);
+    expect(
+      [for (final comment in after.comments) comment.text],
+      [for (final comment in session.comments) comment.text],
+    );
+    expect(after.draft!.content, draft.content);
+  });
+
+  test('without the comments of the file only its words are missing', () async {
+    final session = await read();
+    session
+      ..startNote(1, _place)
+      ..write('My own words')
+      ..startWriting(session.comments.firstWhere((comment) => comment.text == 'Plain'))
+      ..write('Plain and simple')
+      ..finishWriting();
+    final after = start(), draft = _onDisk(session.draft!);
+    final goesOn = after.goOnWith(draft);
+    after.endReading();
+    await goesOn;
+    expect((after.added.single.text, after.hasChanges), ('My own words', true));
+    // The same when they are read in another way than when the draft was written.
+    final changed = start()..addFromFile(await pdfEditor.readComments(commented));
+    await changed.goOnWith((content: {...draft.content, 'old': 99}, files: const []));
+    expect(changed.added.single.text, 'My own words');
+    expect(changed.draft!.content['texts'], isEmpty);
+  });
+
+  test('work of version 0.1.0 has whole texts', () async {
+    final after = await read();
+    final plain = after.comments.firstWhere((comment) => comment.text == 'Plain');
+    await after.goOnWith((
+      content: {
+        'added': [
+          {
+            'id': 'new 1',
+            'page': 1,
+            'kind': 'note',
+            'rect': [50, 50, 74, 74],
+            'color': 0xFFFFD400,
+            'width': 2,
+            'text': 'A note',
+          },
+        ],
+        'texts': {plain.id: 'Plain and simple'},
+        'removed': <String>[],
+      },
+      files: const [],
+    ));
+    expect([for (final comment in after.comments) comment.text], containsAll(['A note', 'Plain and simple']));
   });
 
   test('a long line is written down only once', () {

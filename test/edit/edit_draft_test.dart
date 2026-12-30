@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdf_app/edit/edit_draft.dart';
+import 'package:pdf_app/drafts/old_words.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';

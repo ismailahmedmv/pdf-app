@@ -12,6 +12,7 @@ import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import '../arrange/arrange_tools.dart';
+import '../comment/comment_tester.dart';
 import 'draft_tester.dart';
 
 const _password = 'Correct-Horse-7';
@@ -277,6 +278,27 @@ void main() {
     expect(lines[old[2]]!.isRemoved, isTrue);
     await device.wait();
     await expectSafe(device, pdfs: 1, words: words);
+  });
+
+  testWidgets('comments of a locked file are kept without its words', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'engine/commented.pdf'));
+    app.controller.open(commentTool).ignore();
+    await app.until(() => app.controller.tool == commentTool && app.session.comments.isNotEmpty);
+    final comment = app.session.comments.firstWhere((comment) => comment.text == 'Plain');
+    app.session
+      ..startWriting(comment)
+      ..write('Plain and simple');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await app.until(() => app.controller.tool == commentTool && app.session.writing != null);
+    expect(app.session.written, 'Plain and simple');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
   });
 
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {
