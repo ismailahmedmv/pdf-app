@@ -7,12 +7,12 @@ Security review: Pass with notes
 Full test: Pass with notes
 Not checked: any real phone or tablet, camera and scanner, printing, sharing, TalkBack, and an update from an earlier version, because this is the first one
 
-After 30 minutes:
-After 24 hours:
+After 30 minutes: Build 0.1.0 (1), sent on 29 December 2026 at 21:01 UTC, is the tested one, and every check passed. Nobody has told us yet how it runs on a real phone.
+After 24 hours: Written on 30 December 2026 at 21:10 UTC. The scans of the tag found no leaked key and no known hole, and no problem was reported here. Not checked: the crash reports of the store, which only the owner can read, and a try on a real device, which nobody has reported yet.
 Live after 30 minutes:
 Live after 24 hours:
 
-This record is for the first Android test version only. Mac, Windows, Linux and the web need their own full test first, and are not released with it.
+This record is for the first Android test version only. Mac, Windows, Linux and the web need their own full test first, and are not released with it. The build of the Mac app was not checked on this commit, only on the one before.
 
 ## What is new
 
