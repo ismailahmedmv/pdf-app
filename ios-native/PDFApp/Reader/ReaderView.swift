@@ -45,6 +45,7 @@ struct ReaderView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .onAppear { model.hasRoom = wide }
         .onChange(of: wide) { model.hasRoom = $0 }
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         // The bars stay where they are when the keyboard opens.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .glides(model.barsShown)

@@ -7,7 +7,7 @@ struct RootView: View {
     @State private var photos: [PhotosPickerItem] = []
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
             tabs
                 .accessibilityHidden(app.reader != nil)
             if let reader = app.reader {
@@ -31,8 +31,9 @@ struct RootView: View {
                 .accessibilityAddTraits(.isModal)
             }
         }
-        // The reader looks after the keyboard itself. What is behind it may not move it.
-        .ignoresSafeArea(app.reader == nil ? [] : .keyboard, edges: .bottom)
+        // On an iPad, the row of places is higher than what a keyboard leaves. In the middle of that room, everything would
+        // move up, and the bar of the reader into the clock.
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .glides(app.reader.map(ObjectIdentifier.init))
         .sheet(item: $app.sheet) { sheet in
             switch sheet {
@@ -79,8 +80,7 @@ struct RootView: View {
     @ViewBuilder private var tabs: some View {
         if isWide {
             HStack(spacing: 0) {
-                // The row of places is higher than what a keyboard leaves on an iPad, and would push everything up.
-                SideTabs().ignoresSafeArea(.keyboard, edges: .bottom)
+                SideTabs()
                 Divider().ignoresSafeArea()
                 page
             }
