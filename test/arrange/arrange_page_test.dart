@@ -228,6 +228,10 @@ void main() {
       PdfFile(name: 'notes.txt', bytes: Uint8List.fromList([1, 2, 3])),
     ];
     await app.press('Add pictures');
+    await app.press('Cancel');
+    expect(tile(4), findsNothing);
+    await app.press('Add pictures');
+    await app.press('Full A4 page');
     expect(find.textContaining('notes.txt could not be added'), findsOneWidget);
     await app.press('OK');
     expect(tile(4, 'sideways.jpg'), findsOneWidget);
@@ -242,6 +246,7 @@ void main() {
     await app.press('Done');
     expect(editor.lastOrder, '0:0 0:1 0:2 1:0');
     expect(app.controller.file.document.pages, hasLength(4));
+    expect(app.controller.file.document.pages.last.height, closeTo(841.89, 0.1));
     expect(app.controller.file.copy.name, 'form arranged.pdf');
   });
 

@@ -22,7 +22,8 @@ struct ReaderView: View {
                     Divider().ignoresSafeArea()
                 }
                 pages
-                if wide, model.sidePanelShown {
+                // Comments that change while the pages are edited would be lost with the version from before.
+                if wide, model.sidePanelShown, model.mode != .edit {
                     Divider().ignoresSafeArea()
                     PanelView(model: model) { model.sidePanelShown = false }
                         .padding(.top, model.barsShown ? topHeight : 0)
@@ -44,6 +45,7 @@ struct ReaderView: View {
         .background(Color(.systemBackground).ignoresSafeArea())
         .onAppear { model.hasRoom = wide }
         .onChange(of: wide) { model.hasRoom = $0 }
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         // The bars stay where they are when the keyboard opens.
         .ignoresSafeArea(.keyboard, edges: .bottom)
         .glides(model.barsShown)
@@ -82,6 +84,10 @@ struct ReaderView: View {
             Button("Open") { UIApplication.shared.open(link) }
             Button("Cancel", role: .cancel) {}
         } message: { Text(verbatim: $0.absoluteString) }
+        .alert("This file is signed", isPresented: $model.askToBreakSignature) {
+            Button("Go back", role: .cancel) {}
+            Button("Go on") { model.startEditing(brokenSignature: true) }
+        } message: { Text("Someone signed it with a certificate. If you edit it, the signature is no longer valid in your copy. The original stays as it is.") }
         .alert("Go to page", isPresented: $model.askForPage) {
             TextField("1 to \(model.pageCount)", text: $pageNumber).keyboardType(.numberPad)
             Button("Go") {
@@ -199,7 +205,7 @@ struct ReaderView: View {
                 Text(model.mode.title).font(.headline).lineLimit(1).minimumScaleFactor(0.7)
                     .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
                 undoButtons
-                Button("Done") { model.settle { model.mode = .reading } }.fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
+                Button("Done") { if model.isInFront { model.finishTool() } }.fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44)
         }
     }
 

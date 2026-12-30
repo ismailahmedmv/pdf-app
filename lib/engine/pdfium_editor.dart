@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'package:flutter/foundation.dart' show debugPrint;
 
@@ -54,8 +54,18 @@ class PdfiumEditor implements PdfEditor {
   Future<Uint8List> copyForPrinter(PdfFile file) => _ask('copyForPrinter', {'file': _file(file)});
 
   @override
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>
-      _ask('pictureToPdf', {'picture': _picture(picture), 'width': width, 'height': height});
+  Future<Uint8List> pictureToPdf(
+    RgbaPicture picture, {
+    required double width,
+    required double height,
+    Size? page,
+  }) => _ask('pictureToPdf', {
+    'picture': _picture(picture),
+    'width': width,
+    'height': height,
+    'pageWidth': page?.width,
+    'pageHeight': page?.height,
+  });
 
   @override
   Future<List<PdfField>> readFields(PdfFile file) async {
@@ -159,7 +169,12 @@ class PdfiumEditor implements PdfEditor {
           page,
           [...removed],
           [
-            for (final stamp in added) [_numbers(stamp.rect), _picture(stamp.picture)],
+            for (final stamp in added)
+              [
+                _numbers(stamp.rect),
+                _picture(stamp.picture),
+                if (stamp.line case final line?) _written(line, stamp.letters) else null,
+              ],
           ],
         ],
     ],
@@ -258,14 +273,32 @@ class PdfiumEditor implements PdfEditor {
     );
   }
 
+  static Map<String, Object?> _written(PageLine line, List<PlacedLetter> letters) => {
+    'text': line.text,
+    'box': _numbers(line.box),
+    'baseline': line.baseline,
+    'size': line.size,
+    'color': line.color,
+    'isRightToLeft': line.isRightToLeft,
+    'isRightAligned': line.isRightAligned,
+    'isBold': line.isBold,
+    'isItalic': line.isItalic,
+    'family': line.family.name,
+    'letters': [
+      for (final (:text, :left, :right, :isRightToLeft) in letters) [text, left, right, isRightToLeft],
+    ],
+  };
+
   static PageLine _line(Map<Object?, Object?> line) => PageLine(
     ids: {for (final id in line['ids']! as List) _int(id)},
     text: line['text']! as String,
     box: _rect(line['box']),
+    area: line['area'] == null ? null : _rect(line['area']),
     baseline: (line['baseline']! as num).toDouble(),
     size: (line['size']! as num).toDouble(),
     color: _int(line['color']),
     isRightToLeft: line['isRightToLeft']! as bool,
+    isRightAligned: line['isRightAligned'] as bool?,
     isLevel: line['isLevel']! as bool,
     isBold: line['isBold']! as bool,
     isItalic: line['isItalic']! as bool,

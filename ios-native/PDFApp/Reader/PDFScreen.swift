@@ -6,6 +6,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     let model: ReaderModel
     let pdfView = MarkablePDFView()
     private let overlay = Overlay()
+    private lazy var editOverlay = EditOverlay(screen: self)
     private let liveStroke = CAShapeLayer()
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
     private lazy var drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
@@ -15,6 +16,9 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     private var firstLayout = true
     private var shownLayout: PageLayout?
     private var redrawing = false
+    private var drawnAgainAt = Date.distantPast
+    /// PDFKit takes the keyboard from other views when it gets its pages again, also a moment later.
+    var wasJustDrawnAgain: Bool { redrawing || Date().timeIntervalSince(drawnAgainAt) < 0.5 }
     private var width: CGFloat = 0
 
     init(model: ReaderModel) {
@@ -50,6 +54,10 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         overlay.smaller = { [weak self] in self?.model.resizeSelected(by: 0.87) }
         view.addSubview(overlay)
 
+        editOverlay.frame = view.bounds
+        editOverlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(editOverlay)
+
         liveStroke.fillColor = nil
         liveStroke.lineCap = .round
         liveStroke.lineJoin = .round
@@ -63,6 +71,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         pdfView.addGestureRecognizer(drag)
 
         NotificationCenter.default.addObserver(self, selector: #selector(pageChanged), name: .PDFViewPageChanged, object: pdfView)
+        NotificationCenter.default.addObserver(self, selector: #selector(keyboardMoves), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(voiceOverChanged), name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
         model.screen = self
         showDocument()
@@ -93,17 +102,24 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         super.viewDidDisappear(animated)
         link?.invalidate()
         link = nil
+        editOverlay.stop()
     }
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
+        if model.mode == .edit { editOverlay.start() }
         selectionChanged()
     }
 
     // MARK: Showing
 
-    func showDocument() {
+    /// `keepsPlace`: for a new version in which every page has the size that it had.
+    func showDocument(keepsPlace: Bool = false) {
         let page = model.pageIndex
+        if keepsPlace, !firstLayout, let page = model.document.page(at: page) {
+            reload(model.document, at: page)
+            return selectionChanged()
+        }
         pdfView.document = model.document
         shownLayout = nil
         applyLayout()
@@ -183,16 +199,34 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
 
     func redraw() {
         // Pages that were drawn already are kept, so show them again from the start.
-        if let page = pdfView.currentPage, let document = pdfView.document {
-            let scale = pdfView.scaleFactor, fits = pdfView.autoScales, place = scroller?.contentOffset
-            redrawing = true
-            defer { redrawing = false }
-            pdfView.document = nil
-            pdfView.document = document
-            if fits { pdfView.autoScales = true } else { pdfView.scaleFactor = scale }
-            pdfView.layoutDocumentView()
-            if pdfView.isUsingPageViewController { pdfView.go(to: page) } else if let place { scroller?.setContentOffset(place, animated: false) }
-            setTouches()
+        if let page = pdfView.currentPage, let document = pdfView.document { reload(document, at: page) }
+    }
+
+    private func reload(_ document: PDFDocument, at page: PDFPage) {
+        let scale = pdfView.scaleFactor, fits = pdfView.autoScales, place = scroller?.contentOffset
+        redrawing = true
+        defer { (redrawing, drawnAgainAt) = (false, Date()) }
+        pdfView.document = nil
+        pdfView.document = document
+        if fits { pdfView.autoScales = true } else { pdfView.scaleFactor = scale }
+        pdfView.layoutDocumentView()
+        if pdfView.isUsingPageViewController { pdfView.go(to: page) } else if let place { scroller?.setContentOffset(place, animated: false) }
+        setTouches()
+    }
+
+    /// Draws one page again. A note that comes and goes is what makes PDFKit do it. Should a new iOS see through that,
+    /// everything is drawn again.
+    func redraw(_ page: DarkPage) {
+        let mark = PDFAnnotation(bounds: CGRect(origin: page.bounds(for: .cropBox).origin, size: CGSize(width: 1, height: 1)), forType: .square, withProperties: nil)
+        mark.color = .clear
+        model.waitForDraft()
+        drawnAgainAt = Date()
+        page.addAnnotation(mark)
+        page.removeAnnotation(mark)
+        pdfView.annotationsChanged(on: page)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self, page.document === self.pdfView.document, self.pdfView.visiblePages.contains(page), !page.isUpToDate else { return }
+            self.redraw()
         }
     }
 
@@ -207,6 +241,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         applyLayout()
         drag.isEnabled = model.mode == .highlight || model.mode == .draw
         pdfView.clearSelection()
+        if model.mode == .edit { editOverlay.start() } else { editOverlay.stop() }
         takeKeys()
     }
 
@@ -227,7 +262,10 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
             return command
         }
         let close = key(UIKeyCommand.inputEscape, String(localized: "Close"))
-        guard model.selected != nil else { return [close] }
+        guard model.selected != nil else {
+            guard model.editTool?.picture != nil else { return [close] }
+            return [close, key(UIKeyCommand.inputDelete, String(localized: "Delete")), key("\u{8}", String(localized: "Delete"))]
+        }
         return [
             close, key(UIKeyCommand.inputDelete, String(localized: "Delete")), key("\u{8}", String(localized: "Delete")),
             key(UIKeyCommand.inputUpArrow, String(localized: "Move up")), key(UIKeyCommand.inputDownArrow, String(localized: "Move down")),
@@ -242,7 +280,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         case UIKeyCommand.inputDownArrow: model.nudgeSelected(right: 0, up: -2)
         case UIKeyCommand.inputLeftArrow: model.nudgeSelected(right: -2, up: 0)
         case UIKeyCommand.inputRightArrow: model.nudgeSelected(right: 2, up: 0)
-        default: if let item = model.selected { model.remove(item) }
+        default: if let item = model.selected { model.remove(item) } else { model.editTool?.deletePicture() }
         }
     }
 
@@ -272,6 +310,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
 
     @objc private func tapped() {
         guard let spot = spot(tap) else {
+            model.editTool?.finishTyping()
             if model.selected != nil { model.deselect() } else if model.mode == .reading { model.barsShown = UIAccessibility.isVoiceOverRunning || !model.barsShown }
             return
         }
@@ -291,6 +330,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry) }
         case .draw:
             if model.rubbing { model.rub(at: spot.point, on: spot.page) }
+        case .edit: model.editTool?.tap(spot)
         case .text, .fill:
             let item = spot.page.annotations.reversed()
                 .first { ($0 as? PlacedItem) != nil && $0.bounds.insetBy(dx: -6, dy: -6).contains(spot.point) } as? PlacedItem
@@ -475,6 +515,47 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         selectionChanged()
     }
 
+    // MARK: Room for the keyboard
+
+    /// The room that the app's bars take.
+    var barInsets = UIEdgeInsets.zero { didSet { if barInsets != oldValue { setInsets() } } }
+    private var keyboardFrame = CGRect.null
+
+    @objc private func keyboardMoves(_ note: Notification) {
+        guard let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect else { return }
+        keyboardFrame = frame
+        setInsets()
+    }
+
+    /// Only typing on the page itself needs the page to end above the keyboard.
+    func setInsets() {
+        var insets = barInsets
+        if model.editTool?.typing != nil, let window = view.window, !keyboardFrame.isNull {
+            let top = view.convert(window.convert(keyboardFrame, from: window.screen.coordinateSpace), from: window).minY
+            insets.bottom = max(insets.bottom, view.bounds.maxY - top - window.safeAreaInsets.bottom)
+        }
+        guard additionalSafeAreaInsets != insets else { return }
+        additionalSafeAreaInsets = insets
+        view.layoutIfNeeded()
+        editOverlay.showCursor()
+    }
+
+    /// Scrolls as little as needed to bring a place on the screen in sight.
+    func scroll(to box: CGRect) {
+        guard let scroller, view.bounds.width > 0 else { return }
+        let room = view.bounds.inset(by: view.safeAreaInsets).insetBy(dx: 16, dy: 12)
+        guard room.width > 40, room.height > 20 else { return }
+        var move = CGPoint.zero
+        if box.minX < room.minX { move.x = box.minX - room.minX } else if box.maxX > room.maxX { move.x = box.maxX - room.maxX }
+        if box.minY < room.minY { move.y = box.minY - room.minY } else if box.maxY > room.maxY { move.y = box.maxY - room.maxY }
+        guard move != .zero else { return }
+        let insets = scroller.adjustedContentInset, size = scroller.contentSize
+        let most = CGPoint(x: size.width + insets.right - scroller.bounds.width, y: size.height + insets.bottom - scroller.bounds.height)
+        let x = max(min(scroller.contentOffset.x + move.x, most.x), min(-insets.left, scroller.contentOffset.x))
+        let y = max(min(scroller.contentOffset.y + move.y, most.y), min(-insets.top, scroller.contentOffset.y))
+        scroller.setContentOffset(CGPoint(x: x, y: y), animated: false)
+    }
+
     // MARK: Gestures side by side
 
     func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
@@ -515,7 +596,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
 }
 
 /// Keeps the display link from holding on to the screen.
-private final class Follower: NSObject {
+final class Follower: NSObject {
     let work: () -> Void
     init(_ work: @escaping () -> Void) { self.work = work }
     @objc func tick() { work() }
@@ -687,6 +768,6 @@ struct PDFPages: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> PDFScreen { PDFScreen(model: model) }
 
     func updateUIViewController(_ screen: PDFScreen, context: Context) {
-        if screen.additionalSafeAreaInsets != insets { screen.additionalSafeAreaInsets = insets }
+        screen.barInsets = insets
     }
 }

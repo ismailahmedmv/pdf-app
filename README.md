@@ -7,7 +7,8 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 - **Edit:** type in a line that is on the page already, or delete a line or a picture.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
-- **Scan** paper with a phone or a tablet, or make a PDF from pictures. On Android you can share photos with the app.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures, in their own shape or on full A4 pages.
+  On Android you can share photos with the app, and hold its icon to scan, open or sign.
 - **In English and Dhivehi.** The app asks which one at the first start.
 - **Unfinished work** is still there when the app was stopped.
 - **With the keyboard alone, or with a screen reader,** you can fill in, sign and save.
@@ -46,7 +47,8 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
   removes them for all files but the starred ones you keep. It also remembers that you have filled in or signed a file once,
   so that a hint for beginners stays away. When Android stops the app in the background, it keeps the number of the file in
-  sight, so that the file opens again.
+  sight, so that the file opens again. On a computer it keeps the numbers of the files that are open, so that it can offer
+  them the next time.
 - The web version keeps no files. Your browser keeps the pages, bookmarks and choices until you clear its data for the
   site.
 
@@ -60,8 +62,8 @@ in a PDF opens outside the app, and only after the app has shown where it leads 
 - Bookmarks are for you alone. They follow their pages into the copies you save on this device, and do not go with a file
   that you share.
 - Highlights, drawings and notes are ordinary PDF comments, so other apps show them too.
-- A line that you edit gets the closest letters of your device, and search does not find it afterwards. Scanned pages are
-  pictures, so their words cannot be edited.
+- A line that you edit gets the closest letters of your device. Its words stay in the file as text, so search and other
+  apps can read them. Scanned pages are pictures, so their words cannot be edited.
 - Cropping hides the edges of a page. The hidden part stays in the file, so do not use it to remove private details.
 - Making a file smaller makes its pictures less sharp. A file without large pictures hardly gets smaller.
 - Pages that are extracted, or copied into another file, keep their answers, but can no longer be filled in. An

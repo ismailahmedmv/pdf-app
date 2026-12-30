@@ -15,16 +15,17 @@ typedef SourceFile = ({PdfDocument document, PdfFile file, bool isPicture});
 
 /// Opens [picked], and asks for the passwords it needs. Files whose pages cannot go into another file are left
 /// out. [notes] gets the reasons, unless the person knows them, and what else the person should know. The caller must
-/// dispose the documents.
+/// dispose the documents. Pictures come with [photoPages], other files without.
 Future<List<SourceFile>> openSourceFiles(
   BuildContext context,
   List<PdfFile> picked, {
-  required bool arePictures,
+  PhotoPages? photoPages,
   required List<String> notes,
 }) async {
   final result = <SourceFile>[];
   final words = context.words;
-  for (final file in arePictures ? await _asPdfs(words, picked, notes) : picked) {
+  final arePictures = photoPages != null;
+  for (final file in arePictures ? await _asPdfs(words, picked, photoPages, notes) : picked) {
     if (!context.mounted) break;
     var opened = await openDocument(context, file, onFailure: notes.add);
     if (opened == null) continue;
@@ -42,12 +43,17 @@ Future<List<SourceFile>> openSourceFiles(
   return result;
 }
 
-Future<List<PdfFile>> _asPdfs(Words words, List<PdfFile> pictures, List<String> notes) async {
+Future<List<PdfFile>> _asPdfs(
+  Words words,
+  List<PdfFile> pictures,
+  PhotoPages pages,
+  List<String> notes,
+) async {
   final converted = <PdfFile>[];
   final failed = <String>[];
   for (final picture in pictures) {
     try {
-      converted.add(await pictureAsPdf(picture));
+      converted.add(await pictureAsPdf(picture, pages: pages));
     } on Object {
       failed.add(picture.name);
     }

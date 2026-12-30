@@ -71,6 +71,30 @@ class RecentFile {
 /// What to tell a file by. The [content] is what `contentKey` gives, or null when it is not known yet.
 typedef FileMark = ({String name, String? content});
 
+/// Files that are open together, each by its [RecentFile.id].
+@immutable
+class OpenFiles {
+  const OpenFiles(this.ids, {this.inSight});
+
+  OpenFiles.fromJson(Map<String, Object?> json)
+    : ids = [for (final id in json['open']! as List<Object?>) id! as String],
+      inSight = json['inSight'] as String?;
+
+  static const none = OpenFiles([]);
+  final List<String> ids;
+
+  /// Null when that is the home screen, or a file that is not among them.
+  final String? inSight;
+
+  Map<String, Object?> toJson() => {'open': ids, 'inSight': ?inSight};
+
+  @override
+  bool operator ==(Object other) =>
+      other is OpenFiles && listEquals(other.ids, ids) && other.inSight == inSight;
+  @override
+  int get hashCode => Object.hash(Object.hashAll(ids), inSight);
+}
+
 /// The files whose name has every word of [search], in any order.
 List<RecentFile> findByName(List<RecentFile> files, String search) {
   final words = search.toLowerCase().split(RegExp(r'\s+'));
@@ -122,6 +146,7 @@ class RecentFiles extends ChangeNotifier {
   late final _storage = FolderStorage(_dir);
 
   static const _index = 'index.json';
+  static const _open = 'open.json';
 
   Future<Directory> _dir() async =>
       _directory ??= await Directory(p.join((await appFolder()).path, 'recent')).create(recursive: true);
@@ -293,6 +318,21 @@ class RecentFiles extends ChangeNotifier {
     if (content != null && !_files.any((f) => f.content == content)) await memory?.forget(content);
   });
 
+  /// Which files were open when a computer last had the app open. None when nobody can read that.
+  Future<OpenFiles> lastOpen() => _queue.add(() async {
+    if (kIsWeb) return OpenFiles.none;
+    try {
+      final text = await _storage.read(_open);
+      return text == null ? OpenFiles.none : OpenFiles.fromJson(jsonDecode(text) as Map<String, Object?>);
+    } on Object {
+      return OpenFiles.none;
+    }
+  });
+
+  Future<void> keepOpen(OpenFiles files) => _queue.add(() async {
+    if (!kIsWeb) await _storage.write(_open, jsonEncode(files));
+  });
+
   /// Empties the list and [memory], if wished with the exception of starred files.
   Future<void> clear({bool keepStarred = false}) => _change(() async {
     await _keep([
@@ -301,6 +341,9 @@ class RecentFiles extends ChangeNotifier {
           if (file.isStarred) file,
     ], isWished: true);
     await _deleteUnlisted();
+    // Its numbers say when each file was opened first.
+    final open = File(p.join((await _dir()).path, _open));
+    if (await open.exists()) await open.delete();
     await memory?.forgetAll(except: {for (final file in _files) ?file.content});
   });
 

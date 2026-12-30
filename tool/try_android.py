@@ -5,8 +5,8 @@
 
 A photo that another app hands over becomes a PDF, the app takes the name that was typed in the system's window for
 saving, and the file in sight comes back after Android has stopped the app. So does a file that is chosen when Android
-has stopped the app behind the window for it, and a file that is saved then leaves nothing empty behind. The tests in Dart
-have stand-ins for all of this. Ends in one line for each part, and with what was on the screen when one of them fails.
+has stopped the app behind the window for it, and a file that is saved then leaves nothing empty behind. The shortcuts
+on the app's icon start what they say. The tests in Dart have stand-ins for all of this. Ends in one line for each part, and with what was on the screen when one of them fails.
 Uses only made-up files.
 """
 import re
@@ -124,6 +124,24 @@ def open_from_icon(phone):
     phone.run("monkey", "-p", APP, "-c", "android.intent.category.LAUNCHER", "1")
 
 
+def press_icon(phone):
+    """Holds the app's icon, among all the apps, until its shortcuts come."""
+    phone.run("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(2)
+    phone.run("input", "swipe", "500", "1500", "500", "300", "300")
+    (x, y) = map(str, phone.wait_for("PDF App", elsewhere=True)[2])
+    phone.run("input", "swipe", x, y, x, y, "1500")
+
+
+def start_shortcut(phone, name, label):
+    """Android 7.0 shows no shortcuts, but the app has to start in the same way."""
+    if int(phone.run("getprop", "ro.build.version.sdk")) >= 25:
+        press_icon(phone)
+        phone.tap(phone.wait_for(label, elsewhere=True))
+    else:
+        phone.run("am", "start", "-n", f"{APP}/.MainActivity", "-a", f"{APP}.shortcut.{name}")
+
+
 def hand_over(phone, action, *words):
     said = phone.run("am", "start", "-n", f"{APP}/.MainActivity", "-a", f"android.intent.action.{action}", *words)
     if "Error" in said or "Exception" in said:
@@ -195,6 +213,7 @@ def main():
 
     # Opening gives the app the right to read the photo, which the shell cannot give with a photo that is only sent.
     hand_over(phone, "VIEW", "-t", "application/octet-stream", "-d", photo, "--grant-read-uri-permission")
+    phone.tap(phone.wait_for("Like the photo"))
     phone.wait_for("Receipt")
     print("A photo that another app opens here becomes a PDF.", flush=True)
 
@@ -224,7 +243,22 @@ def main():
     phone.wait_for("Lease")
     print("A file opens although the phone stopped the app while it was chosen.", flush=True)
 
+    start_shortcut(phone, "open", "Open a PDF")
+    phone.wait_for("Lease.pdf", elsewhere=True)
+    phone.run("input", "keyevent", "KEYCODE_BACK")
+    phone.wait_for("Lease")
+    print("A shortcut on the icon works while the app is open.", flush=True)
+
+    phone.run("input", "keyevent", "KEYCODE_HOME")
+    phone.stop_app()
+    start_shortcut(phone, "sign", "Fill in and sign")
+    phone.wait_for("Lease.pdf", elsewhere=True)
+    phone.run("input", "keyevent", "KEYCODE_BACK")
+    phone.wait_for("Open a PDF")
+    print("And it starts the app.", flush=True)
+
     hand_over(phone, "SEND", "-t", "image/jpeg", "--eu", "android.intent.extra.STREAM", photo)
+    phone.tap(phone.wait_for("Full A4 page"))
     phone.wait_for("Receipt")
     print("A photo that another app sends becomes a PDF.", flush=True)
 

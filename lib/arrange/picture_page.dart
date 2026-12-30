@@ -12,11 +12,28 @@ const maxPictureSide = 2400;
 const _a4Short = 595.28;
 const _a4Long = 841.89;
 
+/// What the page of a photo looks like.
+enum PhotoPages {
+  /// The photo is the whole page.
+  ownShape,
+
+  /// The photo is in the middle of a sheet of paper, as large as it fits, with white where it ends.
+  a4,
+}
+
 /// Turns the undecoded [picture] into a PDF with one page.
-Future<PdfFile> pictureAsPdf(PdfFile picture) async {
+Future<PdfFile> pictureAsPdf(PdfFile picture, {PhotoPages pages = PhotoPages.ownShape}) async {
   final decoded = await decodePicture(picture.bytes);
   final size = pictureToPageSize(decoded.width, decoded.height);
-  final bytes = await pdfEditor.pictureToPdf(decoded, width: size.width, height: size.height);
+  final bytes = await pdfEditor.pictureToPdf(
+    decoded,
+    width: size.width,
+    height: size.height,
+    page: switch (pages) {
+      PhotoPages.ownShape => null,
+      PhotoPages.a4 => _a4Around(size),
+    },
+  );
   return PdfFile(name: picture.name, bytes: bytes);
 }
 
@@ -47,6 +64,10 @@ Future<RgbaPicture> decodePicture(Uint8List bytes) async {
     codec.dispose();
   }
 }
+
+/// Turned like [size].
+ui.Size _a4Around(ui.Size size) =>
+    size.width > size.height ? const ui.Size(_a4Long, _a4Short) : const ui.Size(_a4Short, _a4Long);
 
 /// The largest page of the picture's own shape that fits on A4, upright for
 /// tall pictures and sideways for wide ones.

@@ -101,7 +101,7 @@ jobs:
               -test-timeouts-enabled YES "${options[@]}" \
               > "/tmp/$name.log" 2>&1 || status=1
             # tool/ios_test_log.py reads these lines.
-            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|MEASURE|AUDIT|Restarting|crash|Fatal" "/tmp/$name.log" | awk '!seen[$0]++' | head -400 || true
+            grep -E "Test Case.*(passed|failed)|error:|SIZES|LIMITS|^EDIT|MEASURE|AUDIT|Restarting|crash|Fatal" "/tmp/$name.log" | awk '!seen[$0]++' | head -400 || true
             xcrun simctl shutdown "$id"
           done
           kill "$watcher" 2> /dev/null || true

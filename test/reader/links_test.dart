@@ -1,10 +1,12 @@
 import 'dart:convert';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/open_link.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/reader/link_address.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
@@ -45,12 +47,15 @@ void main() {
   });
   tearDown(() => launchLink = launch);
 
-  /// Taps the link with this number.
-  Future<void> tapLink(AppTester app, int index) async {
+  Offset placeOf(AppTester app, int index) {
     final viewer = app.tester.widget<PdfViewer>(find.byType(PdfViewer)).controller!;
     final page = viewer.layout.pageLayouts.first;
-    final place = page.topLeft + Offset(200, 20.0 + 30 * index) * (page.width / 400);
-    await app.tester.tapAt(viewer.documentToGlobal(place)!);
+    return viewer.documentToGlobal(page.topLeft + Offset(200, 20.0 + 30 * index) * (page.width / 400))!;
+  }
+
+  /// Taps the link with this number.
+  Future<void> tapLink(AppTester app, int index) async {
+    await app.tester.tapAt(placeOf(app, index));
     await app.settle();
   }
 
@@ -136,6 +141,102 @@ void main() {
     await app.tapText('Open');
     expect(copied, _site);
     expect(find.textContaining('No app could open this.'), findsOneWidget);
+  });
+
+  group('under the mouse', () {
+    Finder address() => find.descendant(of: find.byType(LinkAddress), matching: find.byType(Text));
+    String? shown() =>
+        address().evaluate().isEmpty ? null : (address().evaluate().single.widget as Text).data;
+
+    Future<TestGesture> mouse(AppTester app) async {
+      final mouse = await app.tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      return mouse;
+    }
+
+    testWidgets('a link tells where it leads', variant: onComputer, (tester) async {
+      final app = await start(tester, size: computer);
+      final pointer = await mouse(app);
+      for (final (index, text) in [
+        // Without the name in front, which could look like another site.
+        (0, 'https://www.example.com:8080/a/long/path?to=www.example.com'),
+        (1, 'http://www.example.org/x'),
+        (2, 'mailto:someone@example.com?subject=Hello'),
+        (3, 'tel:3001234'),
+      ]) {
+        await pointer.moveTo(placeOf(app, index));
+        await tester.pump();
+        expect(shown(), text);
+      }
+      await app.picture('link address');
+      await pointer.moveTo(placeOf(app, 4));
+      await tester.pump();
+      expect(shown(), startsWith('https://evil.example'));
+      await pointer.moveTo(placeOf(app, 8));
+      await tester.pump();
+      expect(shown(), null);
+      await pointer.moveTo(placeOf(app, 0));
+      await tester.pump();
+      expect(shown(), isNotNull);
+      await pointer.moveTo(Offset.zero);
+      await tester.pump();
+      expect(shown(), null);
+    });
+
+    testWidgets('it follows pages that move, and stays off the link', variant: onComputer, (tester) async {
+      final app = await start(tester, size: const Size(1280, 500));
+      final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer)).controller!;
+      final pointer = await mouse(app);
+      final pages = tester.getRect(find.byType(LinkAddress));
+      await pointer.moveTo(placeOf(app, 0));
+      await tester.pump();
+      expect(tester.getRect(address()).bottom, greaterThan(pages.bottom - 40));
+
+      // The wheel moves the next link under the mouse.
+      final by = (placeOf(app, 1).dy - placeOf(app, 0).dy) / viewer.currentZoom;
+      await tester.sendEventToBinding(
+        PointerScrollEvent(
+          position: placeOf(app, 0),
+          scrollDelta: Offset(0, by / viewer.params.scrollByMouseWheel!),
+        ),
+      );
+      await app.settle();
+      expect(shown(), 'http://www.example.org/x');
+
+      final down = Matrix4.translationValues(0, pages.bottom - 20 - placeOf(app, 5).dy, 0);
+      viewer.value = down.multiplied(viewer.value);
+      await pointer.moveTo(placeOf(app, 5));
+      await tester.pump();
+      expect(shown(), 'http://www.example.org:8080');
+      expect(tester.getRect(address()).top, lessThan(pages.top + 40));
+    });
+
+    testWidgets('a link inside the file tells its page', variant: onComputer, (tester) async {
+      final app = await AppTester.start(tester, size: computer, inDhivehi: true);
+      await app.openFile(AppTester.read('test/reader/guide.pdf'));
+      final pointer = await mouse(app);
+      final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer)).controller!;
+      final page = viewer.layout.pageLayouts.first;
+      final place = page.topLeft + const Offset(100, 842 - 705) * (page.width / viewer.pages.first.width);
+      await pointer.moveTo(viewer.documentToGlobal(place)!);
+      await tester.pump();
+      expect(shown(), app.words.pageNumber(3));
+      await app.picture('link address dhivehi');
+    });
+
+    testWidgets('it goes when the question opens', variant: onComputer, (tester) async {
+      final app = await start(tester, size: computer);
+      final pointer = await mouse(app);
+      await pointer.moveTo(placeOf(app, 0));
+      await tester.pump();
+      expect(shown(), isNotNull);
+      await pointer.down(placeOf(app, 0));
+      await pointer.up();
+      await app.settle();
+      expect(find.text('Open this link?'), findsOneWidget);
+      expect(shown(), null);
+    });
   });
 
   for (final (name, size, text, variant) in dhivehiScreens) {

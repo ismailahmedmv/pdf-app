@@ -53,9 +53,22 @@ enum PDFWork {
         return document
     }
 
-    static func write(_ document: PDFDocument, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
-        let options = options.merging(keepingProtection(of: document)) { given, _ in given }
+    /// `original`: the file whose password and limits the new one gets, when that is another one.
+    static func write(_ document: PDFDocument, like original: PDFDocument? = nil, options: [PDFDocumentWriteOption: Any] = [:]) throws -> Data {
+        let options = options.merging(keepingProtection(of: original ?? document)) { given, _ in given }
         return try onDisk { file in PlacedItem.saving { options.isEmpty ? document.write(to: file) : document.write(to: file, withOptions: options) } }
+    }
+
+    /// Without a password and limits. Only for the app itself, and never to give to anybody.
+    static func plain(_ document: PDFDocument) throws -> Data {
+        try onDisk { file in PlacedItem.saving { document.write(to: file) } }
+    }
+
+    /// Whether moving the pages to a new PDF would lose something that people notice.
+    static func hasMoreThanPages(_ document: PDFDocument) -> Bool {
+        guard let catalog = document.documentRef?.catalog else { return true }
+        var part: CGPDFObjectRef?
+        return ["AcroForm", "Names", "Dests", "PageLabels", "OCProperties"].contains { (name: String) in CGPDFDictionaryGetObject(catalog, name, &part) }
     }
 
     /// PDFKit forgets the limits of a file when it writes a changed copy, and may forget its password. So both are set
@@ -258,7 +271,7 @@ enum PDFWork {
         return try withoutPassword(document)
     }
 
-    private static func withoutPassword(_ document: PDFDocument) throws -> Data {
+    static func withoutPassword(_ document: PDFDocument) throws -> Data {
         let result = PDFDocument()
         var places: [PDFPage: Int] = [:]
         for index in 0..<document.pageCount {

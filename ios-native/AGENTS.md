@@ -16,7 +16,7 @@ work on the device, no server, no account, few parts to maintain, our own words 
 | `PDFApp/Reader` | `ReaderModel` holds one open PDF, its changes and undo. `PDFScreen` holds Apple's PDF view and the gestures |
 | `PDFApp/Marks` | Comments, placed text and ticks, signatures |
 | `PDFApp/Tools` | Arrange, crop, combine, make smaller, password, save as pictures or text, recognise words |
-| `PDFApp/Engine` | `PDFWork`: everything that makes a new PDF. Plain functions without screen code |
+| `PDFApp/Engine` | `PDFWork`: everything that makes a new PDF. `PageEditor`: changes words and pictures that are part of a page. No screen code |
 
 Xcode picks up new files in these folders by itself. The project file doesn't list them.
 
@@ -58,6 +58,18 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   when `PDFWork.mayChangeProtection` says so. PDFKit itself forgets limits when it writes, so `PDFWork.write` sets them
   again, with a new owner's password that nobody has. Open protected files with `PDFDocument.open(with:)`, not `unlock`,
   so that the password is known when a copy is written.
+- **PDFKit can't change what is on a page, so Edit does it in the file.** PDFKit writes a plain copy, `SavedFile` takes it
+  apart, `LineText` reads the words from the places of the letters, `PageInstructions` finds the instruction that wrote a line and takes only that out, and Core Text makes the new line
+  as a small PDF whose text and fonts go on top. So the new words are real text, which search finds and Edit can change
+  again. `SavedFile` reads only the plain form that PDFKit writes: never give it somebody's file.
+  PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These three files and
+  nothing else in the app read raw PDF. They need no Apple parts besides `Packing`, so they can be tried on Linux.
+- **A line that was changed in the app for the other systems is a picture here.** Its words are also in the name of a marked
+  part, `/EditedLine`, and in unseen text with a font of its own. When the picture goes, all of that goes.
+- **While Edit is open, the PDF itself doesn't change.** `EditTool` holds what is gone and new for each page, and
+  `DarkPage.standIn` shows a file with only that page in its place. Done makes one new version and one step to undo.
+- **Give a new document its delegate before anything asks for a page.** Otherwise its pages aren't `DarkPage`, and can't be
+  shown dark or edited.
 - **Links ask first**, and only web and mail addresses open (`PDFScreen.mayOpen`).
 - **Things move with `glides`**, which keeps still for people who asked their device for less movement.
 - **Every text that people see goes through the word list.** `Text("…")` does that by itself. A plain `String` needs
@@ -107,6 +119,11 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **PDFKit rewrites the whole file**, so a certificate signature is lost in the changed copy. The app warns about it.
 - **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
 - **Cropping hides, it doesn't remove.** The crop screen says so.
+- **Edit changes one line at a time.** The whole line gets one look and one of the app's fonts, and nothing after it moves
+  along. Slanted lines, text inside nested drawings and hidden words are left alone. Deleted words
+  also leave what the file says to screen readers, and a deleted picture takes its recognised words along and leaves the
+  file if nothing else uses it. But old words can still be elsewhere, such as in contents or attachments, so never call
+  this a way to black something out. `test/fixtures/edit` holds the sample files that both apps are tested with.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
 - **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a release.

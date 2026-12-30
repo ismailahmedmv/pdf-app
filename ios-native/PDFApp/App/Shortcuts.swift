@@ -114,10 +114,11 @@ struct AppCommands: Commands {
             ShortcutButton("Draw", "3") { reader?.start(ReaderMode.draw) }
             ShortcutButton("Text", "4") { reader?.start(ReaderMode.text) }
             ShortcutButton("Fill in and sign", "5") { reader?.start(ReaderMode.fill) }
+            ShortcutButton("Edit", "6") { reader?.start(ReaderMode.edit) }
         }
         .disabled(!keys.isReading)
         if !keys.isReading {
-            ShortcutButton("Done", .return) { if let reader { reader.settle { reader.mode = .reading } } }
+            ShortcutButton("Done", .return) { if let reader { reader.finishTool() } }
         }
     }
 }

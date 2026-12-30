@@ -30,6 +30,7 @@ struct ToolChoices: View {
                 case .draw: draw
                 case .text: text
                 case .fill: fill
+                case .edit: if let tool = model.editTool { EditChoices(model: model, tool: tool) }
                 }
             }
             .padding(.horizontal, 8)

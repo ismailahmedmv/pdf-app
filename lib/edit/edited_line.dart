@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
@@ -74,7 +74,7 @@ class EditedLine {
   /// From the side where the line starts on the page to the other edge of the page, without touching that.
   double get _longest {
     const margin = 4.0;
-    return max(20, (line.isRightToLeft ? line.box.right : pageWidth - line.box.left) - margin);
+    return max(20, (line.isRightAligned ? line.box.right : pageWidth - line.box.left) - margin);
   }
 
   /// Whether the line reaches the edge of the page, so that its letters are smaller than [size].
@@ -141,7 +141,7 @@ class EditedLine {
   late final Rect textBox = () {
     final width = max(_painter.width, 1.0);
     final top = line.baseline - _painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    final left = line.isRightToLeft ? line.box.right - width : line.box.left;
+    final left = line.isRightAligned ? line.box.right - width : line.box.left;
     return Rect.fromLTWH(left, top, width, _painter.height);
   }();
 
@@ -152,6 +152,43 @@ class EditedLine {
     textBox.right + _room,
     textBox.bottom + _room / 2,
   );
+
+  /// The line as it is on the page from now on.
+  PageLine get asWritten => PageLine(
+    ids: const {},
+    text: text,
+    box: textBox,
+    baseline: line.baseline,
+    // With room again, the letters can be as large as they were meant to be.
+    size: size,
+    color: line.color,
+    isRightToLeft: isRightToLeft,
+    isRightAligned: line.isRightAligned,
+    isBold: isBold,
+    isItalic: line.isItalic,
+    family: family,
+  );
+
+  /// Where each letter is, for [asWritten].
+  List<PlacedLetter> get letters {
+    final found = <PlacedLetter>[];
+    var start = 0;
+    for (final letter in text.characters) {
+      final boxes = _painter.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + letter.length),
+      );
+      start += letter.length;
+      // Letters that take no room stay with those before them.
+      final last = found.lastOrNull;
+      final left = boxes.isEmpty
+          ? last?.right ?? textBox.left
+          : textBox.left + boxes.map((box) => box.left).reduce(min);
+      final right = boxes.isEmpty ? left : textBox.left + boxes.map((box) => box.right).reduce(max);
+      final isLeftward = boxes.isEmpty ? isRightToLeft : boxes.first.direction == TextDirection.rtl;
+      found.add((text: letter, left: left, right: right, isRightToLeft: isLeftward));
+    }
+    return found;
+  }
 
   /// Draws the words so that the corner of [area] is at 0, 0.
   void paint(Canvas canvas) => _painter.paint(canvas, textBox.topLeft - area.topLeft);

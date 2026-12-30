@@ -6,7 +6,7 @@ final class TryOutTests: XCTestCase {
 
     private var samples: String {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("PDFAppTests")
-        return ["guide", "form", "beta", "locked", "turned"].map { folder.appendingPathComponent("\($0).pdf").path }.joined(separator: "|")
+        return ["guide", "form", "beta", "locked", "turned", "edit"].map { folder.appendingPathComponent("\($0).pdf").path }.joined(separator: "|")
     }
 
     override func setUp() {
@@ -459,6 +459,70 @@ final class TryOutTests: XCTestCase {
         tap("Done")
         jump.tap()
         XCTAssertTrue(app.buttons["Page 3 of 12"].waitForExistence(timeout: 5), "While reading, it is followed")
+    }
+
+    /// A line or picture on the page, by its words.
+    private func part(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch }
+
+    /// Typing makes small letters larger, so the other parts can be beside the screen. A finger brings them back.
+    private func tapPart(_ part: XCUIElement) {
+        let width = app.windows.firstMatch.frame.width
+        for _ in 0..<6 {
+            let at = part.frame.midX
+            if at > 20, at < width - 20 { break }
+            place(at < 20 ? 0.3 : 0.7, 0.7).press(forDuration: 0.05, thenDragTo: place(at < 20 ? 0.75 : 0.25, 0.7))
+            Thread.sleep(forTimeInterval: 1)
+        }
+        middle(of: part).tap()
+    }
+
+    func test15EditWordsAndPictures() {
+        start(open: "edit.pdf")
+        waitForReader()
+        openTool("edit")
+        XCTAssertTrue(part("Ferry times").waitForExistence(timeout: 15), "The lines are there")
+        shot("50-edit")
+        let top = app.buttons["Done"].firstMatch.frame.minY
+        // The end of the line, so that the cursor lands there.
+        part("The boat leaves").coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+        let line = app.textViews["edit-line"]
+        // The first keyboard of a simulator comes slowly.
+        let isThere = line.waitForExistence(timeout: 20)
+        shot("51-edit-cursor")
+        XCTAssertTrue(isThere, "The line can be typed in")
+        XCTAssertEqual(app.buttons["Done"].firstMatch.frame.minY, top, accuracy: 1, "The keyboard doesn't push the bar into the clock")
+        app.typeText(" Not on Friday")
+        shot("52-edit-typing")
+        XCTAssertTrue(app.buttons["Bold"].exists && app.buttons["Serif"].exists, "The bar is above the keyboard")
+        app.typeText(", and not in very bad weather or when the sea is rough")
+        shot("53-edit-full-line")
+        tap("Done typing")
+        XCTAssertTrue(part("The boat leaves at 8:30 every morning. Not on").waitForExistence(timeout: 5))
+        shot("54-edit-finished")
+        tapPart(part("Tickets"))
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        tap("Delete")
+        tapPart(part("Picture"))
+        shot("55-edit-picture")
+        tap("Delete")
+        XCTAssertFalse(part("Tickets").waitForExistence(timeout: 2))
+        XCTAssertFalse(part("Picture").exists)
+        shot("56-edit-deleted")
+        tap("Undo")
+        XCTAssertTrue(part("Picture").waitForExistence(timeout: 5))
+        // The Dhivehi line is the only one that is left without English words.
+        let words = NSPredicate(format: "label MATCHES %@", ".*[\u{0780}-\u{07B1}].*")
+        let dhivehi = app.buttons.matching(words).firstMatch
+        if dhivehi.exists {
+            tapPart(dhivehi)
+            shot("57-edit-dhivehi")
+            tap("Done typing")
+        }
+        tap("Done")
+        XCTAssertTrue(app.buttons["Save"].waitForExistence(timeout: 15))
+        shot("58-edit-done")
+        tap("Undo")
+        shot("59-edit-undone")
     }
 
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.

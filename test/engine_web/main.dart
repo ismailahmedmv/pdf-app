@@ -210,6 +210,17 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
       [0, 0, 1],
     ],
   );
+  final onPaper = _result(
+    'paper',
+    await pdfEditor.pictureToPdf(_twoColours(), width: 300, height: 150, page: const Size(300, 400)),
+  );
+  check(
+    'pictureToPdf on a larger page',
+    [
+      for (final y in [5, 395]) await _colorAt(onPaper, 0, 5, y),
+    ],
+    ['ffffff', 'ffffff'],
+  );
 
   await checkComments(check, fixture: _fixture, result: _result, colorAt: _colorAt);
   await runFieldChecks(check, _fixture, _result);

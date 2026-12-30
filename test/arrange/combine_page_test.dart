@@ -186,6 +186,10 @@ void main() {
       PdfFile(name: 'notes.txt', bytes: Uint8List.fromList([1, 2, 3])),
     ];
     await app.press('Add pictures');
+    await app.press('Cancel');
+    expect(find.text('Add another file to join.'), findsOneWidget);
+    await app.press('Add pictures');
+    await app.press('Like the photo');
     expect(find.textContaining('notes.txt could not be added'), findsOneWidget);
     await app.press('OK');
     expect(find.text('One file, 4 pages'), findsOneWidget);

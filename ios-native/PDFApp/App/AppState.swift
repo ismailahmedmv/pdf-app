@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Every tool that can be started from Home or from Tools.
 enum Tool: String, CaseIterable, Identifiable {
-    case comment, highlight, draw, text, fill
+    case comment, highlight, draw, text, fill, edit
     case arrange, crop, combine
     case scan, pictures
     case smaller, password, export, words
@@ -17,6 +17,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .draw: return String(localized: "Draw")
         case .text: return String(localized: "Add text")
         case .fill: return String(localized: "Fill in and sign")
+        case .edit: return String(localized: "Edit")
         case .arrange: return String(localized: "Arrange pages")
         case .crop: return String(localized: "Crop pages")
         case .combine: return String(localized: "Combine files")
@@ -36,6 +37,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .draw: return String(localized: "Draw with a finger or a pencil")
         case .text: return String(localized: "Type anywhere on a page")
         case .fill: return String(localized: "Fill in forms, tick and sign")
+        case .edit: return String(localized: "Text and pictures already on the page")
         case .arrange: return String(localized: "Move, turn, add or delete pages")
         case .crop: return String(localized: "Hide the edges of pages")
         case .combine: return String(localized: "Join PDFs and pictures in one file")
@@ -55,6 +57,7 @@ enum Tool: String, CaseIterable, Identifiable {
         case .draw: return "scribble.variable"
         case .text: return "textformat"
         case .fill: return "signature"
+        case .edit: return "square.and.pencil"
         case .arrange: return "square.grid.2x2"
         case .crop: return "crop"
         case .combine: return "doc.on.doc"
@@ -68,7 +71,7 @@ enum Tool: String, CaseIterable, Identifiable {
     }
 
     static let groups: [(String, [Tool])] = [
-        (String(localized: "Write on a PDF"), [.fill, .comment, .highlight, .draw, .text]),
+        (String(localized: "Write on a PDF"), [.fill, .edit, .comment, .highlight, .draw, .text]),
         (String(localized: "Pages"), [.arrange, .combine, .crop]),
         (String(localized: "Make a PDF"), [.scan, .pictures, .words]),
         (String(localized: "Protect and save"), [.password, .smaller, .export]),
@@ -76,7 +79,7 @@ enum Tool: String, CaseIterable, Identifiable {
 
     /// Tools that work on the PDF that is open.
     static let forOpenFile: [(String, [Tool])] = [
-        (String(localized: "Write on a PDF"), [.fill, .comment, .highlight, .draw, .text]),
+        (String(localized: "Write on a PDF"), [.fill, .edit, .comment, .highlight, .draw, .text]),
         (String(localized: "Pages"), [.arrange, .crop, .words]),
         (String(localized: "Protect and save"), [.password, .smaller, .export]),
     ]
@@ -405,6 +408,7 @@ extension ReaderModel {
         case .draw: start(ReaderMode.draw)
         case .text: start(ReaderMode.text)
         case .fill: start(ReaderMode.fill)
+        case .edit: start(ReaderMode.edit)
         case .arrange: open(.arrange)
         case .crop: open(.crop)
         case .smaller: sheet = .smaller

@@ -9,6 +9,7 @@ class MainActivity : FlutterActivity() {
     private var incomingFiles: IncomingFiles? = null
     private var paperScanner: PaperScanner? = null
     private var savedName: SavedName? = null
+    private var iconShortcuts: IconShortcuts? = null
 
     /** The windows of the system for choosing and saving that are open: their numbers and what they are for. */
     private val windows = mutableMapOf<Int, String>()
@@ -21,6 +22,7 @@ class MainActivity : FlutterActivity() {
         incomingFiles = IncomingFiles(this, flutterEngine.dartExecutor.binaryMessenger)
         paperScanner = PaperScanner(this, flutterEngine.dartExecutor.binaryMessenger)
         savedName = SavedName(this, flutterEngine.dartExecutor.binaryMessenger)
+        iconShortcuts = IconShortcuts(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,12 +32,17 @@ class MainActivity : FlutterActivity() {
         }
         // Coming back from the recent apps list repeats the old intent.
         val isRepeat = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-        if (savedInstanceState == null && !isRepeat) incomingFiles?.receive(intent)
+        if (savedInstanceState == null && !isRepeat) receive(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        receive(intent)
+    }
+
+    private fun receive(intent: Intent) {
         incomingFiles?.receive(intent)
+        iconShortcuts?.receive(intent)
     }
 
     override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
@@ -74,6 +81,8 @@ class MainActivity : FlutterActivity() {
         paperScanner = null
         savedName?.close()
         savedName = null
+        iconShortcuts?.close()
+        iconShortcuts = null
         super.onDestroy()
     }
 

@@ -198,14 +198,34 @@ void main() {
     again.dispose();
   });
 
-  testWidgets('says what becomes of a changed line', (tester) async {
+  testWidgets('a changed line can be typed in again after Done, as it was', (tester) async {
     await open(tester);
     await tapPage(line('Ferry times').box.center);
+    await app.tapText('Bold');
     await tester.enterText(find.byType(TextField), 'Boats');
     await app.settle();
     await app.tapButton('Finish typing');
-    expect(find.textContaining('After Done, search does not find'), findsOneWidget);
-    await app.picture('edit phone note');
+    final written = session().changedLines(0).single;
+    await saved(tester);
+
+    await app.controller.open(editTool);
+    await app.until(() => find.byType(EditLayer).evaluate().isNotEmpty && session().itemsOn(0) != null);
+    await tapPage(line('Boats').box.center);
+    final again = session().editing!;
+    expect((again.text, again.isBold, again.isUnchanged), ('Boats', false, true));
+    expect(again.textBox.left, moreOrLessEquals(written.textBox.left, epsilon: 0.05));
+    expect(again.textBox.top, moreOrLessEquals(written.textBox.top, epsilon: 0.05));
+    await app.picture('edit phone again');
+    await tester.enterText(find.byType(TextField), 'Boats today');
+    await app.settle();
+    final items = await saved(tester);
+    expect(
+      [
+        for (final line in items.lines)
+          if (line.text.startsWith(RegExp('Boats|Ferry'))) line.text,
+      ],
+      ['Boats today'],
+    );
   });
 
   testWidgets('what is typed and taken back leaves nothing to undo', (tester) async {

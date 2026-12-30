@@ -7,7 +7,7 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 29 December 2026. It is made for
+Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 30 December 2026. It is made for
 Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from Flutter's own
 default, so check it after upgrading Flutter.
 
@@ -28,6 +28,9 @@ default, so check it after upgrading Flutter.
 | Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
 | Links in a PDF open after a question, and Settings leads to the privacy policy and a way to ask | Done. Not tried on a real device |
+| Holding the app's icon on Android gives shortcuts to scan, open and sign | Done. Tried on emulators by `tool/try_android.py` |
+| A computer offers the files that were open last, and shows where the link under the mouse leads | Done. Tested on Linux only |
+| Photos get pages of their own shape or full A4 pages, as the person chooses | Done |
 | Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app, as does a file that was being chosen | Done. Tried on emulators by `tool/try_android.py` |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
@@ -55,8 +58,8 @@ default, so check it after upgrading Flutter.
 
 | Folder | What it holds |
 | --- | --- |
-| `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, and `tool_frame.dart` the screen of a tool |
-| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers |
+| `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, `tool_frame.dart` the screen of a tool, and `last_files.dart` what was open last on a computer |
+| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers, and `icon_shortcuts.dart` starts what the shortcuts on Android's icon say |
 | `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write, and `draft_stay.dart` when old work goes |
 | `lib/words` | Every text that a person can see, in `words_en.arb` and `words_dv.arb`. `words.dart` has the ways to reach them |
 | `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices |
@@ -111,9 +114,13 @@ never mirrored.
 - **Text on a page is edited without PDFium's page objects, for the same reason.** `page_stream.dart` reads the
   instructions of the page and `page_editor.dart` takes out only those that draw the line. PDFium says what they draw
   (`page_items.dart`), and the two must count the same things on the page, or the page cannot be edited. The new line
-  goes on top as a picture. `page_leftovers.dart` then takes the same words and pictures out of the rest of the file:
-  descriptions for screen readers, named lists, and unseen words over a scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page (`.json`), which the tests of
-  the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
+  goes on top as a picture. `written_line.dart` puts its words over that, unseen, so that search finds them, and marks
+  the part of the page with the text and its look, so that the line can be typed in again. When the line goes, the font
+  of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
+  words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
+  scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page
+  (`.json`), which the tests of the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart`
+  writes it again.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
@@ -125,6 +132,7 @@ never mirrored.
   `file_view.dart` asks first.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
   and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
+  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question.
 - **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
   Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
   us" opens the public page for problems. A test fails when the file here is not empty.
@@ -136,6 +144,12 @@ never mirrored.
   first, but it holds up all other files while a slow one is copied.
 - **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file
   that another app sends at the same moment comes first.
+- **The shortcuts on Android's icon are set while the app runs,** not in the manifest. Their words follow the language of the
+  app, which can differ from that of the phone, and Android closes the whole app before it opens a fixed one.
+- **Of the files that were open last, a computer keeps only their numbers,** in `open.json` beside the list of recent files.
+  Files that are not in that list, new files and files with unsaved work are never in it. The app offers them and opens
+  none by itself.
+- **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
   as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
@@ -223,9 +237,9 @@ one folder. Worktrees share one `git stash`, so commit instead.
 On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
 (`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
 `build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. On
-Android, `tool/try_android.py` then hands it a photo, saves under another name and stops it in the background and behind
-the windows for choosing and saving. A newer push ends the older checks of the same branch. Merge only when "Everything
-passed" is green, and the scans too. The finished apps are kept for five days at the bottom of each Checks run.
+Android, `tool/try_android.py` then hands it a photo, uses its shortcuts, saves under another name and stops it in the background
+and behind the windows for choosing and saving. A newer push ends the older checks of the same branch. Merge only when
+"Everything passed" is green, and the scans too. The finished apps are kept for five days at the bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
@@ -295,10 +309,12 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
   colours for printing (CMYK), and those that are also in a note or a pattern.
 - Edit cannot reach words and pictures inside a drawing that the page only refers to (a form XObject). Lines that are
-  not level can only be deleted. A changed line gets one look for all its words, with the closest letters of the device,
-  and is a picture afterwards: search does not find it, and it cannot be typed in again after Done. Words that a file
-  keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A page with more than 32 MB of
-  instructions cannot be edited. A screen reader hears the words of a page twice, once from the viewer of `pdfrx`.
+  not level can only be deleted. A changed line gets one look for all its words, with the closest letters of the
+  device, and is a picture with unseen words over it. Search can miss a phrase in a changed line that goes from
+  left-to-right to right-to-left words or back, because PDFium puts such parts in its own order. It finds the words on
+  either side. Words that a file keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A
+  page with more than 32 MB of instructions cannot be edited. A screen reader hears the words of a page twice, once
+  from the viewer of `pdfrx`.
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
   reader.

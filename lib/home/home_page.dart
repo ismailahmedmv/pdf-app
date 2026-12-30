@@ -16,6 +16,7 @@ import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
 import '../words/words.dart';
+import '../workspace/last_files.dart';
 import '../workspace/workspace.dart';
 import 'file_list.dart';
 import 'file_menu.dart';
@@ -25,6 +26,7 @@ import 'first_screen.dart';
 import 'help_view.dart';
 import 'kept_view.dart';
 import 'language_question.dart';
+import 'last_files_card.dart';
 import 'pick_file.dart';
 import 'settings_view.dart';
 import 'tool_cards.dart';
@@ -176,16 +178,35 @@ class _HomePageState extends State<HomePage> {
     if (keeps == false) await _withDraft(() => widget.workspace.throwAway(work));
   }
 
-  Widget _buildUnfinished({EdgeInsets margin = const EdgeInsets.fromLTRB(16, 8, 16, 8)}) =>
-      SliverToBoxAdapter(
-        child: UnfinishedCard(
+  /// What the person can go on with: work that was not saved, and on a computer the files that were open last time.
+  Widget _buildLeft({EdgeInsets margin = const EdgeInsets.fromLTRB(16, 8, 16, 8)}) => SliverToBoxAdapter(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        UnfinishedCard(
           drafts: widget.workspace.drafts,
           onGoOn: _goOn,
           onKeep: _keep,
           onThrowAway: _throwAway,
           margin: margin,
         ),
-      );
+        LastFilesCard(
+          lastFiles: _lastFiles,
+          onOpen: _openLast,
+          onClose: () => _lastFiles.forget().ignore(),
+          margin: margin,
+        ),
+      ],
+    ),
+  );
+
+  LastFiles get _lastFiles => widget.workspace.lastFiles;
+
+  void _openLast() => _run(() async {
+    if (await widget.workspace.openLast(context) || !mounted) return;
+    // This screen may be out of sight, with its messages.
+    showMessage(Navigator.of(context).context, context.words.someFilesGone);
+  });
 
   // Recent files
 
@@ -291,6 +312,7 @@ class _HomePageState extends State<HomePage> {
       _recentFiles,
       _recentFiles.memory?.current,
       widget.workspace.drafts,
+      _lastFiles,
       widget.view,
       _search,
     ]),
@@ -365,10 +387,11 @@ class _HomePageState extends State<HomePage> {
   /// Smaller where the letters are too large for the bar, rather than cut off.
   Widget _buildTitle(String title) => FittedBox(fit: BoxFit.scaleDown, child: Text(title));
 
-  /// Whether the button to open a file lies over the list. In a low window it would cover the tools, and with unfinished
-  /// work the buttons for that. Then it comes before the list.
+  /// Whether the button to open a file lies over the list. In a low window it would cover the tools, and with something
+  /// to go on with the buttons for that. Then it comes before the list.
   bool _isButtonOverList(BuildContext context) =>
       widget.workspace.drafts.unfinished.isEmpty &&
+      _lastFiles.offered.isEmpty &&
       MediaQuery.sizeOf(context).height >= 480 * MediaQuery.textScalerOf(context).scale(1);
 
   Widget _buildWithTabs(BuildContext context) {
@@ -460,7 +483,7 @@ class _HomePageState extends State<HomePage> {
       return CustomScrollView(
         key: const PageStorageKey(HomeView.home),
         slivers: [
-          _buildUnfinished(),
+          _buildLeft(),
           SliverPadding(padding: const EdgeInsets.all(16), sliver: _buildFirstScreen()),
         ],
       );
@@ -479,7 +502,7 @@ class _HomePageState extends State<HomePage> {
     return CustomScrollView(
       key: const PageStorageKey(HomeView.home),
       slivers: [
-        _buildUnfinished(),
+        _buildLeft(),
         if (_recentFiles.files.isNotEmpty && !isButtonOverList)
           SliverToBoxAdapter(
             child: Padding(
@@ -792,7 +815,7 @@ class _HomePageState extends State<HomePage> {
           padding: _computerPadding,
           sliver: SliverMainAxisGroup(
             slivers: [
-              _buildUnfinished(margin: const EdgeInsets.only(bottom: 20)),
+              _buildLeft(margin: const EdgeInsets.only(bottom: 20)),
               if (!_isFirstTime && !_onlyStarred)
                 SliverToBoxAdapter(
                   child: Column(

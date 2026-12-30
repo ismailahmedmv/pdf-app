@@ -1,5 +1,5 @@
 import 'dart:typed_data';
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Offset, Rect, Size;
 
 import '../core/pdf_file.dart';
 import 'pdf_edit_reason.dart';
@@ -37,9 +37,14 @@ abstract interface class PdfEditor {
   /// Makes a copy without a password, because a printer cannot ask for one. Refuses a file that may not be printed.
   Future<Uint8List> copyForPrinter(PdfFile file);
 
-  /// Makes a one-page PDF from a picture. [picture] fills the whole page and is
+  /// Makes a one-page PDF from a picture. [picture] fills the whole page, or is in the middle of a larger [page]. It is
   /// stored as a JPEG, so clear parts become white.
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height});
+  Future<Uint8List> pictureToPdf(
+    RgbaPicture picture, {
+    required double width,
+    required double height,
+    Size? page,
+  });
 
   /// The form fields in [file], in page order. Empty when it has none.
   Future<List<PdfField>> readFields(PdfFile file);
@@ -231,7 +236,13 @@ class RgbaPicture {
 /// Text is placed as a picture because Flutter shapes every script correctly,
 /// including Dhivehi and other right-to-left text, and PDFium does not.
 class PictureStamp {
-  const PictureStamp({required this.page, required this.rect, required this.picture});
+  const PictureStamp({
+    required this.page,
+    required this.rect,
+    required this.picture,
+    this.line,
+    this.letters = const [],
+  });
 
   /// Page index, counting from 0.
   final int page;
@@ -240,7 +251,17 @@ class PictureStamp {
   /// person sees it (after the page's own rotation).
   final Rect rect;
   final RgbaPicture picture;
+
+  /// What the picture says, for [PdfEditor.editPages]. Search then finds it, and [PdfEditor.readPageItems] gives it as
+  /// a line again. Its ids are not used.
+  final PageLine? line;
+
+  /// The letters of [line], in the order in which they are read.
+  final List<PlacedLetter> letters;
 }
+
+/// A letter with its vowel signs, and where it is on the page.
+typedef PlacedLetter = ({String text, double left, double right, bool isRightToLeft});
 
 /// What is on a page already and can be taken out.
 class PageItems {
@@ -272,7 +293,10 @@ class PageLine {
     this.isBold = false,
     this.isItalic = false,
     this.family = LetterFamily.plain,
-  });
+    bool? isRightAligned,
+    Rect? area,
+  }) : area = area ?? box,
+       isRightAligned = isRightAligned ?? isRightToLeft;
 
   /// For [PageEdit.removed].
   final Set<int> ids;
@@ -283,6 +307,9 @@ class PageLine {
   /// Just around the letters.
   final Rect box;
 
+  /// Everything that is drawn. A line that was changed before can be a little larger than its letters.
+  final Rect area;
+
   /// How far down the page the letters stand.
   final double baseline;
 
@@ -292,6 +319,9 @@ class PageLine {
   /// As 0xFFRRGGBB.
   final int color;
   final bool isRightToLeft;
+
+  /// Whether the right end stays where it is when the line gets longer.
+  final bool isRightAligned;
 
   /// False when the line goes up, down or at an angle, or is seen as in a mirror.
   final bool isLevel;

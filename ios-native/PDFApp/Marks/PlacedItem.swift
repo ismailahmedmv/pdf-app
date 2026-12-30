@@ -160,14 +160,17 @@ extension String {
 enum Fonts {
     /// The system's font, with the bundled Thaana font behind it, so that
     /// Dhivehi looks the same on every device.
-    static func body(_ size: CGFloat) -> UIFont {
-        let base = UIFont(name: "Helvetica", size: size) ?? .systemFont(ofSize: size)
-        let thaana = UIFontDescriptor(fontAttributes: [.name: "NotoSansThaana-Regular"])
-        return UIFont(descriptor: base.fontDescriptor.addingAttributes([.cascadeList: [thaana]]), size: size)
+    static func body(_ size: CGFloat) -> UIFont { withThaana(UIFont(name: "Helvetica", size: size) ?? .systemFont(ofSize: size), size) }
+
+    static func signature(_ size: CGFloat) -> UIFont { withThaana(UIFont(name: "DancingScript", size: size) ?? .italicSystemFont(ofSize: size), size) }
+
+    /// For words that take the place of words in the PDF.
+    static func edited(_ size: CGFloat, serif: Bool, bold: Bool) -> UIFont {
+        let name = serif ? (bold ? "TimesNewRomanPS-BoldMT" : "TimesNewRomanPSMT") : (bold ? "Helvetica-Bold" : "Helvetica")
+        return withThaana(UIFont(name: name, size: size) ?? .systemFont(ofSize: size, weight: bold ? .bold : .regular), size)
     }
 
-    static func signature(_ size: CGFloat) -> UIFont {
-        let base = UIFont(name: "DancingScript", size: size) ?? .italicSystemFont(ofSize: size)
+    private static func withThaana(_ base: UIFont, _ size: CGFloat) -> UIFont {
         let thaana = UIFontDescriptor(fontAttributes: [.name: "NotoSansThaana-Regular"])
         return UIFont(descriptor: base.fontDescriptor.addingAttributes([.cascadeList: [thaana]]), size: size)
     }

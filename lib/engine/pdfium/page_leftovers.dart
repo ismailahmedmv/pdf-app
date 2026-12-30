@@ -10,9 +10,28 @@ class Leftovers {
   /// Objects of pictures and of lists of facts that a changed page no longer needs.
   final pictures = <int>{}, facts = <int>{};
 
+  /// Fonts of unseen words, or only the lists of letters in them. See [letterNamesOf].
+  final fonts = <int>{};
+
   /// The names of the pictures and the facts that each changed page still uses.
   final names = <int, Set<String>>{};
+
+  /// The same for fonts.
+  final fontNames = <int, Set<String>>{};
 }
+
+/// The object that has to go when [value], from the list of a page for [kind], is not used any more. Fonts can stand in
+/// the list itself, and then it is the one that says which letters they have.
+int? letterNamesOf(String kind, Object? value) => switch (value) {
+  Ref(:final number) => number,
+  {'ToUnicode': Ref(:final number)} when kind == 'Font' => number,
+  _ => null,
+};
+
+Set<String> fontNamesIn(PageDrawing drawing, {Set<int> without = const {}}) => {
+  for (final (id, piece) in drawing.pieces.indexed)
+    if (!without.contains(id)) ?piece.font,
+};
 
 /// The names in the lists of a page that its instructions use.
 Set<String> namesIn(PageDrawing drawing, {Set<int> without = const {}}) => {
@@ -37,9 +56,20 @@ void removeLeftovers(
   if (left.marks.values.any((marks) => marks.isNotEmpty)) {
     _removeDescriptions(left.marks, plain, file, changed);
   }
-  for (final (kind, numbers) in [('XObject', left.pictures), ('Properties', left.facts)]) {
+  for (final (kind, numbers) in [
+    ('XObject', left.pictures),
+    ('Properties', left.facts),
+    ('Font', left.fonts),
+  ]) {
     if (numbers.isEmpty) continue;
-    final used = _stillUsed(kind, numbers, left.names, plain, pages, changed);
+    final used = _stillUsed(
+      kind,
+      numbers,
+      kind == 'Font' ? left.fontNames : left.names,
+      plain,
+      pages,
+      changed,
+    );
     for (final number in numbers.difference(used)) {
       changed[number] = null;
     }
@@ -130,13 +160,14 @@ Set<int> _stillUsed(
     if (map is! Map) continue;
     final here = {
       for (final MapEntry(:key, :value) in map.entries)
-        if (value is Ref && numbers.contains(value.number)) '$key': value.number,
+        if (letterNamesOf(kind, value) case final number? when numbers.contains(number)) '$key': number,
     };
     if (here.isEmpty) continue;
     var needed = names[page];
     if (needed == null) {
       try {
-        needed = namesIn(PageDrawing.read(plain, page));
+        final drawing = PageDrawing.read(plain, page);
+        needed = kind == 'Font' ? fontNamesIn(drawing) : namesIn(drawing);
       } on UnknownStream {
         needed = {...here.keys};
       }
@@ -152,14 +183,16 @@ Set<int> _stillUsed(
   for (final number in plain.numbers) {
     final waiting = <(Object?, List<String>)>[(object(number), const [])];
     while (waiting.isNotEmpty) {
-      final (value, path) = waiting.removeLast();
+      final (value, fullPath) = waiting.removeLast();
+      final isInFont = kind == 'Font' && fullPath.length > 1 && fullPath.last == 'ToUnicode';
+      final path = isInFont ? fullPath.sublist(0, fullPath.length - 1) : fullPath;
       if (value is Map) {
         waiting.addAll([
-          for (final MapEntry(:key, :value) in value.entries) (value, [...path, '$key']),
+          for (final MapEntry(:key, :value) in value.entries) (value, [...fullPath, '$key']),
         ]);
       } else if (value is List) {
         waiting.addAll([
-          for (final item in value) (item, [...path, '']),
+          for (final item in value) (item, [...fullPath, '']),
         ]);
       } else if (value is Ref) {
         final isHolder = holders.contains(number), isList = lists.contains(number);
