@@ -131,9 +131,10 @@ never mirrored.
 - **Done does not go on in silence when the work is not on disk.** `keepNow` gives the reason, and `_takesRisk` in
   `file_view.dart` asks first.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
-  and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
-  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question. It leaves
-  out what stands before the real site, and keeps the end of a long name.
+  and mail addresses pass, and the reader shows the site and the address before it opens. The app itself loads nothing.
+  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question. Whatever
+  is cut, such as an address of a million letters, leaves out what stands before the real site and keeps the end of a long
+  name, which says whose site it is.
 - **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
   Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
   us" opens the public page for problems. A test fails when the file here is not empty.

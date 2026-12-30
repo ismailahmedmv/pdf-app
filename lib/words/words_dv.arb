@@ -2068,6 +2068,10 @@
   "@linkText": {
     "source_text": "This app cannot open this kind of link. Copy it to use in another app."
   },
+  "linkGoesOn": "އެޑްރެސް ވަރަށް ދިގުކަމުން، މި ފެންނަނީ އެއިން ބައެކެވެ.",
+  "@linkGoesOn": {
+    "source_text": "This is only a part of the address, because it is very long."
+  },
   "copyLink": "ލިންކް ކޮޕީކުރޭ",
   "@copyLink": {
     "source_text": "Copy link",

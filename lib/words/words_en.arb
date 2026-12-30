@@ -1838,6 +1838,7 @@
   "openLinkText": "It opens outside this app, usually in your browser.",
   "openMailText": "It opens in your mail app, outside this app.",
   "linkText": "This app cannot open this kind of link. Copy it to use in another app.",
+  "linkGoesOn": "This is only a part of the address, because it is very long.",
   "copyLink": "Copy link",
   "@copyLink": {
     "description": "Button"

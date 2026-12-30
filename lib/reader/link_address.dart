@@ -23,7 +23,7 @@ class PageLinks extends ChangeNotifier {
 
 /// Tells where a link leads while the mouse is over it, in a corner of the pages as browsers do.
 ///
-/// It is only a hint. The question after a click shows the whole address, see `LinkDialog`.
+/// It is only a hint. The question after a click shows more of the address, see `LinkDialog`.
 class LinkAddress extends StatefulWidget {
   const LinkAddress({super.key, required this.viewer, required this.links, required this.child});
 
