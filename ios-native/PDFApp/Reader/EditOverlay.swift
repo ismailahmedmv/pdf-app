@@ -69,7 +69,6 @@ final class EditOverlay: UIView, UITextViewDelegate {
         field.accessibilityIdentifier = "edit-line"
         field.accessibilityLabel = String(localized: "Line of text")
         field.delegate = self
-        field.staysOpen = { [weak self] in self?.keepsKeyboard ?? false }
         field.isHidden = true
         underline.backgroundColor = .systemBlue
         underline.isUserInteractionEnabled = false
@@ -306,9 +305,6 @@ final class EditOverlay: UIView, UITextViewDelegate {
 /// Doesn't give away the words of a PDF whose owner doesn't allow copying.
 private final class LineField: UITextView {
     var mayCopy = true { didSet { textDragInteraction?.isEnabled = mayCopy } }
-    var staysOpen: () -> Bool = { false }
-
-    override func resignFirstResponder() -> Bool { !staysOpen() && super.resignFirstResponder() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         let harmless = [#selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:))]
