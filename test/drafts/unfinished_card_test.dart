@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/drafts/draft_store.dart';
+import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
@@ -98,7 +99,8 @@ void main() {
       await app.tapText(words.keepIt);
       await app.tap(find.bySemanticsLabel(words.goOnWithName(words.apart(_long))));
       await device.rest();
-      await app.settle();
+      // A busy computer can take longer to open the file.
+      await app.until(() => find.byType(FileScope).evaluate().isNotEmpty);
       await look('open');
       expect(app.controller.file.isChanged, isTrue);
       expect(tester.takeException(), isNull);
