@@ -92,11 +92,17 @@ fun Context.shownNameOf(uri: Uri): String? = try {
     null // The other app runs this request and can fail in any way.
 }
 
-/** Leaves a file alone when something is in it, or may be. */
+/**
+ * Leaves a file alone when something is in it, or may be: the person can have chosen an old file to replace. An app for
+ * files online that has no connection may hand over nothing of it, but still knows its size.
+ */
 private fun Context.deleteIfEmpty(file: Uri) {
     try {
-        val isEmpty = contentResolver.openInputStream(file)?.use { it.read() < 0 }
-        if (isEmpty == true) DocumentsContract.deleteDocument(contentResolver, file)
+        val size = contentResolver.query(file, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
+            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
+        }
+        val hasNothing = contentResolver.openInputStream(file)?.use { it.read() < 0 }
+        if (size == 0L && hasNothing == true) DocumentsContract.deleteDocument(contentResolver, file)
     } catch (_: Exception) {
         // The app that has the file can fail in any way. Then the empty file stays.
     }

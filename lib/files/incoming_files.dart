@@ -11,7 +11,6 @@ import '../core/pdf_file.dart';
 import '../words/words.dart';
 import 'dropped_files.dart';
 import 'file_service.dart';
-import 'lost_answers.dart';
 
 /// Why the app does not take a file. The system side of Android uses these names too.
 enum Refusal { notPdf, picture, empty, tooBig, tooBigForMemory, tooMuch, folder, unreadable }
@@ -47,6 +46,9 @@ class Arrival {
   /// Pictures, as undecoded file contents. They can become a PDF.
   final pictures = <PdfFile>[];
   final refused = <RefusedFile>[];
+
+  /// Whether the person has chosen them in a window of the system, when Android had stopped the app behind it.
+  bool wasChosen = false;
 }
 
 /// Files handed to the app by the system, for example with "Open with", or dropped on its window. Also those that the
@@ -59,7 +61,6 @@ class IncomingFiles {
   IncomingFiles({
     List<String> arguments = const [],
     @visibleForTesting MethodChannel channel = const MethodChannel('incoming_files'),
-    @visibleForTesting this._takeLost = takeLostChoice,
   }) : _arguments = _hasPathArguments ? [...arguments.where((a) => !a.startsWith('-'))] : [],
        _channel = kIsWeb ? null : channel {
     _arrivals = StreamController.broadcast(onListen: _start, onCancel: _stop);
@@ -76,9 +77,6 @@ class IncomingFiles {
   final MethodChannel? _channel;
   final _dropped = <OfferedFile>[];
 
-  /// Asked once, because a later choice comes to the one who waits for it.
-  Future<List<Map<String, Object?>>> Function()? _takeLost;
-  final _lost = <Map<String, Object?>>[];
   late final StreamController<Arrival> _arrivals;
   void Function()? _stopDrops;
   bool _delivering = false;
@@ -140,7 +138,7 @@ class IncomingFiles {
     while (true) {
       final entry = await _next();
       if (entry == null) return arrival;
-      await _take(entry, arrival ??= Arrival());
+      await _take(entry, arrival ??= Arrival()..wasChosen = entry.wasChosen);
       if (!entry.hasMore) return arrival;
     }
   }
@@ -150,11 +148,6 @@ class IncomingFiles {
       final path = _pathOf(_arguments.removeAt(0));
       return _Entry(OfferedFile.onDisk(path), hasMore: _arguments.isNotEmpty);
     }
-    if (_takeLost case final takeLost?) {
-      _takeLost = null;
-      _lost.addAll(await takeLost());
-    }
-    if (_lost.isNotEmpty) return _Entry.fromReply(_lost.removeAt(0));
     if (_dropped.isNotEmpty) return _Entry(_dropped.removeAt(0), hasMore: _dropped.isNotEmpty);
     try {
       final reply = await _channel?.invokeMapMethod<String, Object?>('next');
@@ -225,6 +218,7 @@ class _Entry {
   _Entry(OfferedFile this.file, {required this.hasMore})
     : name = file.name,
       refusal = null,
+      wasChosen = false,
       _temporaryPath = null;
 
   /// The address or path of a file, or why there is none.
@@ -235,16 +229,25 @@ class _Entry {
       name: reply['name'] as String? ?? (path == null ? '' : p.basename(IncomingFiles._pathOf(path))),
       refusal: Refusal.values.asNameMap()[reply['problem']],
       temporaryPath: reply['temporary'] == true ? path : null,
+      wasChosen: reply['chosen'] == true,
       hasMore: reply['more'] == true,
     );
   }
 
-  _Entry._(this.file, {required this.name, this.refusal, this._temporaryPath, required this.hasMore});
+  _Entry._(
+    this.file, {
+    required this.name,
+    this.refusal,
+    this._temporaryPath,
+    required this.wasChosen,
+    required this.hasMore,
+  });
 
   /// Null when the system side could not get the file.
   final OfferedFile? file;
   final String name;
   final Refusal? refusal;
+  final bool wasChosen;
 
   /// Whether files follow that came together with this one.
   final bool hasMore;

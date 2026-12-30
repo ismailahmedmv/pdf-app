@@ -11,7 +11,7 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
 import '../files/incoming_files.dart';
-import '../files/lost_answers.dart';
+import '../files/lost_saves.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
 import '../reader/dark_pages.dart';
@@ -112,11 +112,22 @@ class _WorkspacePageState extends State<WorkspacePage> {
     await _returning;
     if (!mounted) return;
     final words = context.words;
+    final file = name.isEmpty ? words.thatFile : words.apart(name);
+    final drafts = _workspace.drafts;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
+        scrollable: true,
         title: Text(words.notSaved),
-        content: Text(words.lostSaveText(name.isEmpty ? words.thatFile : words.apart(name))),
+        // The list of unfinished work may come later than the message.
+        content: ListenableBuilder(
+          listenable: drafts,
+          builder: (context, _) => Text(
+            _workspace.tabs.isEmpty && drafts.unfinished.isNotEmpty
+                ? words.lostSaveWithWork(file, words.unfinishedWork)
+                : words.lostSaveText(file),
+          ),
+        ),
         actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(words.ok))],
       ),
     );
@@ -131,13 +142,14 @@ class _WorkspacePageState extends State<WorkspacePage> {
       await returning;
       if (!mounted) return;
     }
-    final Arrival(:pdfs, :pictures, :refused) = arrival;
+    final Arrival(:pdfs, :pictures, :refused, :wasChosen) = arrival;
     if (pdfs.isNotEmpty) await _openArrived(pdfs);
     // A file that comes in sight takes the keyboard, and a question after it needs that.
     if (pdfs.isNotEmpty) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    // Who sends photos to the app on a phone has said what they want. On a computer they may have dropped the wrong file.
-    final isMeant = !ScreenKind.hasWindows && pdfs.isEmpty;
+    // Who sends photos to the app on a phone has said what they want. On a computer they may have dropped the wrong file,
+    // and a photo that was chosen may have been for a signature.
+    final isMeant = !ScreenKind.hasWindows && !wasChosen && pdfs.isEmpty;
     if (pictures.isNotEmpty &&
         (isMeant || await askToUsePictures(context, pictures)) &&
         await _leaveScreens(pictures)) {

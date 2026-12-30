@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -245,6 +246,10 @@ void main() {
       expect(names(), ['form.pdf']);
       expect(find.text(words.notSaved), findsOneWidget);
       expect(app.cutOff, isEmpty);
+      final shown = tester.renderObject<RenderParagraph>(
+        find.descendant(of: message, matching: find.byType(RichText)),
+      );
+      expect(shown.size.height, greaterThanOrEqualTo(shown.getMaxIntrinsicHeight(shown.size.width)));
       await app.picture('not saved $what');
       await app.tap(find.text(words.ok));
       await app.settle();

@@ -3049,6 +3049,18 @@
       }
     }
   },
+  "lostSaveWithWork": "{name} was not saved, because your device closed this app while you chose a place for it. Look for your work under “{unfinished}” on the home screen, and save it again.",
+  "@lostSaveWithWork": {
+    "description": "{name} is a file, or thatFile when nobody knows its name. {unfinished} is unfinishedWork",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "unfinished": {
+        "type": "String"
+      }
+    }
+  },
   "useThePanel": "Use the buttons in the panel, so that the copy gets its password.",
   "@useThePanel": {
     "description": "When somebody saves with the keyboard while the tool for passwords is open"

@@ -130,9 +130,10 @@ never mirrored.
   us" opens the public page for problems. A test fails when the file here is not empty.
 - **Android does not tell the app what name a person gave a copy.** `file_picker` returns a path that is often only a
   number, so `SavedName.kt` asks for the name. `saveCopy` returns that name, and null when nothing was saved.
-- **Android may stop the app behind its own windows.** `lost_answers.dart` takes what the person chose there: a file comes in
-  like one from another app, and a file that was to be saved is only told, because its contents are gone. `MainActivity`
-  deletes the empty file that the window for saving has made.
+- **Android may stop the app behind its own windows.** `MainActivity` remembers which are open. A file that was chosen then
+  comes in like one from another app, by `IncomingFiles`. A file that was to be saved is only told, because its contents
+  are gone, and `SavedName` deletes the empty file that the window has made. The package has `retrieveLostData` for the
+  first, but it holds up all other files while a slow one is copied.
 - **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file
   that another app sends at the same moment comes first.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
@@ -272,7 +273,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   message. A new file is deleted when saving it fails.
 - In one-page view a page that is only a little larger than the screen can move once when the bars come and go. When a phone
   is turned upright while they are hidden, the page sits 40 points too low until the next tap.
-- When Android stops the app while a file is chosen for a tool, the file opens as one of its own, without the tool.
+- When Android stops the app while a file is chosen for a tool, the PDF opens as one of its own, without the tool, and a
+  picture only after a question.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser
