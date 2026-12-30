@@ -512,6 +512,10 @@
     "source_text": "You can still put new text on top.",
     "description": "After editScan, editNotPossible or editNothing, above the button addText"
   },
+  "editNeedsCopying": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. އެޑިޓުކުރާއިރު އޭގެ ލިޔުން ކޮޕީކުރެވިދާނެއެވެ.",
+  "@editNeedsCopying": {
+    "source_text": "The owner of this file does not allow copying. In Edit, its words could be copied."
+  },
   "editPicture": "ފޮޓޯ",
   "@editPicture": {
     "source_text": "Picture",
@@ -4054,6 +4058,15 @@
   "@helpCroppingText": {
     "source_text": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those."
   },
+  "helpEditing": "ފޮޅުވަތެއް ފޮހެލުމުން އެ މުޅިން ފޮހެވޭތަ؟",
+  "@helpEditing": {
+    "source_text": "Is a line that I delete gone for good?",
+    "description": "Question"
+  },
+  "helpEditingText": "އެ ޞަފްޙާއިން ފޮހެވޭނެއެވެ. އެކަމަކު އެ ލިޔުން ފައިލުގެ ނަމުގައި، ފައިލުގެ ސުރުޚީގައި ނުވަތަ އެހެން ޞަފްޙާއެއްގައި ވެސް އޮވެދާނެއެވެ. އެހެންކަމުން ސިއްރު އެއްޗެއް ފޮނުއްވުމުގެ ކުރިން އަލުން އެއްފަހަރު ބައްލަވާށެވެ.",
+  "@helpEditingText": {
+    "source_text": "It is gone from that page. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret."
+  },
   "helpSize": "ފައިލެއްގެ ސައިޒު ކުޑަ ނުވަނީ ކީއްވެ؟",
   "@helpSize": {
     "source_text": "Why did my file not get smaller?",
@@ -4129,9 +4142,9 @@
     "source_text": "Copy text, and save pages as pictures or text",
     "description": "In the list of uses"
   },
-  "useChange": "ޞަފްޙާގައި ހުރި އެއްޗެހި އެޑިޓުކޮށް، ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "useChange": "ޞަފްޙާގެ ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
   "@useChange": {
-    "source_text": "Edit what is on the pages, crop them, and make the file smaller",
+    "source_text": "Crop pages, and make the file smaller",
     "description": "In the list of uses"
   },
   "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",

@@ -22,6 +22,8 @@ class ToolPages extends StatefulWidget {
     this.onTapOutside,
     this.onReady,
     this.onViewSizeChanged,
+    this.onLessRoom,
+    this.chosenZoom,
     this.textSelection = const PdfTextSelectionParams(enabled: false),
   });
   final WorkingFile file;
@@ -45,6 +47,13 @@ class ToolPages extends StatefulWidget {
   /// The pages can be moved from now on.
   final VoidCallback? onReady;
   final VoidCallback? onViewSizeChanged;
+
+  /// The view has got lower than it was [before], or has another width, so that what was in sight may not be any more.
+  /// When it only gets higher, as when the keyboard goes, everything stays in sight.
+  final void Function(Size before)? onLessRoom;
+
+  /// The zoom with which the next view goes on, for a tool that also zooms by itself.
+  final double Function()? chosenZoom;
   final PdfTextSelectionParams textSelection;
 
   @override
@@ -75,7 +84,8 @@ class _ToolPagesState extends State<ToolPages> {
   bool _isReady = false;
 
   void _notePlace() {
-    if (_isReady) widget.file.place = ViewPlace.of(_pages.viewer) ?? widget.file.place;
+    if (!_isReady) return;
+    widget.file.place = ViewPlace.of(_pages.viewer, zoom: widget.chosenZoom?.call()) ?? widget.file.place;
   }
 
   @override
@@ -111,7 +121,11 @@ class _ToolPagesState extends State<ToolPages> {
       onPageChanged: (page) {
         if (page != null) widget.file.reading.page = _pages.page.value = page;
       },
-      onViewSizeChanged: (_, _, _) => widget.onViewSizeChanged?.call(),
+      onViewSizeChanged: (size, old, _) {
+        widget.onViewSizeChanged?.call();
+        if (old == null) return;
+        if (size.height < old.height || size.width != old.width) widget.onLessRoom?.call(old);
+      },
       onViewerReady: (_, viewer) {
         _isReady = true;
         widget.file.place?.show(viewer);

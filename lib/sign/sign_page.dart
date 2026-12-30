@@ -572,26 +572,32 @@ class _SignPageState extends State<SignPage> {
 
   /// Scrolls until [rect] is in view. On a small screen, zooms in until letters of [fontSize] can be read.
   void _show(int page, Rect rect, [double fontSize = double.infinity]) {
-    const margin = 16.0;
+    const side = 16.0;
     const readable = 15.0;
     final view = _viewer.viewSize;
     final place = _places.inDocument(page, rect);
     final perPoint = place.width / rect.width;
     final current = _viewer.currentZoom;
-    final widest = max(current, (view.width - margin * 2) / max(place.width, 1));
+    final widest = max(current, (view.width - side * 2) / max(place.width, 1));
     final zoom = max(current, min(readable / (fontSize * perPoint), widest));
-    final visible = _viewer.visibleRect.deflate(margin / 2 / current);
+    // Of a long text, one line is enough.
+    final line = min(rect.height, fontSize * 1.5) * perPoint * zoom;
+    final margin = PagePlaces.marginFor(line, viewHeight: view.height);
+    final visible = EdgeInsets.symmetric(
+      horizontal: side / 2 / current,
+      vertical: margin / 2 / current,
+    ).deflateRect(_viewer.visibleRect);
     if (zoom == current && visible.top <= place.top && visible.bottom >= place.bottom) {
       if (visible.left <= place.left && visible.right >= place.right) return;
     }
     final space = Size(view.width / zoom, view.height / zoom);
-    final edge = margin / zoom;
+    final edge = side / zoom, below = margin / zoom;
     final center = Offset(
       place.width + edge * 2 > space.width ? place.left - edge + space.width / 2 : place.center.dx,
       // The end of a long text is where the typing is.
-      place.height + edge * 2 > space.height ? place.bottom + edge - space.height / 2 : place.center.dy,
+      place.height + below * 2 > space.height ? place.bottom + below - space.height / 2 : place.center.dy,
     );
-    _viewer.goTo(_viewer.makeMatrixInSafeRange(_viewer.calcMatrixFor(center, zoom: zoom)));
+    _places.goTo(center, zoom: zoom).ignore();
   }
 
   // Putting the work into the file
@@ -720,7 +726,15 @@ class _SignPageState extends State<SignPage> {
     onTapOutside: () => _session
       ..select(null)
       ..activateField(null),
-    onViewSizeChanged: _revealSoon,
+    onLessRoom: (before) {
+      final isInSight = switch ((_session.editing, _session.activeField)) {
+        (final item?, _) => _places.wasInSight(item.page, item.rect, before),
+        (_, final field?) => _places.wasInSight(field.page, field.rect, before),
+        _ => false,
+      };
+      if (isInSight) _revealSoon();
+    },
+    chosenZoom: () => _places.chosenZoom,
     layer: (context, page, scale) => PageOverlay(
       session: _session,
       page: page,

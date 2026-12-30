@@ -8,6 +8,7 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/stamp_drawing.dart';
 import '../workspace/tool_work.dart';
+import 'edit_draft.dart';
 import 'edited_line.dart';
 
 /// A line or a picture on a page. The number is its first id on the page.
@@ -16,6 +17,11 @@ typedef ItemKey = ({int page, int id});
 extension LineKey on PageLine {
   ItemKey keyOn(int page) => (page: page, id: ids.first);
 }
+
+/// A part of a page without what was there.
+///
+/// `gone` is what was gone when it was drawn, by id. There is no image when it could not be drawn.
+typedef Patch = ({Rect area, Map<int, Rect> gone, double sharpness, Image? image});
 
 typedef _State = ({Map<ItemKey, EditedLine> lines, Set<ItemKey> pictures});
 
@@ -42,8 +48,9 @@ class EditSession extends ChangeNotifier implements ToolWork {
 
   bool isReading(int page) => !_items.containsKey(page) && !_failed.contains(page);
 
-  /// Reads what is on [page], which is in sight. The page asked for last comes first.
-  void want(int page) {
+  /// [page] comes into sight. What is on it is read, and the page asked for last comes first.
+  void enter(int page) {
+    _outOfSight.remove(page);
     if (_items.containsKey(page) || _failed.contains(page)) return;
     _wanted
       ..remove(page)
@@ -51,7 +58,12 @@ class EditSession extends ChangeNotifier implements ToolWork {
     unawaited(_readWanted());
   }
 
-  void unwant(int page) => _wanted.remove(page);
+  void leave(int page) {
+    _wanted.remove(page);
+    if (_patches[page]?.isEmpty ?? true) return;
+    _outOfSight.add(page);
+    _dropPatches();
+  }
 
   Future<void> _readWanted() async {
     if (_isReading) return;
@@ -70,6 +82,39 @@ class EditSession extends ChangeNotifier implements ToolWork {
       _failed.add(page);
     }
     if (!_isClosed) notifyListeners();
+  }
+
+  // What hides the old words
+
+  final _patches = <int, Map<int, Patch>>{};
+
+  /// The pages with patches that are not in sight, the last one that was left at the end.
+  final _outOfSight = <int>[];
+
+  /// 32 MB. A patch over a whole page can take a quarter of it.
+  static const _mostPixels = 8 * 1024 * 1024;
+
+  /// By the id of the line or picture that is gone from there. They stay when [page] is scrolled away. Without them, the
+  /// old words would be back for a moment with the page.
+  Map<int, Patch> patchesOn(int page) => _patches[page] ??= {};
+
+  /// Those of the pages that were left first, when there are too many.
+  void _dropPatches() {
+    var pixels = 0;
+    for (final page in _outOfSight.reversed.toList()) {
+      for (final Patch(:image) in patchesOn(page).values) {
+        if (image != null) pixels += image.width * image.height;
+      }
+      if (pixels <= _mostPixels) continue;
+      _outOfSight.remove(page);
+      _forget(page);
+    }
+  }
+
+  void _forget(int page) {
+    for (final Patch(:image) in _patches.remove(page)?.values ?? const <Patch>[]) {
+      image?.dispose();
+    }
   }
 
   // What has changed
@@ -108,6 +153,11 @@ class EditSession extends ChangeNotifier implements ToolWork {
   // Typing
 
   EditedLine? _editing;
+
+  /// Whether the line has not had the keyboard yet. It gets that only once: when its page is scrolled away and comes
+  /// back, the pages must not move below the finger.
+  bool wantsKeyboard = false;
+
   int _cursor = 0;
   Object _typing = Object();
 
@@ -138,6 +188,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
     if (!line.isLevel) return select(key);
     final edited = _now.lines[key] ?? EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
     _editing = edited;
+    wantsKeyboard = true;
     _typing = Object();
     _cursor = point == null ? edited.text.length : edited.positionAt(point).offset;
     notifyListeners();
@@ -279,30 +330,24 @@ class EditSession extends ChangeNotifier implements ToolWork {
     }
   }
 
+  final _checksums = <int, int>{};
+
+  /// For a page that has been read.
+  int _checksum(int page) => _checksums[page] ??= checksumOf(_items[page]!);
+
   @override
-  ToolDraft? get draft => !hasChanges
-      ? null
-      : (
-          content: {
-            'lines': [
-              for (final MapEntry(:key, value: line) in _now.lines.entries)
-                {
-                  'page': key.page,
-                  'id': key.id,
-                  'was': line.line.text,
-                  'text': line.text,
-                  'family': line.family.name,
-                  'isBold': line.isBold,
-                  'size': line.size,
-                  'isRemoved': line.isRemoved,
-                },
-            ],
-            'pictures': [
-              for (final key in _now.pictures) [key.page, key.id],
-            ],
-          },
-          files: const [],
-        );
+  ToolDraft? get draft {
+    if (!hasChanges) return null;
+    return (
+      content: {
+        'lines': [for (final line in _now.lines.values) writeLineDraft(line, was: _checksum(line.page))],
+        'pictures': [
+          for (final key in _now.pictures) [key.page, key.id],
+        ],
+      },
+      files: const [],
+    );
+  }
 
   @override
   Future<void> goOnWith(ToolDraft draft) async {
@@ -310,31 +355,13 @@ class EditSession extends ChangeNotifier implements ToolWork {
     final pictures = <ItemKey>{};
     bool isPage(Object? page) => page is int && page >= 0 && page < pageSizes.length;
     for (final json in draft.content['lines'] as List<Object?>? ?? const []) {
-      if (json
-          case {
-            'page': final int page,
-            'id': final int id,
-            'was': final String was,
-            'text': final String text,
-            'family': final String family,
-            'isBold': final bool isBold,
-            'size': final num size,
-            'isRemoved': final bool isRemoved,
-          }
+      if (json case <String, Object?>{'page': final int page, 'id': final int id, 'was': final int was}
           when isPage(page)) {
         await _read(page);
-        final line = lineOf((page: page, id: id));
-        if (line == null || line.text != was) continue;
-        lines[(page: page, id: id)] = EditedLine.of(line, page: page, pageWidth: pageSizes[page].width)
-            .copyWith(
-              isRemoved: isRemoved,
-              text: text,
-              family: LetterFamily.values.asNameMap()[family],
-              isBold: isBold,
-              size: size == line.size
-                  ? line.size
-                  : size.toDouble().clamp(EditedLine.smallestSize, EditedLine.largestSize),
-            );
+        final key = (page: page, id: id), line = lineOf(key);
+        if (line == null || _checksum(page) != was) continue;
+        final edited = readLineDraft(json, line, page: page, pageWidth: pageSizes[page].width);
+        if (edited != null && !edited.isUnchanged) lines[key] = edited;
       }
     }
     for (final json in draft.content['pictures'] as List<Object?>? ?? const []) {
@@ -353,6 +380,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
   @override
   void dispose() {
     _isClosed = true;
+    _patches.keys.toList().forEach(_forget);
     super.dispose();
   }
 }

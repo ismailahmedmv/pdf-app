@@ -244,6 +244,29 @@ void main() {
     expect(find.text('Pictures'), findsOneWidget);
   });
 
+  testWidgets('lines can be edited with the password, because they could be copied there', (tester) async {
+    final app = await start(tester, 'engine/limited.pdf');
+    expect(app.controller.file.facts!.allowsChanging, isTrue);
+    await openTool(app, editTool);
+    expect(app.controller.tool, isNull);
+    expect(find.textContaining('does not allow this change'), findsNothing);
+    expect(
+      find.textContaining('does not allow copying. In Edit, its words could be copied.'),
+      findsOneWidget,
+    );
+    await app.picture('owner edit');
+    await app.tapText('Go back');
+    await openTool(app, editTool);
+    await app.tapText(_hasIt);
+    await type(app, 'owner');
+    expect(app.controller.tool, editTool);
+    // This author says no to the change itself.
+    await app.controller.closeFile();
+    await app.openFile(AppTester.read('test/fixtures/engine/restricted.pdf'));
+    await openTool(app, editTool);
+    expect(find.textContaining('does not allow this change'), findsOneWidget);
+  });
+
   group('the password tool for the owner', () {
     Finder field(String label) => find.widgetWithText(TextField, label);
 

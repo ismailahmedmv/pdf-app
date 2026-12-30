@@ -5,7 +5,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 /// Where the pages are, in the view that shows them. Pages count from 0, and places on them are in points.
 class PagePlaces {
-  const PagePlaces(this._viewer, this._document);
+  PagePlaces(this._viewer, this._document);
   final PdfViewerController _viewer;
   final PdfDocument _document;
 
@@ -48,20 +48,67 @@ class PagePlaces {
     return (nearest, (place - _pages[nearest].topLeft) / _scaleOf(nearest));
   }
 
+  /// The zoom from before letters were enlarged for typing, and the one with which they can be read.
+  ({double before, double after})? _enlarged;
+
+  /// Changes with every zoom, and is null after the last one.
+  Object? _zooming;
+
+  /// The zoom that the person has chosen. One that only makes letters large enough for typing does not count.
+  double get chosenZoom => switch (_enlarged) {
+    (:final before, :final after) when _zooming != null || (_viewer.currentZoom / after - 1).abs() < 0.001 =>
+      before,
+    _ => _viewer.currentZoom,
+  };
+
+  int _moves = 0;
+
+  /// Whether some of [rect] on [page] was in sight, or on its way there, when the view had the size [before].
+  ///
+  /// The person can type in a line and look at something else meanwhile. Then nothing should bring the line back.
+  bool wasInSight(int page, Rect rect, Size before) {
+    if (!_viewer.isReady) return false;
+    final seen = _viewer.visibleRect.topLeft & before / _viewer.currentZoom;
+    return _moves > 0 || seen.overlaps(inDocument(page, rect));
+  }
+
+  /// Moves [center] into the middle of the view. A larger [zoom] than now is one that the person has not chosen.
+  Future<void> goTo(Offset center, {required double zoom}) async {
+    final isLarger = zoom > _viewer.currentZoom;
+    final run = Object();
+    if (isLarger) {
+      _enlarged = (before: chosenZoom, after: zoom);
+      _zooming = run;
+    }
+    _moves++;
+    await _viewer.goTo(_viewer.makeMatrixInSafeRange(_viewer.calcMatrixFor(center, zoom: zoom)));
+    _moves--;
+    if (_zooming == run) _zooming = null;
+  }
+
+  /// How much stays free between something [height] pixels high and the edges of a view of [viewHeight]. The keyboard
+  /// leaves hardly more than one line on a phone that lies on its side.
+  static double marginFor(double height, {required double viewHeight}) =>
+      ((viewHeight - height) / 2).clamp(0, 16);
+
   /// Scrolls until [rect] on [page] is in view. On a small screen, zooms in until letters of [fontSize] can be read.
+  /// Without it, only a zoom that is on its way goes on.
   ///
   /// When it does not fit, [end] is what has to be in sight, such as the cursor.
-  void show(int page, Rect rect, {double fontSize = double.infinity, Rect? end}) {
+  void show(int page, Rect rect, {double? fontSize, Rect? end}) {
     if (!_viewer.isReady) return;
     const margin = 16.0, readable = 15.0;
     final view = _viewer.viewSize;
     final place = inDocument(page, rect);
     final target = inDocument(page, end ?? rect);
-    final perPoint = _scaleOf(page);
     final current = _viewer.currentZoom;
-    final zoom = max(current, readable / (fontSize * perPoint));
-    final space = Size(view.width / zoom, view.height / zoom), edge = margin / zoom;
-    double middle(double start, double end, double from, double to, double size, double now) {
+    final zoom = max(current, switch (fontSize) {
+      final size? => readable / (size * _scaleOf(page)),
+      _ => _zooming == null ? current : _enlarged!.after,
+    });
+    final space = Size(view.width / zoom, view.height / zoom);
+    double middle(double start, double end, double from, double to, double size, double now, double margin) {
+      final edge = margin / zoom;
       final isWhole = end - start + edge * 2 <= size;
       final (first, last) = isWhole ? (start, end) : (from, to);
       // Stays where it is as far as it can.
@@ -70,11 +117,19 @@ class PagePlaces {
 
     final now = _viewer.visibleRect.center;
     final center = Offset(
-      middle(place.left, place.right, target.left, target.right, space.width, now.dx),
-      middle(place.top, place.bottom, target.top, target.bottom, space.height, now.dy),
+      middle(place.left, place.right, target.left, target.right, space.width, now.dx, margin),
+      middle(
+        place.top,
+        place.bottom,
+        target.top,
+        target.bottom,
+        space.height,
+        now.dy,
+        marginFor(target.height * zoom, viewHeight: view.height),
+      ),
     );
     if (zoom == current && (center - now).distance * zoom < 1) return;
-    _viewer.goTo(_viewer.makeMatrixInSafeRange(_viewer.calcMatrixFor(center, zoom: zoom)));
+    goTo(center, zoom: zoom).ignore();
   }
 
   /// Moves what is in view, as far as there is more to see.

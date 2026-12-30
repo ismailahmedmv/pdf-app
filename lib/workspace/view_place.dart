@@ -8,8 +8,8 @@ import 'package:pdfrx/pdfrx.dart';
 class ViewPlace {
   const ViewPlace({required this.page, required this.centre, required this.pageWidth});
 
-  /// Null while the viewer is not ready.
-  static ViewPlace? of(PdfViewerController viewer) {
+  /// Null while the viewer is not ready. [zoom] is the one to go on with, when it is not that of [viewer].
+  static ViewPlace? of(PdfViewerController viewer, {double? zoom}) {
     final page = viewer.isReady ? viewer.pageNumber : null;
     if (page == null || page > viewer.layout.pageLayouts.length) return null;
     final place = viewer.layout.pageLayouts[page - 1];
@@ -17,7 +17,7 @@ class ViewPlace {
     return ViewPlace(
       page: page,
       centre: Offset(centre.dx / place.width, centre.dy / place.height),
-      pageWidth: place.width * viewer.currentZoom,
+      pageWidth: place.width * (zoom ?? viewer.currentZoom),
     );
   }
 

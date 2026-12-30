@@ -88,15 +88,24 @@ class _ToolFrameState extends State<ToolFrame> {
     super.dispose();
   }
 
+  /// Whether the keyboard leaves so little of the screen, as on a phone on its side, that with the bar at the top nobody
+  /// would see what they type.
+  static bool _isTight(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final room = MediaQuery.sizeOf(context).height - keyboard;
+    return keyboard > 0 && room < 140 + 60 * MediaQuery.textScalerOf(context).scale(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
+    final hasBar = !isComputer && !_isTight(context);
     final title = _FittingTitle(widget.title);
     // Beside the buttons, which grow with the letters.
     final hasRoom = MediaQuery.sizeOf(context).width >= 200 + 150 * MediaQuery.textScalerOf(context).scale(1);
     return Scaffold(
-      appBar: isComputer
+      appBar: !hasBar
           ? null
           : AppBar(
               leading: IconButton(
@@ -127,7 +136,7 @@ class _ToolFrameState extends State<ToolFrame> {
               ],
             ),
       body: SafeArea(
-        top: false,
+        top: !isComputer && !hasBar,
         bottom: false,
         child: PagesFrame(
           pages: widget.pages,

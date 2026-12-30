@@ -445,6 +445,7 @@
   "@editAddInstead": {
     "description": "After editScan, editNotPossible or editNothing, above the button addText"
   },
+  "editNeedsCopying": "The owner of this file does not allow copying. In Edit, its words could be copied.",
   "editPicture": "Picture",
   "@editPicture": {
     "description": "For screen readers, a picture on the page"
@@ -3632,6 +3633,11 @@
     "description": "Question"
   },
   "helpCroppingText": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those.",
+  "helpEditing": "Is a line that I delete gone for good?",
+  "@helpEditing": {
+    "description": "Question"
+  },
+  "helpEditingText": "It is gone from that page. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret.",
   "helpSize": "Why did my file not get smaller?",
   "@helpSize": {
     "description": "Question"
@@ -3699,7 +3705,7 @@
   "@useCopy": {
     "description": "In the list of uses"
   },
-  "useChange": "Edit what is on the pages, crop them, and make the file smaller",
+  "useChange": "Crop pages, and make the file smaller",
   "@useChange": {
     "description": "In the list of uses"
   },
