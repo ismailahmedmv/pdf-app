@@ -268,8 +268,9 @@ final class EditTests: XCTestCase {
         return ReaderModel(document: document, file: copy, recent: recent, password: nil, library: library)
     }
 
+    /// Long, because the simulators are sometimes twenty times slower than usual. It goes on as soon as it can.
     private func wait(_ what: String = "", until done: () -> Bool) async throws {
-        for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
+        for _ in 0..<1200 where !done() { try await Task.sleep(for: .milliseconds(50)) }
         XCTAssertTrue(done(), "Waited too long: \(what)")
     }
 
