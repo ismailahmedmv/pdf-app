@@ -130,7 +130,7 @@ class _EditBarState extends State<EditBar> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 child: Text(
-                  _hintFor(words, session, page),
+                  session.isReading(page) ? words.editReading : words.editHint,
                   textAlign: TextAlign.center,
                   style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
                 ),
@@ -187,20 +187,12 @@ class EditPanel extends StatelessWidget {
             delete,
           ] else if (notice != null)
             _NoticeText(notice: notice, onAddText: onAddText)
-          else ...[
+          else
             Text(session.isReading(page) ? words.editReading : words.editHint),
-            InfoNote(words.editNote),
-          ],
         ],
       ),
     );
   }
-}
-
-/// After the first change, what becomes of it is more useful to know than how to start.
-String _hintFor(Words words, EditSession session, int page) {
-  if (session.isReading(page)) return words.editReading;
-  return session.hasTypedLines ? words.editNote : words.editHint;
 }
 
 /// Something to know about the line being typed in.

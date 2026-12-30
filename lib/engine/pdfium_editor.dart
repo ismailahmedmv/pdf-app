@@ -159,7 +159,12 @@ class PdfiumEditor implements PdfEditor {
           page,
           [...removed],
           [
-            for (final stamp in added) [_numbers(stamp.rect), _picture(stamp.picture)],
+            for (final stamp in added)
+              [
+                _numbers(stamp.rect),
+                _picture(stamp.picture),
+                if (stamp.line case final line?) _written(line, stamp.letters) else null,
+              ],
           ],
         ],
     ],
@@ -258,10 +263,26 @@ class PdfiumEditor implements PdfEditor {
     );
   }
 
+  static Map<String, Object?> _written(PageLine line, List<PlacedLetter> letters) => {
+    'text': line.text,
+    'box': _numbers(line.box),
+    'baseline': line.baseline,
+    'size': line.size,
+    'color': line.color,
+    'isRightToLeft': line.isRightToLeft,
+    'isBold': line.isBold,
+    'isItalic': line.isItalic,
+    'family': line.family.name,
+    'letters': [
+      for (final (:text, :left, :right, :isRightToLeft) in letters) [text, left, right, isRightToLeft],
+    ],
+  };
+
   static PageLine _line(Map<Object?, Object?> line) => PageLine(
     ids: {for (final id in line['ids']! as List) _int(id)},
     text: line['text']! as String,
     box: _rect(line['box']),
+    area: line['area'] == null ? null : _rect(line['area']),
     baseline: (line['baseline']! as num).toDouble(),
     size: (line['size']! as num).toDouble(),
     color: _int(line['color']),

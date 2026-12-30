@@ -90,7 +90,7 @@ class _EditLayerState extends State<EditLayer> {
 
   /// The places on this page where something is gone, by id. The line being typed in comes first, because it waits.
   Map<int, Rect> get _gone => {
-    for (final line in [?_editingHere, ..._session.changedLines(_page)]) line.line.ids.first: line.line.box,
+    for (final line in [?_editingHere, ..._session.changedLines(_page)]) line.line.ids.first: line.line.area,
     for (final picture in _session.itemsOn(_page)?.pictures ?? const <PictureOnPage>[])
       if (_session.isPictureDeleted((page: _page, id: picture.id))) picture.id: picture.box,
   };

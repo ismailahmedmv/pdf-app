@@ -9,6 +9,7 @@ import 'page_pieces.dart';
 import 'page_stream.dart';
 import 'pdfium_library.dart';
 import 'saved_file.dart';
+import 'written_line.dart';
 
 const _textObject = 1, _pictureObject = 3;
 
@@ -42,17 +43,33 @@ double fontSizeOf(PdfiumLibrary pdfium, int text) => pdfium.withMemory(4, (size)
 });
 
 /// [ids] and the unseen words over the pictures in it. Scans often have them, for searching and copying.
-Set<int> withUnseenText(PdfiumLibrary pdfium, List<int> objects, Set<int> ids) {
+///
+/// The words of a line that this app wrote are for the picture of that line, and not for one below it.
+Set<int> withUnseenText(
+  PdfiumLibrary pdfium,
+  List<int> objects,
+  Set<int> ids, {
+  required PageDrawing drawing,
+}) {
+  final lines = writtenLines(drawing);
+  final written = {for (final line in lines) ...line.ids};
   final areas = [
     for (final id in ids)
-      if (id >= 0 && id < objects.length && !isTextObject(pdfium, objects[id])) boundsOf(pdfium, objects[id]),
+      if (id >= 0 && id < objects.length && !written.contains(id) && !isTextObject(pdfium, objects[id]))
+        boundsOf(pdfium, objects[id]),
   ];
-  if (areas.isEmpty) return ids;
+  // A line goes as a whole.
+  final whole = {
+    ...ids,
+    for (final line in lines)
+      if (line.ids.any(ids.contains)) ...line.ids,
+  };
+  if (areas.isEmpty) return whole;
   const unseen = 3;
   return {
-    ...ids,
+    ...whole,
     for (final (id, object) in objects.indexed)
-      if (isTextObject(pdfium, object) && pdfium.textMode(object) == unseen)
+      if (!written.contains(id) && isTextObject(pdfium, object) && pdfium.textMode(object) == unseen)
         if (boundsOf(pdfium, object) case [final left, final bottom, final right, final top])
           if (areas.any((area) {
             final x = (left + right) / 2, y = (bottom + top) / 2;
@@ -80,18 +97,24 @@ Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int i
         final objects = itemObjects(pdfium, page);
         final canEdit = drawing != null && isSameDrawing(pdfium, drawing, objects);
         final lines = _linesOn(pdfium, page, geometry, objects, drawing);
+        final written = canEdit
+            ? _writtenOn(pdfium, geometry, objects, drawing)
+            : const <int, Map<String, Object?>>{};
+        final inLines = {for (final line in written.values) ...line['ids']! as List<int>};
         final pictures = [
           for (final (id, object) in objects.indexed)
-            if (!isTextObject(pdfium, object))
+            if (!isTextObject(pdfium, object) && !inLines.contains(id))
               if (_onPage(geometry, boundsOf(pdfium, object)) case final box?) (id: id, box: box),
         ];
         final area = geometry.displayWidth * geometry.displayHeight;
         return {
           'canEdit': canEdit,
-          'isScan': lines.isEmpty && pictures.any((picture) => picture.box[2] * picture.box[3] > area * 0.8),
+          'isScan':
+              lines.isEmpty &&
+              written.isEmpty &&
+              pictures.any((picture) => picture.box[2] * picture.box[3] > area * 0.8),
           'lines': [
-            if (canEdit)
-              for (final line in lines) line.toAnswer(),
+            if (canEdit) ...[for (final line in lines) line.toAnswer(), ...written.values],
           ],
           'pictures': [
             if (canEdit)
@@ -102,6 +125,47 @@ Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int i
         };
       });
     });
+
+/// The lines that were changed before, by the id of their picture.
+Map<int, Map<String, Object?>> _writtenOn(
+  PdfiumLibrary pdfium,
+  PageGeometry geometry,
+  List<int> objects,
+  PageDrawing drawing,
+) {
+  final found = <int, Map<String, Object?>>{};
+  for (final (:ids, :line, start: _, end: _) in writtenLines(drawing)) {
+    final bounds = boundsOf(pdfium, objects[ids.first]);
+    final area = _onPage(geometry, bounds);
+    if (area == null) continue;
+    final [a, b, c, d, x, y] = matrixOf(pdfium, objects[ids.first]);
+    final (startX, startY) = geometry.toDisplay(x, y);
+    final (alongX, alongY) = geometry.toDisplay(x + a, y + b);
+    final (upX, upY) = geometry.toDisplay(x + c, y + d);
+    final [left, bottom, right, top] = bounds;
+    final written = line(geometry.displayRect(left, bottom, right, top));
+    final isLevel =
+        alongX > startX &&
+        upY < startY &&
+        (alongY - startY).abs() < 0.01 * (alongX - startX) &&
+        (upX - startX).abs() < 0.01 * (startY - upY);
+    found[ids.first] = {
+      'ids': ids,
+      'text': written.text,
+      'isRightToLeft': written.isRightToLeft,
+      'box': isLevel ? written.box : area,
+      'area': area,
+      'baseline': written.baseline,
+      'isLevel': isLevel,
+      'size': written.size,
+      'color': written.color,
+      'isBold': written.isBold,
+      'isItalic': written.isItalic,
+      'family': written.family,
+    };
+  }
+  return found;
+}
 
 typedef _Plain = ({int length, int sum, String? password, SavedFile file, List<int> pages});
 

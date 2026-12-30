@@ -1,9 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/engine/pdfium/page_stream.dart';
+import 'package:pdf_app/engine/pdfium/saved_file.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 PdfFile fixture(String name, {String? password}) =>
@@ -133,4 +137,41 @@ RgbaPicture quarters({int size = 20}) {
     }
   }
   return RgbaPicture(pixels: pixels, width: size, height: size);
+}
+
+/// Every place where [after] differs from [before] has to be in [areas], which are in points.
+Future<int> expectSameOutside(PdfFile before, PdfFile after, int page, List<Rect> areas) async {
+  final a = await draw(before, page), b = await draw(after, page);
+  expect((a.width, a.height), (b.width, b.height));
+  var changed = 0;
+  for (var y = 0; y < a.height; y++) {
+    for (var x = 0; x < a.width; x++) {
+      if (a.isLike(x, y, b, x, y)) continue;
+      changed++;
+      if (!areas.any((area) => area.inflate(2).contains(Offset(x + 0.5, y + 0.5)))) {
+        fail('Page $page differs at $x, $y');
+      }
+    }
+  }
+  return changed;
+}
+
+/// Everything in the file that can hold words, unpacked.
+String everythingIn(PdfFile file) {
+  final saved = SavedFile(file.bytes);
+  final all = StringBuffer();
+  for (final number in saved.numbers) {
+    final object = saved[number];
+    all.writeln(asText(object));
+    if (object case {'Filter': '/FlateDecode' || [..., '/FlateDecode']}) {
+      try {
+        all.writeln(latin1.decode(unpackStream(saved, number)));
+      } on UnknownStream {
+        all.writeln(latin1.decode(saved.streamOf(number)));
+      }
+    } else if (object case {'Length': _}) {
+      all.writeln(latin1.decode(saved.streamOf(number)));
+    }
+  }
+  return '$all';
 }

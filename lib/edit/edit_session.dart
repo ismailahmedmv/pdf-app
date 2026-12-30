@@ -233,8 +233,6 @@ class EditSession extends ChangeNotifier implements ToolWork {
   @override
   bool get hasChanges => _now.pictures.isNotEmpty || _now.lines.isNotEmpty;
 
-  bool get hasTypedLines => _now.lines.values.any((line) => !line.isDeleted);
-
   @override
   String get change => 'edited';
 
@@ -267,6 +265,8 @@ class EditSession extends ChangeNotifier implements ToolWork {
                     page: page,
                     rect: line.area,
                     picture: await drawPicture(line.area.size, line.paint),
+                    line: line.asWritten,
+                    letters: line.letters,
                   ),
             ],
           ),

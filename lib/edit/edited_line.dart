@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/painting.dart';
+import 'package:flutter/widgets.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
@@ -152,6 +152,41 @@ class EditedLine {
     textBox.right + _room,
     textBox.bottom + _room / 2,
   );
+
+  /// The line as it is on the page from now on.
+  PageLine get asWritten => PageLine(
+    ids: const {},
+    text: text,
+    box: textBox,
+    baseline: line.baseline,
+    size: shownSize,
+    color: line.color,
+    isRightToLeft: isRightToLeft,
+    isBold: isBold,
+    isItalic: line.isItalic,
+    family: family,
+  );
+
+  /// Where each letter is, for [asWritten].
+  List<PlacedLetter> get letters {
+    final found = <PlacedLetter>[];
+    var start = 0;
+    for (final letter in text.characters) {
+      final boxes = _painter.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: start + letter.length),
+      );
+      start += letter.length;
+      // Letters that take no room stay with those before them.
+      final last = found.lastOrNull;
+      final left = boxes.isEmpty
+          ? last?.right ?? textBox.left
+          : textBox.left + boxes.map((box) => box.left).reduce(min);
+      final right = boxes.isEmpty ? left : textBox.left + boxes.map((box) => box.right).reduce(max);
+      final isLeftward = boxes.isEmpty ? isRightToLeft : boxes.first.direction == TextDirection.rtl;
+      found.add((text: letter, left: left, right: right, isRightToLeft: isLeftward));
+    }
+    return found;
+  }
 
   /// Draws the words so that the corner of [area] is at 0, 0.
   void paint(Canvas canvas) => _painter.paint(canvas, textBox.topLeft - area.topLeft);

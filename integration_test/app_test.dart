@@ -117,7 +117,10 @@ void main() {
     await _tap(tester, find.byTooltip('Finish typing'), orElse: find.text('Finish typing'));
 
     final saved = await _save(tester, files);
-    expect((await pdfEditor.readPageItems(saved, 0)).lines, isEmpty);
+    expect((await pdfEditor.readPageItems(saved, 0)).lines.single.text, 'Lease for the boat');
+    final document = await PdfDocument.openData(saved.bytes);
+    expect((await document.pages.first.loadText())!.fullText, contains('Lease for the boat'));
+    await document.dispose();
     const before = Rect.fromLTRB(48, 40, 104, 70), beside = Rect.fromLTRB(110, 40, 300, 70);
     expect(await _ink(saved, before), greaterThan(50));
     expect(await _ink(files.toOpen, beside), 0);

@@ -111,7 +111,9 @@ never mirrored.
 - **Text on a page is edited without PDFium's page objects, for the same reason.** `page_stream.dart` reads the
   instructions of the page and `page_editor.dart` takes out only those that draw the line. PDFium says what they draw
   (`page_items.dart`), and the two must count the same things on the page, or the page cannot be edited. The new line
-  goes on top as a picture. `page_leftovers.dart` then takes the same words and pictures out of the rest of the file:
+  goes on top as a picture. `written_line.dart` puts its words over that, unseen, so that search finds them, and marks
+  the part of the page with the text and its look, so that the line can be typed in again. When the line goes, the font of
+  the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same words and pictures out of the rest of the file:
   descriptions for screen readers, named lists, and unseen words over a scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page (`.json`), which the tests of
   the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
@@ -290,7 +292,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   colours for printing (CMYK), and those that are also in a note or a pattern.
 - Edit cannot reach words and pictures inside a drawing that the page only refers to (a form XObject). Lines that are
   not level can only be deleted. A changed line gets one look for all its words, with the closest letters of the device,
-  and is a picture afterwards: search does not find it, and it cannot be typed in again after Done. Words that a file
+  and is a picture with unseen words over it. Search can miss a phrase in a changed line that goes from left-to-right to
+  right-to-left words or back, because PDFium puts such parts in its own order. It finds each part. Words that a file
   keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A page with more than 32 MB of
   instructions cannot be edited. A screen reader hears the words of a page twice, once from the viewer of `pdfrx`.
 - Cropping hides the rest of a page. It is still in the file.
