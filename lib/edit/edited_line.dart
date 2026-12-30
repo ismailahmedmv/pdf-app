@@ -16,11 +16,12 @@ class EditedLine {
     required this.family,
     required this.isBold,
     required this.size,
+    this.next,
     this.isRemoved = false,
   });
 
   /// As it is on the page, as closely as the app can write it.
-  EditedLine.of(PageLine line, {required int page, required double pageWidth})
+  EditedLine.of(PageLine line, {required int page, required double pageWidth, double? next})
     : this(
         page: page,
         line: line,
@@ -29,6 +30,7 @@ class EditedLine {
         family: line.family,
         isBold: line.isBold,
         size: line.size,
+        next: next,
       );
 
   final int page;
@@ -40,6 +42,9 @@ class EditedLine {
 
   /// The size that was chosen. The letters are smaller when the line is full.
   final double size;
+
+  /// Where the words or the picture beside it begin, on the side to which it gets longer. Null when nothing is there.
+  final double? next;
 
   static const smallestSize = 4.0, largestSize = 144.0;
 
@@ -71,13 +76,18 @@ class EditedLine {
 
   TextDirection get direction => isRightToLeft ? TextDirection.rtl : TextDirection.ltr;
 
-  /// From the side where the line starts on the page to the other edge of the page, without touching that.
+  /// From the side where the line starts on the page to what is [next] or to the edge of the page, without touching that.
   double get _longest {
     const margin = 4.0;
-    return max(20, (line.isRightAligned ? line.box.right : pageWidth - line.box.left) - margin);
+    final toEdge = max(20.0, (line.isRightAligned ? line.box.right : pageWidth - line.box.left) - margin);
+    if (next == null) return toEdge;
+    final free = max(0.0, line.isRightAligned ? line.box.left - next! : next! - line.box.right);
+    // With less between them, two columns would be one line the next time. Where there is less already, letters that are a
+    // little wider than those of the file still get some of it.
+    return min(toEdge, line.box.width + free - min(line.size * 0.8, free * 0.75));
   }
 
-  /// Whether the line reaches the edge of the page, so that its letters are smaller than [size].
+  /// Whether the line reaches what is beside it, so that its letters are smaller than [size].
   bool get isFull => shownSize < size;
 
   late final double shownSize = _fittingSize();
@@ -214,6 +224,7 @@ class EditedLine {
     LetterFamily? family,
     bool? isBold,
     double? size,
+    double? Function()? next,
   }) => EditedLine(
     page: page,
     line: line,
@@ -222,6 +233,7 @@ class EditedLine {
     family: family ?? this.family,
     isBold: isBold ?? this.isBold,
     size: size ?? this.size,
+    next: next == null ? this.next : next(),
     isRemoved: isRemoved,
   );
 }

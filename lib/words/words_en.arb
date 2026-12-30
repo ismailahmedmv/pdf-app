@@ -428,12 +428,24 @@
   },
   "editLineFull": "The line is full, so its letters get smaller",
   "@editLineFull": {
-    "description": "When a line reaches the edge of the page"
+    "description": "When a line reaches the edge of the page or what is beside it"
+  },
+  "editTooLong": "That text is too long for this line, so it was not added.",
+  "@editTooLong": {
+    "description": "After pasting or typing more than fits"
   },
   "editUnknownLetters": "The file does not say which letters these are. Type the line again, or delete it.",
   "editOnlyDelete": "This line is not level, so you can only delete it.",
   "@editOnlyDelete": {
     "description": "For a line of text that goes up, down or at an angle"
+  },
+  "editLeavesWords": "These words are also in an unseen part of the page that this app can’t change, so a search can still find them.",
+  "@editLeavesWords": {
+    "description": "For a line or a picture that is selected, changed or deleted"
+  },
+  "editMissed": "The app can’t change anything here.",
+  "@editMissed": {
+    "description": "After a tap where there are no words and no picture, in place of editHint. As short as that"
   },
   "editScan": "This page is a scan. Its words are part of one picture, so you can’t edit them.",
   "editNotPossible": "This page is made in a way that the app can’t edit.",
@@ -3633,6 +3645,11 @@
     "description": "Question"
   },
   "helpCroppingText": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those.",
+  "helpChanging": "Can I change words in a PDF?",
+  "@helpChanging": {
+    "description": "Question"
+  },
+  "helpChangingText": "Yes, with Edit, line by line. A changed line gets one look, so bold or coloured words in it become like the rest. Underlines, and dots before a list, stay where they are. A scan is a picture, so its words can’t be changed.",
   "helpEditing": "Is a line that I delete gone for good?",
   "@helpEditing": {
     "description": "Question"

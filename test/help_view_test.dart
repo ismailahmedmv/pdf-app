@@ -70,7 +70,7 @@ void main() {
         final app = await AppTester.start(tester, size: computer);
         await open(app);
         final questions = texts(tester);
-        expect(questions.length, inInclusiveRange(8, 12));
+        expect(questions.length, inInclusiveRange(8, 13));
         expect([
           for (final question in [voice, scan, doubleClick])
             if (questions.contains(question)) question,

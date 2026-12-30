@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../drafts/old_words.dart';
 import '../engine/pdf_editor.dart';
 import 'edited_line.dart';
 
@@ -18,6 +19,7 @@ Map<String, Object?> writeLineDraft(EditedLine line, {required int was}) => {
     'family': line.family.name,
     'isBold': line.isBold,
     'size': line.size,
+    'next': ?line.next,
   },
 };
 
@@ -28,7 +30,13 @@ EditedLine? readLineDraft(
   required int page,
   required double pageWidth,
 }) {
-  final old = EditedLine.of(line, page: page, pageWidth: pageWidth);
+  final next = json['next'];
+  final old = EditedLine.of(
+    line,
+    page: page,
+    pageWidth: pageWidth,
+    next: next is num ? next.toDouble() : null,
+  );
   if (json['isRemoved'] == true) return old.copyWith(isRemoved: true);
   final text = withOldWords(json['text'], line.text), size = json['size'];
   if (text == null || size is! num) return null;
@@ -50,55 +58,4 @@ int checksumOf(PageItems items) {
   final words = jsonEncode([for (final line in items.lines) line.text]);
   final bytes = sha256.convert(utf8.encode(words)).bytes;
   return bytes[0] << 8 | bytes[1];
-}
-
-/// [text] in parts: what is new as it is, and for what stood in the [old] line already, only from where to where.
-List<Object> withoutOldWords(String text, String old) {
-  // Fewer letters in a row are in many words.
-  const fewest = 3;
-  final parts = <Object>[];
-  final typed = StringBuffer();
-  void endTyped() {
-    if (typed.isNotEmpty) parts.add(typed.toString());
-    typed.clear();
-  }
-
-  for (var at = 0; at < text.length;) {
-    var start = 0, longest = 0;
-    for (var from = 0; from + longest < old.length; from++) {
-      var length = 0;
-      while (at + length < text.length &&
-          from + length < old.length &&
-          text.codeUnitAt(at + length) == old.codeUnitAt(from + length)) {
-        length++;
-      }
-      if (length > longest) (start, longest) = (from, length);
-    }
-    if (longest < fewest) {
-      typed.writeCharCode(text.codeUnitAt(at++));
-      continue;
-    }
-    endTyped();
-    parts.add([start, start + longest]);
-    at += longest;
-  }
-  endTyped();
-  return parts;
-}
-
-/// The other way round. Null when [parts] make no sense.
-String? withOldWords(Object? parts, String old) {
-  if (parts is! List<Object?>) return null;
-  final text = StringBuffer();
-  for (final part in parts) {
-    switch (part) {
-      case String():
-        text.write(part);
-      case [final int start, final int end] when start >= 0 && start <= end && end <= old.length:
-        text.write(old.substring(start, end));
-      default:
-        return null;
-    }
-  }
-  return text.toString();
 }
