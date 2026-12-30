@@ -24,7 +24,8 @@ import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
 
 /**
- * Copies PDFs and pictures from other apps into the private cache and keeps them until Dart asks for them.
+ * Copies PDFs and pictures from other apps into the private cache and keeps them until Dart asks for them. Also those
+ * that the person has chosen for this app when nobody waited for them any more.
  *
  * Other files can come too, because many apps do not say what they send. Those are not copied, only reported. Dart
  * deletes each copy once it has read it. Everything except copying runs on the main thread.
@@ -46,13 +47,26 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     fun receive(intent: Intent) {
-        val files = filesIn(intent) ?: return
+        filesIn(intent)?.let { copy(it) }
+    }
+
+    /**
+     * Takes what the person has chosen in a window of the system when the app had been stopped behind it. [answer] has
+     * nothing in it when they turned back.
+     */
+    fun receiveChosen(answer: Intent?) {
+        val several = answer?.clipData?.let { list -> List(list.itemCount) { list.getItemAt(it).uri } }
+        val files = several?.filterNotNull() ?: listOfNotNull(answer?.data)
+        if (files.isNotEmpty()) copy(files, wereChosen = true)
+    }
+
+    private fun copy(files: List<Uri>, wereChosen: Boolean = false) {
         worker.execute {
             val roomForAll = roomInMemory()
             var room = roomForAll
             val entries = files.mapIndexed { index, file ->
                 val entry = take(file, room, if (room < roomForAll) "tooMuch" else "tooBigForMemory") +
-                    ("more" to (index < files.lastIndex))
+                    mapOf("more" to (index < files.lastIndex), "chosen" to wereChosen)
                 room -= (entry["path"] as? String)?.let { File(it).length() } ?: 0
                 entry
             }

@@ -46,9 +46,13 @@ class Arrival {
   /// Pictures, as undecoded file contents. They can become a PDF.
   final pictures = <PdfFile>[];
   final refused = <RefusedFile>[];
+
+  /// Whether the person has chosen them in a window of the system, when Android had stopped the app behind it.
+  bool wasChosen = false;
 }
 
-/// Files handed to the app by the system, for example with "Open with", or dropped on its window.
+/// Files handed to the app by the system, for example with "Open with", or dropped on its window. Also those that the
+/// person has chosen in a window of the system when Android had stopped the app behind it.
 ///
 /// The system side sends them over a channel, and keeps each one until it is
 /// asked for. Windows and Linux also start the app with the file's path in the
@@ -72,6 +76,7 @@ class IncomingFiles {
   final List<String> _arguments;
   final MethodChannel? _channel;
   final _dropped = <OfferedFile>[];
+
   late final StreamController<Arrival> _arrivals;
   void Function()? _stopDrops;
   bool _delivering = false;
@@ -133,7 +138,7 @@ class IncomingFiles {
     while (true) {
       final entry = await _next();
       if (entry == null) return arrival;
-      await _take(entry, arrival ??= Arrival());
+      await _take(entry, arrival ??= Arrival()..wasChosen = entry.wasChosen);
       if (!entry.hasMore) return arrival;
     }
   }
@@ -213,6 +218,7 @@ class _Entry {
   _Entry(OfferedFile this.file, {required this.hasMore})
     : name = file.name,
       refusal = null,
+      wasChosen = false,
       _temporaryPath = null;
 
   /// The address or path of a file, or why there is none.
@@ -223,16 +229,25 @@ class _Entry {
       name: reply['name'] as String? ?? (path == null ? '' : p.basename(IncomingFiles._pathOf(path))),
       refusal: Refusal.values.asNameMap()[reply['problem']],
       temporaryPath: reply['temporary'] == true ? path : null,
+      wasChosen: reply['chosen'] == true,
       hasMore: reply['more'] == true,
     );
   }
 
-  _Entry._(this.file, {required this.name, this.refusal, this._temporaryPath, required this.hasMore});
+  _Entry._(
+    this.file, {
+    required this.name,
+    this.refusal,
+    this._temporaryPath,
+    required this.wasChosen,
+    required this.hasMore,
+  });
 
   /// Null when the system side could not get the file.
   final OfferedFile? file;
   final String name;
   final Refusal? refusal;
+  final bool wasChosen;
 
   /// Whether files follow that came together with this one.
   final bool hasMore;
