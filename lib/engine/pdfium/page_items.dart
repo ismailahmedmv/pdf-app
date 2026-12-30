@@ -1,14 +1,14 @@
-import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'kept_file.dart';
 import 'open_pdf.dart';
 import 'page_geometry.dart';
 import 'page_lines.dart';
 import 'page_pieces.dart';
 import 'page_stream.dart';
 import 'pdfium_library.dart';
-import 'saved_file.dart';
+import 'unseen_texts.dart';
 import 'written_line.dart';
 
 const _textObject = 1, _pictureObject = 3;
@@ -42,41 +42,90 @@ double fontSizeOf(PdfiumLibrary pdfium, int text) => pdfium.withMemory(4, (size)
   return pdfium.textSize(text, size) == 0 ? 0 : pdfium.readFloats(size, 1).single;
 });
 
-/// [ids] and the unseen words over the pictures in it. Scans often have them, for searching and copying.
+/// [ids] and the unseen words that go with them: those over a picture, as scans often have them for searching and copying,
+/// and the copies of a line.
 ///
 /// The words of a line that this app wrote are for the picture of that line, and not for one below it.
 Set<int> withUnseenText(
   PdfiumLibrary pdfium,
+  int page,
   List<int> objects,
   Set<int> ids, {
   required PageDrawing drawing,
 }) {
-  final lines = writtenLines(drawing);
-  final written = {for (final line in lines) ...line.ids};
-  final areas = [
-    for (final id in ids)
-      if (id >= 0 && id < objects.length && !written.contains(id) && !isTextObject(pdfium, objects[id]))
-        boundsOf(pdfium, objects[id]),
-  ];
+  if (ids.isEmpty || !isSameDrawing(pdfium, drawing, objects)) return ids;
+  final written = writtenLines(drawing);
+  final inWritten = {for (final line in written) ...line.ids};
   // A line goes as a whole.
   final whole = {
-    ...ids,
-    for (final line in lines)
+    for (final id in ids)
+      if (id >= 0 && id < objects.length) id,
+    for (final line in written)
       if (line.ids.any(ids.contains)) ...line.ids,
   };
-  if (areas.isEmpty) return whole;
-  const unseen = 3;
-  return {
-    ...whole,
+  final geometry = readGeometry(pdfium, page);
+  final unseen = [
     for (final (id, object) in objects.indexed)
-      if (!written.contains(id) && isTextObject(pdfium, object) && pdfium.textMode(object) == unseen)
-        if (boundsOf(pdfium, object) case [final left, final bottom, final right, final top])
-          if (areas.any((area) {
-            final x = (left + right) / 2, y = (bottom + top) / 2;
-            return x >= area[0] && x <= area[2] && y >= area[1] && y <= area[3];
-          }))
-            id,
+      if (!whole.contains(id) && !inWritten.contains(id) && isTextObject(pdfium, object))
+        if (_sightOf(pdfium, geometry, object) == _Sight.unseen) id,
+  ];
+  if (unseen.isEmpty) return {...ids, ...whole};
+  return {
+    ...ids,
+    ...whole,
+    ..._textsOver(pdfium, objects, unseen, {
+      for (final id in whole)
+        if (!inWritten.contains(id) && !isTextObject(pdfium, objects[id])) id,
+    }),
+    ..._copiesOf(pdfium, page, geometry, objects, unseen, whole, written: inWritten),
   };
+}
+
+/// Those of the texts [ids] that have their middle over one of [pictures].
+Iterable<int> _textsOver(PdfiumLibrary pdfium, List<int> objects, List<int> ids, Set<int> pictures) {
+  final areas = [for (final id in pictures) boundsOf(pdfium, objects[id])];
+  return ids.where((id) {
+    final [left, bottom, right, top] = boundsOf(pdfium, objects[id]);
+    final x = (left + right) / 2, y = (bottom + top) / 2;
+    return areas.any((area) => x >= area[0] && x <= area[2] && y >= area[1] && y <= area[3]);
+  });
+}
+
+/// Those of the texts [unseen] that say the same as a line in [gone].
+Set<int> _copiesOf(
+  PdfiumLibrary pdfium,
+  int page,
+  PageGeometry geometry,
+  List<int> objects,
+  List<int> unseen,
+  Set<int> gone, {
+  required Set<int> written,
+}) {
+  if (!gone.any((id) => isTextObject(pdfium, objects[id]))) return const {};
+  final letters = _lettersOn(pdfium, page, geometry);
+  final isUnseen = unseen.toSet().contains;
+  final going = <TextPiece>[], staying = <TextPiece>[], hidden = <TextPiece>[];
+  for (final (id, object) in objects.indexed) {
+    final list = !isTextObject(pdfium, object)
+        ? null
+        : gone.contains(id)
+        ? going
+        : isUnseen(id)
+        ? hidden
+        : written.contains(id) || _sightOf(pdfium, geometry, object) == _Sight.seen
+        ? staying
+        : null;
+    list?.add(_pieceOf(pdfium, geometry, id, object, letters?[object], isWhole: true));
+  }
+  final lines = joinLines(going), stay = joinLines(staying);
+  final texts = UnseenTexts(hidden, stay: stay ?? const []);
+  if (letters == null || lines == null || stay == null || !texts.areFew) {
+    throw const EngineFailure(
+      PdfEditReason.pageUnchangeable,
+      detail: 'It has too much text to look through.',
+    );
+  }
+  return {for (final line in lines) ...texts.copiesOf(line)};
 }
 
 /// Whether the instructions in [drawing] are those that PDFium has made [objects] from.
@@ -85,6 +134,26 @@ bool isSameDrawing(PdfiumLibrary pdfium, PageDrawing drawing, List<int> objects)
     Iterable<int>.generate(objects.length)
         .every((i) => drawing.pieces[i].isText == isTextObject(pdfium, objects[i]));
 
+/// Far more than any page has. A small file could otherwise keep the app busy for minutes.
+const _mostPieces = 20000, _mostLetters = 200000;
+
+const _notEditable = <String, Object?>{
+  'canEdit': false,
+  'isScan': false,
+  'lines': <Object?>[],
+  'pictures': <Object?>[],
+};
+
+/// Whether a picture fills the page.
+bool _hasScan(PdfiumLibrary pdfium, PageGeometry geometry, List<int> objects) {
+  final area = geometry.displayWidth * geometry.displayHeight;
+  return objects.any((object) {
+    if (isTextObject(pdfium, object)) return false;
+    final box = _onPage(geometry, boundsOf(pdfium, object));
+    return box != null && box[2] * box[3] > area * 0.8;
+  });
+}
+
 /// The lines of text and the pictures on a page that can be taken out.
 ///
 /// Boxes are left, top, width and height of the page as shown. `ids` are for `editPages`.
@@ -92,36 +161,50 @@ Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int i
     using(OpenPdf.open(pdfium, source), (pdf) {
       pdf.checkPage(index);
       final drawing = pdf.isDynamicForm ? null : _drawingOf(pdf, source, index);
+      if (drawing != null && drawing.pieces.length > _mostPieces) return _notEditable;
       return pdf.withPage(index, (page) {
         final geometry = readGeometry(pdfium, page);
         final objects = itemObjects(pdfium, page);
-        final canEdit = drawing != null && isSameDrawing(pdfium, drawing, objects);
-        final lines = _linesOn(pdfium, page, geometry, objects, drawing);
-        final written = canEdit
-            ? _writtenOn(pdfium, geometry, objects, drawing)
-            : const <int, Map<String, Object?>>{};
+        if (drawing == null || !isSameDrawing(pdfium, drawing, objects)) {
+          final hasText = objects.any((object) {
+            return isTextObject(pdfium, object) &&
+                _sightOf(pdfium, geometry, object) == _Sight.seen &&
+                _onPage(geometry, boundsOf(pdfium, object)) != null;
+          });
+          return {..._notEditable, 'isScan': !hasText && _hasScan(pdfium, geometry, objects)};
+        }
+        final letters = _lettersOn(pdfium, page, geometry);
+        final lines = letters == null ? null : _linesOn(pdfium, geometry, objects, drawing, letters);
+        if (letters == null || lines == null) return _notEditable;
+        final written = _writtenOn(pdfium, geometry, objects, drawing);
+        final fixed = UnseenTexts(_fixedTexts(pdfium, geometry, objects, letters));
         final inLines = {for (final line in written.values) ...line['ids']! as List<int>};
         final pictures = [
           for (final (id, object) in objects.indexed)
             if (!isTextObject(pdfium, object) && !inLines.contains(id))
-              if (_onPage(geometry, boundsOf(pdfium, object)) case final box?) (id: id, box: box),
-        ];
-        final area = geometry.displayWidth * geometry.displayHeight;
-        return {
-          'canEdit': canEdit,
-          'isScan':
-              lines.isEmpty &&
-              written.isEmpty &&
-              pictures.any((picture) => picture.box[2] * picture.box[3] > area * 0.8),
-          'lines': [
-            if (canEdit) ...[for (final line in lines) line.toAnswer(), ...written.values],
-          ],
-          'pictures': [
-            if (canEdit)
-              for (final (:id, :box) in pictures)
+              if (_onPage(geometry, boundsOf(pdfium, object)) case final box?)
                 // Some programs draw thin rules as pictures.
-                if (min(box[2], box[3]) >= 3) {'id': id, 'box': box},
+                if (min(box[2], box[3]) >= 3) {'id': id, 'box': box, 'leavesWords': fixed.haveOneOver(box)},
+        ];
+        if (lines.length + written.length + pictures.length > mostLines) return _notEditable;
+        return {
+          'canEdit': true,
+          'isScan': lines.isEmpty && written.isEmpty && _hasScan(pdfium, geometry, objects),
+          'lines': [
+            for (final line in lines) {...line.toAnswer(), 'leavesWords': fixed.haveCopyOf(line)},
+            for (final line in written.values)
+              {
+                ...line,
+                'leavesWords': fixed.haveCopyOf(
+                  TextLine([
+                    for (final id in line['ids']! as List<int>)
+                      if (isTextObject(pdfium, objects[id]))
+                        _pieceOf(pdfium, geometry, id, objects[id], letters[objects[id]], isWhole: true),
+                  ]),
+                ),
+              },
           ],
+          'pictures': pictures,
         };
       });
     });
@@ -179,40 +262,8 @@ Map<int, Map<String, Object?>> _writtenOn(
   return found;
 }
 
-typedef _Plain = ({int length, int sum, String? password, SavedFile file, List<int> pages});
-
-/// The file that was read last. Its next page often comes soon, and saving a large file again takes seconds.
-_Plain? _last;
-Timer? _forgetting;
-
-(SavedFile, List<int>) _plainOf(OpenPdf pdf, PdfSource source) {
-  final PdfSource(:bytes, :password) = source;
-  final sum = _sumOf(bytes);
-  _forgetting?.cancel();
-  _forgetting = Timer(const Duration(seconds: 20), () => _last = null);
-  if (_last case final last?
-      when last.length == bytes.length && last.sum == sum && last.password == password) {
-    return (last.file, last.pages);
-  }
-  _last = null;
-  final file = SavedFile(pdf.save(withoutSecurity: true));
-  final pages = pageNumbers(file);
-  _last = (length: bytes.length, sum: sum, password: password, file: file, pages: pages);
-  return (file, pages);
-}
-
-int _sumOf(Uint8List bytes) {
-  // Small enough for the numbers of a browser.
-  var a = 1, b = 0;
-  for (var i = 0; i < bytes.length; i++) {
-    a = (a * 31 + bytes[i]) & 0xfffffff;
-    b = (b + a) & 0xfffffff;
-  }
-  return a * 16777216 + (b & 0xffffff);
-}
-
 PageDrawing? _drawingOf(OpenPdf pdf, PdfSource source, int index) {
-  final (file, pages) = _plainOf(pdf, source);
+  final (file, pages) = plainCopyOf(pdf, source);
   if (pages.length != pdf.pageCount) return null;
   try {
     return PageDrawing.read(file, pages[index]);
@@ -230,50 +281,129 @@ List<double>? _onPage(PageGeometry geometry, List<double> bounds) {
   return x2 > x1 && y2 > y1 ? [x1, y1, x2 - x1, y2 - y1] : null;
 }
 
-List<TextLine> _linesOn(
+/// Null when there are more than any page has.
+List<TextLine>? _linesOn(
   PdfiumLibrary pdfium,
-  int page,
   PageGeometry geometry,
   List<int> objects,
-  PageDrawing? drawing,
+  PageDrawing drawing,
+  Map<int, List<Letter>> letters,
+) => joinLines([
+  for (final (id, object) in objects.indexed)
+    if (isTextObject(pdfium, object) && !drawing.pieces[id].isDownward)
+      if (_sightOf(pdfium, geometry, object) == _Sight.seen)
+        _pieceOf(pdfium, geometry, id, object, letters[object], isWhole: false),
+]);
+
+/// The unseen texts that cannot be taken out: those in nested drawings, and those that cut out what comes after them.
+List<TextPiece> _fixedTexts(
+  PdfiumLibrary pdfium,
+  PageGeometry geometry,
+  List<int> objects,
+  Map<int, List<Letter>> letters,
 ) {
-  final letters = _lettersOn(pdfium, page, geometry);
-  final texts = <TextPiece>[];
-  for (final (id, object) in objects.indexed) {
-    // From 3 on, text is not seen, as in scans whose words were recognised, or cuts out what comes after it.
-    if (!isTextObject(pdfium, object) || pdfium.textMode(object) > 2) continue;
-    if (drawing?.pieces.elementAtOrNull(id)?.isDownward ?? false) continue;
-    final [a, b, c, d, x, y] = matrixOf(pdfium, object);
-    final size = fontSizeOf(pdfium, object);
-    final (startX, startY) = geometry.toDisplay(x, y);
-    final (alongX, alongY) = geometry.toDisplay(x + a, y + b);
-    final (upX, upY) = geometry.toDisplay(x + c, y + d);
-    final alongLength = _length(alongX - startX, alongY - startY), up = _length(upX - startX, upY - startY);
-    final shownSize = size.abs() * up;
-    if (!(alongLength > 0 && shownSize > 0.5)) continue;
-    final sign = size < 0 ? -1 : 1;
-    final bounds = boundsOf(pdfium, object);
-    final box = _onPage(geometry, bounds);
-    final isEmpty = bounds[2] <= bounds[0] || bounds[3] <= bounds[1];
-    if (box == null && !isEmpty) continue;
-    final font = pdfium.textFont(object);
-    texts.add(
-      TextPiece(
-        id: id,
-        x: startX,
-        y: startY,
-        angle: atan2((alongY - startY) * sign, (alongX - startX) * sign),
-        // Seen in a mirror, up is on the other side.
-        isMirrored: (alongX - startX) * (upY - startY) - (alongY - startY) * (upX - startX) > 0,
-        size: shownSize,
-        box: box,
-        letters: letters[object] ?? const [],
-        color: _colorOf(pdfium, object),
-        look: _lookOf(pdfium, font, isThick: pdfium.textMode(object) == 2),
-      ),
-    );
-  }
-  return joinLines(texts);
+  const unseen = 3, onlyCutsOut = 7;
+  final own = objects.toSet();
+  return [
+    for (final (id, object) in objects.indexed)
+      if (isTextObject(pdfium, object) && pdfium.textMode(object) == onlyCutsOut)
+        _pieceOf(pdfium, geometry, id, object, letters[object], isWhole: true),
+    for (final MapEntry(key: object, value: letters) in letters.entries)
+      if (!own.contains(object))
+        if (const {unseen, onlyCutsOut}.contains(pdfium.textMode(object)) ||
+            _colorOf(pdfium, object) >>> 24 == 0 ||
+            letters.every((letter) {
+              final [x, y, width, height] = letter.box;
+              return x + width < 0 ||
+                  y + height < 0 ||
+                  x > geometry.displayWidth ||
+                  y > geometry.displayHeight;
+            }))
+          _pieceOfLetters(object, letters),
+  ];
+}
+
+/// A text of which only the letters are known.
+TextPiece _pieceOfLetters(int id, List<Letter> letters) {
+  final Letter(:x, :y) = letters.first;
+  var right = letters.last.x - x, down = letters.last.y - y;
+  // From right to left, which says nothing about how the letters stand.
+  if (right < 0) (right, down) = (-right, -down);
+  final boxes = [for (final letter in letters) letter.box];
+  final left = boxes.map((box) => box[0]).reduce(min), top = boxes.map((box) => box[1]).reduce(min);
+  final width = boxes.map((box) => box[0] + box[2]).reduce(max) - left;
+  final height = boxes.map((box) => box[1] + box[3]).reduce(max) - top;
+  return TextPiece(
+    id: id,
+    x: x,
+    y: y,
+    angle: atan2(down, right),
+    isMirrored: false,
+    size: right >= down.abs() ? height : width,
+    box: width > 0 && height > 0 ? [left, top, width, height] : null,
+    letters: letters,
+    color: 0,
+    look: (isBold: false, isItalic: false, family: 'plain'),
+  );
+}
+
+enum _Sight {
+  seen,
+
+  /// As in scans whose words were recognised, or beside the page.
+  unseen,
+
+  /// It cuts out what comes after it, and can be seen in that way.
+  outline,
+}
+
+_Sight _sightOf(PdfiumLibrary pdfium, PageGeometry geometry, int text) {
+  const unseen = 3;
+  final mode = pdfium.textMode(text);
+  if (mode == unseen || mode == 0 && _colorOf(pdfium, text) >>> 24 == 0) return _Sight.unseen;
+  if (mode > unseen) return _Sight.outline;
+  final [a, b, c, d, _, _] = matrixOf(pdfium, text);
+  // Turning a page does not change these.
+  if (!(_length(a, b) > 0 && fontSizeOf(pdfium, text).abs() * _length(c, d) > 0.5)) return _Sight.unseen;
+  final bounds = boundsOf(pdfium, text);
+  final isEmpty = bounds[2] <= bounds[0] || bounds[3] <= bounds[1];
+  return isEmpty || _onPage(geometry, bounds) != null ? _Sight.seen : _Sight.unseen;
+}
+
+/// The text [object] as a part of a line. Its box is only what is on the page, or [isWhole].
+TextPiece _pieceOf(
+  PdfiumLibrary pdfium,
+  PageGeometry geometry,
+  int id,
+  int object,
+  List<Letter>? letters, {
+  required bool isWhole,
+}) {
+  final [a, b, c, d, x, y] = matrixOf(pdfium, object);
+  final size = fontSizeOf(pdfium, object);
+  final (startX, startY) = geometry.toDisplay(x, y);
+  final (alongX, alongY) = geometry.toDisplay(x + a, y + b);
+  final (upX, upY) = geometry.toDisplay(x + c, y + d);
+  final sign = size < 0 ? -1 : 1;
+  final bounds = boundsOf(pdfium, object);
+  final [left, bottom, right, top] = bounds;
+  return TextPiece(
+    id: id,
+    x: startX,
+    y: startY,
+    angle: atan2((alongY - startY) * sign, (alongX - startX) * sign),
+    // Seen in a mirror, up is on the other side.
+    isMirrored: (alongX - startX) * (upY - startY) - (alongY - startY) * (upX - startX) > 0,
+    size: size.abs() * _length(upX - startX, upY - startY),
+    box: !isWhole
+        ? _onPage(geometry, bounds)
+        : right > left && top > bottom
+        ? geometry.displayRect(left, bottom, right, top)
+        : null,
+    letters: letters ?? const [],
+    color: _colorOf(pdfium, object),
+    look: _lookOf(pdfium, pdfium.textFont(object), isThick: pdfium.textMode(object) == 2),
+  );
 }
 
 double _length(double x, double y) => sqrt(x * x + y * y);
@@ -311,16 +441,18 @@ FontLook _lookOf(PdfiumLibrary pdfium, int font, {required bool isThick}) {
   );
 }
 
-/// The letters on [page] by the text that draws them.
-Map<int, List<Letter>> _lettersOn(PdfiumLibrary pdfium, int page, PageGeometry geometry) {
+/// The letters on [page] by the text that draws them. Null when there are more than any page has.
+Map<int, List<Letter>>? _lettersOn(PdfiumLibrary pdfium, int page, PageGeometry geometry) {
   final text = pdfium.textPage(page);
   if (text == 0) return const {};
   final found = <int, List<Letter>>{};
   try {
+    final all = pdfium.letterCount(text);
+    if (all > _mostLetters) return null;
     var hasSpace = false;
     var count = 0;
     pdfium.withMemory(48, (places) {
-      for (var i = 0; i < pdfium.letterCount(text); i++) {
+      for (var i = 0; i < all; i++) {
         final unicode = pdfium.letterAt(text, i);
         final object = pdfium.letterIsMade(text, i) == 1 ? 0 : pdfium.letterObject(text, i);
         // PDFium does not say where most spaces come from.

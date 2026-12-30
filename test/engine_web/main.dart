@@ -240,9 +240,12 @@ Future<void> _runChecks(void Function(String name, Object? actual, Object? expec
     [for (final bytes in pages) (await pdfEditor.inspect(_result('large', bytes))).pageCount],
     [1, 1, 1],
   );
+  final kept = await _fixture('edit/browser.pdf');
+  await pdfEditor.readPageItems(kept, 0);
   final interrupted = isRefused(() => pdfEditor.inspect(form));
   globalContext.callMethod('breakLastWorker'.toJS);
   check('a crash is reported', await interrupted, true);
+  check('Edit goes on after it', (await pdfEditor.readPageItems(kept, 0)).lines.length, 8);
   check('and work goes on after it', (await pdfEditor.inspect(form)).pageCount, 3);
   check('inputs unchanged', await _titles(beta), ['Beta page 1', 'Beta page 2']);
   await runEditChecks(check, _fixture, _result, _colorAt);

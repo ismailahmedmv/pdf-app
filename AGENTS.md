@@ -118,9 +118,15 @@ never mirrored.
   the part of the page with the text and its look, so that the line can be typed in again. When the line goes, the font
   of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
   words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
-  scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page
-  (`.json`), which the tests of the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart`
-  writes it again.
+  scan. `unseen_texts.dart` finds the copies of a line that nobody sees, over it, elsewhere or beside the page. Those in a
+  nested drawing stay, and `leavesWords` says so. Think of all this when a new kind of thing can go. `test/fixtures/edit`
+  has a list of what is on each sample page (`.json`), which the tests of the Swift app read too.
+  `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
+- **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
+  knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
+  seconds, and when another tool needs the memory. Then it is sent again.
+- **A small file can be made to keep the app busy for hours.** In `lib/engine/pdfium`, do not look at everything on a page
+  for each thing on it. A page with more than 20,000 texts and pictures or 5,000 lines cannot be edited.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
