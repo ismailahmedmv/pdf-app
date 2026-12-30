@@ -182,6 +182,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a photo that was chosen for something else becomes a PDF only when the person wants that', (
+    tester,
+  ) async {
+    final (app, incoming) = await _start(tester);
+    for (final answer in ['Not now', 'Make a PDF']) {
+      expect(names(app), isEmpty);
+      incoming.addTogether([], pictures: [AppTester.read('test/arrange/sideways.jpg')], wereChosen: true);
+      await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+      expect(find.text('Make a PDF from this picture?'), findsOneWidget);
+      await app.tapText(answer);
+      await app.settle(20);
+    }
+    expect(names(app), ['sideways.pdf']);
+  });
+
   testWidgets('photos that come together with a PDF still have a question', (tester) async {
     final (app, incoming) = await _start(tester);
     incoming.addTogether([_pdf('beta')], pictures: [AppTester.read('test/arrange/sideways.jpg')]);
