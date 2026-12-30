@@ -72,7 +72,8 @@ ui.Size _a4Around(ui.Size size) =>
 /// The largest page of the picture's own shape that fits on A4, upright for
 /// tall pictures and sideways for wide ones.
 ui.Size pictureToPageSize(int width, int height) {
-  final isWide = width > height;
-  final scale = min((isWide ? _a4Long : _a4Short) / width, (isWide ? _a4Short : _a4Long) / height);
-  return ui.Size(width * scale, height * scale);
+  final paper = _a4Around(ui.Size(width.toDouble(), height.toDouble()));
+  final scale = min(paper.width / width, paper.height / height);
+  // Rounding can make it a hair larger than the paper, where the editor would refuse it.
+  return ui.Size(min(width * scale, paper.width), min(height * scale, paper.height));
 }

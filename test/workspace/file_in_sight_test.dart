@@ -215,7 +215,7 @@ void main() {
     await comeBack(app);
     await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
     incoming.addTogether([], pictures: [AppTester.read('test/arrange/sideways.jpg')]);
-    await app.tapText('Like the photo');
+    await app.tapText('Same shape as the photo');
     await app.until(() => workspace.tabs.isNotEmpty);
     expect(names(), ['sideways.pdf']);
     expect(find.byType(AlertDialog), findsNothing);

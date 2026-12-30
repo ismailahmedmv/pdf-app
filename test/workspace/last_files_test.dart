@@ -13,6 +13,7 @@ import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 
 import '../app_tester.dart';
+import '../drafts/start_other_window.dart';
 import '../files/fake_incoming.dart';
 
 /// A computer that starts the app again.
@@ -127,6 +128,85 @@ void main() {
     // The new ones count from now on.
     await startAgain(app);
     expect(offered(), ['beta.pdf']);
+  });
+
+  testWidgets('does not offer again what the person closes', variant: onComputer, (tester) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf', 'beta.pdf']);
+    await startAgain(app);
+    await app.tapText('Open all 2');
+    await app.until(() => open().length == 2);
+    await app.settle();
+    await workspace.close(workspace.tabs.first);
+    await workspace.close(workspace.tabs.first);
+    await app.settle();
+    expect([...open(), ...offered()], isEmpty);
+    expect(find.byType(LastFilesCard), findsNothing);
+  });
+
+  testWidgets('work in a tool does not build the home screen again', variant: onComputer, (tester) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf', 'beta.pdf']);
+    await startAgain(app);
+    await openListed(app, ['form.pdf']);
+    var news = 0;
+    workspace.lastFiles.addListener(() => news++);
+    app.controller.open(cropTool).ignore();
+    await app.settle();
+    for (var i = 1; i < 10; i++) {
+      (app.controller.work! as CropWork).moveEdges(1, top: 0.01, step: i);
+    }
+    await app.settle();
+    expect(news, 0);
+    expect(offered(), ['beta.pdf']);
+  });
+
+  testWidgets('keeps nothing once another window has turned the list off', variant: onComputer, (
+    tester,
+  ) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf']);
+    final list = File('${folder.path}/recent/open.json');
+    await app.until(list.existsSync);
+    final other = RecentFiles(memory: ReadingMemory());
+    addTearDown(other.dispose);
+    await done(app, other.keepFiles(false));
+    expect(list.existsSync(), isFalse);
+    await done(app, workspace.lastFiles.writeAgain());
+    await done(app, workspace.lastFiles.noteEnd());
+    expect(list.existsSync(), isFalse);
+    // Such as after the app was stopped in the middle of it.
+    list.writeAsStringSync('{"open":["1"]}');
+    expect((await done(app, other.lastOpen())).ids, isEmpty);
+    expect(list.existsSync(), isFalse);
+  });
+
+  testWidgets('a second window offers and keeps nothing until the first is gone', variant: onComputer, (
+    tester,
+  ) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf', 'beta.pdf']);
+    final list = File('${folder.path}/recent/open.json');
+    await app.until(list.existsSync);
+    final note = list.readAsStringSync();
+    // This one ends, and what it has written plays the note of a window that is still there.
+    await tester.pumpWidget(const SizedBox());
+    workspace.recentFiles.dispose();
+    await app.settle(4);
+    final (first, answer) = await done(app, startOtherWindow('${folder.path}/recent/open.lock'));
+    expect(answer, 'locked');
+    await startAgain(app, isStopped: true);
+    expect(offered(), isEmpty);
+    await openListed(app, ['engine/turned.pdf']);
+    await done(app, workspace.lastFiles.writeAgain());
+    expect(list.readAsStringSync(), note);
+
+    first.kill();
+    await done(app, first.exitCode);
+    await done(app, workspace.lastFiles.writeAgain());
+    expect(list.readAsStringSync(), isNot(note));
+    await startAgain(app);
+    expect(offered(), ['turned.pdf']);
   });
 
   testWidgets('changes that were thrown away do not cost the place of the file', variant: onComputer, (

@@ -25,7 +25,7 @@ class IconShortcuts(private val context: Context, messenger: BinaryMessenger) {
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "name" -> {
-                    name(call.arguments<Map<String, String>>().orEmpty())
+                    name(call.arguments<List<List<String>>>().orEmpty())
                     result.success(null)
                 }
                 "chosen" -> {
@@ -49,10 +49,10 @@ class IconShortcuts(private val context: Context, messenger: BinaryMessenger) {
 
     fun close() = channel.setMethodCallHandler(null)
 
-    /** [names] has them in the order in which they are shown. */
-    private fun name(names: Map<String, String>) {
+    /** [names] has the id and the name of each, in the order in which they are shown. */
+    private fun name(names: List<List<String>>) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N_MR1) return
-        val shortcuts = names.entries.mapIndexedNotNull { rank, (id, name) ->
+        val shortcuts = names.mapIndexedNotNull { rank, (id, name) ->
             val picture = pictures[id] ?: return@mapIndexedNotNull null
             ShortcutInfo.Builder(context, id)
                 .setShortLabel(name)

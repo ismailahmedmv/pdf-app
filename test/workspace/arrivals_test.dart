@@ -133,7 +133,7 @@ void main() {
   testWidgets('pictures become a new PDF, when the person wants that', variant: onComputer, (tester) async {
     final (app, incoming) = await _start(tester, size: computer);
     final picture = AppTester.read('test/arrange/sideways.jpg');
-    for (final answer in ['Cancel', 'Like the photo']) {
+    for (final answer in ['Cancel', 'Same shape as the photo']) {
       expect(names(app), isEmpty);
       incoming.addTogether([], pictures: [picture]);
       await app.settle();
@@ -155,7 +155,7 @@ void main() {
   ) async {
     final (app, incoming) = await _start(tester);
     final photo = AppTester.read('test/arrange/sideways.jpg');
-    for (final answer in ['Cancel', 'Like the photo']) {
+    for (final answer in ['Cancel', 'Same shape as the photo']) {
       expect(names(app), isEmpty);
       incoming.addTogether([], pictures: [photo]);
       await app.until(() => find.text('How should the pages look?').evaluate().isNotEmpty);
@@ -199,11 +199,31 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('what comes while the app asks about a photo waits for the answer', (tester) async {
+    final (app, incoming) = await _start(tester);
+    final photo = AppTester.read('test/arrange/sideways.jpg');
+    incoming
+      ..addTogether([], pictures: [photo.copyWith(name: 'first.jpg')])
+      ..addTogether([], pictures: [photo.copyWith(name: 'second.jpg')]);
+    await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
+    incoming.add(_pdf('beta'));
+    await app.settle(20);
+    for (final count in [1, 2]) {
+      expect(find.text('How should the pages look?'), findsOneWidget);
+      await app.tapText('Same shape as the photo');
+      await app.until(() => names(app).length >= count);
+      await app.settle(20);
+    }
+    expect(names(app), containsAll(['first.pdf', 'second.pdf']));
+    await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty || names(app).contains('beta.pdf'));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a photo that was chosen for something else becomes a PDF only when the person wants that', (
     tester,
   ) async {
     final (app, incoming) = await _start(tester);
-    for (final answer in ['Cancel', 'Like the photo']) {
+    for (final answer in ['Cancel', 'Same shape as the photo']) {
       expect(names(app), isEmpty);
       incoming.addTogether([], pictures: [AppTester.read('test/arrange/sideways.jpg')], wereChosen: true);
       await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);

@@ -820,7 +820,7 @@
   "@keepRecent": {
     "description": "A switch"
   },
-  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
+  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
   "@keepRecentOn": {
     "description": "Below the switch while it is on"
   },
@@ -2369,7 +2369,7 @@
   "@photoPagesTitle": {
     "description": "Title of a question when photos become pages. The answers are photoOwnShape and photoOnA4"
   },
-  "photoOwnShape": "Like the photo",
+  "photoOwnShape": "Same shape as the photo",
   "@photoOwnShape": {
     "description": "Answer. The page has the shape of the photo"
   },
@@ -2381,7 +2381,7 @@
   "@photoOnA4": {
     "description": "Answer. The page has the size of a sheet of paper"
   },
-  "photoOnA4Hint": "All pages the same size, good for printing",
+  "photoOnA4Hint": "White around the photo, good for printing",
   "@photoOnA4Hint": {
     "description": "Below photoOnA4"
   },

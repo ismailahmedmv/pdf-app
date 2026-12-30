@@ -17,14 +17,14 @@ void main() {
 
   /// Plays the system side.
   String? chosen;
-  var names = <Map<Object?, Object?>>[];
+  var names = <List<Object?>>[];
   setUp(() {
     chosen = null;
     names = [];
     messenger
       ..setMockMethodCallHandler(iconShortcutsChannel, (call) async {
         if (call.method == 'name') {
-          names.add(call.arguments as Map);
+          names.add(call.arguments as List);
           return null;
         }
         final shortcut = chosen;
@@ -58,12 +58,20 @@ void main() {
   testWidgets('the shortcuts are in the language of the app', variant: onAndroid, (tester) async {
     await AppTester.start(tester);
     expect(names, [
-      {'scan': 'Scan paper', 'open': 'Open a PDF', 'sign': 'Fill in and sign'},
+      [
+        ['scan', 'Scan paper'],
+        ['open', 'Open a PDF'],
+        ['sign', 'Fill in and sign'],
+      ],
     ]);
     readingMemory.changeSettings((old) => old.copyWith(language: AppLanguage.dhivehi)).ignore();
     await tester.pumpAndSettle();
     final words = lookupWords(AppLanguage.dhivehi.locale!);
-    expect(names.last, {'scan': words.toolScan, 'open': words.openPdf, 'sign': words.toolSign});
+    expect(names.last, [
+      ['scan', words.toolScan],
+      ['open', words.openPdf],
+      ['sign', words.toolSign],
+    ]);
   });
 
   testWidgets('a computer has none', variant: onComputer, (tester) async {

@@ -18,6 +18,10 @@ from pathlib import Path
 
 APP = "app.candorpdf"
 PHOTO = Path(__file__).parent.parent / "test/arrange/sideways.jpg"
+NAME = re.search(
+    r'android:label="([^"]+)"',
+    (Path(__file__).parent.parent / "android/app/src/main/AndroidManifest.xml").read_text(),
+)[1]
 PATIENCE = 60
 
 
@@ -129,7 +133,7 @@ def press_icon(phone):
     phone.run("input", "keyevent", "KEYCODE_HOME")
     time.sleep(2)
     phone.run("input", "swipe", "500", "1500", "500", "300", "300")
-    (x, y) = map(str, phone.wait_for("PDF App", elsewhere=True)[2])
+    (x, y) = map(str, phone.wait_for(NAME, elsewhere=True)[2])
     phone.run("input", "swipe", x, y, x, y, "1500")
 
 
@@ -213,7 +217,7 @@ def main():
 
     # Opening gives the app the right to read the photo, which the shell cannot give with a photo that is only sent.
     hand_over(phone, "VIEW", "-t", "application/octet-stream", "-d", photo, "--grant-read-uri-permission")
-    phone.tap(phone.wait_for("Like the photo"))
+    phone.tap(phone.wait_for("Same shape as the photo"))
     phone.wait_for("Receipt")
     print("A photo that another app opens here becomes a PDF.", flush=True)
 
@@ -252,7 +256,7 @@ def main():
     phone.run("input", "keyevent", "KEYCODE_HOME")
     phone.stop_app()
     start_shortcut(phone, "sign", "Fill in and sign")
-    phone.wait_for("Lease.pdf", elsewhere=True)
+    phone.wait_for("Browse this device")
     phone.run("input", "keyevent", "KEYCODE_BACK")
     phone.wait_for("Open a PDF")
     print("And it starts the app.", flush=True)

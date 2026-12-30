@@ -17,12 +17,13 @@ Future<PhotoPages?> askForPhotoPages(BuildContext context, {String? title, Strin
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              if (text != null) Text(text),
               for (final (pages, name, hint) in [
                 (PhotoPages.ownShape, words.photoOwnShape, words.photoOwnShapeHint),
                 (PhotoPages.a4, words.photoOnA4, words.photoOnA4Hint),
               ])
                 _Choice(pages, name, hint, onTap: () => Navigator.pop(context, pages)),
+              // Below them, so that a small phone has a choice in sight.
+              if (text != null) Text(text),
             ],
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel))],

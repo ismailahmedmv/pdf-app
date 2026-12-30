@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -18,9 +20,20 @@ bool canOpenLink(Uri link) => switch (link.scheme) {
 };
 final _onlyWords = RegExp(r'^((to|cc|bcc|subject|body)=[^&]*(&|$))*$', caseSensitive: false);
 
-/// [link] for one line that ends where there is no more room. A name for the site can stand before its address and look
-/// like another site, as in `https://www.bank.example@evil.example`, so it is left out.
-String linkInSight(Uri link) => '${link.userInfo.isEmpty ? link : link.replace(userInfo: '')}';
+/// [link] for one line that ends where there is no more room.
+///
+/// What stands before the real site can look like another one, as in `https://www.bank.example@evil.example` or
+/// `https://www.bank.example.evil.example`. So the first part is left out, and a long name of a site keeps its end.
+String linkInSight(Uri link) {
+  const most = 40;
+  final host = link.host;
+  final text = '${link.userInfo.isEmpty ? link : link.replace(userInfo: '')}';
+  final shown = host.length <= most
+      ? text
+      : text.replaceFirst(host, '\u2026${host.substring(host.length - most)}');
+  // Nobody sees the rest, and an address can have millions of letters.
+  return shown.substring(0, min(shown.length, 300));
+}
 
 /// Opens [link] in the person's own browser or mail app, because this one never uses the internet. False when there is no
 /// such app, or [canOpenLink] says no.

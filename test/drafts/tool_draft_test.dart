@@ -30,6 +30,7 @@ void main() {
     app.files.chosen = [AppTester.read('test/arrange/sideways.jpg')];
     await app.press('Select none');
     await app.press('Add pictures');
+    await app.press('Full A4 page');
     await app.press('Select none');
     // Nothing of this file is left, so it need not be kept.
     await app.tap(tile(4, 'one'));
