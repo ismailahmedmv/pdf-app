@@ -195,7 +195,7 @@ void main() {
     final note = list.readAsStringSync();
     // This one ends, and what it has written plays the note of a window that is still there.
     await tester.pumpWidget(const SizedBox());
-    workspace.recentFiles.dispose();
+    await done(app, workspace.recentFiles.close().then((_) => true));
     await app.settle(4);
     final (first, answer) = await done(app, startOtherWindow('${folder.path}/recent/open.lock'));
     expect(answer, 'locked');
