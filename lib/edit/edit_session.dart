@@ -8,6 +8,7 @@ import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/stamp_drawing.dart';
 import '../workspace/tool_work.dart';
+import 'edit_draft.dart';
 import 'edited_line.dart';
 
 /// A line or a picture on a page. The number is its first id on the page.
@@ -329,30 +330,24 @@ class EditSession extends ChangeNotifier implements ToolWork {
     }
   }
 
+  final _checksums = <int, int>{};
+
+  /// For a page that has been read.
+  int _checksum(int page) => _checksums[page] ??= checksumOf(_items[page]!);
+
   @override
-  ToolDraft? get draft => !hasChanges
-      ? null
-      : (
-          content: {
-            'lines': [
-              for (final MapEntry(:key, value: line) in _now.lines.entries)
-                {
-                  'page': key.page,
-                  'id': key.id,
-                  'was': line.line.text,
-                  'text': line.text,
-                  'family': line.family.name,
-                  'isBold': line.isBold,
-                  'size': line.size,
-                  'isRemoved': line.isRemoved,
-                },
-            ],
-            'pictures': [
-              for (final key in _now.pictures) [key.page, key.id],
-            ],
-          },
-          files: const [],
-        );
+  ToolDraft? get draft {
+    if (!hasChanges) return null;
+    return (
+      content: {
+        'lines': [for (final line in _now.lines.values) writeLineDraft(line, was: _checksum(line.page))],
+        'pictures': [
+          for (final key in _now.pictures) [key.page, key.id],
+        ],
+      },
+      files: const [],
+    );
+  }
 
   @override
   Future<void> goOnWith(ToolDraft draft) async {
@@ -360,31 +355,13 @@ class EditSession extends ChangeNotifier implements ToolWork {
     final pictures = <ItemKey>{};
     bool isPage(Object? page) => page is int && page >= 0 && page < pageSizes.length;
     for (final json in draft.content['lines'] as List<Object?>? ?? const []) {
-      if (json
-          case {
-            'page': final int page,
-            'id': final int id,
-            'was': final String was,
-            'text': final String text,
-            'family': final String family,
-            'isBold': final bool isBold,
-            'size': final num size,
-            'isRemoved': final bool isRemoved,
-          }
+      if (json case <String, Object?>{'page': final int page, 'id': final int id, 'was': final int was}
           when isPage(page)) {
         await _read(page);
-        final line = lineOf((page: page, id: id));
-        if (line == null || line.text != was) continue;
-        lines[(page: page, id: id)] = EditedLine.of(line, page: page, pageWidth: pageSizes[page].width)
-            .copyWith(
-              isRemoved: isRemoved,
-              text: text,
-              family: LetterFamily.values.asNameMap()[family],
-              isBold: isBold,
-              size: size == line.size
-                  ? line.size
-                  : size.toDouble().clamp(EditedLine.smallestSize, EditedLine.largestSize),
-            );
+        final key = (page: page, id: id), line = lineOf(key);
+        if (line == null || _checksum(page) != was) continue;
+        final edited = readLineDraft(json, line, page: page, pageWidth: pageSizes[page].width);
+        if (edited != null && !edited.isUnchanged) lines[key] = edited;
       }
     }
     for (final json in draft.content['pictures'] as List<Object?>? ?? const []) {

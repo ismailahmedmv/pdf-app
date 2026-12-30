@@ -39,9 +39,10 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
   app may still read it, and "What this app keeps" shows and deletes it.
 - Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
   what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
-  a password stays locked, and the password itself is never kept. Work on files over 300 MB is not kept.
-  Work that you leave alone for 30 days is deleted. The home screen says so at least a week before, with a button to keep
-  it. New files that were never saved, such as scans, stay until you save or delete them.
+  a password stays locked. Neither the password nor the old words of a line that you edit are written down beside it. Work
+  on files over 300 MB is not kept. Work that you leave alone for 30 days is deleted. The home screen says so at least a
+  week before, with a button to keep it. New files that were never saved, such as scans, stay until you save or delete
+  them.
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
