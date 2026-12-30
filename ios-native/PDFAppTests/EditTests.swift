@@ -159,8 +159,8 @@ final class EditTests: XCTestCase {
         let data = try editor.finished([0: PageEdit(goneLines: [line.number!], gonePictures: [picture.id])], like: document)
         keep(data, "deleted")
         let result = try PDFWork.open(data)
-        XCTAssertFalse(result.page(at: 0)!.string!.contains("Tickets"))
-        XCTAssertTrue(result.page(at: 0)!.string!.contains("Ferry times"))
+        XCTAssertFalse((result.page(at: 0)!.string ?? "").contains("Tickets"))
+        XCTAssertTrue((result.page(at: 0)!.string ?? "").contains("Ferry times"))
         XCTAssertEqual(try PageEditor(result).page(0).pictures.count, 0)
         let difference = changed(document.page(at: 0)!, result.page(at: 0)!)
         XCTAssertTrue(line.box.union(picture.box).insetBy(dx: -2, dy: -2).contains(difference), "\(difference)")
@@ -195,7 +195,7 @@ final class EditTests: XCTestCase {
                 let result = try PDFWork.open(data)
                 XCTAssertEqual(result.pageCount, document.pageCount)
                 XCTAssertEqual(result.page(at: index)!.rotation, document.page(at: index)!.rotation)
-                XCTAssertTrue(result.page(at: index)!.string!.contains("New words"), "\(name) \(index)")
+                XCTAssertTrue((result.page(at: index)!.string ?? "").contains("New words"), "\(name) \(index)")
             }
         }
     }
@@ -221,7 +221,7 @@ final class EditTests: XCTestCase {
         let line = try XCTUnwrap(editor.page(0).lines.first)
         let data = try editor.finished([0: PageEdit(goneLines: [line.number!])], like: document)
         XCTAssertTrue(try XCTUnwrap(PDFDocument(data: data)).isLocked)
-        XCTAssertFalse(try PDFWork.open(data, password: "secret").page(at: 0)!.string!.contains(line.text))
+        XCTAssertFalse(try (PDFWork.open(data, password: "secret").page(at: 0)!.string ?? "").contains(line.text))
     }
 
     func testAFileOfAnotherKindIsRefused() {
@@ -292,14 +292,14 @@ final class EditTests: XCTestCase {
 
         // The draft is made from a copy of the open PDF.
         let draft = try PDFWork.open(try XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(before))))
-        XCTAssertTrue(draft.page(at: 0)!.string!.contains("Ferry times tomorrow"))
+        XCTAssertTrue((draft.page(at: 0)!.string ?? "").contains("Ferry times tomorrow"))
 
         model.finishTool()
         try await wait("done \(model.message ?? "")") { model.mode == .reading && !model.busy }
         XCTAssertNil(model.editTool)
         XCTAssertNil(page.standIn)
         XCTAssertFalse(model.document === before)
-        XCTAssertTrue(model.document.page(at: 0)!.string!.contains("Ferry times tomorrow"))
+        XCTAssertTrue((model.document.page(at: 0)!.string ?? "").contains("Ferry times tomorrow"))
         XCTAssertTrue(model.document.page(at: 0) is DarkPage, "Or it can't be edited again")
         XCTAssertTrue(model.isChanged)
         model.undo()
@@ -308,7 +308,7 @@ final class EditTests: XCTestCase {
         model.redo()
         try await model.save(as: "edited", final: false, replacing: false)
         let saved = try XCTUnwrap(PDFDocument(url: XCTUnwrap(library.url(for: model.recent))))
-        XCTAssertTrue(saved.page(at: 0)!.string!.contains("Ferry times tomorrow"))
+        XCTAssertTrue((saved.page(at: 0)!.string ?? "").contains("Ferry times tomorrow"))
     }
 
     func testThrowingAwayLeavesNothing() async throws {
@@ -366,7 +366,7 @@ final class EditTests: XCTestCase {
         model.close()
         try await wait("question") { model.askBeforeLeaving }
         XCTAssertEqual(model.mode, .reading)
-        XCTAssertTrue(model.document.page(at: 0)!.string!.contains("Not lost"))
+        XCTAssertTrue((model.document.page(at: 0)!.string ?? "").contains("Not lost"))
     }
 
     // MARK: Files that somebody made
@@ -433,11 +433,11 @@ final class EditTests: XCTestCase {
     func testPagesThatShareTheirInstructions() throws {
         let editor = try PageEditor(PDFWork.open(made("shared.pdf"))), document = try PDFWork.open(made("shared.pdf"))
         let one = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [0])], like: document))
-        XCTAssertFalse(one.page(at: 0)!.string!.contains("On both pages"))
-        XCTAssertTrue(one.page(at: 1)!.string!.contains("On both pages"))
+        XCTAssertFalse((one.page(at: 0)!.string ?? "").contains("On both pages"))
+        XCTAssertTrue((one.page(at: 1)!.string ?? "").contains("On both pages"))
         let both = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [0]), 1: PageEdit(gonePictures: [0]), 3: PageEdit(goneLines: [0])], like: document))
-        XCTAssertFalse(both.page(at: 0)!.string!.contains("On both pages"))
-        XCTAssertTrue(both.page(at: 1)!.string!.contains("On both pages"))
+        XCTAssertFalse((both.page(at: 0)!.string ?? "").contains("On both pages"))
+        XCTAssertTrue((both.page(at: 1)!.string ?? "").contains("On both pages"))
         XCTAssertEqual(try PageEditor(both).page(1).pictures.count, 0)
         XCTAssertEqual(try PageEditor(both).page(0).pictures.count, 1)
     }
