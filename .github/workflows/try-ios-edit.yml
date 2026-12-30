@@ -39,6 +39,12 @@ jobs:
           xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
             -only-testing:PDFAppTests/EditTests -only-testing:PDFAppUITests/TryOutTests/test15EditWordsAndPictures > /tmp/try.log 2>&1 || status=1
           grep -E "Test Case.*(passed|failed)|error:|^EDIT|Restarting|crash|Fatal" /tmp/try.log | awk '!seen[$0]++' | head -600 || true
+          grep -E "EDIT" /tmp/try.log | grep -E "gives up|EDIT [0-9]+ [0-9]+ " | cut -c1-260 | head -200 || true
+          grep -n -B12 -A3 "Restarting after" /tmp/try.log | cut -c1-300 | head -60 || true
+          sleep 10
+          for file in ~/Library/Logs/DiagnosticReports/PDFApp*.ips; do
+            [ -f "$file" ] && tail -n +2 "$file" | jq --raw-output '.exception, .termination, .asi, ((.lastExceptionBacktrace // [])[:30][] | .symbol), "--", (.usedImages as $i | .threads[] | select(.triggered) | .frames[:45][] | "\($i[.imageIndex].name) \(.symbol)")' || true
+          done
           exit $status
       - name: Show the made files
         if: always()

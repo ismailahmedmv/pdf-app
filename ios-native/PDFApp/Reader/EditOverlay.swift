@@ -69,7 +69,6 @@ final class EditOverlay: UIView, UITextViewDelegate {
         field.accessibilityIdentifier = "edit-line"
         field.accessibilityLabel = String(localized: "Line of text")
         field.delegate = self
-        field.staysOpen = { [weak self] in self?.keepsKeyboard ?? false }
         field.isHidden = true
         underline.backgroundColor = .systemBlue
         underline.isUserInteractionEnabled = false
@@ -306,13 +305,12 @@ final class EditOverlay: UIView, UITextViewDelegate {
 /// Doesn't give away the words of a PDF whose owner doesn't allow copying.
 private final class LineField: UITextView {
     var mayCopy = true { didSet { textDragInteraction?.isEnabled = mayCopy } }
-    var staysOpen: () -> Bool = { false }
-    private func note() {
-        print("EDIT gives up the keyboard, stays \(staysOpen())")
-        for (index, line) in Thread.callStackSymbols.prefix(22).enumerated() { print("EDIT \(index) \(Date().timeIntervalSince1970) \(line)") }
+    private func note(_ what: String) {
+        NSLog("EDIT %@", what)
+        for (index, line) in Thread.callStackSymbols.prefix(24).enumerated() { NSLog("EDIT %d %@", index, line) }
     }
 
-    override func resignFirstResponder() -> Bool { note(); return !staysOpen() && super.resignFirstResponder() }
+    override func resignFirstResponder() -> Bool { note("gives up the keyboard"); return super.resignFirstResponder() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         let harmless = [#selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:))]
