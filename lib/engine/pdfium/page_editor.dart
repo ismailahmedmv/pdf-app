@@ -11,6 +11,7 @@ import 'page_pieces.dart';
 import 'page_stream.dart';
 import 'pdfium_library.dart';
 import 'saved_file.dart';
+import 'written_line.dart';
 
 /// What to take off a page and what to put on it.
 class PageChange {
@@ -26,6 +27,7 @@ class PageChange {
           (
             rect: [for (final value in (stamp! as List)[0]! as List) (value! as num).toDouble()],
             picture: Picture.fromRequest(stamp[1]),
+            line: stamp[2] == null ? null : WrittenLine.fromRequest(stamp[2]),
           ),
       ],
     );
@@ -35,7 +37,7 @@ class PageChange {
 
   /// Ids from `readPageItems`.
   final Set<int> removed;
-  final List<({List<double> rect, Picture picture})> added;
+  final List<({List<double> rect, Picture picture, WrittenLine? line})> added;
 }
 
 /// Takes texts and pictures out of pages, and puts pictures on top.
@@ -55,10 +57,11 @@ Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> cha
         final index = change.page;
         pdf.checkPage(index);
         if (numbers.length != pdf.pageCount) throw _unchangeable('The pages are not in order.');
+        final drawing = _read(plain, numbers[index]);
         expected[index] = pdf.withPage(index, (page) {
-          final removed = withUnseenText(pdfium, itemObjects(pdfium, page), change.removed);
+          final removed = withUnseenText(pdfium, itemObjects(pdfium, page), change.removed, drawing: drawing);
           final whole = PageChange(page: index, removed: removed, added: change.added);
-          _changePage(pdf, page, plain, file, numbers[index], whole, work);
+          _changePage(pdf, page, drawing, plain, file, numbers[index], whole, work);
           return _expectedLooks(pdfium, page, whole);
         });
       }
@@ -87,9 +90,18 @@ class _NewObjects {
   }
 }
 
+PageDrawing _read(SavedFile plain, int number) {
+  try {
+    return PageDrawing.read(plain, number);
+  } on UnknownStream catch (error) {
+    throw _unchangeable(error.what);
+  }
+}
+
 void _changePage(
   OpenPdf pdf,
   int page,
+  PageDrawing drawing,
   SavedFile plain,
   SavedFile file,
   int number,
@@ -97,12 +109,6 @@ void _changePage(
   _NewObjects work,
 ) {
   final pdfium = pdf.pdfium;
-  final PageDrawing drawing;
-  try {
-    drawing = PageDrawing.read(plain, number);
-  } on UnknownStream catch (error) {
-    throw _unchangeable(error.what);
-  }
   final objects = itemObjects(pdfium, page);
   // The ids of what goes come from these.
   if (change.removed.isNotEmpty && !isSameDrawing(pdfium, drawing, objects)) {
@@ -126,9 +132,12 @@ void _changePage(
   final pictures = {
     if (plain.follow(drawing.lists['XObject']) case final Map<String, Object?> pictures) ...pictures,
   };
-  final facts = {
-    if (plain.follow(drawing.lists['Properties']) case final Map<String, Object?> facts) ...facts,
+  // As they are in the file that is written, because texts in them can be locked.
+  final lists = listsOf(file, before);
+  Map<String, Object?> listed(String kind) => {
+    if (file.follow(lists[kind]) case final Map<String, Object?> list) ...list,
   };
+  final facts = listed('Properties'), fonts = listed('Font');
   final replaced = _namedFacts(plain, drawing, change.removed);
   final stillNamed = namesIn(drawing, without: change.removed).difference(replaced);
   work.left.names[number] = stillNamed;
@@ -143,6 +152,13 @@ void _changePage(
   for (final name in replaced) {
     if (facts.remove(name) case Ref(number: final list)) work.left.facts.add(list);
   }
+  // The fonts of the unseen words say what the words were.
+  final ownFonts = _ownFonts(drawing, change.removed);
+  for (final name in ownFonts) {
+    if (letterNamesOf('Font', fonts.remove(name)) case final font?) work.left.fonts.add(font);
+  }
+  work.left.fontNames[number] = fontNamesIn(drawing, without: change.removed);
+  var hasNewFonts = ownFonts.isNotEmpty;
   work.left.marks[number] = _marksOf(plain, drawing, change.removed);
 
   final stream = BytesBuilder();
@@ -155,7 +171,7 @@ void _changePage(
       ..add(left)
       ..add(latin1.encode(drawing.endings));
     var count = 0;
-    for (final (:rect, :picture) in change.added) {
+    for (final (:rect, :picture, :line) in change.added) {
       String name;
       do {
         name = 'New${count++}';
@@ -163,17 +179,46 @@ void _changePage(
       pictures[name] = _addPicture(work, picture);
       final [x, y, width, height] = rect;
       final matrix = geometry.pictureMatrix(x, y, width, height).map((value) => value.toStringAsFixed(4));
-      stream.add(latin1.encode('q ${matrix.join(' ')} cm /$name Do Q\n'));
+      final words = line == null || line.letters.isEmpty
+          ? null
+          : writeLine(line, rect, geometry, (font) {
+              String name;
+              do {
+                name = 'NewText${count++}';
+              } while (fonts.containsKey(name));
+              final shapes = {
+                for (final shape in {...font.shapes}) shape: work.add({}, latin1.encode(shape)),
+              };
+              hasNewFonts = true;
+              fonts[name] = {
+                ...font.dictionary,
+                'CharProcs': {for (final (i, shape) in font.shapes.indexed) 'u${i + 1}': shapes[shape]},
+                'ToUnicode': work.add({}, font.names),
+              };
+              return name;
+            });
+      stream.add(
+        latin1.encode('${words?.before ?? ''}q ${matrix.join(' ')} cm /$name Do Q\n${words?.after ?? ''}'),
+      );
     }
   }
   result['Contents'] = work.add({}, stream.takeBytes());
-  if (change.added.isNotEmpty || unused.isNotEmpty || replaced.isNotEmpty) {
+  if (change.added.isNotEmpty || unused.isNotEmpty || replaced.isNotEmpty || ownFonts.isNotEmpty) {
     // Other pages can share the lists, so this page gets its own.
-    final lists = listsOf(file, before);
     if (pdf.isEncrypted && !before.containsKey('Resources') || before['Resources'] is Ref) {
       if (pdf.isEncrypted && _holdsText(lists)) throw _unchangeable('Its lists hold locked text.');
     }
-    result['Resources'] = {...lists, 'XObject': pictures, if (replaced.isNotEmpty) 'Properties': facts};
+    for (final (kind, isNew) in [('Font', hasNewFonts), ('Properties', replaced.isNotEmpty)]) {
+      if (isNew && pdf.isEncrypted && lists[kind] is Ref && _holdsText(listed(kind))) {
+        throw _unchangeable('Its lists hold locked text.');
+      }
+    }
+    result['Resources'] = {
+      ...lists,
+      'XObject': pictures,
+      if (hasNewFonts) 'Font': fonts,
+      if (replaced.isNotEmpty) 'Properties': facts,
+    };
   }
   work.changed[number] = result;
 }
@@ -185,6 +230,18 @@ bool _holdsText(Object? value) => switch (value) {
   final String text => text.startsWith('(') || text.startsWith('<'),
   _ => false,
 };
+
+/// The names of the fonts that only the unseen words in [removed] have.
+Set<String> _ownFonts(PageDrawing drawing, Set<int> removed) {
+  // Also those in a part that another program has changed, so that it is not a line any more.
+  final own = {
+    for (final id in removed)
+      if (drawing.pieces[id] case Piece(:final marks, :final font?)
+          when marks.any((mark) => isWrittenLine(drawing.stream, drawing.stream.instructions[mark])))
+        font,
+  };
+  return own.isEmpty ? own : own.difference(fontNamesIn(drawing, without: removed));
+}
 
 /// The parts of the page around [removed] that have a list of facts, such as a number or the words for a screen reader.
 Iterable<Instruction> _marksAround(PageDrawing drawing, Set<int> removed) =>
@@ -263,7 +320,14 @@ Uint8List _without(
   final PageDrawing(:stream, :pieces) = drawing;
   final edits = <({int start, int end, String text})>[];
   final marks = <int>{};
-  for (final id in removed) {
+  final whole = <int>{};
+  for (final (:ids, :mark, :start, :end, line: _) in writtenLines(drawing)) {
+    if (!removed.containsAll(ids)) continue;
+    whole.addAll(ids);
+    marks.addAll(pieces[ids.first].marks.where((other) => other != mark));
+    edits.add((start: start, end: end, text: ' '));
+  }
+  for (final id in removed.difference(whole)) {
     final piece = pieces[id];
     final Instruction(:name, :operands, :start, :end) = piece.instruction;
     marks.addAll(piece.marks);
@@ -323,6 +387,7 @@ String _widthOf(PdfiumLibrary pdfium, List<int> objects, List<Piece> pieces, int
   if (mark.name != 'BDC' || mark.operands.length < 2) return null;
   const spoken = {'/ActualText', '/Alt', '/E'};
   final stream = drawing.stream, facts = mark.operands.last;
+  if (isWrittenLine(stream, mark)) return (start: facts.start, end: facts.end, text: '<<>>');
   if (facts.kind == OperandKind.name) {
     final listed = _factsOf(file, drawing, facts);
     if (!spoken.any((key) => listed.containsKey(key.substring(1)))) return null;
@@ -457,7 +522,9 @@ Uint8List _write(SavedFile file, _NewObjects work, _Places places) {
 // Checking
 
 /// What an object is, and where.
-typedef _Look = ({int type, List<double> bounds});
+///
+/// Without bounds for unseen words, which have no look.
+typedef _Look = ({int type, List<double>? bounds});
 
 _Look _lookOf(PdfiumLibrary pdfium, int object) =>
     (type: pdfium.objectType(object), bounds: boundsOf(pdfium, object));
@@ -467,12 +534,12 @@ List<_Look> _expectedLooks(PdfiumLibrary pdfium, int page, PageChange change) {
     for (final (id, object) in itemObjects(pdfium, page).indexed)
       if (change.removed.contains(id)) object,
   };
-  const picture = 3;
+  const text = 1, picture = 3;
   final PageGeometry(:pictureMatrix) = readGeometry(pdfium, page);
   return [
     for (var i = 0; i < pdfium.objectCount(page); i++)
       if (pdfium.objectAt(page, i) case final object when !gone.contains(object)) _lookOf(pdfium, object),
-    for (final (:rect, picture: _) in change.added)
+    for (final (:rect, picture: _, :line) in change.added) ...[
       if (pictureMatrix(rect[0], rect[1], rect[2], rect[3]) case [
         final a,
         final b,
@@ -490,6 +557,9 @@ List<_Look> _expectedLooks(PdfiumLibrary pdfium, int page, PageChange change) {
             y + max(b, 0) + max(d, 0),
           ],
         ),
+      if (line != null)
+        for (var i = 0; i < unseenTexts(line); i++) (type: text, bounds: null),
+    ],
   ];
 }
 
@@ -505,7 +575,12 @@ void _check(PdfiumLibrary pdfium, PdfSource result, Map<int, List<_Look>> expect
             final now = _lookOf(pdfium, pdfium.objectAt(page, i));
             final isSame =
                 now.type == look.type &&
-                Iterable<int>.generate(4).every((side) => (now.bounds[side] - look.bounds[side]).abs() < 0.2);
+                switch (look.bounds) {
+                  null => true,
+                  final bounds => Iterable<int>.generate(
+                    4,
+                  ).every((side) => (now.bounds![side] - bounds[side]).abs() < 0.2),
+                };
             if (!isSame) throw _unchangeable('Object $i is at ${now.bounds} and not ${look.bounds}');
           }
         });

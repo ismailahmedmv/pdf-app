@@ -450,11 +450,6 @@
   "@editHint": {
     "source_text": "Tap words to change them, or a picture to delete it"
   },
-  "editNote": "ނިމުނީމަ، ބަދަލުކުރެއްވި ފޮޅުވަތްތައް ހޯދުމުން ނުފެންނާނެއެވެ. އަދި އެ ފޮޅުވަތްތައް ކުރެވޭނީ ހަމައެކަނި ފޮހެލުމެވެ.",
-  "@editNote": {
-    "source_text": "After Done, search does not find the lines you changed, and you can only delete them.",
-    "description": "Below the page after a line was changed. Done is the button with that name"
-  },
   "editReading": "މި ޞަފްޙާ ކިޔަނީ…",
   "@editReading": {
     "source_text": "Reading this page…",

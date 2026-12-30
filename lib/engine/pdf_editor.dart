@@ -231,7 +231,13 @@ class RgbaPicture {
 /// Text is placed as a picture because Flutter shapes every script correctly,
 /// including Dhivehi and other right-to-left text, and PDFium does not.
 class PictureStamp {
-  const PictureStamp({required this.page, required this.rect, required this.picture});
+  const PictureStamp({
+    required this.page,
+    required this.rect,
+    required this.picture,
+    this.line,
+    this.letters = const [],
+  });
 
   /// Page index, counting from 0.
   final int page;
@@ -240,7 +246,17 @@ class PictureStamp {
   /// person sees it (after the page's own rotation).
   final Rect rect;
   final RgbaPicture picture;
+
+  /// What the picture says, for [PdfEditor.editPages]. Search then finds it, and [PdfEditor.readPageItems] gives it as
+  /// a line again. Its ids are not used.
+  final PageLine? line;
+
+  /// The letters of [line], in the order in which they are read.
+  final List<PlacedLetter> letters;
 }
+
+/// A letter with its vowel signs, and where it is on the page.
+typedef PlacedLetter = ({String text, double left, double right, bool isRightToLeft});
 
 /// What is on a page already and can be taken out.
 class PageItems {
@@ -272,7 +288,10 @@ class PageLine {
     this.isBold = false,
     this.isItalic = false,
     this.family = LetterFamily.plain,
-  });
+    bool? isRightAligned,
+    Rect? area,
+  }) : area = area ?? box,
+       isRightAligned = isRightAligned ?? isRightToLeft;
 
   /// For [PageEdit.removed].
   final Set<int> ids;
@@ -283,6 +302,9 @@ class PageLine {
   /// Just around the letters.
   final Rect box;
 
+  /// Everything that is drawn. A line that was changed before can be a little larger than its letters.
+  final Rect area;
+
   /// How far down the page the letters stand.
   final double baseline;
 
@@ -292,6 +314,9 @@ class PageLine {
   /// As 0xFFRRGGBB.
   final int color;
   final bool isRightToLeft;
+
+  /// Whether the right end stays where it is when the line gets longer.
+  final bool isRightAligned;
 
   /// False when the line goes up, down or at an angle, or is seen as in a mirror.
   final bool isLevel;

@@ -402,10 +402,6 @@
     "description": "Above the files to choose from, for toolEdit"
   },
   "editHint": "Tap words to change them, or a picture to delete it",
-  "editNote": "After Done, search does not find the lines you changed, and you can only delete them.",
-  "@editNote": {
-    "description": "Below the page after a line was changed. Done is the button with that name"
-  },
   "editReading": "Reading this page…",
   "@editReading": {
     "description": "While the app looks for the text and pictures on a page"

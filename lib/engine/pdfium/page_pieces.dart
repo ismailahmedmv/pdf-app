@@ -44,6 +44,7 @@ class Piece {
     this.isDownward = false,
     this.marks = const [],
     this.name,
+    this.font,
   });
 
   final Instruction instruction;
@@ -69,6 +70,9 @@ class Piece {
 
   /// The name of a picture in the lists of the page.
   final String? name;
+
+  /// The name of the font of a text, in the same way.
+  final String? font;
 }
 
 /// The stream of one page with the pieces in it, in the order in which PDFium finds them.
@@ -114,7 +118,7 @@ class PageDrawing {
 }
 
 /// The settings that `q` keeps and `Q` brings back.
-typedef _State = ({double scale, bool isDownward});
+typedef _State = ({double scale, bool isDownward, String? font});
 
 class _Reader {
   _Reader(this.file, this.lists, this.stream);
@@ -137,7 +141,7 @@ class _Reader {
     final kept = <_State>[];
     // Not changed but replaced, because the pieces keep it.
     var marks = const <int>[];
-    _State state = (scale: 1, isDownward: false);
+    _State state = (scale: 1, isDownward: false, font: null);
     var missing = 0, isInText = false;
 
     for (final (index, instruction) in instructions.indexed) {
@@ -155,12 +159,17 @@ class _Reader {
         case 'ET':
           isInText = false;
         case 'Tz' when last != null:
-          state = (scale: stream.numberOf(last) / 100, isDownward: state.isDownward);
+          state = (scale: stream.numberOf(last) / 100, isDownward: state.isDownward, font: state.font);
         case 'Tf' when operands.length > 1 && operands[operands.length - 2].kind == OperandKind.name:
-          final font = _listed('Font', stream.textOf(operands[operands.length - 2]));
+          final fontName = stream.textOf(operands[operands.length - 2]);
+          final font = _listed('Font', fontName);
           final encoding = font is Map ? file.follow(font['Encoding']) : null;
           final way = encoding is Map ? encoding['WMode'] : null;
-          state = (scale: state.scale, isDownward: '$encoding'.endsWith('-V') || way == '1');
+          state = (
+            scale: state.scale,
+            isDownward: '$encoding'.endsWith('-V') || way == '1',
+            font: fontName.substring(1),
+          );
         case 'BMC' || 'BDC':
           if (marks.length > 200) throw const UnknownStream('Marks are too deep.');
           marks = [...marks, index];
@@ -178,6 +187,7 @@ class _Reader {
               hasFollower: hasFollower,
               isDownward: state.isDownward,
               marks: marks,
+              font: state.font,
             ),
           );
         case 'BI':

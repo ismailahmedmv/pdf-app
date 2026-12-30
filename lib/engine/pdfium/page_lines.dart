@@ -391,13 +391,13 @@ bool _hasGap(_Place a, _Place b, double size, {required bool isMixed}) {
   final (first, second) = a.firstIndex < b.firstIndex ? (a, b) : (b, a);
   if (second.firstIndex != first.lastIndex + 1) return gap > size * 0.25;
   // It loses count at brackets beside words from right to left.
-  final isBesideBracket = [a, b].any((place) => _turned(place.letter.unicode) != place.letter.unicode);
+  final isBesideBracket = [a, b].any((place) => turned(place.letter.unicode) != place.letter.unicode);
   if (isBesideBracket && isMixed) return gap > size * 0.2;
   return second.isAfterSpace && gap > size * 0.05;
 }
 
 /// Brackets in text from right to left look the other way around, and files tell what they look like.
-int _turned(int unicode) => switch (unicode) {
+int turned(int unicode) => switch (unicode) {
   0x28 => 0x29,
   0x29 => 0x28,
   0x5b => 0x5d,
@@ -458,7 +458,7 @@ List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightTo
   final runs = <({List<_Place> places, bool isAfterGap})>[];
   for (var i = 0; i < letters.length; i++) {
     final isLeft = ways[i]!;
-    if (isLeft) letters[i].units[0] = _turned(letters[i].units[0]);
+    if (isLeft) letters[i].units[0] = turned(letters[i].units[0]);
     final hasGap = i > 0 && _hasGap(letters[i - 1], letters[i], size, isMixed: true);
     if (i == 0 || ways[i] != ways[i - 1]) {
       runs.add((places: [letters[i]], isAfterGap: hasGap));
