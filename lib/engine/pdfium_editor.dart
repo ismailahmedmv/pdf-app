@@ -9,6 +9,13 @@ import 'pdf_editor.dart';
 /// Sends a request made for `runEngineRequest` to where PDFium lives, and returns the answer.
 typedef EngineRunner = Future<Map<Object?, Object?>> Function(String method, Map<String, Object?> request);
 
+/// Names a file without sending it. Nobody writes to the bytes of an open file, so the same ones are the same file.
+final _fileNumbers = Expando<int>('files');
+int _lastNumber = 0;
+
+/// The file whose bytes the engine got last to keep them.
+int? _sent;
+
 /// A [PdfEditor] on top of PDFium. The work itself is in the `pdfium` folder.
 class PdfiumEditor implements PdfEditor {
   const PdfiumEditor(this._run);
@@ -148,21 +155,24 @@ class PdfiumEditor implements PdfEditor {
 
   @override
   Future<PageItems> readPageItems(PdfFile file, int page) async {
-    final items = await _ask<Map<Object?, Object?>>('readPageItems', {'file': _file(file), 'page': page});
+    final items = await _ask<Map<Object?, Object?>>('readPageItems', {'page': page}, keptFile: file);
     return PageItems(
       canEdit: items['canEdit']! as bool,
       isScan: items['isScan']! as bool,
       lines: [for (final line in items['lines']! as List) _line(line! as Map)],
       pictures: [
         for (final picture in items['pictures']! as List)
-          PictureOnPage(id: _int((picture! as Map)['id']), box: _rect(picture['box'])),
+          PictureOnPage(
+            id: _int((picture! as Map)['id']),
+            box: _rect(picture['box']),
+            leavesWords: picture['leavesWords']! as bool,
+          ),
       ],
     );
   }
 
   @override
   Future<Uint8List> editPages(PdfFile file, List<PageEdit> edits) => _ask('editPages', {
-    'file': _file(file),
     'changes': [
       for (final PageEdit(:page, :removed, :added) in edits)
         [
@@ -178,7 +188,7 @@ class PdfiumEditor implements PdfEditor {
           ],
         ],
     ],
-  });
+  }, keptFile: file);
 
   @override
   Future<RgbaPicture> drawWithout(
@@ -189,12 +199,11 @@ class PdfiumEditor implements PdfEditor {
     required double scale,
   }) async {
     final picture = await _ask<Map<Object?, Object?>>('drawWithout', {
-      'file': _file(file),
       'page': page,
       'ids': [...ids],
       'area': _numbers(area),
       'scale': scale,
-    });
+    }, keptFile: file);
     return RgbaPicture(
       pixels: picture['pixels']! as Uint8List,
       width: _int(picture['width']),
@@ -206,10 +215,31 @@ class PdfiumEditor implements PdfEditor {
   Future<Uint8List> setPassword(PdfFile file, String? password, {bool onlyForThisApp = false}) =>
       _ask('setPassword', {'file': _file(file), 'password': password, 'onlyForThisApp': onlyForThisApp});
 
-  Future<T> _ask<T>(String method, Map<String, Object?> request) async {
+  /// Sends the bytes of [file] only when the engine does not have them. Edit asks for each page and each line, and a large
+  /// file takes long to send.
+  Future<Map<Object?, Object?>> _runOnKept(String method, Map<String, Object?> request, PdfFile file) async {
+    final number = _fileNumbers[file.bytes] ??= ++_lastNumber;
+    final sent = {
+      ...request,
+      'file': {'number': number, 'password': file.password},
+    };
+    if (_sent == number) {
+      final answer = await _run(method, sent);
+      // It lets go of them after a while, and also when it has to start again.
+      if (answer['isFileGone'] != true) return answer;
+    }
+    _sent = number;
+    return _run(method, {
+      ...request,
+      'file': {..._file(file), 'number': number},
+    });
+  }
+
+  /// [keptFile] is for what comes again and again for the same file.
+  Future<T> _ask<T>(String method, Map<String, Object?> request, {PdfFile? keptFile}) async {
     final Map<Object?, Object?> answer;
     try {
-      answer = await _run(method, request);
+      answer = await (keptFile == null ? _run(method, request) : _runOnKept(method, request, keptFile));
     } catch (error) {
       debugPrint('$method failed: $error');
       throw const PdfEditException(PdfEditReason.unexpected);
@@ -303,6 +333,7 @@ class PdfiumEditor implements PdfEditor {
     isBold: line['isBold']! as bool,
     isItalic: line['isItalic']! as bool,
     family: LetterFamily.values.byName(line['family']! as String),
+    leavesWords: line['leavesWords']! as bool,
   );
 
   static PdfField _field(Map<Object?, Object?> field) {

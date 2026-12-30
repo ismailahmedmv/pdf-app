@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'kept_file.dart';
 import 'open_pdf.dart';
 import 'page_content.dart';
 import 'page_geometry.dart';
@@ -44,37 +45,42 @@ class PageChange {
 ///
 /// PDFium could do both, but it then writes the page again and loses its gradients. So this changes only the
 /// instructions that draw what goes, in the saved file, and leaves every other byte of the page as it was.
-Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> changes) =>
-    using(OpenPdf.open(pdfium, source), (pdf) {
-      if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
-      final isLocked = pdf.isEncrypted;
-      final plain = SavedFile(pdf.save(withoutSecurity: true));
-      final file = isLocked ? SavedFile(pdf.save()) : plain;
-      final numbers = pageNumbers(plain);
-      final work = _NewObjects();
-      final expected = <int, List<_Look>>{};
-      for (final change in changes) {
-        final index = change.page;
-        pdf.checkPage(index);
-        if (numbers.length != pdf.pageCount) throw _unchangeable('The pages are not in order.');
-        final drawing = _read(plain, numbers[index]);
-        expected[index] = pdf.withPage(index, (page) {
-          final removed = withUnseenText(pdfium, itemObjects(pdfium, page), change.removed, drawing: drawing);
-          final whole = PageChange(page: index, removed: removed, added: change.added);
-          _changePage(pdf, page, drawing, plain, file, numbers[index], whole, work);
-          return _expectedLooks(pdfium, page, whole);
-        });
-      }
-      try {
-        removeLeftovers(work.left, plain: plain, file: file, pages: numbers, changed: work.changed);
-      } on UnknownStream catch (error) {
-        throw _unchangeable(error.what);
-      }
-      final places = isLocked ? _lock(pdfium, source, file, work.streams) : _number(file, work.streams);
-      final result = _write(file, work, places);
-      _check(pdfium, PdfSource(result, source.password), expected);
-      return result;
-    });
+Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> changes) {
+  final work = _NewObjects();
+  final expected = <int, List<_Look>>{};
+  final (file, isLocked) = using(OpenPdf.open(pdfium, source), (pdf) {
+    if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
+    final (plain, numbers) = plainCopyOf(pdf, source);
+    // From here on, only this function needs it.
+    forgetFile();
+    final isLocked = pdf.isEncrypted;
+    final file = isLocked ? SavedFile(pdf.save()) : plain;
+    for (final change in changes) {
+      final index = change.page;
+      pdf.checkPage(index);
+      if (numbers.length != pdf.pageCount) throw _unchangeable('The pages are not in order.');
+      final drawing = _read(plain, numbers[index]);
+      expected[index] = pdf.withPage(index, (page) {
+        final objects = itemObjects(pdfium, page);
+        final removed = withUnseenText(pdfium, page, objects, change.removed, drawing: drawing);
+        final whole = PageChange(page: index, removed: removed, added: change.added);
+        _changePage(pdf, page, drawing, plain, file, numbers[index], whole, work);
+        return _expectedLooks(pdfium, page, whole);
+      });
+    }
+    try {
+      removeLeftovers(work.left, plain: plain, file: file, pages: numbers, changed: work.changed);
+    } on UnknownStream catch (error) {
+      throw _unchangeable(error.what);
+    }
+    return (file, isLocked);
+  });
+  // PDFium has let go of the old file by now, because the new one takes as much memory again.
+  final places = isLocked ? _lock(pdfium, source, file, work.streams) : _number(file, work.streams);
+  final result = _write(file, work, places);
+  _check(pdfium, PdfSource(result, source.password), expected);
+  return result;
+}
 
 EngineFailure _unchangeable(String detail) => EngineFailure(PdfEditReason.pageUnchangeable, detail: detail);
 

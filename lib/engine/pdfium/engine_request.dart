@@ -1,6 +1,7 @@
 import 'comments.dart';
 import 'document_arranger.dart';
 import 'form_filler.dart';
+import 'kept_file.dart';
 import 'open_pdf.dart';
 import 'page_cropper.dart';
 import 'page_editor.dart';
@@ -14,8 +15,11 @@ import 'picture_shrinker.dart';
 ///
 /// Requests and answers hold only numbers, strings, lists, maps and bytes, so
 /// they can travel to another isolate or to a web worker. An answer has either
-/// `value` or, for problems the person can be told about, `error`, `reason` and `fieldIds`.
+/// `value` or, for problems the person can be told about, `error`, `reason` and `fieldIds`. When the bytes of a file have
+/// to be sent again, it only has `isFileGone`.
 Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<Object?, Object?> request) {
+  // The other tools need the memory for their own work.
+  if (!const {'readPageItems', 'drawWithout', 'editPages'}.contains(method)) forgetFile();
   try {
     final value = switch (method) {
       'inspect' => inspect(pdfium, PdfSource.fromRequest(request['file'])),
@@ -54,15 +58,15 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
       }),
       'readPageItems' => readPageItems(
         pdfium,
-        PdfSource.fromRequest(request['file']),
+        keptSource(request['file']),
         (request['page']! as num).toInt(),
       ),
-      'editPages' => editPages(pdfium, PdfSource.fromRequest(request['file']), [
+      'editPages' => editPages(pdfium, keptSource(request['file']), [
         for (final change in request['changes']! as List) PageChange.fromRequest(change),
       ]),
       'drawWithout' => drawWithout(
         pdfium,
-        PdfSource.fromRequest(request['file']),
+        keptSource(request['file']),
         (request['page']! as num).toInt(),
         {for (final id in request['ids']! as List) (id! as num).toInt()},
         area: [for (final value in request['area']! as List) (value! as num).toDouble()],
@@ -79,5 +83,7 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
     return {'value': value};
   } on EngineFailure catch (failure) {
     return failure.toAnswer();
+  } on FileIsGone {
+    return {'isFileGone': true};
   }
 }

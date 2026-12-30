@@ -176,11 +176,14 @@ String everythingIn(PdfFile file) {
   return '$all';
 }
 
-/// A file with one page that draws [content], given as often as [times].
+/// A file with one page that draws [content], given as often as [times]. [lists] come on top of the font, and can point to
+/// the objects in [more], which start at number 5.
 PdfFile page(
   String content, {
   int times = 1,
   String font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+  String lists = '',
+  List<String> more = const [],
 }) {
   final stream = deflate(latin1.encode(content));
   final bytes = BytesBuilder()
@@ -188,13 +191,18 @@ PdfFile page(
       latin1.encode(
         '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
         '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
-        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 $font >> >> '
+        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 $font >> $lists >> '
         '/Contents [${'4 0 R ' * times}] >>\nendobj\n'
         '4 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n',
       ),
     )
     ..add(stream)
     // PDFium finds the objects without a table.
-    ..add(latin1.encode('\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n'));
+    ..add(
+      latin1.encode(
+        '\nendstream\nendobj\n${[for (final (i, object) in more.indexed) '${i + 5} 0 obj\n$object\nendobj\n'].join()}'
+        'trailer\n<< /Root 1 0 R /Size ${more.length + 5} >>\n%%EOF\n',
+      ),
+    );
   return PdfFile(name: 'page.pdf', bytes: bytes.takeBytes());
 }

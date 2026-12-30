@@ -32,6 +32,16 @@ Map<String, Object?> listsOf(SavedFile file, Map<Object?, Object?> page) {
   return const {};
 }
 
+/// A `BDC` instruction by its place in the list of instructions, and the one around it. A page can have very many, so
+/// each knows only the next one.
+class Mark {
+  Mark(this.place, this.outer) : depth = (outer?.depth ?? 0) + 1;
+
+  final int place;
+  final Mark? outer;
+  final int depth;
+}
+
 /// An instruction that shows text or a picture. PDFium makes one object of each.
 class Piece {
   const Piece({
@@ -42,7 +52,7 @@ class Piece {
     this.leadAfter = 0,
     this.hasFollower = false,
     this.isDownward = false,
-    this.marks = const [],
+    this.mark,
     this.name,
     this.font,
   });
@@ -65,8 +75,11 @@ class Piece {
   /// Whether its lines go from top to bottom.
   final bool isDownward;
 
-  /// The places of the `BDC` instructions around it, in the list of instructions.
-  final List<int> marks;
+  /// The innermost part of the page that it is in, if any.
+  final Mark? mark;
+
+  /// The places of the `BDC` instructions around it, in the list of instructions. The outermost is the first.
+  Iterable<int> get marks => [for (var part = mark; part != null; part = part.outer) part.place].reversed;
 
   /// The name of a picture in the lists of the page.
   final String? name;
@@ -85,8 +98,9 @@ class PageDrawing {
     required this.endings,
   });
 
-  /// Throws [UnknownStream] when the page is stored in a way that is not known here.
-  factory PageDrawing.read(SavedFile file, int page) {
+  /// Throws [UnknownStream] when the page is stored in a way that is not known here. [lists] are those of the page, if
+  /// they have been read already.
+  factory PageDrawing.read(SavedFile file, int page, {Map<String, Object?>? lists}) {
     final dictionary = file[page]! as Map;
     final contents = file.follow(dictionary['Contents']);
     final parts = <int>[
@@ -105,7 +119,7 @@ class PageDrawing {
       bytes.add(unpackStream(file, part, limit: max(0, most - bytes.length)));
       bytes.addByte(0x0a);
     }
-    return _Reader(file, listsOf(file, dictionary), PageStream(bytes.takeBytes())).read();
+    return _Reader(file, lists ?? listsOf(file, dictionary), PageStream(bytes.takeBytes())).read();
   }
 
   final PageStream stream;
@@ -130,17 +144,28 @@ class _Reader {
   /// With these, the next text starts where it says and not after the last one.
   static const _moves = {'Td', 'TD', 'Tm', 'T*', "'", '"', 'BT', 'ET'};
 
-  Object? _listed(String kind, String name) => switch (file.follow(lists[kind])) {
-    final Map<Object?, Object?> list => file.follow(list[name.substring(1)]),
-    _ => null,
+  // Reading a list takes time, and a page can ask for the same one at each word or picture.
+  late final Object? _fonts = file.follow(lists['Font']), _drawings = file.follow(lists['XObject']);
+  final _areDownward = <String, bool>{}, _arePictures = <String, bool>{};
+
+  Object? _listed(Object? list, String name) => list is Map ? file.follow(list[name.substring(1)]) : null;
+
+  bool _isDownward(String font) => _areDownward[font] ??= () {
+    final listed = _listed(_fonts, font);
+    final encoding = listed is Map ? file.follow(listed['Encoding']) : null;
+    return '$encoding'.endsWith('-V') || encoding is Map && encoding['WMode'] == '1';
+  }();
+
+  bool _isPicture(String name) => _arePictures[name] ??= switch (_listed(_drawings, name)) {
+    {'Subtype': '/Image'} => true,
+    _ => false,
   };
 
   PageDrawing read() {
     final pieces = <Piece>[];
     final instructions = stream.instructions;
     final kept = <_State>[];
-    // Not changed but replaced, because the pieces keep it.
-    var marks = const <int>[];
+    Mark? mark;
     _State state = (scale: 1, isDownward: false, font: null);
     var missing = 0, isInText = false;
 
@@ -162,19 +187,12 @@ class _Reader {
           state = (scale: stream.numberOf(last) / 100, isDownward: state.isDownward, font: state.font);
         case 'Tf' when operands.length > 1 && operands[operands.length - 2].kind == OperandKind.name:
           final fontName = stream.textOf(operands[operands.length - 2]);
-          final font = _listed('Font', fontName);
-          final encoding = font is Map ? file.follow(font['Encoding']) : null;
-          final way = encoding is Map ? encoding['WMode'] : null;
-          state = (
-            scale: state.scale,
-            isDownward: '$encoding'.endsWith('-V') || way == '1',
-            font: fontName.substring(1),
-          );
+          state = (scale: state.scale, isDownward: _isDownward(fontName), font: fontName.substring(1));
         case 'BMC' || 'BDC':
-          if (marks.length > 200) throw const UnknownStream('Marks are too deep.');
-          marks = [...marks, index];
+          mark = Mark(index, mark);
+          if (mark.depth > 201) throw const UnknownStream('Marks are too deep.');
         case 'EMC':
-          if (marks.isNotEmpty) marks = marks.sublist(0, marks.length - 1);
+          mark = mark?.outer;
         case 'Tj' || "'" || '"' || 'TJ' when last != null && _showsText(last):
           final (after, hasFollower) = _follower(index);
           pieces.add(
@@ -186,17 +204,17 @@ class _Reader {
               leadAfter: after,
               hasFollower: hasFollower,
               isDownward: state.isDownward,
-              marks: marks,
+              mark: mark,
               font: state.font,
             ),
           );
         case 'BI':
-          pieces.add(Piece(instruction: instruction, isText: false, marks: marks));
+          pieces.add(Piece(instruction: instruction, isText: false, mark: mark));
         case 'Do' when last?.kind == OperandKind.name:
           final picture = stream.textOf(last!);
-          if (_listed('XObject', picture) case {'Subtype': '/Image'}) {
+          if (_isPicture(picture)) {
             pieces.add(
-              Piece(instruction: instruction, isText: false, marks: marks, name: picture.substring(1)),
+              Piece(instruction: instruction, isText: false, mark: mark, name: picture.substring(1)),
             );
           }
       }
@@ -206,7 +224,7 @@ class _Reader {
       pieces,
       lists: lists,
       openings: 'q\n' * (missing + 1),
-      endings: '\n${isInText ? 'ET\n' : ''}${'EMC\n' * marks.length}${'Q\n' * (kept.length + 1)}',
+      endings: '\n${isInText ? 'ET\n' : ''}${'EMC\n' * (mark?.depth ?? 0)}${'Q\n' * (kept.length + 1)}',
     );
   }
 

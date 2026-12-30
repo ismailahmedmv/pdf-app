@@ -67,7 +67,7 @@ class TextPiece {
   double across(double px, double py) => py * cos(angle) - px * sin(angle);
 
   late final double baseline = across(x, y);
-  late final (double, double) _ends = _rangeOf(box, along) ?? (along(x, y), along(x, y));
+  late final (double, double) _ends = rangeOf(box, along) ?? (along(x, y), along(x, y));
   double get start => _ends.$1;
   double get end => _ends.$2;
 
@@ -79,7 +79,7 @@ class TextPiece {
   bool get isExtra => letters.every((letter) => isMark(letter.unicode));
 }
 
-(double, double)? _rangeOf(List<double>? box, double Function(double, double) place) {
+(double, double)? rangeOf(List<double>? box, double Function(double, double) place) {
   if (box == null) return null;
   final [x, y, width, height] = box;
   final places = [place(x, y), place(x + width, y), place(x, y + height), place(x + width, y + height)];
@@ -128,8 +128,12 @@ class TextLine {
   }
 }
 
-/// Puts together what a person sees as one line. The parts of a table that are far from each other stay apart.
-List<TextLine> joinLines(List<TextPiece> pieces) {
+/// More than any page has. A small file could otherwise keep the app busy for hours.
+const mostLines = 5000, _mostInLine = 5000;
+
+/// Puts together what a person sees as one line. The parts of a table that are far from each other stay apart. Null when
+/// there are too many lines, or too many letters in one.
+List<TextLine>? joinLines(List<TextPiece> pieces) {
   final groups = <List<TextPiece>>[];
   final whole = [
     for (final piece in pieces)
@@ -153,13 +157,19 @@ List<TextLine> joinLines(List<TextPiece> pieces) {
     }
     final row = whole.sublist(i, end)..sort((a, b) => a.start.compareTo(b.start));
     i = end;
-    final open = <List<TextPiece>>[];
+    final open = <_Open>[];
     for (final piece in row) {
-      final group = open.where((group) => _belongs(group, piece)).firstOrNull;
-      group == null ? open.add([piece]) : group.add(piece);
+      open.removeWhere((group) => group.isPassedBy(piece));
+      final group = open.where((group) => group.takes(piece)).firstOrNull;
+      if (group != null) {
+        group.add(piece);
+      } else {
+        open.add(_Open(piece));
+        groups.add(open.last.pieces);
+      }
     }
-    groups.addAll(open);
   }
+  if (groups.length > mostLines) return null;
 
   final alone = <TextPiece>[];
   final near = _Groups(groups);
@@ -173,16 +183,46 @@ List<TextLine> joinLines(List<TextPiece> pieces) {
     }
   }
   groups.addAll(_joinUnread(alone));
+  final isTooMuch =
+      groups.length > mostLines ||
+      groups.any((group) => group.fold(0, (count, piece) => count + piece.letters.length) > _mostInLine);
+  if (isTooMuch) return null;
   final lines = [for (final group in groups) TextLine(group..sort((a, b) => a.id - b.id))];
   return lines..sort((a, b) => a.pieces.first.id - b.pieces.first.id);
 }
 
-double _endOf(List<TextPiece> group) => group.map((piece) => piece.end).reduce(max);
+/// A line that can go on with the next text at its height.
+class _Open {
+  _Open(TextPiece piece) : pieces = [piece], end = piece.end;
 
-/// [piece] starts further along than all in [group].
-bool _belongs(List<TextPiece> group, TextPiece piece) {
-  final size = max(group.last.size, piece.size), smaller = min(group.last.size, piece.size);
-  return size < smaller * 1.7 && piece.start - _endOf(group) < size * 1.3;
+  final List<TextPiece> pieces;
+  double end;
+
+  static const _mostLarger = 1.7, _mostRoom = 1.3;
+
+  /// The next text starts further along than all in [pieces].
+  bool takes(TextPiece next) {
+    final size = max(pieces.last.size, next.size), smaller = min(pieces.last.size, next.size);
+    return size < smaller * _mostLarger && next.start - end < size * _mostRoom;
+  }
+
+  /// Whether it takes neither [next] nor what comes after that, whatever its size.
+  bool isPassedBy(TextPiece next) => next.start - end >= pieces.last.size * _mostLarger * _mostRoom;
+
+  void add(TextPiece next) {
+    pieces.add(next);
+    end = max(end, next.end);
+  }
+}
+
+/// How many of [items] come before the first for which [isBefore] is false.
+int _countBefore<T>(List<T> items, bool Function(T item) isBefore) {
+  var low = 0, high = items.length;
+  while (low < high) {
+    final middle = (low + high) ~/ 2;
+    isBefore(items[middle]) ? low = middle + 1 : high = middle;
+  }
+  return low;
 }
 
 typedef _Group = ({List<TextPiece> pieces, TextPiece first, double start, double end});
@@ -196,7 +236,7 @@ class _Groups {
             pieces: group,
             first: group.first,
             start: group.map((piece) => piece.start).reduce(min),
-            end: _endOf(group),
+            end: group.map((piece) => piece.end).reduce(max),
           ),
       ]..sort((a, b) => a.first.baseline.compareTo(b.first.baseline)),
       _largest = groups.fold(0, (size, group) => max(size, group.first.size));
@@ -207,11 +247,7 @@ class _Groups {
   /// The line that a vowel sign or a space is in.
   List<TextPiece>? nearest(TextPiece piece) {
     final reach = piece.isBlank ? 0.15 : 0.9;
-    var low = 0, high = _groups.length;
-    while (low < high) {
-      final middle = (low + high) ~/ 2;
-      _groups[middle].first.baseline < piece.baseline - _largest * reach ? low = middle + 1 : high = middle;
-    }
+    final low = _countBefore(_groups, (group) => group.first.baseline < piece.baseline - _largest * reach);
     List<TextPiece>? nearest;
     var distance = double.infinity;
     for (final (:pieces, :first, :start, :end) in _groups.skip(low)) {
@@ -285,11 +321,12 @@ bool _isAlef(int unicode) => unicode == 0x627 || unicode == 0x622 || unicode == 
 class _Place {
   factory _Place(Letter letter, TextPiece piece) {
     final (start, end) = _rangeOfLetter(letter, piece);
-    return _Place._(letter, start, end);
+    return _Place._(letter, start, end, piece.id);
   }
 
-  _Place._(this.letter, this.start, this.end)
-    : firstIndex = letter.index,
+  _Place._(this.letter, this.start, this.end, int id)
+    : ids = [id],
+      firstIndex = letter.index,
       lastIndex = letter.index,
       isAfterSpace = letter.isAfterSpace,
       units = [_cleaned(letter.unicode)];
@@ -310,13 +347,16 @@ class _Place {
   }
 
   static (double, double) _rangeOfLetter(Letter letter, TextPiece piece) => switch (letter.box) {
-    [_, _, final width, final height] when width > 0 || height > 0 => _rangeOf(letter.box, piece.along)!,
+    [_, _, final width, final height] when width > 0 || height > 0 => rangeOf(letter.box, piece.along)!,
     _ => (piece.along(letter.x, letter.y), piece.along(letter.x, letter.y)),
   };
 
   Letter letter;
   double start;
   double end;
+
+  /// Of the texts that draw it.
+  final List<int> ids;
   final int firstIndex;
   int lastIndex;
   final bool isAfterSpace;
@@ -341,9 +381,25 @@ int _cleaned(int unicode) => switch (unicode) {
 bool _isKnown(int unicode) =>
     unicode >= 0x20 && !(unicode >= 0xe000 && unicode <= 0xf8ff) && unicode != 0xffff && unicode != 0xfffd;
 
-/// The text of [line] in the order in which it is read, and whether that is from right to left. Files keep letters in any
-/// order, so this goes by their places. The text is empty when the file does not say what the letters are.
+/// The text of [line] in the order in which it is read, and whether that is from right to left. The text is empty when the
+/// file does not say what the letters are.
 (String, bool) textOf(TextLine line) {
+  final (:places, :isRightToLeft, :isKnown) = _read(line);
+  if (!isKnown) return ('', isRightToLeft);
+  final text = StringBuffer();
+  for (final place in places) {
+    if (place.isAfterGap) text.write(' ');
+    text.write(String.fromCharCodes(place.units));
+  }
+  return ('$text'.trim().replaceAll(RegExp(' {2,}'), ' '), isRightToLeft);
+}
+
+/// The letters of [line] that are known, in the order in which they are read, with the ids of the texts that draw them.
+Iterable<({String text, bool isAfterGap, List<int> ids})> lettersOf(TextLine line) => _read(line).places
+    .map((place) => (text: String.fromCharCodes(place.units), isAfterGap: place.isAfterGap, ids: place.ids));
+
+/// Files keep letters in any order, so this goes by their places. The line is not known when too many of them are not.
+({List<_Place> places, bool isRightToLeft, bool isKnown}) _read(TextLine line) {
   final pieces = [...line.pieces]..sort((a, b) => a.start.compareTo(b.start));
   final places = <_Place>[];
   for (final piece in pieces) {
@@ -363,7 +419,7 @@ bool _isKnown(int unicode) =>
       if (place.units.every(_isKnown)) place,
   ];
   final unread = line.pieces.any((piece) => piece.letters.isEmpty) && places.isEmpty;
-  if (unread || known.length < places.length * 0.8) return ('', isRightToLeft);
+  final isKnown = !unread && known.length >= places.length * 0.8;
 
   final size = line.pieces.map((piece) => piece.size).reduce(max);
   final List<_Place> ordered;
@@ -375,12 +431,7 @@ bool _isKnown(int unicode) =>
   } else {
     ordered = _inOrder(known, size, isRightToLeft: isRightToLeft);
   }
-  final text = StringBuffer();
-  for (final place in ordered) {
-    if (place.isAfterGap) text.write(' ');
-    text.write(String.fromCharCodes(place.units));
-  }
-  return ('$text'.trim().replaceAll(RegExp(' {2,}'), ' '), isRightToLeft);
+  return (places: ordered, isRightToLeft: isRightToLeft, isKnown: isKnown);
 }
 
 /// Whether a word ends between two letters that are next to each other. PDFium knows how wide each letter should be, so its
@@ -409,6 +460,34 @@ int turned(int unicode) => switch (unicode) {
   _ => unicode,
 };
 
+int _byMiddle(_Place a, _Place b) {
+  final byPlace = a.middle.compareTo(b.middle);
+  return byPlace != 0 ? byPlace : a.firstIndex - b.firstIndex;
+}
+
+/// The letter that a vowel sign at [place] belongs to: one that reaches over it, or else the one with the least room
+/// between. [bases] are in the order of their middles, and none is wider than [widest].
+_Place _nearest(List<_Place> bases, double place, {required double widest}) {
+  var right = _countBefore(bases, (base) => base.middle < place), left = right - 1;
+  _Place? nearest;
+  var room = double.infinity, distance = double.infinity;
+  while (left >= 0 || right < bases.length) {
+    final isLeft =
+        right == bases.length || left >= 0 && place - bases[left].middle <= bases[right].middle - place;
+    final base = bases[isLeft ? left-- : right++];
+    final far = (base.middle - place).abs();
+    // Those that follow are further away, and so are their edges.
+    if (nearest != null && far - widest / 2 > room) break;
+    final between = max(0.0, max(base.start - place, place - base.end));
+    if (nearest == null || between < room || between == room && far < distance) {
+      nearest = base;
+      room = between;
+      distance = far;
+    }
+  }
+  return nearest!;
+}
+
 List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightToLeft}) {
   final letters = [
     for (final place in places)
@@ -418,24 +497,18 @@ List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightTo
     for (final place in places)
       if (isMark(place.letter.unicode)) place,
   ];
-  final bases = letters.where((place) => !place.isSpace).toList();
+  final bases = letters.where((place) => !place.isSpace).toList()..sort(_byMiddle);
   if (bases.isEmpty) return places;
+  final widest = bases.map((base) => base.end - base.start).reduce(max);
   signs.sort((a, b) => a.firstIndex - b.firstIndex);
   for (final sign in signs) {
-    double away(_Place base) => max(0.0, max(base.start - sign.middle, sign.middle - base.end));
-    final base = bases.reduce((a, b) {
-      final byRoom = away(b).compareTo(away(a));
-      if (byRoom != 0) return byRoom < 0 ? b : a;
-      return (b.middle - sign.middle).abs() < (a.middle - sign.middle).abs() ? b : a;
-    });
+    final base = _nearest(bases, sign.middle, widest: widest);
     base.units.addAll(sign.units);
+    base.ids.addAll(sign.ids);
   }
 
   // As seen, from left to right. Then each run that is read from right to left is turned around.
-  letters.sort((a, b) {
-    final byPlace = a.middle.compareTo(b.middle);
-    return byPlace != 0 ? byPlace : a.firstIndex - b.firstIndex;
-  });
+  letters.sort(_byMiddle);
   final ways = <bool?>[
     for (final place in letters)
       _goesLeft(place.letter.unicode)
