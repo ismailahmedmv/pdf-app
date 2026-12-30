@@ -132,7 +132,8 @@ never mirrored.
   `file_view.dart` asks first.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
   and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
-  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question.
+  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question. It leaves
+  out what stands before the real site, and keeps the end of a long name.
 - **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
   Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
   us" opens the public page for problems. A test fails when the file here is not empty.
@@ -148,8 +149,10 @@ never mirrored.
   app, which can differ from that of the phone, and Android closes the whole app before it opens a fixed one.
 - **Of the files that were open last, a computer keeps only their numbers,** in `open.json` beside the list of recent files.
   Files that are not in that list, new files and files with unsaved work are never in it. The app offers them and opens
-  none by itself.
-- **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer.
+  none by itself. Every window on Windows and Linux is an app of its own: the first one holds `open.lock`, and the others
+  neither offer nor keep files until it is gone.
+- **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer. While that
+  question is open for a photo from outside, whatever else comes in waits, because it would close the question.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
   as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.

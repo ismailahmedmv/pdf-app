@@ -184,6 +184,15 @@ void main() {
       expect(shown(), null);
     });
 
+    test('a long name of a site keeps the part that counts', () {
+      final link = Uri.parse('https://www.bank.example.${'login-' * 20}area.evil.example:8080/path?a=b');
+      expect(linkInSight(link), startsWith('https://\u2026'));
+      expect(linkInSight(link), endsWith('area.evil.example:8080/path?a=b'));
+      expect(linkInSight(link), hasLength(lessThan(80)));
+      expect(linkInSight(Uri.parse('https://example.com/${'a' * 2000000}')), hasLength(300));
+      expect(linkInSight(Uri.parse('tel:3001234')), 'tel:3001234');
+    });
+
     testWidgets('it follows pages that move, and stays off the link', variant: onComputer, (tester) async {
       final app = await start(tester, size: const Size(1280, 500));
       final viewer = tester.widget<PdfViewer>(find.byType(PdfViewer)).controller!;

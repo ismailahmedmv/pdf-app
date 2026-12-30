@@ -949,9 +949,9 @@
     "source_text": "Keep a list of recent files",
     "description": "A switch"
   },
-  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ",
+  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތަކާއި، ކޮމްޕިއުޓަރެއްގައި ނަމަ ހުޅުވިފައި ހުރި ފައިލްތައް މި އެޕުގައި ރައްކާކުރޭ",
   "@keepRecentOn": {
-    "source_text": "The app keeps private copies of them, the page where you stopped, and your bookmarks",
+    "source_text": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
     "description": "Below the switch while it is on"
   },
   "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއި، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
@@ -2639,7 +2639,7 @@
   },
   "photoOwnShape": "ފޮޓޯގެ ބައްޓަމަށް",
   "@photoOwnShape": {
-    "source_text": "Like the photo",
+    "source_text": "Same shape as the photo",
     "description": "Answer. The page has the shape of the photo"
   },
   "photoOwnShapeHint": "ވަށައިގެން ހުދު ޖާގައެއް ނުހުންނާނެ",
@@ -2652,9 +2652,9 @@
     "source_text": "Full A4 page",
     "description": "Answer. The page has the size of a sheet of paper"
   },
-  "photoOnA4Hint": "ހުރިހާ ޞަފްޙާއެއް އެއް ސައިޒެއްގައި، ޕްރިންޓުކުރުމަށް ރަނގަޅު",
+  "photoOnA4Hint": "ފޮޓޯގެ ވަށައިގެން ހުދު، ޕްރިންޓުކުރުމަށް ރަނގަޅު",
   "@photoOnA4Hint": {
-    "source_text": "All pages the same size, good for printing",
+    "source_text": "White around the photo, good for printing",
     "description": "Below photoOnA4"
   },
   "dropHere": "ހުޅުއްވުމަށް ޕީޑީއެފްތައް މިތަނަށް ދޫކޮށްލައްވާ",

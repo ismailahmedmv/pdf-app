@@ -7,7 +7,7 @@ import 'workspace.dart';
 /// file at a time, see `FileInSight`.
 ///
 /// Just the [RecentFile.id] of each is kept, so the list of recent files must have the file. One with unsaved work is
-/// unfinished work instead.
+/// unfinished work instead. Every window is an app of its own, and only the first one keeps and offers files.
 class LastFiles extends ChangeNotifier {
   LastFiles(this._workspace);
   final Workspace _workspace;
@@ -25,14 +25,9 @@ class LastFiles extends ChangeNotifier {
 
   RecentFiles get _recentFiles => _workspace.recentFiles;
 
-  /// The files that were open last time, without those that are open now.
-  List<RecentFile> get offered {
-    final open = _openNow(withUnsaved: true).ids;
-    return [
-      for (final id in _last.ids)
-        if (!open.contains(id)) ..._recentFiles.files.where((file) => file.id == id),
-    ];
-  }
+  /// The files that were open last time, without those that the person has opened since.
+  List<RecentFile> get offered => _offered;
+  List<RecentFile> _offered = const [];
 
   /// The one of [offered] that was in sight, or else the first.
   RecentFile? get inSight =>
@@ -56,8 +51,19 @@ class LastFiles extends ChangeNotifier {
   /// The person does not want those of last time.
   Future<void> forget() async {
     _last = OpenFiles.none;
-    notifyListeners();
+    _offer();
     await _write(_openNow());
+  }
+
+  void _offer() {
+    // Closing one later must not bring the offer back.
+    final open = _openNow(withUnsaved: true).ids.toSet();
+    _last = OpenFiles([..._last.ids.where((id) => !open.contains(id))], inSight: _last.inSight);
+    final offered = [for (final id in _last.ids) ..._recentFiles.files.where((file) => file.id == id)];
+    // The whole home screen listens, and this comes with every change in a file.
+    if (listEquals(offered, _offered)) return;
+    _offered = offered;
+    notifyListeners();
   }
 
   /// Before the app ends. The person may have thrown the changes in a file away, and then it is open like any other.
@@ -65,7 +71,7 @@ class LastFiles extends ChangeNotifier {
     if (_written != null) await _write(_openNow(withUnsaved: true));
   }
 
-  /// Another window of the app may have written since. The one that the person uses last is the one that counts.
+  /// The window of the app that was there first may be gone, and then this one counts. See [RecentFiles.keepOpen].
   Future<void> writeAgain() async {
     if (_written case final written?) await _recentFiles.keepOpen(written);
   }
@@ -85,7 +91,7 @@ class LastFiles extends ChangeNotifier {
     if (open != _written && (_written != null || open.ids.isNotEmpty)) {
       _write(open).ignore();
     }
-    notifyListeners();
+    _offer();
   }
 
   Future<void> _write(OpenFiles open) {

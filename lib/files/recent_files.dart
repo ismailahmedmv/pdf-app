@@ -148,6 +148,32 @@ class RecentFiles extends ChangeNotifier {
   static const _index = 'index.json';
   static const _open = 'open.json';
 
+  /// Held by the window of the app that [lastOpen] is about. The system lets go of it when that window is gone.
+  RandomAccessFile? _openLock;
+
+  @override
+  void dispose() {
+    _openLock?.close().ignore();
+    super.dispose();
+  }
+
+  Future<bool> _isFirstWindow() async {
+    if (_openLock != null) return true;
+    final file = await File(p.join((await _dir()).path, 'open.lock')).open(mode: FileMode.append);
+    try {
+      _openLock = await file.lock();
+      return true;
+    } on FileSystemException {
+      await file.close();
+      return false;
+    }
+  }
+
+  Future<void> _deleteOpen() async {
+    final open = File(p.join((await _dir()).path, _open));
+    if (await open.exists()) await open.delete();
+  }
+
   Future<Directory> _dir() async =>
       _directory ??= await Directory(p.join((await appFolder()).path, 'recent')).create(recursive: true);
 
@@ -318,10 +344,16 @@ class RecentFiles extends ChangeNotifier {
     if (content != null && !_files.any((f) => f.content == content)) await memory?.forget(content);
   });
 
-  /// Which files were open when a computer last had the app open. None when nobody can read that.
+  /// Which files were open when a computer last had the app open. None when nobody can read that, and while another window
+  /// of the app has them open.
   Future<OpenFiles> lastOpen() => _queue.add(() async {
     if (kIsWeb) return OpenFiles.none;
     try {
+      if (!await _isFirstWindow()) return OpenFiles.none;
+      if (!await keepsFiles()) {
+        await _deleteOpen();
+        return OpenFiles.none;
+      }
       final text = await _storage.read(_open);
       return text == null ? OpenFiles.none : OpenFiles.fromJson(jsonDecode(text) as Map<String, Object?>);
     } on Object {
@@ -329,8 +361,17 @@ class RecentFiles extends ChangeNotifier {
     }
   });
 
+  /// For [lastOpen], those of [files] that are in the list. Of several windows of the app, the first one counts.
   Future<void> keepOpen(OpenFiles files) => _queue.add(() async {
-    if (!kIsWeb) await _storage.write(_open, jsonEncode(files));
+    if (kIsWeb || !await _isFirstWindow()) return;
+    // The stored list, because another window may have emptied it.
+    final listed = await keepsFiles()
+        ? {for (final file in await _read() ?? _files) file.id}
+        : const <String>{};
+    final ids = [...files.ids.where(listed.contains)];
+    if (ids.isEmpty) return _deleteOpen();
+    final inSight = listed.contains(files.inSight) ? files.inSight : null;
+    await _storage.write(_open, jsonEncode(OpenFiles(ids, inSight: inSight)));
   });
 
   /// Empties the list and [memory], if wished with the exception of starred files.
@@ -342,8 +383,7 @@ class RecentFiles extends ChangeNotifier {
     ], isWished: true);
     await _deleteUnlisted();
     // Its numbers say when each file was opened first.
-    final open = File(p.join((await _dir()).path, _open));
-    if (await open.exists()) await open.delete();
+    await _deleteOpen();
     await memory?.forgetAll(except: {for (final file in _files) ?file.content});
   });
 

@@ -24,12 +24,12 @@ const iconShortcutsChannel = MethodChannel('icon_shortcuts');
 
 bool get _hasShortcuts => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-/// Puts the shortcuts on the icon, in the language of [words].
+/// Puts the shortcuts on the icon, in the language of [words]. In a list, because a map loses its order on the way.
 Future<void> nameIconShortcuts(Words words) async {
   if (!_hasShortcuts) return;
-  await iconShortcutsChannel.invokeMethod<void>('name', {
-    for (final shortcut in IconShortcut.values) shortcut.name: shortcut.label(words),
-  });
+  await iconShortcutsChannel.invokeMethod<void>('name', [
+    for (final shortcut in IconShortcut.values) [shortcut.name, shortcut.label(words)],
+  ]);
 }
 
 /// Calls [start] with the shortcut that has started the app, if one did, and whenever the person uses one later.

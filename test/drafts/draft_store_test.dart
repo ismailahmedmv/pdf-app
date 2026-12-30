@@ -11,6 +11,7 @@ import 'package:pdf_app/drafts/draft_store.dart';
 import 'package:pdf_app/words/words.dart';
 
 import 'draft_tester.dart';
+import 'start_other_window.dart';
 
 /// A disk on which the index of a draft cannot be deleted.
 base class _StuckIndex extends IOOverrides {
@@ -453,21 +454,8 @@ void main() {
   });
 
   group('with another window of the app', () {
-    final dart = p.join(
-      Platform.environment['FLUTTER_ROOT'] ?? '',
-      'bin',
-      'cache',
-      'dart-sdk',
-      'bin',
-      'dart',
-    );
-
     /// Locks the folder at [path], or tries to.
-    Future<(Process, String)> start(String path) async {
-      final window = await Process.start(dart, ['test/drafts/other_window.dart', p.join(path, 'lock')]);
-      addTearDown(window.kill);
-      return (window, await window.stdout.transform(utf8.decoder).transform(const LineSplitter()).first);
-    }
+    Future<(Process, String)> start(String path) => startOtherWindow(p.join(path, 'lock'));
 
     test('leaves its work alone until it ends', () async {
       final path = await leave(draftOf(Contents(bytes(1))));

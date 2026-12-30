@@ -189,7 +189,7 @@ void main() {
     await app.press('Cancel');
     expect(find.text('Add another file to join.'), findsOneWidget);
     await app.press('Add pictures');
-    await app.press('Like the photo');
+    await app.press('Same shape as the photo');
     expect(find.textContaining('notes.txt could not be added'), findsOneWidget);
     await app.press('OK');
     expect(find.text('One file, 4 pages'), findsOneWidget);

@@ -162,7 +162,24 @@ class _WorkspacePageState extends State<WorkspacePage> {
     }
   }
 
+  /// Ends when the photos that have come so far are pages, or the person does not want that.
+  Future<void> _photosDone = Future.value();
+
+  /// While there is a question about photos, the next thing waits. It would close the question, and the photos would be
+  /// gone without a word.
   Future<void> _receive(Arrival arrival) async {
+    final before = _photosDone;
+    final done = Completer<void>();
+    if (arrival.pictures.isNotEmpty) _photosDone = done.future;
+    try {
+      await before;
+      await _take(arrival);
+    } finally {
+      done.complete();
+    }
+  }
+
+  Future<void> _take(Arrival arrival) async {
     if (!mounted) return;
     await _stopReturning();
     if (!mounted) return;
@@ -213,6 +230,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   /// The same as the button on the home screen, from wherever the person was in the app.
   Future<void> _startShortcut(IconShortcut shortcut) async {
+    await _photosDone;
     if (!mounted) return;
     await _stopReturning();
     if (!mounted) return;
