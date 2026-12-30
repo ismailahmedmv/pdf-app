@@ -4058,6 +4058,15 @@
   "@helpCroppingText": {
     "source_text": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those."
   },
+  "helpChanging": "ޕީޑީއެފް އެއްގައިވާ ލިޔުން ބަދަލުކުރެވޭނެތަ؟",
+  "@helpChanging": {
+    "source_text": "Can I change words in a PDF?",
+    "description": "Question"
+  },
+  "helpChangingText": "ބަދަލުކުރެވޭނެއެވެ. އެއީ \"އެޑިޓުކުރޭ\" އިން، އެއް ފަހަރަކު އެއް ފޮޅުވަތެވެ. ބަދަލުކުރާ ފޮޅުވަތެއްގެ ހުރިހާ އަކުރެއް އެއް ގޮތަކަށް ހެދޭނެއެވެ. އެހެންކަމުން އޭގައި ހުރި، ބޯކޮށް ނުވަތަ ކުލަކޮށް ލިޔެފައިވާ ބަސްތައް ވެސް އެހެން ބަސްތަކާ އެއްގޮތްވާނެއެވެ. ދަށުން ދެމި ރޮނގުތަކާއި، ލިސްޓެއްގެ ކުރީގައި ޖަހާފައިވާ ތިކިތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ސްކޭނަކީ ފޮޓޯއަކަށްވާތީ އޭގެ ލިޔުމަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ.",
+  "@helpChangingText": {
+    "source_text": "Yes, with Edit, line by line. A changed line gets one look, so bold or coloured words in it become like the rest. Underlines, and dots before a list, stay where they are. A scan is a picture, so its words can’t be changed."
+  },
   "helpEditing": "ފޮޅުވަތެއް ފޮހެލުމުން އެ މުޅިން ފޮހެވޭތަ؟",
   "@helpEditing": {
     "source_text": "Is a line that I delete gone for good?",

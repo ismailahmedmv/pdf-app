@@ -22,6 +22,7 @@ class HelpView extends StatelessWidget {
       (question: words.helpPasswords, answer: words.helpPasswordsText),
       (question: words.helpDhivehi, answer: words.helpDhivehiText),
       (question: words.helpCropping, answer: words.helpCroppingText),
+      (question: words.helpChanging, answer: words.helpChangingText),
       (question: words.helpEditing, answer: words.helpEditingText),
       (question: words.helpSize, answer: words.helpSizeText),
       if (canReadAloud) (question: words.helpVoice, answer: words.helpVoiceText(defaultTargetPlatform.name)),
