@@ -17,6 +17,7 @@ default, so check it after upgrading Flutter.
 | Comment: highlight, underline, strike through, draw, notes | Done |
 | Arrange: move, turn, delete, extract, combine, add pictures | Done |
 | Crop, make smaller, passwords, pages as pictures or text | Done |
+| Edit: type in a line that is on the page already, delete lines and pictures | Done in the shared app. Moving, resizing and replacing pictures is not started |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
@@ -62,6 +63,7 @@ default, so check it after upgrading Flutter.
 | `lib/comment` | Highlights, drawings and notes. `comment_session.dart` holds the work and undo |
 | `lib/arrange` | The page grid. `arrange_model.dart` holds the order, selection and undo, with no screen code |
 | `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
+| `lib/edit` | Changing text and pictures that are on the page already. `edit_session.dart` holds the work and undo, `edited_line.dart` where a changed line stands, and `edit_layer.dart` the typing on the page |
 | `lib/crop`, `lib/shrink`, `lib/protect`, `lib/export` | One small tool each |
 | `lib/tools` | The list of all tools, and parts that several of them use |
 | `lib/engine` | Everything that changes a PDF. `pdf_editor.dart` is the interface the screens use |
@@ -106,6 +108,12 @@ never mirrored.
   field's look on the page and hides the field, so other apps no longer offer it for filling in.
 - **Do not swap a picture through PDFium's page objects.** PDFium then writes the whole page again and loses its
   gradients and patterns. `saved_file.dart` swaps objects in the saved file instead, and the page stays as it was.
+- **Text on a page is edited without PDFium's page objects, for the same reason.** `page_stream.dart` reads the
+  instructions of the page and `page_editor.dart` takes out only those that draw the line. PDFium says what they draw
+  (`page_items.dart`), and the two must count the same things on the page, or the page cannot be edited. The new line
+  goes on top as a picture. `page_leftovers.dart` then takes the same words and pictures out of the rest of the file:
+  descriptions for screen readers, named lists, and unseen words over a scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page (`.json`), which the tests of
+  the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
@@ -280,6 +288,11 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - One undo removes everything typed into a form field, not one word.
 - Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
   colours for printing (CMYK), and those that are also in a note or a pattern.
+- Edit cannot reach words and pictures inside a drawing that the page only refers to (a form XObject). Lines that are
+  not level can only be deleted. A changed line gets one look for all its words, with the closest letters of the device,
+  and is a picture afterwards: search does not find it, and it cannot be typed in again after Done. Words that a file
+  keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A page with more than 32 MB of
+  instructions cannot be edited. A screen reader hears the words of a page twice, once from the viewer of `pdfrx`.
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
   reader.

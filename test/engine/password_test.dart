@@ -118,7 +118,7 @@ void main() {
     // Those in the folder have a test of their own.
     if (name == 'broken.pdf' || limited.contains(name) || name.startsWith('limits/')) continue;
     test('$name comes back whole from a copy with a password', () async {
-      isSound = name != 'engine/missing.pdf';
+      isSound = !const {'engine/missing.pdf', 'edit/pictures.pdf'}.contains(name);
       addTearDown(() => isSound = true);
       final original = fixture(name, password: passwords[name]);
       final locked = await withPassword(original, 'Open sesame 1');

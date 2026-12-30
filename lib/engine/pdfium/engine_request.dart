@@ -3,6 +3,8 @@ import 'document_arranger.dart';
 import 'form_filler.dart';
 import 'open_pdf.dart';
 import 'page_cropper.dart';
+import 'page_editor.dart';
+import 'page_items.dart';
 import 'password_writer.dart';
 import 'pdfium_library.dart';
 import 'picture_pdf.dart';
@@ -48,6 +50,22 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
             for (final value in area[1]! as List) (value! as num).toDouble(),
           ],
       }),
+      'readPageItems' => readPageItems(
+        pdfium,
+        PdfSource.fromRequest(request['file']),
+        (request['page']! as num).toInt(),
+      ),
+      'editPages' => editPages(pdfium, PdfSource.fromRequest(request['file']), [
+        for (final change in request['changes']! as List) PageChange.fromRequest(change),
+      ]),
+      'drawWithout' => drawWithout(
+        pdfium,
+        PdfSource.fromRequest(request['file']),
+        (request['page']! as num).toInt(),
+        {for (final id in request['ids']! as List) (id! as num).toInt()},
+        area: [for (final value in request['area']! as List) (value! as num).toDouble()],
+        scale: (request['scale']! as num).toDouble(),
+      ).toAnswer(),
       'setPassword' => setPassword(
         pdfium,
         PdfSource.fromRequest(request['file']),

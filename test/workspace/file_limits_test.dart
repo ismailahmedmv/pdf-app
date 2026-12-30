@@ -154,7 +154,7 @@ void main() {
       const reading = 'Read and search';
       const copy = 'Copy text, and save pages as pictures or text';
       const arrange = 'Arrange pages';
-      const crop = 'Crop pages, and make the file smaller';
+      const crop = 'Edit what is on the pages, crop them, and make the file smaller';
       const password = 'Change the password';
       expect(await usesOf('engine/restricted.pdf'), [
         [reading, copy],
@@ -263,7 +263,15 @@ void main() {
   });
 
   group('the sign on a tool', () {
-    const locked = {'Comment', 'Fill in and sign', 'Arrange pages', 'Crop pages', 'Make smaller', 'Password'};
+    const locked = {
+      'Comment',
+      'Fill in and sign',
+      'Edit',
+      'Arrange pages',
+      'Crop pages',
+      'Make smaller',
+      'Password',
+    };
 
     Set<String> lockedTools(WidgetTester tester) => {
       for (final tile in tester.widgetList<ListTile>(

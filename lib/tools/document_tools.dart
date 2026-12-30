@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../arrange/arrange_page.dart';
 import '../comment/comment_page.dart';
 import '../crop/crop_page.dart';
+import '../edit/edit_page.dart';
 import '../export/export_page.dart';
 import '../protect/protect_page.dart';
 import '../scan/scanner.dart';
@@ -70,6 +71,13 @@ final signTool = DocumentTool(
   (words) => words.toolSignHint,
   (file, start) => SignPage(file: file, start: start),
 );
+final editTool = DocumentTool(
+  ToolGroup.write,
+  Icons.edit_document,
+  (words) => words.toolEdit,
+  (words) => words.toolEditHint,
+  (file, _) => EditPage(file: file),
+);
 final arrangeTool = DocumentTool(
   ToolGroup.pages,
   Icons.auto_awesome_motion_outlined,
@@ -125,6 +133,7 @@ final exportTool = DocumentTool(
 List<Tool> get allTools => [
   commentTool,
   signTool,
+  editTool,
   arrangeTool,
   combineTool,
   cropTool,
