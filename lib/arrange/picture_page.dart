@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import '../core/pdf_file.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
+import 'picture_room.dart';
 
 /// Longest side of a stored picture. On A4 this is about 200 dots an inch.
 const maxPictureSide = 2400;
@@ -21,7 +22,7 @@ enum PhotoPages {
   a4,
 }
 
-/// Turns the undecoded [picture] into a PDF with one page.
+/// Turns the undecoded [picture] into a PDF with one page. Throws a [PictureTooLarge] when that needs too much memory.
 Future<PdfFile> pictureAsPdf(PdfFile picture, {PhotoPages pages = PhotoPages.ownShape}) async {
   final decoded = await decodePicture(picture.bytes);
   final size = pictureToPageSize(decoded.width, decoded.height);
@@ -40,10 +41,16 @@ Future<PdfFile> pictureAsPdf(PdfFile picture, {PhotoPages pages = PhotoPages.own
 /// Decodes upright, because Flutter applies the orientation stored in photos,
 /// and no larger than [maxPictureSide].
 Future<RgbaPicture> decodePicture(Uint8List bytes) async {
+  void check(int width, int height) {
+    if (!hasRoomForPicture(bytes, width, height)) throw const PictureTooLarge();
+  }
+
+  if (sizeOfPhonePhoto(bytes) case (:final width, :final height)?) check(width, height);
   final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
   final codec = await ui.instantiateImageCodecWithSize(
     buffer,
     getTargetSize: (width, height) {
+      check(width, height);
       final scale = min(1.0, maxPictureSide / max(width, height));
       return ui.TargetImageSize(
         width: max(1, (width * scale).round()),

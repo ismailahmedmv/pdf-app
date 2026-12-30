@@ -710,6 +710,18 @@
       }
     }
   },
+  "picturesTooLarge": "{count, plural, =1{{names} is too large for the memory of this device. Make the picture smaller first.} other{{names} are too large for the memory of this device. Make the pictures smaller first.}}",
+  "@picturesTooLarge": {
+    "description": "{names} are the names of files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "@_recent": {
     "description": "The list of recent files"
   },

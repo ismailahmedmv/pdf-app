@@ -848,6 +848,11 @@
     "source_text": "Left out, because they may be damaged or of a kind that this device cannot read: {names}.",
     "description": "{names} are the names of files"
   },
+  "picturesTooLarge": "{count, plural, =1{{names} އަށްޓަކައި މި ޑިވައިސްގެ މެމޮރީ ނުފުދެއެވެ. ފުރަތަމަ އެ ފޮޓޯ ކުޑަކުރައްވާށެވެ.} other{{names} އަށްޓަކައި މި ޑިވައިސްގެ މެމޮރީ ނުފުދެއެވެ. ފުރަތަމަ އެ ފޮޓޯތައް ކުޑަކުރައްވާށެވެ.}}",
+  "@picturesTooLarge": {
+    "source_text": "{count, plural, =1{{names} is too large for the memory of this device. Make the picture smaller first.} other{{names} are too large for the memory of this device. Make the pictures smaller first.}}",
+    "description": "{names} are the names of files"
+  },
   "@_recent": {
     "description": "The list of recent files"
   },
