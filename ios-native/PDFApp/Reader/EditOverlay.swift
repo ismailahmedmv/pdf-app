@@ -307,8 +307,12 @@ final class EditOverlay: UIView, UITextViewDelegate {
 private final class LineField: UITextView {
     var mayCopy = true { didSet { textDragInteraction?.isEnabled = mayCopy } }
     var staysOpen: () -> Bool = { false }
+    private func note() {
+        print("EDIT gives up the keyboard, stays \(staysOpen())")
+        for (index, line) in Thread.callStackSymbols.prefix(22).enumerated() { print("EDIT \(index) \(Date().timeIntervalSince1970) \(line)") }
+    }
 
-    override func resignFirstResponder() -> Bool { !staysOpen() && super.resignFirstResponder() }
+    override func resignFirstResponder() -> Bool { note(); return !staysOpen() && super.resignFirstResponder() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         let harmless = [#selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:))]
