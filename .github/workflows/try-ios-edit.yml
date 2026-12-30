@@ -1,0 +1,47 @@
+name: Try the Edit tests
+
+on:
+  push:
+    branches: [try-ios-edit]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+    working-directory: ios-native
+
+jobs:
+  test:
+    if: ${{ !github.event.repository.private }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build
+        run: |
+          xcodebuild -version
+          if ! xcodebuild build-for-testing -project PDFApp.xcodeproj -scheme PDFApp -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet > /tmp/build.log 2>&1; then
+            grep -E 'error:' /tmp/build.log | sort -u | head -80
+            tail -n 30 /tmp/build.log
+            exit 1
+          fi
+          (grep -E 'warning:' /tmp/build.log || true) | sort -u | head -40
+      - name: Try
+        run: |
+          status=0
+          id="$(xcrun simctl list devices available --json | jq --raw-output '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')"
+          xcrun simctl bootstatus "$id" -b > /dev/null
+          xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
+            -only-testing:PDFAppTests/EditTrial -only-testing:PDFAppTests/EditTests > /tmp/try.log 2>&1 || status=1
+          grep -E "Test Case.*(passed|failed)|error:|^EDIT|Restarting|crash|Fatal" /tmp/try.log | awk '!seen[$0]++' | head -600 || true
+          exit $status
+      - name: Show the made files
+        if: always()
+        run: |
+          mkdir -p /tmp/shots /tmp/made
+          tar -cz -C /tmp shots made | base64 -b 4000 | sed 's/^/PACK:/'
