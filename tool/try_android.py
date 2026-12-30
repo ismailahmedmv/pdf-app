@@ -250,7 +250,8 @@ def main():
     phone.put_keyboard_away()
     choose(phone, "Lease.pdf", lambda: field_for_name(phone)[0] == "Lease.pdf")
     phone.tap(phone.wait_for("android:id/button1", "Save", elsewhere=True))
-    phone.tap(phone.wait_for("OK", elsewhere=True))  # To replace it.
+    if ok := find([part for part in phone.screen() if part[3] != APP], "OK"):
+        phone.tap(ok)  # Newer phones ask before they replace a file.
     phone.wait_for("Not saved")
     if phone.run("md5sum", "/sdcard/Download/Lease.pdf") != before:
         raise SystemExit("FAILED: the file that was to be replaced is not as it was.")
