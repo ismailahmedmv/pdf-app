@@ -297,7 +297,7 @@ struct SavedFile {
         }
     }
 
-    private func stream(_ number: Int, most: Int) throws -> [UInt8] {
+    func stream(_ number: Int, most: Int) throws -> [UInt8] {
         var reader = try self.reader(of: number)
         guard let about = try reader.value().map, try reader.word() == "stream", let length = try follow(about["Length"])?.int else { throw Damaged() }
         if reader.at < bytes.count, bytes[reader.at] == 0x0d { reader.at += 1 }

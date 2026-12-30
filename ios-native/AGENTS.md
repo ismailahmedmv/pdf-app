@@ -59,10 +59,10 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   again, with a new owner's password that nobody has. Open protected files with `PDFDocument.open(with:)`, not `unlock`,
   so that the password is known when a copy is written.
 - **PDFKit can't change what is on a page, so Edit does it in the file.** PDFKit writes a plain copy, `SavedFile` takes it
-  apart, `PageInstructions` finds the instruction that wrote a line and takes only that out, and Core Text makes the new line
+  apart, `LineText` reads the words from the places of the letters, `PageInstructions` finds the instruction that wrote a line and takes only that out, and Core Text makes the new line
   as a small PDF whose text and fonts go on top. So the new words are real text, which search finds and Edit can change
   again. `SavedFile` reads only the plain form that PDFKit writes: never give it somebody's file.
-  PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These two files and
+  PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These three files and
   nothing else in the app read raw PDF. They need no Apple parts besides `Packing`, so they can be tried on Linux.
 - **While Edit is open, the PDF itself doesn't change.** `EditTool` holds what is gone and new for each page, and
   `DarkPage.standIn` shows a file with only that page in its place. Done makes one new version and one step to undo.

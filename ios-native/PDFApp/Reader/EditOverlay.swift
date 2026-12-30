@@ -195,6 +195,8 @@ final class EditOverlay: UIView, UITextViewDelegate {
         // It has to be in its place before the keyboard comes.
         field.inputAccessoryView = bar
         field.becomeFirstResponder()
+        // Not only once everything stands still, because the keyboard takes its time.
+        accessibilityElements = [field]
         let place = CGPoint(x: field.bounds.width * typing.cursor, y: field.bounds.midY)
         if let position = field.closestPosition(to: place) { field.selectedTextRange = field.textRange(from: position, to: position) }
         screen.setInsets()
