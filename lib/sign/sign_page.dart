@@ -684,28 +684,36 @@ class _SignPageState extends State<SignPage> {
           panel: SignPanel(session: _session, actions: _actions),
           belowPanel: _session.shownTool == null || _session.editing != null ? null : const KeyList(),
           insteadBelow: const KeyListButton(),
-          child: Stack(
-            children: [
-              Semantics(container: true, label: context.words.pages, child: _view),
-              if (_session.tool case final tool?)
-                ValueListenableBuilder(
-                  valueListenable: _keys,
-                  builder: (context, hasKeys, _) => _Hint(
-                    text: hasKeys ? context.words.enterHint : tool.hint(context.words),
-                    // Who cannot see the page does not tap a place on it.
-                    label: context.words.goesInMiddle,
-                    hasQuickBar: isComputer,
+          child: LayoutBuilder(
+            builder: (context, space) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Stack(
+                    children: [
+                      Semantics(container: true, label: context.words.pages, child: _view),
+                      if (_session.tool case final tool?)
+                        ValueListenableBuilder(
+                          valueListenable: _keys,
+                          builder: (context, hasKeys, _) => _Hint(
+                            text: hasKeys ? context.words.enterHint : tool.hint(context.words),
+                            // Who cannot see the page does not tap a place on it.
+                            label: context.words.goesInMiddle,
+                            hasQuickBar: isComputer,
+                          ),
+                        ),
+                      Positioned(left: 0, top: 0, width: 1, height: 1, child: _News(_news)),
+                    ],
                   ),
-                )
-              else if (_firstHint case final hint?)
-                _Hint(
-                  text: hint(context.words),
-                  label: hint == _beginWithTool ? context.words.signHintSpoken : null,
-                  hasQuickBar: isComputer,
-                  mostLines: 3,
                 ),
-              Positioned(left: 0, top: 0, width: 1, height: 1, child: _News(_news)),
-            ],
+                if (_firstHint case final hint?)
+                  _FirstHint(
+                    text: hint(context.words),
+                    label: hint == _beginWithTool ? context.words.signHintSpoken : null,
+                    space: space.biggest,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -796,60 +804,84 @@ class _News extends StatelessWidget {
   );
 }
 
+/// What a tap on the page does with the chosen tool, over the pages.
 class _Hint extends StatelessWidget {
-  const _Hint({required this.text, required this.hasQuickBar, this.label, this.mostLines});
+  const _Hint({required this.text, required this.hasQuickBar, required this.label});
   final String text;
 
   /// What a screen reader says instead.
-  final String? label;
+  final String label;
   final bool hasQuickBar;
-
-  /// Where the hint would need more lines, as with large text in a small window, the page is worth more.
-  final int? mostLines;
-
-  bool _fits(BuildContext context, TextStyle style, double width) {
-    if (mostLines == null) return true;
-    final painter = TextPainter(
-      text: TextSpan(text: text, style: Theme.of(context).textTheme.bodyMedium!.merge(style)),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-      maxLines: mostLines,
-    )..layout(maxWidth: max(0, width));
-    final fits = !painter.didExceedMaxLines && painter.minIntrinsicWidth <= width;
-    painter.dispose();
-    return fits;
-  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final side = hasQuickBar ? 80.0 : 16.0;
-    final style = TextStyle(color: colors.onInverseSurface);
-    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
     return Positioned(
       left: side,
       right: side,
       top: 12,
       child: IgnorePointer(
-        child: LayoutBuilder(
-          builder: (context, space) => !_fits(context, style, space.maxWidth - padding.horizontal)
-              ? const SizedBox.shrink()
-              : Center(
-                  child: Material(
-                    color: colors.inverseSurface,
-                    borderRadius: BorderRadius.circular(20),
-                    child: Padding(
-                      padding: padding,
-                      child: Semantics(
-                        container: true,
-                        liveRegion: true,
-                        label: label ?? text,
-                        excludeSemantics: true,
-                        child: Text(text, textAlign: TextAlign.center, style: style),
-                      ),
-                    ),
-                  ),
+        child: Center(
+          child: Material(
+            color: colors.inverseSurface,
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                label: label,
+                excludeSemantics: true,
+                child: Text(
+                  text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: colors.onInverseSurface),
                 ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Where to begin, below the pages. Over them it would cover the very fields that it speaks of.
+class _FirstHint extends StatelessWidget {
+  const _FirstHint({required this.text, required this.label, required this.space});
+  final String text;
+
+  /// What a screen reader says instead.
+  final String? label;
+
+  /// For the pages and this. Where it would take much of that, as with large text on a small screen, the page is worth
+  /// more.
+  final Size space;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.bodyMedium!.copyWith(color: colors.onSurfaceVariant);
+    const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout(maxWidth: max(0, space.width - padding.horizontal));
+    final height = painter.height + padding.vertical;
+    painter.dispose();
+    if (height > space.height * 0.4) return const SizedBox.shrink();
+    return ColoredBox(
+      color: colors.surfaceContainer,
+      child: Padding(
+        padding: padding,
+        child: Semantics(
+          container: true,
+          liveRegion: true,
+          label: label ?? text,
+          excludeSemantics: true,
+          child: Text(text, textAlign: TextAlign.center, style: style),
         ),
       ),
     );
