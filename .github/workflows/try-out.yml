@@ -88,6 +88,11 @@ jobs:
             timeout --kill-after=30 720 flutter test integration_test -d emulator-5554 > >(tee try-out.log) 2>&1 || result=$?
             sleep 2
             [ "$result" -ne 0 ] || break
+            # The connection to a busy phone can break for a moment, before any test has begun.
+            if grep -q 'Failed to start Dart Development Service' try-out.log; then
+              echo "::warning::Flutter lost Android ${{ matrix.api }} before the first test (attempt $attempt)."
+              continue
+            fi
             case "$result" in 124 | 137) ;; *) exit "$result" ;; esac
             if grep -qE 'Installing .*[0-9]m?s' try-out.log; then exit "$result"; fi
             echo "::warning::Android ${{ matrix.api }} did not install the app (attempt $attempt)."
@@ -113,7 +118,15 @@ jobs:
           # The same phone with the screen of a tablet, 800 by 1280.
           "$adb" shell wm size 1600x2560
           "$adb" shell wm density 320
-          flutter test integration_test -d emulator-5554
+          for attempt in 1 2; do
+            result=0
+            flutter test integration_test -d emulator-5554 2>&1 | tee try-out.log || result=$?
+            [ "$result" -ne 0 ] || break
+            # As above.
+            grep -q 'Failed to start Dart Development Service' try-out.log || break
+            echo "::warning::Flutter lost the tablet before the first test (attempt $attempt)."
+          done
+          exit "$result"
       - if: ${{ failure() }}
         run: |
           tail -n 50 emulator.log
