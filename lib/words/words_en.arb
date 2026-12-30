@@ -445,6 +445,7 @@
   "@editAddInstead": {
     "description": "After editScan, editNotPossible or editNothing, above the button addText"
   },
+  "editNeedsCopying": "The owner of this file does not allow copying. In Edit, its words could be copied.",
   "editPicture": "Picture",
   "@editPicture": {
     "description": "For screen readers, a picture on the page"
@@ -3686,7 +3687,7 @@
   "@useCopy": {
     "description": "In the list of uses"
   },
-  "useChange": "Edit what is on the pages, crop them, and make the file smaller",
+  "useChange": "Crop pages, and make the file smaller",
   "@useChange": {
     "description": "In the list of uses"
   },

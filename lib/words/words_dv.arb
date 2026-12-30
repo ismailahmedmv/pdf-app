@@ -512,6 +512,10 @@
     "source_text": "You can still put new text on top.",
     "description": "After editScan, editNotPossible or editNothing, above the button addText"
   },
+  "editNeedsCopying": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. އެޑިޓުކުރާއިރު އޭގެ ލިޔުން ކޮޕީކުރެވިދާނެއެވެ.",
+  "@editNeedsCopying": {
+    "source_text": "The owner of this file does not allow copying. In Edit, its words could be copied."
+  },
   "editPicture": "ފޮޓޯ",
   "@editPicture": {
     "source_text": "Picture",
@@ -4120,9 +4124,9 @@
     "source_text": "Copy text, and save pages as pictures or text",
     "description": "In the list of uses"
   },
-  "useChange": "ޞަފްޙާގައި ހުރި އެއްޗެހި އެޑިޓުކޮށް، ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "useChange": "ޞަފްޙާގެ ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
   "@useChange": {
-    "source_text": "Edit what is on the pages, crop them, and make the file smaller",
+    "source_text": "Crop pages, and make the file smaller",
     "description": "In the list of uses"
   },
   "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",

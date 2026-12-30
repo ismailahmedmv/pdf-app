@@ -154,30 +154,31 @@ void main() {
       const reading = 'Read and search';
       const copy = 'Copy text, and save pages as pictures or text';
       const arrange = 'Arrange pages';
-      const crop = 'Edit what is on the pages, crop them, and make the file smaller';
+      const edit = 'Edit';
+      const crop = 'Crop pages, and make the file smaller';
       const password = 'Change the password';
       expect(await usesOf('engine/restricted.pdf'), [
         [reading, copy],
-        ['Print', 'Comment', 'Fill in and sign', arrange, crop, password],
+        ['Print', 'Comment', 'Fill in and sign', arrange, edit, crop, password],
       ]);
       expect(await usesOf('engine/limited.pdf'), [
         [reading, 'Comment', 'Fill in and sign', arrange, crop],
-        ['Print', copy, password],
+        ['Print', copy, edit, password],
       ]);
       expect(await usesOf('limits/aes_128.pdf', password: 'open'), [
         [reading],
-        ['Print', copy, 'Comment', 'Fill in and sign', arrange, crop, password],
+        ['Print', copy, 'Comment', 'Fill in and sign', arrange, edit, crop, password],
       ]);
       expect(await usesOf('limits/only_assembly.pdf'), [
         [reading, 'Print', copy, arrange],
-        ['Comment', 'Fill in and sign', crop, password],
+        ['Comment', 'Fill in and sign', edit, crop, password],
       ]);
       expect(await usesOf('limits/only_fields.pdf'), [
         [reading, 'Print', copy, 'Fill in'],
-        ['Comment', 'Add text', 'Add a signature', arrange, crop, password],
+        ['Comment', 'Add text', 'Add a signature', arrange, edit, crop, password],
       ]);
       expect(await usesOf('limits/low_printing.pdf'), [
-        [reading, copy, 'Comment', 'Fill in and sign', arrange, crop],
+        [reading, copy, 'Comment', 'Fill in and sign', arrange, edit, crop],
         ['Print', password],
       ]);
     });
@@ -319,7 +320,7 @@ void main() {
       await app.open('engine/limited.pdf');
       app.controller.toggleAllTools();
       await app.settle();
-      expect(lockedTools(tester), {'Password', 'Save as pictures or text'});
+      expect(lockedTools(tester), {'Edit', 'Password', 'Save as pictures or text'});
       await app.tap(find.byIcon(Icons.close).last);
       await app.tapButton('More');
       expect(lockedTools(tester), {'Password', 'Print'});

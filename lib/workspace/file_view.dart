@@ -364,7 +364,7 @@ class _FileViewState extends State<FileView> implements FileController {
       file,
       isAllowed: allowsTool(facts, tool) && !isForbidden,
       arranges: tool == arrangeTool,
-      liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
+      liftLimits: () => _liftLimits(problem: limitOn(context.words, facts, tool)),
     );
   }
 

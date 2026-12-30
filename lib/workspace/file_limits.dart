@@ -15,8 +15,14 @@ bool allowsTool(PdfFacts? facts, Tool tool) => switch (tool) {
   _ when tool == protectTool => facts.allowsNewPassword,
   _ when tool == exportTool => facts.allowsCopying,
   _ when tool == arrangeTool => facts.allowsArranging,
+  // Its lines are ordinary text fields, from which anybody can copy.
+  _ when tool == editTool => facts.allowsChanging && facts.allowsCopying,
   _ => facts.allowsChanging,
 };
+
+/// Why the author does not let people use [tool].
+String limitOn(Words words, PdfFacts? facts, Tool tool) =>
+    tool == editTool && (facts?.allowsChanging ?? false) ? words.editNeedsCopying : words.changeNotAllowed;
 
 /// Whether [tool] asks for the owner password. Most tools say something else about an old kind of form, and all of them
 /// about a file that could not be looked at.
@@ -38,6 +44,7 @@ List<(String use, bool isAllowed)> _uses(Words words, PdfFacts facts) => [
     ] else
       (words.toolSign, facts.allowsFilling),
     (words.toolArrange, facts.allowsArranging),
+    (words.toolEdit, allowsTool(facts, editTool)),
     (words.useChange, facts.allowsChanging),
     (words.changePassword, facts.allowsNewPassword),
   ],
