@@ -180,6 +180,13 @@ never mirrored.
   Flutter's code, neither way works everywhere.
 - **Never write a password or an unlocked copy of a locked file to disk.** `lib/drafts` keeps locked files locked, and
   asks for the password again.
+- **Unfinished work never holds the words of the file.** A line, a comment or an answer that the person changed can keep some
+  of its old words. `lib/drafts/old_words.dart` writes down only their places, and the file gives them back. A new tool with
+  text has to do the same. `password_draft_test.dart` looks for such words in all that is kept.
+- **Nothing in a tool may change the height of the pages while somebody scrolls or types.** The view then counts another page
+  as the one in sight, and the two chase each other. Longer notices lie over the pages. `ToolPages.onLessRoom` tells when
+  the keyboard has taken room, and only then may the page move to the line being typed.
+- **Before moving the viewer, ask `PagesHandle.canMove`.** The viewer calls itself ready before it has laid out its pages.
 - **An open file reads its older versions from disk.** Compare `Contents`, not bytes, and expect that reading can fail.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it. A missing font is drawn as Helvetica, so that check does not see when

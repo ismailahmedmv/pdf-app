@@ -7,6 +7,7 @@ import 'package:pdf_app/crop/crop_work.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
 
@@ -299,6 +300,46 @@ void main() {
     expect(app.session.written, 'Plain and simple');
     await device.wait();
     await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
+  });
+
+  testWidgets('answers of a locked form are kept without its words', (tester) async {
+    final device = DraftTester(tester);
+    final form = AppTester.read('test/fixtures/engine/fields.pdf');
+    final fields = (await tester.runAsync(() => pdfEditor.readFields(form)))!;
+    final [name, note] = fields.where((field) => field.maxLength == 100 && !field.isReadOnly).toList();
+    final filled = await tester.runAsync(
+      () => pdfEditor.fill(
+        form,
+        values: [FieldValue.text(name.id, 'Aishath Zahira'), FieldValue.text(note.id, 'Harbour')],
+      ),
+    );
+    final bytes = await tester.runAsync(
+      () => pdfEditor.setPassword(form.copyWith(bytes: filled), _password, onlyForThisApp: true),
+    );
+    var app = await device.start();
+    await app.openFile(form.copyWith(bytes: bytes, password: _password));
+    app.controller.open(signTool).ignore();
+    SignSession session() => app.controller.work! as SignSession;
+    PdfField field(String id) => session().fields.firstWhere((field) => field.id == id);
+    Future<void> readFields() async {
+      await app.until(() => app.controller.tool == signTool && session().areFieldsRead);
+    }
+
+    await readFields();
+    session()
+      ..setText(field(name.id), 'Aishath Zahira Ali')
+      ..setText(field(note.id), '');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await readFields();
+    await app.until(() => session().hasChanges);
+    expect(session().textOf(field(name.id)), 'Aishath Zahira Ali');
+    expect(session().textOf(field(note.id)), '');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
   });
 
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {

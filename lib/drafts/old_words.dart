@@ -35,6 +35,9 @@ List<Object> withoutOldWords(String text, String old) {
   return parts;
 }
 
+/// Whether only the file can tell some of the words of [parts].
+bool needsOldWords(Object? parts) => parts is List<Object?> && parts.any((part) => part is List<Object?>);
+
 /// The other way round. Null when [parts] make no sense.
 String? withOldWords(Object? parts, String old) {
   if (parts is! List<Object?>) return null;

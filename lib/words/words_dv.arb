@@ -973,9 +973,9 @@
     "source_text": "Keep a list of recent files",
     "description": "A switch"
   },
-  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތަކާއި، ކޮމްޕިއުޓަރެއްގައި ނަމަ ހުޅުވިފައި ހުރި ފައިލްތައް މި އެޕުގައި ރައްކާކުރޭ",
+  "keepRecentOn": "{system, select, android{އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ} iOS{އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ} other{އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތަކާއި، ހުޅުވިފައި ހުރި ފައިލްތައް މި އެޕުގައި ރައްކާކުރޭ}}",
   "@keepRecentOn": {
-    "source_text": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
+    "source_text": "{system, select, android{The app keeps private copies of them, the page where you stopped and your bookmarks} iOS{The app keeps private copies of them, the page where you stopped and your bookmarks} other{The app keeps private copies of them, the page where you stopped, your bookmarks and which ones were open}}",
     "description": "Below the switch while it is on"
   },
   "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއި، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
@@ -1038,9 +1038,9 @@
   "@contactUs": {
     "source_text": "Contact us"
   },
-  "contactPageHint": "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ",
+  "contactPageHint": "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި ލިޔުއްވުމަށް އެކައުންޓެއް ބޭނުންވެއެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ",
   "@contactPageHint": {
-    "source_text": "Opens a public page on GitHub. Do not put private details or documents there"
+    "source_text": "Opens a public page on GitHub, where you need an account to write. Do not put private details or documents there"
   },
   "contactMailHint": "މިއިން ހުޅުވޭނީ އީމެއިލް އެޕެވެ. އެޑްރެހަކީ {address} އެވެ",
   "@contactMailHint": {

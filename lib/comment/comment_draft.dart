@@ -45,13 +45,13 @@ Map<String, Object?> writeCommentDraft(CommentChanges changes, {required List<Pd
 }
 
 /// Whether [draft] has words that only the comments in the file can tell.
-bool needsOldWords(Map<String, Object?> draft) {
+bool needsCommentsInFile(Map<String, Object?> draft) {
   final texts = draft['texts'];
   return [
     if (texts is Map<String, Object?>) ...texts.values,
     for (final comment in _listIn(draft['added']))
       if (comment is Map<String, Object?>) comment['text'],
-  ].any((parts) => _listIn(parts).any((part) => part is List<Object?>));
+  ].any(needsOldWords);
 }
 
 /// The other way round, for a file with [pageCount] pages and the comments [inFile]. Leaves out what makes no sense, and

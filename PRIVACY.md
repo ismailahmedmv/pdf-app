@@ -1,6 +1,6 @@
 # Privacy policy
 
-This policy is for the PDF app in this repository, on every system. It was last changed on 29 December 2026.
+This policy is for the PDF app in this repository, on every system. It was last changed on 31 December 2026.
 
 **The app sends us nothing.** It has no account, no server, no advertising and no tracking. Your PDFs, pictures, signature
 and words stay on your device, and we can't see them.
@@ -19,13 +19,33 @@ You can delete the signature and the list in Settings, and the PDFs under Files.
 kept. The signature, the list and unsaved work are left out of backups. PDFs in the app's folder are part of the backups
 that you make of your device.
 
+## What the Android app keeps on your device
+
+- Private copies of the last 10 PDFs that you opened, and of up to 40 with a star, unless they are over 100 MB. For up to
+  200 files it also keeps the page where you stopped and your bookmarks.
+- Your signature, if you choose to keep it.
+- Work that you did not save yet, so that it isn't lost when Android stops the app. It goes when you save, close or throw
+  away the file, and after 30 days without a change. New files that were never saved stay until you decide.
+- A copy of a PDF that you share from the app, for at least an hour, because the other app may still read it.
+- Your choices, such as the language and dark pages.
+
+"What this app keeps" in the settings shows how much room all of it takes, and deletes each part. A switch there turns the
+list of files off. None of it is part of Google's backups. Deleting the app removes everything.
+
 ## What the app asks for
+
+On iPhone and iPad:
+
 
 - **Camera:** only when you scan paper. The pictures become a PDF on your device.
 - **Photos:** only the pictures that you choose yourself. When you put pages in your photos as pictures, the app asks
   whether it may add them, and it can't see your other photos.
 
-Reading aloud and recognising words happen on the device.
+On Android, the app asks for no permission. It can't use the internet, and it sees only the files and photos that you choose
+or share with it. Scanning opens the scanner of Google Play services, which works on the device. Google downloads it the
+first time and may count how often it is used.
+
+Reading aloud happens on the device, and so does finding words in scans on iPhone and iPad.
 
 ## When something leaves your device
 
@@ -46,7 +66,7 @@ Reading aloud and recognising words happen on the device.
 
 ## The app on other systems
 
-The [README](README.md#privacy) says what the app for Android, Mac, Windows, Linux and the web keeps.
+The [README](README.md#privacy) says what the app for Mac, Windows, Linux and the web keeps, and more about Android.
 
 ## Questions
 

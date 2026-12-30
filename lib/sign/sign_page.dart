@@ -194,6 +194,7 @@ class _SignPageState extends State<SignPage> {
     try {
       fields = await formFieldsOf(widget.file);
     } on Object {
+      _session.endReading();
       if (!mounted) return;
       return showMessage(context, context.words.fieldsNotRead);
     }

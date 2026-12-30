@@ -474,7 +474,7 @@ void main() {
       final app = await start(tester);
       await app.pressButton('Settings and about');
       // This version has no address, see `contact_test.dart`.
-      expect(find.textContaining('Opens a public page on GitHub.'), findsOneWidget);
+      expect(find.textContaining('Opens a public page on GitHub, where you need an account'), findsOneWidget);
       await app.press('Privacy policy');
       await app.press('Contact us');
       expect(opened, [privacyPage, issuesPage]);

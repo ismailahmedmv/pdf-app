@@ -48,6 +48,25 @@ void main() {
     expect(size.height, moreOrLessEquals(expected.height, epsilon: 1.5));
   }
 
+  testWidgets('a quick tap on the arrow does no harm while the pages come', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.openFile(AppTester.read('test/reader/guide.pdf'));
+    app.controller.open(cropTool).ignore();
+    var taps = 0;
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 16));
+      final next = find.byTooltip('Next page').hitTestable();
+      if (next.evaluate().isEmpty) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 5)));
+        continue;
+      }
+      await tester.tap(next);
+      if (++taps == 5) break;
+    }
+    expect((taps, tester.takeException()), (5, null));
+    await app.settle();
+  });
+
   testWidgets('dragging the corners crops all pages, each by the same part', (tester) async {
     final app = await start(tester);
     // The whole page is in sight, and so are its corners.

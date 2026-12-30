@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 /// How many times its size a file takes in memory while it is changed, on top of what an open file takes. Measured with
 /// files of 100 and 200 MB. A file with a password or limits is there once more without them, and once more to check it.
-const _timesForChange = 5, _timesForArranging = 6, _timesForEditing = 6, _moreForLock = 2;
+const _timesForChange = 5, _timesForArranging = 7, _timesForEditing = 6, _moreForLock = 2;
 
 /// Whether the system may stop the app while it changes a file of [size] bytes, because too little memory is free. It takes
 /// more when the change [arranges] its pages or [edits] what is on them, and when the file [isLocked]. Android stops apps

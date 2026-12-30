@@ -10,12 +10,13 @@ import 'question_buttons.dart';
 /// work.
 ///
 /// When its author does not allow the change, [liftLimits] has the last word. What a change costs is asked only before the
-/// first one. See [mayTakeMemory] for [arranges].
+/// first one. See [mayTakeMemory] for [arranges] and [edits].
 Future<bool> mayChange(
   BuildContext context,
   WorkingFile file, {
   required bool isAllowed,
   bool arranges = false,
+  bool edits = false,
   required Future<bool> Function() liftLimits,
 }) async {
   final facts = file.facts;
@@ -33,7 +34,7 @@ Future<bool> mayChange(
   }
   if (!isAllowed && !await liftLimits()) return false;
   if (!context.mounted) return true;
-  if (!await mayTakeMemory(context, file, arranges: arranges) || !context.mounted) return false;
+  if (!await mayTakeMemory(context, file, arranges: arranges, edits: edits) || !context.mounted) return false;
   if (facts == null || file.isChanged) return true;
   if (describeDamage(context.words, facts) case final damage?) {
     final goesOn = await askYesOrNo(
@@ -56,15 +57,23 @@ Future<bool> mayChange(
 }
 
 /// Whether to make a change to [file], for which files of [added] bytes may come on top. Asks when too little memory may
-/// be free for that, which is more when the change [arranges] pages. Nobody who goes on is asked again.
+/// be free for that, which is more when the change [arranges] pages or [edits]
+/// what is on them. Nobody who goes on is asked again.
 Future<bool> mayTakeMemory(
   BuildContext context,
   WorkingFile file, {
   int added = 0,
   bool arranges = false,
+  bool edits = false,
 }) async {
   if (file.goesOnWithLittleMemory) return true;
-  if (!mayLackMemory(file.file.bytes.length + added, arranges: arranges)) return true;
+  final mayLack = mayLackMemory(
+    file.file.bytes.length + added,
+    arranges: arranges,
+    edits: edits,
+    isLocked: file.facts?.isEncrypted ?? false,
+  );
+  if (!mayLack) return true;
   return file.goesOnWithLittleMemory = await askYesOrNo(
     context,
     title: context.words.memoryMayLackTitle,

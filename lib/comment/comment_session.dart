@@ -426,7 +426,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   @override
   Future<void> goOnWith(ToolDraft draft) async {
-    if (needsOldWords(draft.content)) await _reading.future;
+    if (needsCommentsInFile(draft.content)) await _reading.future;
     if (_isClosed) return;
     final (:added, :texts, :removed) = _withKnownComments(
       readCommentDraft(draft.content, pageCount: pageCount, inFile: _inFile),

@@ -845,9 +845,14 @@
   "@keepRecent": {
     "description": "A switch"
   },
-  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
+  "keepRecentOn": "{system, select, android{The app keeps private copies of them, the page where you stopped and your bookmarks} iOS{The app keeps private copies of them, the page where you stopped and your bookmarks} other{The app keeps private copies of them, the page where you stopped, your bookmarks and which ones were open}}",
   "@keepRecentOn": {
-    "description": "Below the switch while it is on"
+    "description": "Below the switch while it is on",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
   },
   "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
   "@keepRecentOff": {
@@ -875,7 +880,7 @@
   "privacyPolicy": "Privacy policy",
   "privacyPolicyHint": "Opens a page on GitHub in your browser",
   "contactUs": "Contact us",
-  "contactPageHint": "Opens a public page on GitHub. Do not put private details or documents there",
+  "contactPageHint": "Opens a public page on GitHub, where you need an account to write. Do not put private details or documents there",
   "contactMailHint": "Opens your mail app. The address is {address}",
   "@contactMailHint": {
     "placeholders": {

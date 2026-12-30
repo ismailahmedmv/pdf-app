@@ -392,7 +392,9 @@ class _KeptViewState extends State<KeptView> {
                 const Divider(height: 1, indent: 16, endIndent: 16),
                 SwitchListTile(
                   title: Text(words.keepRecent),
-                  subtitle: Text(_keepsFiles ? words.keepRecentOn : words.keepRecentOff),
+                  subtitle: Text(
+                    _keepsFiles ? words.keepRecentOn(defaultTargetPlatform.name) : words.keepRecentOff,
+                  ),
                   value: _keepsFiles,
                   onChanged: _deleting.isEmpty ? _keepFiles : null,
                 ),
