@@ -9,6 +9,7 @@ import '../drafts/draft_store.dart';
 import '../files/recent_files.dart';
 import '../tools/document_tools.dart';
 import 'file_controller.dart';
+import 'last_files.dart';
 import 'working_file.dart';
 
 /// An open file with its view. The key lets the view keep its state wherever it is put.
@@ -48,6 +49,9 @@ class Workspace extends ChangeNotifier {
 
   /// Keeps the work on the open files, and has what was left when the app was stopped.
   final DraftStore drafts;
+
+  /// What was open when a computer last had the app open.
+  late final lastFiles = LastFiles(this);
 
   final _tabs = <WorkspaceTab>[];
   List<WorkspaceTab> get tabs => List.unmodifiable(_tabs);
@@ -172,6 +176,27 @@ class Workspace extends ChangeNotifier {
     }
   }
 
+  /// Opens the files of last time, and shows the one that was in sight. False when one of them is no longer there.
+  Future<bool> openLast(BuildContext context) async {
+    final files = lastFiles.offered;
+    final inSight = lastFiles.inSight;
+    WorkspaceTab? shown;
+    var areAllThere = true;
+    for (final listed in files) {
+      final file = await recentFiles.open(listed);
+      if (!context.mounted) return true;
+      if (file == null) {
+        areAllThere = false;
+        continue;
+      }
+      await open(context, file);
+      if (!context.mounted) return true;
+      if (listed == inSight) shown = await _tabOf(file);
+    }
+    if (shown != null && _tabs.contains(shown)) show(shown);
+    return areAllThere;
+  }
+
   /// Shows the file in [tab], or the home screen.
   void show(WorkspaceTab? tab) {
     _active = tab;
@@ -219,6 +244,7 @@ class Workspace extends ChangeNotifier {
 
   @override
   void dispose() {
+    lastFiles.dispose();
     for (final tab in _tabs) {
       tab.file.dispose();
     }

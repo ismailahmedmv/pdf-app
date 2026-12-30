@@ -133,7 +133,7 @@ void main() {
   testWidgets('pictures become a new PDF, when the person wants that', variant: onComputer, (tester) async {
     final (app, incoming) = await _start(tester, size: computer);
     final picture = AppTester.read('test/arrange/sideways.jpg');
-    for (final answer in ['Not now', 'Make a PDF']) {
+    for (final answer in ['Cancel', 'Like the photo']) {
       expect(names(app), isEmpty);
       incoming.addTogether([], pictures: [picture]);
       await app.settle();
@@ -150,14 +150,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('photos that are shared with a phone become a PDF without a question', (tester) async {
+  testWidgets('photos that are shared with a phone become a PDF with the pages that the person wants', (
+    tester,
+  ) async {
     final (app, incoming) = await _start(tester);
     final photo = AppTester.read('test/arrange/sideways.jpg');
-    incoming.addTogether([], pictures: [photo]);
+    for (final answer in ['Cancel', 'Like the photo']) {
+      expect(names(app), isEmpty);
+      incoming.addTogether([], pictures: [photo]);
+      await app.until(() => find.text('How should the pages look?').evaluate().isNotEmpty);
+      await app.picture('photo pages');
+      await app.tapText(answer);
+    }
     await app.until(() => app.workspace.tabs.isNotEmpty);
-    expect(find.byType(AlertDialog), findsNothing);
     expect(names(app), ['sideways.pdf']);
     expect((app.workspace.active!.file.isNew, app.controller.tool), (true, null));
+    Size sizeOf(int index) {
+      final page = app.controller.file.document.pages[index];
+      return Size(page.width, page.height);
+    }
+
+    expect(sizeOf(0).shortestSide, lessThan(590));
 
     // Several come in the order in which they were sent, ready to be arranged.
     incoming.addTogether(
@@ -168,15 +181,19 @@ void main() {
         photo.copyWith(name: 'Picture'),
       ],
     );
+    await app.tapText('Full A4 page');
     await app.until(() => names(app).last.startsWith('Pictures '));
     // The other file is still there when this one is closed.
     expect(names(app), hasLength(2));
     expect(app.controller.tool, arrangeTool);
     expect(app.controller.file.document.pages, hasLength(3));
+    expect(sizeOf(2).longestSide, closeTo(841.89, 0.1));
+    expect(sizeOf(2).shortestSide, closeTo(595.28, 0.1));
 
     // What is no picture after all is named, and the others stay.
     final other = PdfFile(name: 'broken.jpg', bytes: Uint8List.fromList([255, 216, 255, 0]));
     incoming.addTogether([], pictures: [photo, other]);
+    await app.tapText('Full A4 page');
     await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
     expect(find.textContaining('broken.jpg'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -186,7 +203,7 @@ void main() {
     tester,
   ) async {
     final (app, incoming) = await _start(tester);
-    for (final answer in ['Not now', 'Make a PDF']) {
+    for (final answer in ['Cancel', 'Like the photo']) {
       expect(names(app), isEmpty);
       incoming.addTogether([], pictures: [AppTester.read('test/arrange/sideways.jpg')], wereChosen: true);
       await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
@@ -202,7 +219,7 @@ void main() {
     incoming.addTogether([_pdf('beta')], pictures: [AppTester.read('test/arrange/sideways.jpg')]);
     await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
     expect(find.text('Make a PDF from this picture?'), findsOneWidget);
-    await app.tapText('Not now');
+    await app.tapText('Cancel');
     expect(names(app), ['beta.pdf']);
   });
 
@@ -254,7 +271,9 @@ void main() {
       incoming.addTogether([], pictures: [picture, picture]);
       await app.settle();
       await app.picture('pictures Dhivehi ${size.width.round()}');
-      await app.tapText(words.notNow);
+      expect(app.cutOff, isEmpty);
+      await app.tapText(words.photoOnA4);
+      await app.until(() => app.workspace.tabs.isNotEmpty);
       incoming.isDragging.value = true;
       await app.settle(4);
       expect(find.text(words.dropHere), findsOneWidget);

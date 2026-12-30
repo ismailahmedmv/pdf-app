@@ -72,8 +72,12 @@ class WatchedEditor implements PdfEditor {
   }
 
   @override
-  Future<Uint8List> pictureToPdf(RgbaPicture picture, {required double width, required double height}) =>
-      _real.pictureToPdf(picture, width: width, height: height);
+  Future<Uint8List> pictureToPdf(
+    RgbaPicture picture, {
+    required double width,
+    required double height,
+    Size? page,
+  }) => _real.pictureToPdf(picture, width: width, height: height, page: page);
 
   @override
   Future<List<PdfField>> readFields(PdfFile file) async => fields ?? await _real.readFields(file);

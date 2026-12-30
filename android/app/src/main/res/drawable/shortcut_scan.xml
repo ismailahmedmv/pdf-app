@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For Android 7.1. Later versions cut the shape themselves, see drawable-v26. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="44dp"
+        android:height="44dp"
+        android:gravity="center">
+        <shape android:shape="oval">
+            <solid android:color="#F5F5F5" />
+        </shape>
+    </item>
+    <item
+        android:drawable="@drawable/glyph_scan"
+        android:width="24dp"
+        android:height="24dp"
+        android:gravity="center" />
+</layer-list>

@@ -2632,10 +2632,30 @@
   "@usePicturesText": {
     "source_text": "This app opens only PDFs. It can make a new one with a page for each picture. The pictures stay as they are."
   },
-  "usePictures": "ޕީޑީއެފް އެއް ހަދާ",
-  "@usePictures": {
-    "source_text": "Make a PDF",
-    "description": "Button. See usePicturesText"
+  "photoPagesTitle": "ޞަފްޙާތައް ހުންނަންވީ ކިހިނެއް؟",
+  "@photoPagesTitle": {
+    "source_text": "How should the pages look?",
+    "description": "Title of a question when photos become pages. The answers are photoOwnShape and photoOnA4"
+  },
+  "photoOwnShape": "ފޮޓޯގެ ބައްޓަމަށް",
+  "@photoOwnShape": {
+    "source_text": "Like the photo",
+    "description": "Answer. The page has the shape of the photo"
+  },
+  "photoOwnShapeHint": "ވަށައިގެން ހުދު ޖާގައެއް ނުހުންނާނެ",
+  "@photoOwnShapeHint": {
+    "source_text": "No white around it",
+    "description": "Below photoOwnShape"
+  },
+  "photoOnA4": "ފުރިހަމަ A4 ޞަފްޙާ",
+  "@photoOnA4": {
+    "source_text": "Full A4 page",
+    "description": "Answer. The page has the size of a sheet of paper"
+  },
+  "photoOnA4Hint": "ހުރިހާ ޞަފްޙާއެއް އެއް ސައިޒެއްގައި، ޕްރިންޓުކުރުމަށް ރަނގަޅު",
+  "@photoOnA4Hint": {
+    "source_text": "All pages the same size, good for printing",
+    "description": "Below photoOnA4"
   },
   "dropHere": "ހުޅުއްވުމަށް ޕީޑީއެފްތައް މިތަނަށް ދޫކޮށްލައްވާ",
   "@dropHere": {
@@ -3495,6 +3515,26 @@
   "@unfinishedWork": {
     "source_text": "Unfinished work",
     "description": "Title on the first screen"
+  },
+  "lastFilesTitle": "{count, plural, =1{އެންމެ ފަހުން ހުޅުވާފައި އޮތް ފައިލް} other{އެންމެ ފަހުން ހުޅުވާފައި ހުރި ފައިލްތައް}}",
+  "@lastFilesTitle": {
+    "source_text": "{count, plural, =1{The file you had open} other{The files you had open}}",
+    "description": "Title of a notice on the home screen of a computer, when the app starts. The names of the files that were open last time are below"
+  },
+  "lastFilesMore": "އަދި އިތުރު {count}",
+  "@lastFilesMore": {
+    "source_text": "and {count} more",
+    "description": "Below the first names under lastFilesTitle"
+  },
+  "openLastFiles": "{count, plural, =1{އަލުން ހުޅުވާ} other{ހުރިހާ {count} ފައިލް ހުޅުވާ}}",
+  "@openLastFiles": {
+    "source_text": "{count, plural, =1{Open it again} other{Open all {count}}}",
+    "description": "Button. See lastFilesTitle"
+  },
+  "someFilesGone": "މީގެ ތެރެއިން ބައެއް ފައިލް މި އެޕަކު ނެތެވެ.",
+  "@someFilesGone": {
+    "source_text": "Some of these files are no longer in this app.",
+    "description": "Message after openLastFiles"
   },
   "goOnWithIt": "ކުރިއަށް ގެންދޭ",
   "@goOnWithIt": {

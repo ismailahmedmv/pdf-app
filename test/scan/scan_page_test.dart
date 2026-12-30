@@ -199,6 +199,7 @@ void main() {
     expect(find.textContaining('needs Google Play services'), findsOneWidget);
     await app.picture('phone no scanner');
     await app.tapText('Add pictures');
+    await app.tapText('Full A4 page');
     await app.settle();
     expect(app.controller.file.file.name, 'sideways.pdf');
     expect(app.controller.file.isNew, isTrue);
