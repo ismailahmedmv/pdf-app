@@ -30,6 +30,8 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
         Picture.fromRequest(request['picture']),
         width: (request['width']! as num).toDouble(),
         height: (request['height']! as num).toDouble(),
+        pageWidth: (request['pageWidth'] as num?)?.toDouble(),
+        pageHeight: (request['pageHeight'] as num?)?.toDouble(),
       ),
       'readFields' => readFields(pdfium, PdfSource.fromRequest(request['file'])),
       'fill' => fill(pdfium, PdfSource.fromRequest(request['file']), [
