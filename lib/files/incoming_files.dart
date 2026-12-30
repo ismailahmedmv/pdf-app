@@ -86,6 +86,11 @@ class IncomingFiles {
   ValueListenable<bool> get isDragging => _isDragging;
   final _isDragging = ValueNotifier(false);
 
+  /// Whether files from another app are on their way. Android copies them first, which can take minutes when they are only
+  /// online.
+  ValueListenable<bool> get isComing => _isComing;
+  final _isComing = ValueNotifier(false);
+
   /// Includes the files that started the app, if there were any.
   ///
   /// Files that arrive while nobody listens are kept for the next listener.
@@ -113,6 +118,7 @@ class IncomingFiles {
   void _stop() {
     _channel?.setMethodCallHandler(null);
     _stopDrops?.call();
+    _isComing.value = false;
   }
 
   Future<void> _deliver() async {
@@ -151,7 +157,11 @@ class IncomingFiles {
     if (_dropped.isNotEmpty) return _Entry(_dropped.removeAt(0), hasMore: _dropped.isNotEmpty);
     try {
       final reply = await _channel?.invokeMapMethod<String, Object?>('next');
-      return reply == null ? null : _Entry.fromReply(reply);
+      final isComing = reply?['coming'] == true;
+      if (reply != null && !isComing) return _Entry.fromReply(reply);
+      // Only now, when what came before is with the listener.
+      _isComing.value = isComing;
+      return null;
     } on MissingPluginException {
       return null;
     }

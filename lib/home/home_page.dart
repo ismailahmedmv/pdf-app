@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,12 +54,15 @@ enum HomeView {
 
 /// Everything outside an open file. A phone and a tablet have tabs at the bottom, a computer has a list at the left.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.workspace, required this.view});
+  const HomePage({super.key, required this.workspace, required this.view, required this.isFileComing});
 
   final Workspace workspace;
 
   /// The part in sight. Kept by whoever handles the system's way back.
   final ValueNotifier<HomeView> view;
+
+  /// See `IncomingFiles.isComing`.
+  final ValueListenable<bool> isFileComing;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -71,18 +75,35 @@ class _HomePageState extends State<HomePage> {
   bool _isByName = true;
   bool _isBusy = false;
 
+  /// Runs before the sign for a file on its way, because most are there before anybody could see it.
+  Timer? _untilSign;
+  bool _showsComing = false;
+
   RecentFiles get _recentFiles => widget.workspace.recentFiles;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadRecent());
+    widget.isFileComing.addListener(_onComing);
+    _onComing();
   }
 
   @override
   void dispose() {
+    widget.isFileComing.removeListener(_onComing);
+    _untilSign?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _onComing() {
+    _untilSign?.cancel();
+    if (widget.isFileComing.value) {
+      _untilSign = Timer(const Duration(milliseconds: 300), () => setState(() => _showsComing = true));
+    } else if (_showsComing) {
+      setState(() => _showsComing = false);
+    }
   }
 
   Future<void> _loadRecent() async {
@@ -424,7 +445,7 @@ class _HomePageState extends State<HomePage> {
             ),
           const SizedBox(width: 4),
         ],
-        bottom: _isBusy
+        bottom: _isBusy || _showsComing
             ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
             : null,
       ),
@@ -685,7 +706,7 @@ class _HomePageState extends State<HomePage> {
           Expanded(
             child: Column(
               children: [
-                SizedBox(height: 4, child: _isBusy ? const LinearProgressIndicator() : null),
+                SizedBox(height: 4, child: _isBusy || _showsComing ? const LinearProgressIndicator() : null),
                 Expanded(
                   child: switch (view) {
                     HomeView.tools => _buildComputerTools(),

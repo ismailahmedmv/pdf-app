@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Runs the parts of the full test of the shared app that need no person, and ends with one short list.
 
-  python3 tool/full_test.py --before app-v1.0.0     compares pictures and speed with that version, commit or branch
-  python3 tool/full_test.py --only pictures,taps    some of the parts: code, files, pictures, taps, speed
+  python3 tool/full_test.py --before app-v1.0.0     compares pictures and speed with that version, commit or branch, and
+                                                    updates from it
+  python3 tool/full_test.py --only pictures,taps    some of the parts: code, files, pictures, taps, update, speed
   python3 tool/full_test.py --quick                 fewer taps, to try the script itself
 
 PASS needs nothing. LOOK names something that only a person or an agent can judge. FAIL has the test and its first lines, and
@@ -51,6 +52,8 @@ def read_events(lines):
             names[event["test"]["id"]] = event["test"]["name"]
         elif kind == "print":
             prints.append(event["message"])
+            if "EXCEPTION CAUGHT BY" in event["message"]:
+                errors.setdefault(event["testID"], reason(event["message"]))
         elif kind == "error":
             errors.setdefault(event["testID"], event["error"])
         elif kind == "testDone" and not event.get("hidden"):
@@ -61,6 +64,12 @@ def read_events(lines):
         elif kind == "testDone" and event["result"] != "success":
             failed.append(event["testID"])
     return passed, [(names.get(test, "?"), errors.get(test, "no message")) for test in failed], prints
+
+
+def reason(printed):
+    """Of what a screen test prints when it fails, just the problem. The difference comes first, because the rest can be long."""
+    text = re.split(r"The following [^\n]*:\n", printed.split("\nWhen the exception was thrown")[0], maxsplit=1)[-1]
+    return "\n".join(sorted(text.splitlines(), key=lambda line: not line.lstrip().startswith("Which:")))
 
 
 def flutter_test(name, *arguments, folder=ROOT, before=(), environment=None):
@@ -180,6 +189,13 @@ def taps(options):
     return result(problems, f"{count} each on phone, tablet and computer, seeds {', '.join(map(str, seeds))}")
 
 
+def update(options):
+    """This version goes on with everything that the one before has left."""
+    import update_test
+
+    return update_test.update(options)
+
+
 def speeds(prints):
     """The numbers of integration_test/speed.dart, by name."""
     found = {}
@@ -224,20 +240,22 @@ def speed(options):
     return result(problems, good, slower(before, now))
 
 
-PARTS = {"code": code, "files": files, "pictures": pictures, "taps": taps, "speed": speed}
+PARTS = {"code": code, "files": files, "pictures": pictures, "taps": taps, "update": update, "speed": speed}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--before")
-    parser.add_argument("--only", default=",".join(PARTS))
+    parser.add_argument("--only")
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--device", help="where the speed is measured, from `flutter devices`")
     options = parser.parse_args()
-    wanted = options.only.split(",")
+    wanted = options.only.split(",") if options.only else [name for name in PARTS if options.before or name != "update"]
     unknown = [name for name in wanted if name not in PARTS]
     if unknown:
         parser.error(f"There is no part {', '.join(unknown)}")
+    if "update" in wanted and not options.before:
+        parser.error("The part update needs --before")
 
     print(f"Full test of the shared app, {git('rev-parse', '--short', 'HEAD')}")
     failed = False

@@ -8,11 +8,14 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 sys.dont_write_bytecode = True
 
 import full_test
 import ios_test_log
+import update_test
 
 PHONE = "iPhone 17 (0A1B2C3D-0000-1111-2222-333344445555) (Shutdown)"
 PAD = "iPad Air (0A1B2C3D-0000-1111-2222-333344445556) (Shutdown)"
@@ -49,11 +52,67 @@ class SharedAppTest(unittest.TestCase):
         )
         self.assertEqual(failed, [("loading a_test.dart", "does not compile")])
 
+    def test_says_why_a_screen_test_failed(self):
+        printed = "══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞══\nThe following TestFailure was thrown running a test:\n"
+        printed += "Expected: <2>\n  Actual: <1>\n   Which: is less\n\nWhen the exception was thrown, this was the stack:\n#4 main"
+        _, failed, _ = self.events(
+            {"type": "testStart", "test": {"id": 1, "name": "bad"}},
+            {"type": "print", "testID": 1, "message": printed},
+            {"type": "error", "testID": 1, "error": "Test failed. See exception logs above."},
+            {"type": "testDone", "testID": 1, "result": "error", "hidden": False, "skipped": False},
+        )
+        self.assertEqual(failed, [("bad", "   Which: is less\nExpected: <2>\n  Actual: <1>")])
+
     def test_says_only_what_became_much_slower(self):
         old = {"open in ms": 1000, "go in ms": 100, "memory in MB": 1000, "size in MB": 1}
         self.assertEqual(full_test.slower(old, {"open in ms": 1400, "go in ms": 350, "memory in MB": 1100, "size in MB": 9}), [])
         worse = full_test.slower(old, {"open in ms": 1600, "memory in MB": 1300, "new in ms": 9999})
         self.assertEqual(worse, ["open in ms: 1000 before, 1600 now", "memory in MB: 1000 before, 1300 now"])
+
+
+class UpdateTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.old, self.out = Path(folder.name, "old"), Path(folder.name, "out")
+        (self.out / "left").mkdir(parents=True)
+
+    def update(self, leaves=(), finds=(), own=""):
+        """The result when the tests of the old and the new version have these problems, and which tests ran."""
+        ran = []
+
+        def flutter_test(name, test, define, folder=full_test.ROOT):
+            ran.append((test, folder))
+            left = Path(define.removeprefix("--dart-define=left="))
+            self.assertEqual(left.exists(), test == update_test.FIND)
+            left.mkdir(exist_ok=True)
+            (left / "left.json").write_text('{"works": {"scan": {}, "answers": {}}}')
+            return 1, list(finds if test == update_test.FIND else leaves), []
+
+        with mock.patch.multiple(
+            full_test, OUT=self.out, flutter_test=flutter_test, other_version=lambda options: self.old, git=lambda *_: own
+        ):
+            state, lines = update_test.update(SimpleNamespace(before="v1"))
+        return state, lines, ran
+
+    def test_the_old_version_leaves_and_the_new_one_looks(self):
+        state, lines, ran = self.update()
+        self.assertEqual((state, len(lines)), ("PASS", 1))
+        self.assertIn("scan, answers", lines[0])
+        self.assertEqual(ran, [(update_test.LEAVE, self.old), (update_test.FIND, full_test.ROOT)])
+
+    def test_says_what_is_gone(self):
+        self.assertEqual(self.update(finds=["the signature"])[:2], ("FAIL", ["1 failed", "the signature"]))
+
+    def test_looks_at_nothing_when_the_old_version_could_not_leave_it(self):
+        state, lines, ran = self.update(leaves=["no scan"])
+        self.assertEqual((state, lines[1:], len(ran)), ("FAIL", ["no scan"], 1))
+
+    def test_only_a_version_without_a_test_gets_the_one_from_here(self):
+        self.update(own=update_test.LEAVE)
+        self.assertFalse(self.old.exists())
+        self.update()
+        self.assertEqual((self.old / update_test.LEAVE).read_text(), (full_test.ROOT / update_test.LEAVE).read_text())
 
 
 class SwiftAppTest(unittest.TestCase):

@@ -710,6 +710,18 @@
       }
     }
   },
+  "picturesTooLarge": "{count, plural, =1{{names} is too large for the memory of this device. Make the picture smaller first.} other{{names} are too large for the memory of this device. Make the pictures smaller first.}}",
+  "@picturesTooLarge": {
+    "description": "{names} are the names of files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "@_recent": {
     "description": "The list of recent files"
   },
@@ -1838,6 +1850,7 @@
   "openLinkText": "It opens outside this app, usually in your browser.",
   "openMailText": "It opens in your mail app, outside this app.",
   "linkText": "This app cannot open this kind of link. Copy it to use in another app.",
+  "linkGoesOn": "This is only a part of the address, because it is very long.",
   "copyLink": "Copy link",
   "@copyLink": {
     "description": "Button"

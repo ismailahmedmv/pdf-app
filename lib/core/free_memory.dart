@@ -19,6 +19,12 @@ bool mayLackMemory(int size, {bool arranges = false, bool edits = false, bool is
   return free != null && size * (times + (isLocked ? _moreForLock : 0)) * 3 > free * 2;
 }
 
+/// Whether [size] bytes are free, or nobody knows. For what cannot work otherwise.
+bool hasFreeMemory(int size) => switch (freeMemory()) {
+  null => true,
+  final free => size <= free,
+};
+
 /// In bytes. Null on Windows and the Mac, which go on with the disk instead of stopping the app, and in a browser, which
 /// does not tell.
 @visibleForTesting

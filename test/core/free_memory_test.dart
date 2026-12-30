@@ -20,6 +20,13 @@ void main() {
     expect(freeMemory(), inInclusiveRange(1 << 20, 1 << 46));
   }, testOn: 'linux');
 
+  test('what is free is enough for as much, and nobody knows counts as enough', () {
+    setFree(100);
+    expect([hasFreeMemory(100), hasFreeMemory(101)], [true, false]);
+    setFree(null);
+    expect(hasFreeMemory(1 << 40), isTrue);
+  });
+
   test(
     'a change takes five times the size of the file, or six for its pages, of two thirds of what is free',
     () {

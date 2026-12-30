@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/open_link.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/reader/link_address.dart';
+import 'package:pdf_app/reader/reader_dialogs.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
@@ -111,6 +112,50 @@ void main() {
     expect(find.text('Open').hitTestable(), findsOneWidget);
     await app.picture('link long');
   });
+
+  for (final (what, size, text) in [('phone', phone, 1.0), ('small phone', smallPhone, 2.0)]) {
+    testWidgets('a $what shows the site of any address at once, and of an endless one only a part', (
+      tester,
+    ) async {
+      await AppTester.loadFonts(tester);
+      final app = await AppTester.start(tester, size: size, text: text);
+      final long = Uri.parse('https://www.example.com/${'a' * 1000000}');
+      final longSite = Uri.parse(
+        'https://user${'b' * 3000}@www.bank.example.${'login-' * 100000}area.evil.example/path',
+      );
+      // One as long as a real name can be.
+      final sly = Uri.parse(
+        'https://www.bank.example.${'login-' * 10}.${'a' * 60}.${'b' * 60}.evil.example/',
+      );
+      for (final (link, isCut, start, site) in [
+        (long, true, 'https://www.example.com/aaa', 'www.example.com'),
+        (longSite, true, 'https://\u2026', 'area.evil.example'),
+        (sly, false, '$sly', '.evil.example'),
+      ]) {
+        LinkChoice? choice;
+        showDialog<LinkChoice>(
+          context: tester.element(find.byType(Scaffold).first),
+          builder: (context) => LinkDialog(link: link),
+        ).then((answer) => choice = answer).ignore();
+        await app.settle();
+        final shown = tester.widget<SelectableText>(find.byType(SelectableText)).data!;
+        expect(shown, startsWith(start));
+        expect(shown, hasLength(lessThanOrEqualTo(2000)));
+        expect(find.textContaining('only a part of the address'), isCut ? findsOneWidget : findsNothing);
+        // The end says whose site it is, so it is in sight at once.
+        final name = find.byWidgetPredicate((widget) => widget is Text && (widget.data ?? '').endsWith(site));
+        final end = tester.getRect(name).bottomLeft - const Offset(-4, 4);
+        expect(
+          tester.hitTestOnBinding(end).path.map((entry) => entry.target),
+          contains(tester.renderObject(name)),
+        );
+        await app.picture('link without end $what ${site.length}');
+        await app.tapText('Copy link');
+        expect((copied, choice), ('$link', LinkChoice.copied));
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a mail opens in the mail app, and its address can be copied', (tester) async {
     final app = await start(tester);

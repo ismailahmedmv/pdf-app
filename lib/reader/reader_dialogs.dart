@@ -144,11 +144,18 @@ class LinkDialog extends StatelessWidget {
   const LinkDialog({super.key, required this.link});
   final Uri link;
 
+  /// An address can have millions of letters, and laying them out would stop the app for minutes.
+  static const _most = 2000, _mostOfSite = 300;
+
+  /// Of the site above the address. With large letters the end of a longer one is out of sight on a small phone.
+  static const _mostInSight = 40;
+
   @override
   Widget build(BuildContext context) {
     final words = context.words;
     final isMail = link.isScheme('mailto');
     final canOpen = canOpenLink(link);
+    final isWhole = '$link'.length <= _most;
     Future<void> copy() async {
       await copyLink(link);
       if (context.mounted) closePage(context, LinkChoice.copied);
@@ -165,11 +172,15 @@ class LinkDialog extends StatelessWidget {
           // The site comes first and alone. A long address can start like another site and hide its own far below.
           if (canOpen && !isMail)
             Text(
-              link.host,
+              siteInSight(link, most: _mostInSight),
               textDirection: TextDirection.ltr,
               style: Theme.of(context).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.bold),
             ),
-          SelectableText('$link', textDirection: TextDirection.ltr),
+          SelectableText(
+            isWhole ? '$link' : linkInSight(link, most: _most, mostOfSite: _mostOfSite),
+            textDirection: TextDirection.ltr,
+          ),
+          if (!isWhole) Text(words.linkGoesOn),
           Text(
             !canOpen
                 ? words.linkText
