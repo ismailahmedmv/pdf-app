@@ -162,6 +162,7 @@ void main() {
     await app.settle();
     expect(listed(tester), ['beta.pdf', 'turned.pdf', 'form.pdf']);
     await app.press('Combine');
+    await app.until(() => app.workspace.tabs.isNotEmpty);
     expect(editor.lastOrder, startsWith('0:0 0:1 1:0'));
     expect(app.workspace.tabs.single.file.file.name, 'Combined.pdf');
   });
