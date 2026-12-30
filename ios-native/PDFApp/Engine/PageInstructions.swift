@@ -29,6 +29,8 @@ struct PageInstructions {
         var isHidden: Bool
         /// Whether the font says which letters these are.
         fileprivate var isKnown: Bool
+        /// Its letters, counted from `start`.
+        var shapes: [LineText.Shape]
         /// The marked parts of the page that these words are in.
         fileprivate var parts: [Part]
         fileprivate var instead: String?
@@ -118,6 +120,28 @@ struct PageInstructions {
         }
     }
 
+    /// The piece whose look most of a line has.
+    static func main(of line: [Words]) -> Words? {
+        func isAlike(_ one: Words, _ other: Words) -> Bool { one.isSerif == other.isSerif && one.isBold == other.isBold && one.color == other.color && abs(one.size - other.size) < 0.01 }
+        func length(_ piece: Words) -> CGFloat { piece.shapes.last?.to ?? 0 }
+        var looks: [(piece: Words, length: CGFloat)] = []
+        for piece in line {
+            if let place = looks.firstIndex(where: { isAlike($0.piece, piece) }) { looks[place].length += length(piece) } else { looks.append((piece, length(piece))) }
+        }
+        return looks.max { $0.length < $1.length }?.piece
+    }
+
+    /// The letters of a line, or nil if the file doesn't say what they are.
+    static func text(of line: [Words]) -> LineText? {
+        guard let first = line.first, let turn = first.turn else { return nil }
+        let shapes = line.flatMap { piece in
+            let away = CGPoint(x: piece.start.x - first.start.x, y: piece.start.y - first.start.y)
+            let shift = [away.x, away.y, -away.x, -away.y][Int(turn) / 90]
+            return piece.shapes.map { LineText.Shape(text: $0.text, from: $0.from + shift, to: $0.to + shift) }
+        }
+        return LineText(shapes, size: line.map(\.size).max() ?? 1)
+    }
+
     /// The names of pictures and facts that the page doesn't use once these ones are gone.
     func unused(words gone: [Words], pictures gonePictures: [Picture]) -> [String: Set<String>] {
         let spoken = PageInstructions.spoken(gone), places = Set(spoken.map(\.place))
@@ -195,6 +219,7 @@ struct PageInstructions {
         /// The last piece whose width isn't known, until the place of the next one is set.
         var unsure: Int?
         var parts: [Part?] = []
+        var letterCount = 0
 
         while let next = reader.peek() {
             if first == nil { first = reader.at }
@@ -219,7 +244,10 @@ struct PageInstructions {
             func down(_ x: CGFloat, _ y: CGFloat) { goTo(CGAffineTransform(translationX: x, y: y).concatenating(line)) }
             func write(_ pieces: [PDFItem], before: String = "") {
                 let font = resources.font(state.font)
-                var width: CGFloat? = 0, isBlank = true
+                var width: CGFloat? = 0, isBlank = true, shapes: [LineText.Shape] = []
+                let whole = CGAffineTransform(a: state.size * state.stretch, b: 0, c: 0, d: state.size, tx: 0, ty: state.rise)
+                    .concatenating(text).concatenating(state.page)
+                let scale = state.size * state.stretch == 0 ? 0 : hypot(whole.a, whole.b) / (state.size * state.stretch)
                 for part in pieces {
                     if case .string(let codes) = part {
                         guard let font, let letters = font.letters(codes) else {
@@ -227,14 +255,15 @@ struct PageInstructions {
                             break
                         }
                         for letter in letters {
-                            isBlank = isBlank && letter.isSpace
+                            isBlank = isBlank && (letter.isSpace || letter.text?.allSatisfy(\.isWhitespace) ?? false)
+                            let from = width!
                             width! += (letter.width * state.size + state.letterGap + (letter.isSpace ? state.wordGap : 0)) * state.stretch
+                            shapes.append(LineText.Shape(text: letter.text, from: from * scale, to: width! * scale))
                         }
+                        letterCount += letters.count
                     } else if let number = part.number { width! -= CGFloat(number) / 1000 * state.size * state.stretch }
                 }
                 let isFollowing = unsure != nil
-                let whole = CGAffineTransform(a: state.size * state.stretch, b: 0, c: 0, d: state.size, tx: 0, ty: state.rise)
-                    .concatenating(text).concatenating(state.page)
                 let start = CGPoint(x: whole.tx, y: whole.ty)
                 // Behind a piece of unknown width nobody knows where this one is.
                 // An instruction without letters only moves the place.
@@ -248,9 +277,9 @@ struct PageInstructions {
                     }
                     words.append(Words(place: place, start: start, end: end, size: hypot(whole.c, whole.d),
                                        turn: PageInstructions.turn(whole),
-                                       isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false, isBlank: isBlank, color: state.shownColor,
+                                       isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false || state.mode == 2, isBlank: isBlank, color: state.shownColor,
                                        isSeen: state.mode < 3 && state.strength > 0, isHidden: state.mode == 3 || state.strength == 0,
-                                       isKnown: font?.isKnown ?? false, parts: parts.compactMap { $0 }, instead: instead))
+                                       isKnown: font?.isKnown ?? false, shapes: width == nil ? [] : shapes, parts: parts.compactMap { $0 }, instead: instead))
                 }
                 if let width { text = CGAffineTransform(translationX: width, y: 0).concatenating(text) } else if !isFollowing, !words.isEmpty { unsure = words.count - 1 }
                 // More text right behind it would move.
@@ -317,7 +346,7 @@ struct PageInstructions {
             case "BI": try skipPicture(&reader)
             default: break
             }
-            guard parts.count <= 200, kept.count <= 10_000, words.count <= 20_000 else { throw PDFReader.Damaged() }
+            guard parts.count <= 200, kept.count <= 10_000, words.count <= 20_000, letterCount <= 300_000 else { throw PDFReader.Damaged() }
             items = []
             first = nil
         }
@@ -408,6 +437,7 @@ private struct PageFont {
     private var widths: [Int: CGFloat] = [:]
     private var usual: CGFloat?
     private var isWide = false
+    private var texts: [Int: String] = [:]
 
     init(_ file: SavedFile, _ map: [String: PDFItem]) throws {
         let inner = try file.follow(try file.follow(map["DescendantFonts"])?.list?.first)?.map
@@ -419,6 +449,25 @@ private struct PageFont {
         isBold = ["bold", "black", "heavy", "demi"].contains(where: name.contains)
         isSerif = !["sans", "arial", "helvetica"].contains(where: name.contains)
             && (marks & 2 != 0 || ["serif", "times", "georgia", "garamond", "cambria", "palatino", "roman"].contains(where: name.contains))
+        // Lists of letters are an extra. A font is of use without one.
+        if case .ref(let list)? = map["ToUnicode"], let bytes = try? file.stream(list, most: 4 << 20) { texts = (try? PageFont.texts(bytes)) ?? [:] }
+        if map["ToUnicode"] == nil, inner == nil, map["Subtype"] != .name("Type3") {
+            let way = try file.follow(map["Encoding"]), base = way?.name ?? way?.map?["BaseEncoding"]?.name
+            // Without a word about it, only plain letters are sure, and not in a font of signs.
+            if base != nil || marks & 4 == 0 {
+                for code in 32..<(base == nil ? 127 : 256) {
+                    texts[code] = String(bytes: [UInt8(code)], encoding: base == "MacRomanEncoding" ? .macOSRoman : base == "WinAnsiEncoding" ? .windowsCP1252 : .ascii)
+                }
+            }
+            var code = 0
+            for item in try file.follow(way?.map?["Differences"])?.list ?? [] {
+                if let next = item.int { code = next } else if (0..<256).contains(code) {
+                    let name = item.name ?? ""
+                    texts[code] = name.count == 1 ? name : name == "space" ? " " : name.hasPrefix("uni") && name.count == 7 ? PageFont.letter(name.dropFirst(3)) : nil
+                    code += 1
+                }
+            }
+        }
         func number(_ item: PDFItem?) throws -> CGFloat? { try file.follow(item)?.number.map { CGFloat($0) } }
         if map["Subtype"] == .name("Type0") {
             // Only the plain way of numbering letters, two bytes for each. Nearly all files use it.
@@ -448,10 +497,48 @@ private struct PageFont {
         }
     }
 
-    func letters(_ codes: Data) -> [(width: CGFloat, isSpace: Bool)]? {
+    private static func letter(_ hex: Substring) -> String? { UInt32(hex, radix: 16).flatMap { UnicodeScalar($0) }.map { String($0) } }
+
+    /// Reads the list that says which letters the codes of a font stand for.
+    private static func texts(_ bytes: [UInt8]) throws -> [Int: String] {
+        var reader = PDFReader(bytes), items: [PDFItem] = [], result: [Int: String] = [:]
+        reader.most = 500_000
+        func code(_ item: PDFItem) -> Int? {
+            guard case .string(let data) = item, (1...2).contains(data.count) else { return nil }
+            return data.reduce(0) { $0 << 8 | Int($1) }
+        }
+        func text(_ item: PDFItem, plus more: Int = 0) -> String? {
+            guard case .string(let raw) = item, raw.count >= 2, raw.count % 2 == 0, raw.count <= 64 else { return nil }
+            let data = [UInt8](raw)
+            var units = stride(from: 0, to: data.count, by: 2).map { UInt16(data[$0]) << 8 | UInt16(data[$0 + 1]) }
+            units[units.count - 1] &+= UInt16(truncatingIfNeeded: more)
+            return String(decoding: units, as: UTF16.self)
+        }
+        while reader.peek() != nil {
+            let item = try reader.value(refs: false)
+            guard case .word(let name) = item, item.number == nil else { items.append(item); continue }
+            if name == "endbfchar" {
+                for at in stride(from: 0, to: items.count - 1, by: 2) { if let code = code(items[at]) { result[code] = text(items[at + 1]) } }
+            } else if name == "endbfrange" {
+                for at in stride(from: 0, to: items.count - 2, by: 3) {
+                    guard let first = code(items[at]), let last = code(items[at + 1]), last >= first else { continue }
+                    for code in first...last {
+                        if let list = items[at + 2].list { result[code] = code - first < list.count ? text(list[code - first]) : nil } else { result[code] = text(items[at + 2], plus: code - first) }
+                    }
+                }
+            }
+            items = []
+        }
+        return result
+    }
+
+    func letters(_ codes: Data) -> [(width: CGFloat, isSpace: Bool, text: String?)]? {
         let codes = [UInt8](codes)
-        guard isWide else { return codes.map { (widths[Int($0)] ?? usual ?? 0, $0 == 32) } }
+        guard isWide else { return codes.map { (widths[Int($0)] ?? usual ?? 0, $0 == 32, texts[Int($0)]) } }
         guard codes.count % 2 == 0 else { return nil }
-        return stride(from: 0, to: codes.count, by: 2).map { (widths[Int(codes[$0]) << 8 | Int(codes[$0 + 1])] ?? usual ?? 1, false) }
+        return stride(from: 0, to: codes.count, by: 2).map {
+            let code = Int(codes[$0]) << 8 | Int(codes[$0 + 1])
+            return (widths[code] ?? usual ?? 1, false, texts[code])
+        }
     }
 }

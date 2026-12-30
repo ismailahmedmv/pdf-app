@@ -473,8 +473,10 @@ final class TryOutTests: XCTestCase {
         // The end of the line, so that the cursor lands there.
         part("The boat leaves").coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         let line = app.textViews["edit-line"]
-        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        // The first keyboard of a simulator comes slowly.
+        let isThere = line.waitForExistence(timeout: 20)
         shot("51-edit-cursor")
+        XCTAssertTrue(isThere, "The line can be typed in")
         app.typeText(" Not on Friday")
         shot("52-edit-typing")
         XCTAssertTrue(app.buttons["Bold"].exists && app.buttons["Serif"].exists, "The bar is above the keyboard")

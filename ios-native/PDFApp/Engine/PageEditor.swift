@@ -155,8 +155,7 @@ final class PageEditor: @unchecked Sendable {
     private func shown(_ line: [PageInstructions.Words], on page: PDFPage, number: Int) -> EditLine? {
         guard let first = line.first, let turn = first.turn.map({ Int($0) }), !line.allSatisfy(\.isBlank) else { return nil }
         func along(_ point: CGPoint) -> CGFloat { [point.x, point.y, -point.x, -point.y][turn / 90] }
-        // The looks of the longest piece are the looks of the line.
-        let main = line.max { along($0.end ?? $0.start) - along($0.start) < along($1.end ?? $1.start) - along($1.start) } ?? first
+        let main = PageInstructions.main(of: line) ?? first
         var end = line.compactMap(\.end).max { along($0) < along($1) } ?? first.start
         let isUnsure = line.contains { $0.end == nil }
         if isUnsure, let words = page.selectionForLine(at: first.start.moved(right: 1, up: main.size * 0.3, turn: turn))?.bounds(for: page) {
@@ -165,14 +164,18 @@ final class PageEditor: @unchecked Sendable {
         }
         let length = along(end) - along(first.start)
         guard length > 0.5 else { return nil }
-        // Only a strip through the middle of the letters, so that the lines above and below stay out.
+        func made(_ text: String, _ isLeftwards: Bool) -> EditLine {
+            EditLine(number: number, text: PageEditor.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
+                     wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: first.start, end: end, turn: turn, isLeftwards: isLeftwards)
+        }
+        if !isUnsure, let known = PageInstructions.text(of: line) { return known.text.isEmpty ? nil : made(known.text, known.isLeftwards) }
+        // PDFKit may know better. Only a strip through the middle of the letters, so that the lines above and below stay out.
         let low = first.start.moved(right: 0.1, up: main.size * 0.15, turn: turn), high = end.moved(right: -0.1, up: main.size * 0.4, turn: turn)
         let strip = CGRect(x: min(low.x, high.x), y: min(low.y, high.y), width: abs(low.x - high.x), height: abs(low.y - high.y))
         let words = page.selection(for: strip)?.string
         let text = (words ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
         if text.isEmpty, words?.isEmpty == false || length < main.size { return nil }
-        return EditLine(number: number, text: PageEditor.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
-                        wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: first.start, end: end, turn: turn, isLeftwards: text.isRightToLeft)
+        return made(text, text.isRightToLeft)
     }
 
     /// Some files give letters that mean nothing to anybody else.

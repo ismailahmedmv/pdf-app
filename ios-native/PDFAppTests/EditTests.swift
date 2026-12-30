@@ -17,6 +17,9 @@ final class EditTests: XCTestCase {
         try Data(contentsOf: XCTUnwrap(Bundle(for: Self.self).url(forResource: name, withExtension: "pdf")))
     }
 
+    /// The pages as PDFKit writes them. That alone moves the edges of some letters a little.
+    private func written(_ document: PDFDocument) throws -> PDFDocument { try PDFWork.open(PDFWork.plain(document)) }
+
     private func editor(_ name: String, password: String? = nil) throws -> (PageEditor, PDFDocument) {
         let document = try PDFWork.open(data(name), password: password)
         return (try PageEditor(try PDFWork.open(data(name), password: password)), document)
@@ -92,7 +95,7 @@ final class EditTests: XCTestCase {
         XCTAssertFalse(words.contains("8:30"), words)
         XCTAssertTrue(words.contains("Tickets cost 25 at the desk."), words)
         XCTAssertEqual(result.findString("leaves at 9:15", withOptions: []).count, 1, "Search finds it")
-        let difference = changed(document.page(at: 0)!, result.page(at: 0)!)
+        let difference = changed(try written(document).page(at: 0)!, result.page(at: 0)!)
         XCTAssertTrue(line.box.union(new.box).insetBy(dx: -2, dy: -2).contains(difference), "\(difference) is outside \(line.box)")
         // The preview is a file with this page only, and looks the same.
         let preview = try editor.preview(0, edit)
@@ -162,7 +165,7 @@ final class EditTests: XCTestCase {
         XCTAssertFalse((result.page(at: 0)!.string ?? "").contains("Tickets"))
         XCTAssertTrue((result.page(at: 0)!.string ?? "").contains("Ferry times"))
         XCTAssertEqual(try PageEditor(result).page(0).pictures.count, 0)
-        let difference = changed(document.page(at: 0)!, result.page(at: 0)!)
+        let difference = changed(try written(document).page(at: 0)!, result.page(at: 0)!)
         XCTAssertTrue(line.box.union(picture.box).insetBy(dx: -2, dy: -2).contains(difference), "\(difference)")
     }
 
@@ -228,6 +231,32 @@ final class EditTests: XCTestCase {
         for text in ["", "%PDF-1.4", "xref\n0 1\nstartxref\n0\n%%EOF", "[[[[[[startxref\n3\n"] { XCTAssertThrowsError(try SavedFile(Data(text.utf8)), text) }
     }
 
+    // MARK: Words from the places of letters
+
+    private func words(_ letters: [String?], gapsAfter gaps: Set<Int> = []) -> LineText? {
+        var at: CGFloat = 0, shapes: [LineText.Shape] = []
+        for (index, letter) in letters.enumerated() {
+            shapes.append(.init(text: letter, from: at, to: at + 5))
+            at += gaps.contains(index) ? 9 : 5
+        }
+        return LineText(shapes, size: 10)
+    }
+
+    func testWordsFromThePlacesOfLetters() {
+        // Dhivehi letters by their numbers, so that nothing in this file is shown turned round.
+        let k = "\u{0786}", r = "\u{0783}", s = "\u{0790}", a = "\u{07A6}"
+        XCTAssertEqual(words(["T", "o", "s", "e", "a"], gapsAfter: [1])?.text, "To sea", "A gap is a space")
+        XCTAssertEqual(words([s, r, k])?.text, k + r + s, "Dhivehi is read from the right")
+        XCTAssertEqual(words([s, r, k])?.isLeftwards, true)
+        XCTAssertEqual(words([s, " ", "2", "5", " ", r])?.text, r + " 25 " + s, "A number isn't turned round")
+        XCTAssertEqual(words([s, "(", r, ")", k])?.text, k + "(" + r + ")" + s, "Brackets still go round the same word")
+        XCTAssertNil(words(["a", nil]), "One letter that isn't known is enough")
+        let sign = LineText([.init(text: k, from: 0, to: 5), .init(text: a, from: 1, to: 4), .init(text: r, from: 5, to: 10)], size: 10)
+        XCTAssertEqual(sign?.text, r + k + a, "A sign goes with its letter")
+        let twice = LineText([.init(text: "A", from: 0, to: 5), .init(text: "A", from: 0.3, to: 5.3), .init(text: "A", from: 5, to: 10)], size: 10)
+        XCTAssertEqual(twice?.text, "AA", "Letters that are drawn twice to be thick are one letter")
+    }
+
     // MARK: The tool
 
     private func open(_ name: String) throws -> ReaderModel {
@@ -251,6 +280,40 @@ final class EditTests: XCTestCase {
         let tool = try XCTUnwrap(model.editTool)
         try await wait("page") { tool.page(0) != nil }
         return (model, tool)
+    }
+
+    /// The line has the keyboard, and keeps it while the page below is drawn again.
+    func testTheLineOnThePageTakesTheKeyboard() async throws {
+        let (model, tool) = try await edited("edit")
+        let window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        let screen = PDFScreen(model: model)
+        window.rootViewController = screen
+        window.windowLevel = .alert
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .seconds(1))
+        func find(_ view: UIView) -> UITextView? {
+            if view.accessibilityIdentifier == "edit-line" { return view as? UITextView }
+            for part in view.subviews { if let found = find(part) { return found } }
+            return nil
+        }
+        let field = try XCTUnwrap(find(screen.view)), line = try XCTUnwrap(tool.lines(0).first { $0.text.hasPrefix("The boat") })
+        XCTAssertTrue(field.isHidden)
+        tool.tap(Spot(page: model.document.page(at: 0)!, point: CGPoint(x: line.box.maxX - 1, y: line.box.midY)))
+        try await wait("keyboard") { field.isFirstResponder }
+        XCTAssertFalse(field.isHidden)
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertNotNil(tool.typing, "Nothing ended the typing")
+        XCTAssertTrue(field.isFirstResponder)
+        XCTAssertTrue(screen.view.bounds.intersects(field.convert(field.bounds, to: screen.view)), "It is in sight")
+        field.insertText(" Not on Friday")
+        XCTAssertEqual(tool.typing?.now.text, "The boat leaves at 8:30 every morning. Not on Friday")
+        screen.redraw()
+        try await Task.sleep(for: .seconds(0.5))
+        XCTAssertTrue(field.isFirstResponder, "Drawing the pages again doesn't take the keyboard away")
+        tool.finishTyping()
+        try await wait("end") { field.isHidden }
+        XCTAssertFalse(field.isFirstResponder)
     }
 
     func testTypingUndoAndDone() async throws {
@@ -411,14 +474,14 @@ final class EditTests: XCTestCase {
     /// Takes out each line and picture alone. Then every other line must stay, and nothing outside its place may look different.
     func testEachPartGoesAlone() throws {
         for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures", "tagged", "scan"] {
-            let editor = try PageEditor(PDFWork.open(made(name + ".pdf"))), document = try PDFWork.open(made(name + ".pdf"))
+            let editor = try PageEditor(PDFWork.open(made(name + ".pdf"))), document = try PDFWork.open(made(name + ".pdf")), before = try written(document)
             for index in 0..<document.pageCount {
                 let page = editor.page(index)
                 let parts = page.lines.map { (PageEdit(goneLines: [$0.number!]), $0.box) } + page.pictures.map { (PageEdit(gonePictures: [$0.id]), $0.box) }
                 for (edit, box) in parts {
                     let result = try PDFWork.open(editor.finished([index: edit], like: document)), what = "\(name) \(index) \(edit)"
                     if document.page(at: index)!.rotation == 0 {
-                        let difference = changed(document.page(at: index)!, result.page(at: index)!)
+                        let difference = changed(before.page(at: index)!, result.page(at: index)!)
                         XCTAssertFalse(difference.isNull, what)
                         XCTAssertTrue(box.insetBy(dx: -3, dy: -3).contains(difference), "\(what) \(difference) is outside \(box)")
                     }
