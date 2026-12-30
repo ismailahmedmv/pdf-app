@@ -48,7 +48,7 @@ void main() {
       file: PdfFile(name: 'a.pdf', bytes: Uint8List(1)),
       pageSizes: const [Size(600, 800)],
       onProblem: (problem) => fail('$problem'),
-    )..want(0);
+    )..enter(0);
     addTearDown(session.dispose);
     await pumpEventQueue();
     return session;

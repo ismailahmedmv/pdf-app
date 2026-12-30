@@ -17,6 +17,11 @@ extension LineKey on PageLine {
   ItemKey keyOn(int page) => (page: page, id: ids.first);
 }
 
+/// A part of a page without what was there.
+///
+/// `gone` is what was gone when it was drawn, by id. There is no image when it could not be drawn.
+typedef Patch = ({Rect area, Map<int, Rect> gone, double sharpness, Image? image});
+
 typedef _State = ({Map<ItemKey, EditedLine> lines, Set<ItemKey> pictures});
 
 /// Changes to text and pictures that are on the pages already, with undo. Pages are counted from 0.
@@ -42,8 +47,9 @@ class EditSession extends ChangeNotifier implements ToolWork {
 
   bool isReading(int page) => !_items.containsKey(page) && !_failed.contains(page);
 
-  /// Reads what is on [page], which is in sight. The page asked for last comes first.
-  void want(int page) {
+  /// [page] comes into sight. What is on it is read, and the page asked for last comes first.
+  void enter(int page) {
+    _outOfSight.remove(page);
     if (_items.containsKey(page) || _failed.contains(page)) return;
     _wanted
       ..remove(page)
@@ -51,7 +57,12 @@ class EditSession extends ChangeNotifier implements ToolWork {
     unawaited(_readWanted());
   }
 
-  void unwant(int page) => _wanted.remove(page);
+  void leave(int page) {
+    _wanted.remove(page);
+    if (_patches[page]?.isEmpty ?? true) return;
+    _outOfSight.add(page);
+    _dropPatches();
+  }
 
   Future<void> _readWanted() async {
     if (_isReading) return;
@@ -70,6 +81,39 @@ class EditSession extends ChangeNotifier implements ToolWork {
       _failed.add(page);
     }
     if (!_isClosed) notifyListeners();
+  }
+
+  // What hides the old words
+
+  final _patches = <int, Map<int, Patch>>{};
+
+  /// The pages with patches that are not in sight, the last one that was left at the end.
+  final _outOfSight = <int>[];
+
+  /// 32 MB. A patch over a whole page can take a quarter of it.
+  static const _mostPixels = 8 * 1024 * 1024;
+
+  /// By the id of the line or picture that is gone from there. They stay when [page] is scrolled away. Without them, the
+  /// old words would be back for a moment with the page.
+  Map<int, Patch> patchesOn(int page) => _patches[page] ??= {};
+
+  /// Those of the pages that were left first, when there are too many.
+  void _dropPatches() {
+    var pixels = 0;
+    for (final page in _outOfSight.reversed.toList()) {
+      for (final Patch(:image) in patchesOn(page).values) {
+        if (image != null) pixels += image.width * image.height;
+      }
+      if (pixels <= _mostPixels) continue;
+      _outOfSight.remove(page);
+      _forget(page);
+    }
+  }
+
+  void _forget(int page) {
+    for (final Patch(:image) in _patches.remove(page)?.values ?? const <Patch>[]) {
+      image?.dispose();
+    }
   }
 
   // What has changed
@@ -108,6 +152,11 @@ class EditSession extends ChangeNotifier implements ToolWork {
   // Typing
 
   EditedLine? _editing;
+
+  /// Whether the line has not had the keyboard yet. It gets that only once: when its page is scrolled away and comes
+  /// back, the pages must not move below the finger.
+  bool wantsKeyboard = false;
+
   int _cursor = 0;
   Object _typing = Object();
 
@@ -138,6 +187,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
     if (!line.isLevel) return select(key);
     final edited = _now.lines[key] ?? EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
     _editing = edited;
+    wantsKeyboard = true;
     _typing = Object();
     _cursor = point == null ? edited.text.length : edited.positionAt(point).offset;
     notifyListeners();
@@ -353,6 +403,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
   @override
   void dispose() {
     _isClosed = true;
+    _patches.keys.toList().forEach(_forget);
     super.dispose();
   }
 }

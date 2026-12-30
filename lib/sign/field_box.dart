@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
 import 'field_text.dart';
@@ -230,11 +231,13 @@ class _FieldTextState extends State<_FieldText> {
   }
 
   void _takeFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (mounted && widget.isActive) _focus.requestFocus();
+    if (!mounted || !widget.isActive) return;
+    if (widget.session.wantsKeyboard || ScreenKind.hasWindows) _focus.requestFocus();
   });
 
   void _onFocus() {
     if (_focus.hasFocus) {
+      widget.session.wantsKeyboard = false;
       widget.session.activateField(widget.field);
     } else {
       widget.session.endGesture();

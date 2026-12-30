@@ -34,11 +34,6 @@ class EditLayer extends StatefulWidget {
 
 typedef _Left = ({List<({PageLine line, Rect box})> lines, List<PictureOnPage> pictures});
 
-/// A part of the page without what was there.
-///
-/// `gone` is what was gone when it was drawn, by id.
-typedef _Patch = ({Rect area, Map<int, Rect> gone, double sharpness, ui.Image? image});
-
 class _EditLayerState extends State<EditLayer> {
   EditSession get _session => widget.session;
   int get _page => widget.page;
@@ -47,15 +42,15 @@ class _EditLayerState extends State<EditLayer> {
   /// Fingers land beside small things. This is half of a 48 pixel target.
   static const _reach = 24.0;
 
-  /// By the id of the line or picture that is gone from there.
-  final _patches = <int, _Patch>{};
+  Map<int, Patch> get _patches => _session.patchesOn(_page);
   bool _isDrawing = false;
 
   @override
   void initState() {
     super.initState();
-    _session.addListener(_follow);
-    _session.want(_page);
+    _session
+      ..addListener(_follow)
+      ..enter(_page);
   }
 
   @override
@@ -74,10 +69,7 @@ class _EditLayerState extends State<EditLayer> {
   void dispose() {
     _session
       ..removeListener(_follow)
-      ..unwant(_page);
-    for (final patch in _patches.values) {
-      patch.image?.dispose();
-    }
+      ..leave(_page);
     super.dispose();
   }
 
@@ -163,7 +155,7 @@ class _EditLayerState extends State<EditLayer> {
       );
       image = await done.future;
     } on PdfEditException {
-      // The old words then stay in sight below the new ones until the work is done.
+      // The new words then stay on white until the work is done.
     }
     if (!mounted) return image?.dispose();
     setState(() {
@@ -249,10 +241,11 @@ class _EditLayerState extends State<EditLayer> {
   Widget? _targets;
   Object? _targetsKey;
 
-  /// What a screen reader finds. Flutter skips it when it is the same as before.
+  /// What a screen reader finds, laid out in points. Flutter skips it when it is the same as before, so that a zoom does
+  /// not build thousands of lines again.
   Widget _targetsFor(List<({PageLine line, Rect box})> lines, List<PictureOnPage> pictures) {
     final selected = _session.selected, words = context.words;
-    final key = (lines, pictures, selected, _scale, words.localeName);
+    final key = (lines, pictures, selected, words.localeName);
     if (key == _targetsKey) return _targets!;
     _targetsKey = key;
     return _targets = Stack(
@@ -260,7 +253,7 @@ class _EditLayerState extends State<EditLayer> {
       children: [
         for (final (:line, :box) in lines)
           Positioned.fromRect(
-            rect: _scaled(box),
+            rect: box,
             child: Semantics(
               button: true,
               selected: selected == line.keyOn(_page),
@@ -275,7 +268,7 @@ class _EditLayerState extends State<EditLayer> {
           ),
         for (final picture in pictures)
           Positioned.fromRect(
-            rect: _scaled(picture.box),
+            rect: picture.box,
             child: Semantics(
               button: true,
               image: true,
@@ -294,7 +287,8 @@ class _EditLayerState extends State<EditLayer> {
     final editing = _editingHere;
     final selected = _session.selected;
     final (:lines, :pictures) = _whatIsLeft;
-    bool isReady(EditedLine line) => _patches.containsKey(line.line.ids.first);
+    final gone = _gone;
+    bool isReady(EditedLine line) => _patches[line.line.ids.first]?.image != null;
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -311,7 +305,8 @@ class _EditLayerState extends State<EditLayer> {
               ),
             ),
             for (final MapEntry(key: id, value: patch) in _patches.entries)
-              if (patch.image case final image?)
+              // One for a line that was only looked at would hide it until the next one is drawn.
+              if (patch.image case final image? when gone.containsKey(id))
                 Positioned.fromRect(
                   key: ValueKey('patch $id'),
                   rect: _scaled(patch.area),
@@ -325,10 +320,12 @@ class _EditLayerState extends State<EditLayer> {
                   painter: _EditPainter(
                     lines: [
                       for (final line in _session.changedLines(_page))
-                        if (!line.isDeleted &&
-                            line.line.ids.first != editing?.line.ids.first &&
-                            isReady(line))
-                          line,
+                        if (!line.isDeleted && line.line.ids.first != editing?.line.ids.first) line,
+                    ],
+                    // New words are never kept back. A page with thousands of shapes takes long to draw.
+                    covers: [
+                      for (final line in _session.changedLines(_page))
+                        if (!line.isRemoved && !isReady(line)) line.line,
                     ],
                     // While typing, only the line itself stands out.
                     boxes: editing != null
@@ -351,7 +348,15 @@ class _EditLayerState extends State<EditLayer> {
                 ),
               ),
             ),
-            Positioned.fill(child: _targetsFor(lines, pictures)),
+            Positioned.fill(
+              child: FittedBox(
+                fit: BoxFit.fill,
+                child: SizedBox.fromSize(
+                  size: _session.pageSizes[_page],
+                  child: _targetsFor(lines, pictures),
+                ),
+              ),
+            ),
             if (editing != null) ...[
               Positioned(
                 left: editing.textBox.left * _scale,
@@ -372,7 +377,7 @@ class _EditLayerState extends State<EditLayer> {
                     session: _session,
                     line: editing,
                     scale: _scale,
-                    isVisible: isReady(editing),
+                    isVisible: isReady(editing) || !editing.isUnchanged,
                   ),
                 ),
               ),
@@ -388,8 +393,17 @@ class _EditLayerState extends State<EditLayer> {
 }
 
 class _EditPainter extends CustomPainter {
-  _EditPainter({required this.lines, required this.boxes, required this.selected, required this.scale});
+  _EditPainter({
+    required this.lines,
+    required this.covers,
+    required this.boxes,
+    required this.selected,
+    required this.scale,
+  });
   final List<EditedLine> lines;
+
+  /// Lines on the page that no patch hides yet.
+  final List<PageLine> covers;
   final List<Rect> boxes;
   final Rect? selected;
   final double scale;
@@ -400,6 +414,14 @@ class _EditPainter extends CustomPainter {
       ..save()
       ..clipRect(Offset.zero & size)
       ..scale(scale);
+    for (final line in covers) {
+      // Light letters stand on something dark, and would not show on white.
+      final isLight = Color(line.color).computeLuminance() > 0.7;
+      canvas.drawRect(
+        line.area.inflate(1),
+        Paint()..color = isLight ? const Color(0xFF555555) : Colors.white,
+      );
+    }
     for (final line in lines) {
       canvas
         ..save()
@@ -450,6 +472,7 @@ class _EditPainter extends CustomPainter {
   @override
   bool shouldRepaint(_EditPainter old) =>
       !listEquals(old.lines, lines) ||
+      !listEquals(old.covers, covers) ||
       !listEquals(old.boxes, boxes) ||
       old.selected != selected ||
       old.scale != scale;
@@ -462,7 +485,7 @@ class _LineField extends StatefulWidget {
   final EditedLine line;
   final double scale;
 
-  /// False for the moment in which the old words are still in sight.
+  /// False while the old words are still in sight, and the same.
   final bool isVisible;
 
   static const _cursorWidth = 2.0;
@@ -488,7 +511,9 @@ class _LineFieldState extends State<_LineField> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
+      if (!mounted || !widget.session.wantsKeyboard && !ScreenKind.hasWindows) return;
+      widget.session.wantsKeyboard = false;
+      _focus.requestFocus();
     });
   }
 

@@ -265,6 +265,10 @@ class SignSession extends ChangeNotifier {
   String? _activeFieldId;
   PdfField? get activeField => _fieldsById[_activeFieldId];
 
+  /// Whether the field or text in use has not had the keyboard yet. It gets that only once: when its page is scrolled
+  /// away and comes back, the pages must not move below the finger.
+  bool wantsKeyboard = false;
+
   void activateField(PdfField? field) {
     if (field?.isReadOnly ?? false) return;
     if (field?.id == _activeFieldId && _selectedId == null && _tool == null) return;
@@ -272,6 +276,7 @@ class SignSession extends ChangeNotifier {
       _finishEditing();
       _selectedId = null;
       _tool = null;
+      if (field.id != _activeFieldId) wantsKeyboard = true;
     }
     _mergeKey = null;
     _activeFieldId = field?.id;
@@ -490,7 +495,10 @@ class SignSession extends ChangeNotifier {
   }
 
   void _put(PlacedItem item, {required bool isSelected}) {
-    if (_tool == SignTool.text) _editingId = item.id;
+    if (_tool == SignTool.text) {
+      _editingId = item.id;
+      wantsKeyboard = true;
+    }
     if (isSelected) {
       _tool = null;
       _selectedId = item.id;
@@ -690,6 +698,7 @@ class SignSession extends ChangeNotifier {
     if (itemById(id) is! TextItem) return;
     select(id);
     _editingId = id;
+    wantsKeyboard = true;
     notifyListeners();
   }
 

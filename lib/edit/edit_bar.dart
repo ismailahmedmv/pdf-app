@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../engine/pdf_editor.dart';
 import '../tools/panel_parts.dart';
 import '../words/words.dart';
+import '../workspace/side_panel.dart';
 import 'edit_session.dart';
 import 'edited_line.dart';
 
@@ -23,11 +25,15 @@ enum EditNotice {
     return items.lines.isEmpty && items.pictures.isEmpty ? nothing : null;
   }
 
-  String text(Words words) => switch (this) {
-    scan => words.editScan,
-    notEditable => words.editNotPossible,
-    nothing => words.editNothing,
-  };
+  /// With what the person can do instead.
+  String inFull(Words words) => [
+    switch (this) {
+      scan => words.editScan,
+      notEditable => words.editNotPossible,
+      nothing => words.editNothing,
+    },
+    words.editAddInstead,
+  ].join(' ');
 }
 
 /// The bar at the bottom of a phone and a tablet.
@@ -121,25 +127,97 @@ class _EditBarState extends State<EditBar> {
                   ),
                 ),
               ),
-            ] else if (notice != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-                child: _NoticeText(notice: notice, onAddText: onAddText),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                child: Text(
-                  session.isReading(page) ? words.editReading : words.editHint,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
-                ),
-              ),
+            ] else
+              _PageRow(notice: notice, isReading: session.isReading(page), onAddText: onAddText),
           ],
         ),
       ),
     );
   }
+}
+
+/// What the bar says about the page in view. It is always as high as the highest of the three. Otherwise the pages would
+/// have less room on one page than on the next, which could bring the other one into view and the bar to and fro.
+class _PageRow extends StatelessWidget {
+  const _PageRow({required this.notice, required this.isReading, required this.onAddText});
+  final EditNotice? notice;
+  final bool isReading;
+  final VoidCallback onAddText;
+
+  @override
+  Widget build(BuildContext context) {
+    final words = context.words;
+    Widget only({required bool when, required Widget child}) => Visibility(
+      visible: when,
+      maintainState: true,
+      maintainAnimation: true,
+      maintainSize: true,
+      child: child,
+    );
+    Widget text(String text) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
+    );
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        only(when: notice == null && isReading, child: text(words.editReading)),
+        only(when: notice == null && !isReading, child: text(words.editHint)),
+        // What it belongs to is in [EditNoticeBox], just above.
+        only(when: notice != null, child: _AddText(onAddText)),
+      ],
+    );
+  }
+}
+
+/// Why nothing can be edited on the page in view, over the pages of a phone and a tablet. It looks like a part of the bar
+/// below, and is not in it because the pages would change their size then.
+class EditNoticeBox extends StatelessWidget {
+  const EditNoticeBox({super.key, required this.session, required this.page, required this.viewHeight});
+  final EditSession session;
+  final int page;
+  final double viewHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final notice = EditNotice.of(session, page);
+    if (notice == null || session.editing != null || session.selected != null) return const SizedBox.shrink();
+    return Semantics(
+      container: true,
+      // After the page that it is about.
+      sortKey: OrdinalSortKey(page + 1.7),
+      child: Material(
+        color: Theme.of(context).colorScheme.surfaceContainer,
+        child: ConstrainedBox(
+          // Large letters on a small phone would cover the whole page.
+          constraints: BoxConstraints(maxHeight: viewHeight * 0.4),
+          child: PanelScroll(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: InfoNote(notice.inFull(context.words)),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AddText extends StatelessWidget {
+  const _AddText(this.onAddText);
+  final VoidCallback onAddText;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Align(
+      alignment: AlignmentDirectional.centerEnd,
+      heightFactor: 1,
+      child: OutlinedButton(onPressed: onAddText, child: Text(context.words.addText)),
+    ),
+  );
 }
 
 /// The panel at the left of a computer.
@@ -185,9 +263,13 @@ class EditPanel extends StatelessWidget {
           ] else if (session.selected case final selected?) ...[
             if (session.lineOf(selected) != null) _News(words.editOnlyDelete),
             delete,
-          ] else if (notice != null)
-            _NoticeText(notice: notice, onAddText: onAddText)
-          else
+          ] else if (notice != null) ...[
+            InfoNote(notice.inFull(words)),
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: OutlinedButton(onPressed: onAddText, child: Text(words.addText)),
+            ),
+          ] else
             Text(session.isReading(page) ? words.editReading : words.editHint),
         ],
       ),
@@ -214,27 +296,6 @@ class _News extends StatelessWidget {
       textAlign: TextAlign.center,
       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
-  );
-}
-
-class _NoticeText extends StatelessWidget {
-  const _NoticeText({required this.notice, required this.onAddText});
-  final EditNotice notice;
-  final VoidCallback onAddText;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      InfoNote([notice.text(context.words), context.words.editAddInstead].join(' ')),
-      Align(
-        alignment: AlignmentDirectional.centerEnd,
-        child: Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: OutlinedButton(onPressed: onAddText, child: Text(context.words.addText)),
-        ),
-      ),
-    ],
   );
 }
 

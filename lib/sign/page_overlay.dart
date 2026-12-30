@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
 import '../workspace/page_gestures.dart';
@@ -254,7 +255,9 @@ class _TextBoxState extends State<TextBox> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focus.requestFocus();
+      if (!mounted || !widget.session.wantsKeyboard && !ScreenKind.hasWindows) return;
+      widget.session.wantsKeyboard = false;
+      _focus.requestFocus();
     });
   }
 
