@@ -482,6 +482,7 @@ final class TryOutTests: XCTestCase {
         openTool("edit")
         XCTAssertTrue(part("Ferry times").waitForExistence(timeout: 15), "The lines are there")
         shot("50-edit")
+        let top = app.buttons["Done"].firstMatch.frame.minY
         // The end of the line, so that the cursor lands there.
         part("The boat leaves").coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
         let line = app.textViews["edit-line"]
@@ -489,6 +490,7 @@ final class TryOutTests: XCTestCase {
         let isThere = line.waitForExistence(timeout: 20)
         shot("51-edit-cursor")
         XCTAssertTrue(isThere, "The line can be typed in")
+        XCTAssertEqual(app.buttons["Done"].firstMatch.frame.minY, top, accuracy: 1, "The keyboard doesn't push the bar into the clock")
         app.typeText(" Not on Friday")
         shot("52-edit-typing")
         XCTAssertTrue(app.buttons["Bold"].exists && app.buttons["Serif"].exists, "The bar is above the keyboard")

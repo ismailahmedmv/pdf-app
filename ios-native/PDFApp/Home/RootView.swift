@@ -31,6 +31,8 @@ struct RootView: View {
                 .accessibilityAddTraits(.isModal)
             }
         }
+        // The reader looks after the keyboard itself. What is behind it may not move it.
+        .ignoresSafeArea(app.reader == nil ? [] : .keyboard, edges: .bottom)
         .glides(app.reader.map(ObjectIdentifier.init))
         .sheet(item: $app.sheet) { sheet in
             switch sheet {
@@ -77,7 +79,8 @@ struct RootView: View {
     @ViewBuilder private var tabs: some View {
         if isWide {
             HStack(spacing: 0) {
-                SideTabs()
+                // The row of places is higher than what a keyboard leaves on an iPad, and would push everything up.
+                SideTabs().ignoresSafeArea(.keyboard, edges: .bottom)
                 Divider().ignoresSafeArea()
                 page
             }
