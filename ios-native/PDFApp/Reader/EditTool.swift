@@ -95,9 +95,15 @@ final class EditTool: ObservableObject {
     func edit(_ line: EditLine, page: Int, cursor: CGFloat? = nil) {
         finishTyping()
         picture = nil
-        let now = line.with(line.text, face: line.face, wanted: line.wanted, on: pages[page]?.room ?? .infinite)
+        let now = line.with(line.text, face: line.face, wanted: line.wanted, on: room(line, page))
         typing = Typing(page: page, old: line, now: now, cursor: cursor ?? (line.isLeftwards ? 0 : 1))
         show(page)
+    }
+
+    /// Up to the next line beside it, or the edge of the page.
+    private func room(_ line: EditLine, _ page: Int) -> CGRect {
+        guard let room = pages[page]?.room else { return .infinite }
+        return line.room(beside: lines(page).filter { $0.id != line.id }, in: room)
     }
 
     func choose(_ hit: EditPicture, page: Int) {
@@ -114,7 +120,7 @@ final class EditTool: ObservableObject {
         var wish = typing.now
         change(&wish)
         guard wish != typing.now else { return }
-        typing.now = typing.old.with(wish.text, face: wish.face, wanted: wish.wanted, on: pages[typing.page]?.room ?? .infinite)
+        typing.now = typing.old.with(wish.text, face: wish.face, wanted: wish.wanted, on: room(typing.old, typing.page))
         self.typing = typing
         setDraft()
         model.draftSoon()

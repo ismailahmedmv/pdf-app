@@ -62,10 +62,17 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   apart, `LineText` reads the words from the places of the letters, `PageInstructions` finds the instruction that wrote a line and takes only that out, and Core Text makes the new line
   as a small PDF whose text and fonts go on top. So the new words are real text, which search finds and Edit can change
   again. `SavedFile` reads only the plain form that PDFKit writes: never give it somebody's file.
-  PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These three files and
-  nothing else in the app read raw PDF. They need no Apple parts besides `Packing`, so they can be tried on Linux.
+  PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These files,
+  `PageLines`, `UnseenCopies` and `PageLinks`, and nothing else in the app, read raw PDF. They need no Apple parts besides `Packing`, so they can be tried on Linux.
 - **A line that was changed in the app for the other systems is a picture here.** Its words are also in the name of a marked
   part, `/EditedLine`, and in unseen text with a font of its own. When the picture goes, all of that goes.
+- **`PageLines` decides what a line is.** A page has only pieces of text at places. Columns, table cells and boxes to tick
+  stay apart: it looks at rules and colours between them, at the room, and at what the rows above and below do. The shared
+  app has the same rules in `page_lines.dart`, so change both. Lines come in the order in which the page draws them.
+- **A line takes its unseen copies and its links along** (`UnseenCopies`, `PageLinks`). A link stays only on words or an
+  address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
+- **A small file can be made to hang the app.** Everything that compares many things with many others in these files has a
+  limit and then gives up with `Damaged`. Keep that, and `testFilesMadeToHangTheAppAreRefused`.
 - **While Edit is open, the PDF itself doesn't change.** `EditTool` holds what is gone and new for each page, and
   `DarkPage.standIn` shows a file with only that page in its place. Done makes one new version and one step to undo.
 - **Give a new document its delegate before anything asks for a page.** Otherwise its pages aren't `DarkPage`, and can't be
@@ -120,7 +127,7 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
 - **Cropping hides, it doesn't remove.** The crop screen says so.
 - **Edit changes one line at a time.** The whole line gets one look and one of the app's fonts, and nothing after it moves
-  along. Slanted lines, text inside nested drawings and hidden words are left alone. Deleted words
+  along. Slanted lines and text inside nested drawings are left alone, also unseen words there. Signs, such as boxes to tick, can only be deleted. Deleted words
   also leave what the file says to screen readers, and a deleted picture takes its recognised words along and leaves the
   file if nothing else uses it. But old words can still be elsewhere, such as in contents or attachments, so never call
   this a way to black something out. `test/fixtures/edit` holds the sample files that both apps are tested with.
