@@ -4049,6 +4049,15 @@
   "@helpCroppingText": {
     "source_text": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those."
   },
+  "helpEditing": "ފޮޅުވަތެއް ފޮހެލުމުން އެ މުޅިން ފޮހެވޭތަ؟",
+  "@helpEditing": {
+    "source_text": "Is a line that I delete gone for good?",
+    "description": "Question"
+  },
+  "helpEditingText": "އެ ޞަފްޙާއިން ފޮހެވޭނެއެވެ. އެކަމަކު އެ ލިޔުން ފައިލުގެ ނަމުގައި، ފައިލުގެ ސުރުޚީގައި ނުވަތަ އެހެން ޞަފްޙާއެއްގައި ވެސް އޮވެދާނެއެވެ. އެހެންކަމުން ސިއްރު އެއްޗެއް ފޮނުއްވުމުގެ ކުރިން އަލުން އެއްފަހަރު ބައްލަވާށެވެ.",
+  "@helpEditingText": {
+    "source_text": "It is gone from that page. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret."
+  },
   "helpSize": "ފައިލެއްގެ ސައިޒު ކުޑަ ނުވަނީ ކީއްވެ؟",
   "@helpSize": {
     "source_text": "Why did my file not get smaller?",
