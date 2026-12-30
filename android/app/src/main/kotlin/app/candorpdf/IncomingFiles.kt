@@ -38,13 +38,20 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     private val waiting = ArrayDeque<Map<String, Any>>()
     private var isClosed = false
 
+    /** How many times files were handed over that are still being copied. */
+    private var coming = 0
+
     init {
         // Left behind if the app was stopped before Dart read them.
         worker.execute { folder.deleteRecursively() }
         channel.setMethodCallHandler { call, result ->
-            if (call.method == "next") result.success(waiting.removeFirstOrNull()) else result.notImplemented()
+            if (call.method == "next") result.success(next()) else result.notImplemented()
         }
     }
+
+    /** Null when there is nothing. While files are still being copied Dart hears that instead, so that it can show it. */
+    private fun next(): Map<String, Any>? =
+        waiting.removeFirstOrNull() ?: if (coming > 0) mapOf("coming" to true) else null
 
     fun receive(intent: Intent) {
         filesIn(intent)?.let { copy(it) }
@@ -61,6 +68,8 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun copy(files: List<Uri>, wereChosen: Boolean = false) {
+        coming++
+        channel.invokeMethod("available", null) // Dart asks for the next one then, and hears that it is coming.
         worker.execute {
             val roomForAll = roomInMemory()
             var room = roomForAll
@@ -84,6 +93,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     }
 
     private fun deliver(entries: List<Map<String, Any>>) {
+        coming--
         if (isClosed) {
             entries.forEach(::deleteCopy)
             return

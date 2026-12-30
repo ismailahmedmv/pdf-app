@@ -12,6 +12,8 @@ class FakeIncoming extends Fake implements IncomingFiles {
   Stream<Arrival> get arrivals => _arrivals.stream;
   @override
   final ValueNotifier<bool> isDragging = ValueNotifier(false);
+  @override
+  final ValueNotifier<bool> isComing = ValueNotifier(false);
 
   void add(PdfFile file) => addTogether([file]);
 

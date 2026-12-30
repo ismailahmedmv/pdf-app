@@ -321,7 +321,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
             isShown: active == null,
             // Its messages belong above its own bar, and those of this page over whatever is in sight.
             child: ScaffoldMessenger(
-              child: HomePage(workspace: _workspace, view: _homeView),
+              child: HomePage(
+                workspace: _workspace,
+                view: _homeView,
+                isFileComing: widget.incomingFiles.isComing,
+              ),
             ),
           ),
           for (final tab in tabs)

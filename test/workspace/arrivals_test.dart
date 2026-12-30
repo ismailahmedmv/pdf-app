@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,12 @@ Future<(AppTester, FakeIncoming)> _start(
   await app.settle(4);
   return (app, incoming);
 }
+
+/// The start of a photo that says it has 40,000 by 40,000 pixels.
+final _hugePhoto = Uint8List.fromList([
+  ...[0, 0, 0, 12, ...ascii.encode('ftypheic')],
+  ...[0, 0, 0, 20, ...ascii.encode('ispe'), 0, 0, 0, 0, 0, 0, 0x9c, 0x40, 0, 0, 0x9c, 0x40],
+]);
 
 PdfFile _pdf(String name) => AppTester.read('test/fixtures/$name.pdf');
 
@@ -190,14 +197,47 @@ void main() {
     expect(sizeOf(2).longestSide, closeTo(841.89, 0.1));
     expect(sizeOf(2).shortestSide, closeTo(595.28, 0.1));
 
-    // What is no picture after all is named, and the others stay.
+    // What is no picture after all, or too large, is named, and the others stay.
     final other = PdfFile(name: 'broken.jpg', bytes: Uint8List.fromList([255, 216, 255, 0]));
-    incoming.addTogether([], pictures: [photo, other]);
+    final large = PdfFile(name: 'large.heic', bytes: _hugePhoto);
+    incoming.addTogether([], pictures: [photo, other, large]);
     await app.tapText('Full A4 page');
     await app.until(() => find.byType(AlertDialog).evaluate().isNotEmpty);
     expect(find.textContaining('broken.jpg'), findsOneWidget);
+    expect(find.textContaining('large.heic is too large for the memory'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  for (final (what, size) in [('phone', phone), ('tablet', tablet)]) {
+    testWidgets('home shows on a $what that a file is on its way', (tester) async {
+      final (app, incoming) = await _start(tester, size: size);
+      final sign = find.byType(LinearProgressIndicator);
+      // Most files are there before anybody could see a sign.
+      incoming.isComing.value = true;
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(sign, findsNothing);
+      incoming.isComing.value = false;
+      await tester.pump(const Duration(seconds: 1));
+      expect(sign, findsNothing);
+
+      incoming.isComing.value = true;
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(sign, findsOneWidget);
+      await app.picture('coming $what');
+      // The app can be used meanwhile, because it can take minutes.
+      await app.tapText('Tools');
+      expect(find.text('Make smaller'), findsWidgets);
+      expect(sign, findsOneWidget);
+      incoming.isComing.value = false;
+      await tester.pump();
+      expect(sign, findsNothing);
+      // No timer is left when the app is closed in the middle.
+      incoming.isComing.value = true;
+      await tester.pump();
+      await tester.pumpWidget(const SizedBox());
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('what comes while the app asks about a photo waits for the answer', (tester) async {
     final (app, incoming) = await _start(tester);
