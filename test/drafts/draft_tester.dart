@@ -149,10 +149,17 @@ class DraftTester {
   int get drafts => files.where((file) => p.basename(file.path) == 'draft.json').length;
 
   Future<void> goOn([String? name]) async {
+    final tabs = app.workspace.tabs.length;
     await app.tap(name == null ? find.text('Go on') : find.bySemanticsLabel('Go on with $name'));
     await rest();
-    await app.settle();
+    // The file opens, or something says why not.
+    await app.until(
+      () => app.workspace.tabs.length > tabs || find.byType(SnackBar).evaluate().isNotEmpty || isAsked,
+    );
   }
+
+  bool get isAsked =>
+      find.byWidgetPredicate((widget) => widget is Dialog || widget is AlertDialog).evaluate().isNotEmpty;
 
   /// Turns the first page of the open file and keeps all others.
   Future<void> turnPage() async {

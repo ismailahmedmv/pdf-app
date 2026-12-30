@@ -6,6 +6,21 @@ import 'package:pdfrx/pdfrx.dart';
 import '../core/open_link.dart';
 import '../words/words.dart';
 
+/// The links on the pages that the viewer has painted. They can come long after the page itself.
+class PageLinks extends ChangeNotifier {
+  final _links = <int, List<PdfLink>>{};
+
+  /// By the number of the page.
+  List<PdfLink> operator [](int page) => _links[page] ?? const [];
+
+  /// While the viewer paints, so whoever listens has to wait for the end of that.
+  void operator []=(int page, List<PdfLink> links) {
+    if (identical(_links[page], links)) return;
+    _links[page] = links;
+    notifyListeners();
+  }
+}
+
 /// Tells where a link leads while the mouse is over it, in a corner of the pages as browsers do.
 ///
 /// It is only a hint. The question after a click shows the whole address, see `LinkDialog`.
@@ -15,8 +30,7 @@ class LinkAddress extends StatefulWidget {
   /// Of the pages in [child].
   final PdfViewerController viewer;
 
-  /// The links on the pages that have been in sight, by the number of the page.
-  final Map<int, List<PdfLink>> links;
+  final PageLinks links;
   final Widget child;
 
   @override
@@ -32,20 +46,23 @@ class _LinkAddressState extends State<LinkAddress> {
   bool _isLow = false;
   bool _looksAgain = false;
 
+  late final Listenable _news = Listenable.merge([widget.viewer, widget.links]);
+
   @override
   void initState() {
     super.initState();
-    widget.viewer.addListener(_onMove);
+    _news.addListener(_onNews);
   }
 
   @override
   void dispose() {
-    widget.viewer.removeListener(_onMove);
+    _news.removeListener(_onNews);
     super.dispose();
   }
 
-  /// The pages can move under a mouse that rests. They also do so while they get their size, too early for a new look.
-  void _onMove() {
+  /// The pages can move under a mouse that rests, and their links can come later. Both also happen while the screen is
+  /// made, too early for a new look.
+  void _onNews() {
     if (_mouse == null || _looksAgain) return;
     _looksAgain = true;
     scheduleMicrotask(() {
@@ -78,7 +95,7 @@ class _LinkAddressState extends State<LinkAddress> {
     final index = viewer.layout.pageLayouts.indexWhere((page) => page.contains(place));
     if (index < 0 || index >= viewer.pages.length) return null;
     final page = viewer.pages[index];
-    for (final link in widget.links[page.pageNumber] ?? const <PdfLink>[]) {
+    for (final link in widget.links[page.pageNumber]) {
       // The others are comments and form fields.
       if (link.dest == null && link.url == null) continue;
       final pageRect = viewer.layout.pageLayouts[index];
@@ -98,6 +115,7 @@ class _LinkAddressState extends State<LinkAddress> {
       children: [
         MouseRegion(
           opaque: false,
+          onEnter: (event) => _look(event.position),
           onHover: (event) => _look(event.position),
           onExit: (_) => _look(null),
           child: widget.child,

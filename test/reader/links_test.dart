@@ -234,6 +234,18 @@ void main() {
       await app.picture('link address dhivehi');
     });
 
+    testWidgets('it comes to a mouse that rests while the page loads', variant: onComputer, (tester) async {
+      final app = await start(tester, size: computer);
+      final place = placeOf(app, 0);
+      final pointer = await mouse(app);
+      await pointer.moveTo(place);
+      await app.workspace.close(app.workspace.tabs.single);
+      await app.settle();
+      await app.openFile(PdfFile(name: 'links.pdf', bytes: _fileWithLinks()));
+      await app.until(() => shown() != null);
+      expect(shown(), startsWith('https://www.example.com'));
+    });
+
     testWidgets('it goes when the question opens', variant: onComputer, (tester) async {
       final app = await start(tester, size: computer);
       final pointer = await mouse(app);

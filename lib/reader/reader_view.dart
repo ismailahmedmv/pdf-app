@@ -64,6 +64,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     onFit: fit,
   );
   final _lightPages = LightPages();
+  final _links = PageLinks();
   final _searchFocus = FocusNode(debugLabel: 'Search');
   final _spokenMark = SpokenMark();
   @override
@@ -129,6 +130,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _searcher.dispose();
     _viewer.removeListener(_noteView);
     _lightPages.dispose();
+    _links.dispose();
     pages.dispose();
     _searchFocus.dispose();
     hasSelection.dispose();
@@ -375,9 +377,6 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   void _tell(String message) {
     if (mounted) showMessage(context, message);
   }
-
-  /// What the viewer has painted, by the number of the page.
-  final _links = <int, List<PdfLink>>{};
 
   void _onLinkTap(PdfLink link) {
     if (link.dest case final dest?) {

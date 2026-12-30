@@ -151,9 +151,12 @@ class RecentFiles extends ChangeNotifier {
   /// Held by the window of the app that [lastOpen] is about. The system lets go of it when that window is gone.
   RandomAccessFile? _openLock;
 
+  /// Lets go of that lock, after all that was asked for is written. Windows deletes no file that is open.
+  Future<void> close() => _queue.add(() async => _openLock?.close());
+
   @override
   void dispose() {
-    _openLock?.close().ignore();
+    close().ignore();
     super.dispose();
   }
 

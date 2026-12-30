@@ -61,9 +61,13 @@ void main() {
     return results.single;
   }
 
+  /// Waits for all that the app reads and writes of its lists, because that goes one after the other.
+  Future<void> rest(AppTester app) => done(app, workspace.recentFiles.lastOpen());
+
   /// Ends the app, if wished without a word, and starts it again.
   Future<void> startAgain(AppTester app, {bool isStopped = false}) async {
     final tester = app.tester;
+    await rest(app);
     if (!isStopped) {
       final answer = tester.binding.handleRequestAppExit();
       await app.settle();
@@ -79,7 +83,7 @@ void main() {
         child: PdfApp(key: UniqueKey(), workspace: workspace, incomingFiles: FakeIncoming()),
       ),
     );
-    await app.until(() => workspace.recentFiles.isLoaded);
+    await rest(app);
   }
 
   testWidgets('offers the files that were open, and shows the same one', variant: onComputer, (tester) async {
@@ -191,7 +195,7 @@ void main() {
     final note = list.readAsStringSync();
     // This one ends, and what it has written plays the note of a window that is still there.
     await tester.pumpWidget(const SizedBox());
-    workspace.recentFiles.dispose();
+    await done(app, workspace.recentFiles.close().then((_) => true));
     await app.settle(4);
     final (first, answer) = await done(app, startOtherWindow('${folder.path}/recent/open.lock'));
     expect(answer, 'locked');

@@ -43,7 +43,10 @@ void main() {
     final folder = Directory(p.join((await getApplicationSupportDirectory()).path, 'try_out'));
     readingMemory = ReadingMemory(storage: MemoryStorage());
     recentFiles = RecentFiles(directory: await folder.create(recursive: true), memory: readingMemory);
-    addTearDown(() => folder.delete(recursive: true));
+    addTearDown(() async {
+      await recentFiles.close();
+      await folder.delete(recursive: true);
+    });
   });
 
   testWidgets('shows a PDF and remembers it', (tester) async {

@@ -230,6 +230,9 @@ see the top of `test/engine_web/run.mjs`. When the random taps fail, the message
 `test/workspace/every_control_test.dart`. Tests of what fits call `AppTester.loadFonts` before the app starts, because
 every letter is a wide box otherwise. Dhivehi words with large letters are the widest: try both together.
 
+A test waits with `app.until` for the result of anything that uses the disk or PDFium, because a busy computer can take
+seconds for it. A fixed number of rounds with `app.settle` is only enough for what the app draws.
+
 `python3 tool/full_test.py --only pictures --before origin/main` shows only the screens that a change made different,
 side by side. It and `tool/ios_test_log.py` for the Swift app end in a few lines: read those, not the logs. Do not test
 by hand what a script can: write the test.
