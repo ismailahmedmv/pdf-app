@@ -175,3 +175,26 @@ String everythingIn(PdfFile file) {
   }
   return '$all';
 }
+
+/// A file with one page that draws [content], given as often as [times].
+PdfFile page(
+  String content, {
+  int times = 1,
+  String font = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+}) {
+  final stream = deflate(latin1.encode(content));
+  final bytes = BytesBuilder()
+    ..add(
+      latin1.encode(
+        '%PDF-1.4\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'
+        '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'
+        '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << /Font << /F1 $font >> >> '
+        '/Contents [${'4 0 R ' * times}] >>\nendobj\n'
+        '4 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n',
+      ),
+    )
+    ..add(stream)
+    // PDFium finds the objects without a table.
+    ..add(latin1.encode('\nendstream\nendobj\ntrailer\n<< /Root 1 0 R /Size 5 >>\n%%EOF\n'));
+  return PdfFile(name: 'page.pdf', bytes: bytes.takeBytes());
+}

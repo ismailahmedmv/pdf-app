@@ -288,8 +288,10 @@ class PageLine {
     this.isBold = false,
     this.isItalic = false,
     this.family = LetterFamily.plain,
+    bool? isRightAligned,
     Rect? area,
-  }) : area = area ?? box;
+  }) : area = area ?? box,
+       isRightAligned = isRightAligned ?? isRightToLeft;
 
   /// For [PageEdit.removed].
   final Set<int> ids;
@@ -312,6 +314,9 @@ class PageLine {
   /// As 0xFFRRGGBB.
   final int color;
   final bool isRightToLeft;
+
+  /// Whether the right end stays where it is when the line gets longer.
+  final bool isRightAligned;
 
   /// False when the line goes up, down or at an angle, or is seen as in a mirror.
   final bool isLevel;

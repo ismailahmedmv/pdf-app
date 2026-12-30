@@ -74,7 +74,7 @@ class EditedLine {
   /// From the side where the line starts on the page to the other edge of the page, without touching that.
   double get _longest {
     const margin = 4.0;
-    return max(20, (line.isRightToLeft ? line.box.right : pageWidth - line.box.left) - margin);
+    return max(20, (line.isRightAligned ? line.box.right : pageWidth - line.box.left) - margin);
   }
 
   /// Whether the line reaches the edge of the page, so that its letters are smaller than [size].
@@ -141,7 +141,7 @@ class EditedLine {
   late final Rect textBox = () {
     final width = max(_painter.width, 1.0);
     final top = line.baseline - _painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
-    final left = line.isRightToLeft ? line.box.right - width : line.box.left;
+    final left = line.isRightAligned ? line.box.right - width : line.box.left;
     return Rect.fromLTWH(left, top, width, _painter.height);
   }();
 
@@ -159,9 +159,11 @@ class EditedLine {
     text: text,
     box: textBox,
     baseline: line.baseline,
-    size: shownSize,
+    // With room again, the letters can be as large as they were meant to be.
+    size: size,
     color: line.color,
     isRightToLeft: isRightToLeft,
+    isRightAligned: line.isRightAligned,
     isBold: isBold,
     isItalic: line.isItalic,
     family: family,

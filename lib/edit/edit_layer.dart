@@ -499,7 +499,8 @@ class _LineFieldState extends State<_LineField> {
     super.dispose();
   }
 
-  static final _breaks = RegExp('[\r\n\t\u000b\u000c\u0085\u2028\u2029]+');
+  /// Also signs that nobody sees, such as a bell.
+  static final _breaks = RegExp('[\u0000-\u001f\u007f-\u009f\u2028\u2029]+');
 
   static TextEditingValue _inOneLine(TextEditingValue value) {
     if (!value.text.contains(_breaks)) return value;

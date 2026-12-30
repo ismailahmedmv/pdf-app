@@ -57,15 +57,11 @@ Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> cha
         final index = change.page;
         pdf.checkPage(index);
         if (numbers.length != pdf.pageCount) throw _unchangeable('The pages are not in order.');
+        final drawing = _read(plain, numbers[index]);
         expected[index] = pdf.withPage(index, (page) {
-          final removed = withUnseenText(
-            pdfium,
-            itemObjects(pdfium, page),
-            change.removed,
-            drawing: _read(plain, numbers[index]),
-          );
+          final removed = withUnseenText(pdfium, itemObjects(pdfium, page), change.removed, drawing: drawing);
           final whole = PageChange(page: index, removed: removed, added: change.added);
-          _changePage(pdf, page, plain, file, numbers[index], whole, work);
+          _changePage(pdf, page, drawing, plain, file, numbers[index], whole, work);
           return _expectedLooks(pdfium, page, whole);
         });
       }
@@ -105,6 +101,7 @@ PageDrawing _read(SavedFile plain, int number) {
 void _changePage(
   OpenPdf pdf,
   int page,
+  PageDrawing drawing,
   SavedFile plain,
   SavedFile file,
   int number,
@@ -112,7 +109,6 @@ void _changePage(
   _NewObjects work,
 ) {
   final pdfium = pdf.pdfium;
-  final drawing = _read(plain, number);
   final objects = itemObjects(pdfium, page);
   // The ids of what goes come from these.
   if (change.removed.isNotEmpty && !isSameDrawing(pdfium, drawing, objects)) {
@@ -136,10 +132,12 @@ void _changePage(
   final pictures = {
     if (plain.follow(drawing.lists['XObject']) case final Map<String, Object?> pictures) ...pictures,
   };
-  final facts = {
-    if (plain.follow(drawing.lists['Properties']) case final Map<String, Object?> facts) ...facts,
+  // As they are in the file that is written, because texts in them can be locked.
+  final lists = listsOf(file, before);
+  Map<String, Object?> listed(String kind) => {
+    if (file.follow(lists[kind]) case final Map<String, Object?> list) ...list,
   };
-  final fonts = {if (plain.follow(drawing.lists['Font']) case final Map<String, Object?> fonts) ...fonts};
+  final facts = listed('Properties'), fonts = listed('Font');
   final replaced = _namedFacts(plain, drawing, change.removed);
   final stillNamed = namesIn(drawing, without: change.removed).difference(replaced);
   work.left.names[number] = stillNamed;
@@ -156,7 +154,11 @@ void _changePage(
   }
   // The fonts of the unseen words say what the words were.
   final ownFonts = _ownFonts(drawing, change.removed);
-  ownFonts.forEach(fonts.remove);
+  for (final name in ownFonts) {
+    if (letterNamesOf('Font', fonts.remove(name)) case final font?) work.left.fonts.add(font);
+  }
+  work.left.fontNames[number] = fontNamesIn(drawing, without: change.removed);
+  var hasNewFonts = ownFonts.isNotEmpty;
   work.left.marks[number] = _marksOf(plain, drawing, change.removed);
 
   final stream = BytesBuilder();
@@ -187,6 +189,7 @@ void _changePage(
               final shapes = {
                 for (final shape in {...font.shapes}) shape: work.add({}, latin1.encode(shape)),
               };
+              hasNewFonts = true;
               fonts[name] = {
                 ...font.dictionary,
                 'CharProcs': {for (final (i, shape) in font.shapes.indexed) 'u${i + 1}': shapes[shape]},
@@ -202,14 +205,18 @@ void _changePage(
   result['Contents'] = work.add({}, stream.takeBytes());
   if (change.added.isNotEmpty || unused.isNotEmpty || replaced.isNotEmpty || ownFonts.isNotEmpty) {
     // Other pages can share the lists, so this page gets its own.
-    final lists = listsOf(file, before);
     if (pdf.isEncrypted && !before.containsKey('Resources') || before['Resources'] is Ref) {
       if (pdf.isEncrypted && _holdsText(lists)) throw _unchangeable('Its lists hold locked text.');
+    }
+    for (final (kind, isNew) in [('Font', hasNewFonts), ('Properties', replaced.isNotEmpty)]) {
+      if (isNew && pdf.isEncrypted && lists[kind] is Ref && _holdsText(listed(kind))) {
+        throw _unchangeable('Its lists hold locked text.');
+      }
     }
     result['Resources'] = {
       ...lists,
       'XObject': pictures,
-      if (fonts.isNotEmpty || lists.containsKey('Font')) 'Font': fonts,
+      if (hasNewFonts) 'Font': fonts,
       if (replaced.isNotEmpty) 'Properties': facts,
     };
   }
@@ -226,15 +233,14 @@ bool _holdsText(Object? value) => switch (value) {
 
 /// The names of the fonts that only the unseen words in [removed] have.
 Set<String> _ownFonts(PageDrawing drawing, Set<int> removed) {
-  final gone = {
-    for (final (:ids, start: _, end: _, line: _) in writtenLines(drawing))
-      if (removed.containsAll(ids)) ...ids,
+  // Also those in a part that another program has changed, so that it is not a line any more.
+  final own = {
+    for (final id in removed)
+      if (drawing.pieces[id] case Piece(:final marks, :final font?)
+          when marks.any((mark) => isWrittenLine(drawing.stream, drawing.stream.instructions[mark])))
+        font,
   };
-  final own = <String>{}, others = <String>{};
-  for (final (id, piece) in drawing.pieces.indexed) {
-    if (piece.font case final font?) (gone.contains(id) ? own : others).add(font);
-  }
-  return own.difference(others);
+  return own.isEmpty ? own : own.difference(fontNamesIn(drawing, without: removed));
 }
 
 /// The parts of the page around [removed] that have a list of facts, such as a number or the words for a screen reader.
@@ -315,9 +321,10 @@ Uint8List _without(
   final edits = <({int start, int end, String text})>[];
   final marks = <int>{};
   final whole = <int>{};
-  for (final (:ids, :start, :end, line: _) in writtenLines(drawing)) {
+  for (final (:ids, :mark, :start, :end, line: _) in writtenLines(drawing)) {
     if (!removed.containsAll(ids)) continue;
     whole.addAll(ids);
+    marks.addAll(pieces[ids.first].marks.where((other) => other != mark));
     edits.add((start: start, end: end, text: ' '));
   }
   for (final id in removed.difference(whole)) {

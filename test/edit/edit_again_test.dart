@@ -4,6 +4,8 @@ import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/engine/pdfium/page_pieces.dart';
+import 'package:pdf_app/engine/pdfium/saved_file.dart';
 
 import '../app_tester.dart';
 import '../engine/engine_test_tools.dart';
@@ -257,5 +259,163 @@ void main() {
     );
     expectSameLine(await lastLine(after), items.lines.last);
     expect((await texts(after)).single, contains('On it'));
+  });
+
+  testFile('signs that nobody sees are left out, and the words still go when the line does', () async {
+    final file = await type(fixture('edit/browser.pdf'), isTitle, 'Secret\u0007 word\u001b');
+    final line = await lastLine(file);
+    expect(line.text, 'Secret word');
+    final without = result(await pdfEditor.editPages(file, [PageEdit(page: 0, removed: line.ids)]));
+    expect(everythingIn(without), isNot(contains('/Type3')));
+  });
+
+  testFile('a line stays on its side when its words go the other way', () async {
+    final session = EditSession(
+      file: await type(fixture('edit/browser.pdf'), isTitle, 'ފެރީ'),
+      pageSizes: await sizes(fixture('edit/browser.pdf')),
+      onProblem: (problem) => fail('$problem'),
+    );
+    final line = await lastLine(session.file);
+    expect((line.isRightToLeft, line.isRightAligned), (true, false));
+    session
+      ..edit(0, line)
+      ..type('އައިޝަތު ނަސީމް މިއަދު މާލެއަށް', 0);
+    expect(session.editing!.shownSize, closeTo(15.75, 0.01));
+    expect(session.editing!.textBox.left, closeTo(line.box.left, 0.01));
+    session.dispose();
+  });
+
+  testFile('a line that was too long gets its size back when it is short again', () async {
+    final file = await type(fixture('edit/browser.pdf'), isTitle, 'one two three ' * 6);
+    final again = await type(file, (line) => line.text.startsWith('one two'), 'short');
+    expect((await lastLine(again)).size, closeTo(15.75, 0.01));
+    expect((await lastLine(again)).box.height, closeTo(18, 0.5));
+  });
+
+  testFile('emoji between words from right to left leave the words whole', () async {
+    const text = 'ފެރީ 👍🏽 ރޭގަނޑު';
+    final file = await type(fixture('edit/browser.pdf'), isTitle, text);
+    expect((await lastLine(file)).text, text);
+    final found = (await texts(file)).single;
+    expect(found, allOf(contains('ފެރީ'), contains('ރޭގަނޑު')));
+    expect(found.runes.where((unicode) => unicode >= 0xd800 && unicode <= 0xdfff), isEmpty);
+  });
+
+  /// A line as this app writes it, with its [facts].
+  String part(String facts, {String around = ''}) =>
+      '/EditedLine <<$facts>> BDC q 100 0 0 20 30 300 cm BI /W 1 /H 1 /BPC 8 /CS /G ID x EI Q '
+      'q BT 3 Tr /F1 10 Tf 30 305 Td (Hi) Tj ET Q EMC $around';
+  String facts({
+    String text = '72 105',
+    String box = '0.1 0.1 0.8 0.8',
+    String baseline = '0.7',
+    String size = '0.5',
+    String color = '1090453504',
+    String look = '0 1 0 0 0',
+  }) => '/Text [$text] /Box [$box] /Baseline $baseline /Size $size /Color $color /Look [$look]';
+
+  testFile('keeps a see-through colour', () async {
+    final line = await lastLine(page(part(facts())));
+    expect((line.text, line.color, line.isBold, line.size), ('Hi', 0x40ff0000, true, 10.0));
+  });
+
+  testFile('takes a line for a picture when what it says cannot be right', () async {
+    for (final wrong in [
+      facts(box: '0 0 10000000 1'),
+      facts(box: '0 0 1${'0' * 400} 1'),
+      facts(box: '0 0 -NaN 1'),
+      facts(box: '0 0 0 1'),
+      facts(baseline: '-NaN'),
+      facts(baseline: '900'),
+      facts(size: '1${'0' * 400}'),
+      facts(size: '0'),
+      facts(color: '1${'0' * 400}'),
+      facts(color: '-1'),
+      facts(text: '65 55296 66'),
+      facts(text: '65 8232 66'),
+      facts(text: '65 7'),
+      facts(text: ''),
+      facts(look: '7 0 0 0 0'),
+      facts(look: '0 0 0'),
+      '',
+      '/Text (Hi)',
+    ]) {
+      final file = page(part(wrong));
+      final items = await pdfEditor.readPageItems(file, 0);
+      expect(
+        (items.lines.length, items.pictures.length),
+        (0, 1),
+        reason: wrong.substring(0, wrong.length.clamp(0, 60)),
+      );
+      final after = await pdfEditor.editPages(file, [
+        PageEdit(page: 0, removed: {items.pictures.single.id}),
+      ]);
+      expect((await texts(PdfFile(name: 'x', bytes: after))).single, isNot(contains('Hi')));
+    }
+  });
+
+  testFile('a picture far larger than the page cannot be typed in', () async {
+    final file = page(part(facts()).replaceFirst('100 0 0 20 30 300', '90000000 0 0 20 -30 300'));
+    final line = await lastLine(file);
+    expect((line.isLevel, line.box.width <= 300), (false, true));
+  });
+
+  testFile('very many changed lines are read quickly', () async {
+    final watch = Stopwatch()..start();
+    final items = await pdfEditor.readPageItems(page(part(facts()) * 3000), 0);
+    expect(items.lines, hasLength(3000));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+  });
+
+  testFile('what another program says about a line goes with it', () async {
+    final file = page(
+      '/Span <</ActualText (Secret)>> BDC ${part(facts())} EMC BT /F1 9 Tf 9 9 Td (Stays) Tj ET',
+    );
+    final line = (await pdfEditor.readPageItems(file, 0)).lines.singleWhere((line) => line.text == 'Hi');
+    final after = result(await pdfEditor.editPages(file, [PageEdit(page: 0, removed: line.ids)]));
+    expect(everythingIn(after), allOf(isNot(contains('Secret')), contains('Stays')));
+  });
+
+  testFile('the letters go too when another page has the same lists', () async {
+    final file = await type(fixture('edit/turned.pdf'), (line) => line.isLevel, 'Secret');
+    final saved = SavedFile(file.bytes);
+    final [first, second, ...] = pageNumbers(saved);
+    final lists = (saved[first]! as Map)['Resources'];
+    final count = 'begincmap'.allMatches(everythingIn(file)).length;
+    for (final isUsed in [false, true]) {
+      final shared = PdfFile(
+        name: 'shared.pdf',
+        bytes:
+            (FileWriter()..addAll(saved, {
+                  second: {
+                    ...saved[second]! as Map<String, Object?>,
+                    'Resources': lists,
+                    if (isUsed) 'Contents': (saved[first]! as Map)['Contents'],
+                  },
+                }))
+                .write(saved.trailer),
+      );
+      final after = result(
+        await pdfEditor.editPages(shared, [PageEdit(page: 0, removed: (await lastLine(shared)).ids)]),
+      );
+      expect('begincmap'.allMatches(everythingIn(after)), hasLength(isUsed ? count : count - 1));
+      expect((await texts(after))[1].contains('Secret'), isUsed);
+    }
+  });
+
+  testFile('texts in the fonts of a locked file stay readable', () async {
+    // Other programs do not know this collection of letters.
+    isSound = false;
+    addTearDown(() => isSound = true);
+    const font =
+        '<< /Type /Font /Subtype /Type0 /BaseFont /Some /Encoding /Identity-H /DescendantFonts [<< /Type /Font '
+        '/Subtype /CIDFontType2 /BaseFont /Some /CIDSystemInfo << /Registry (Some) /Ordering (Readable) '
+        '/Supplement 0 >> >>] >>';
+    final open = page('${part(facts())} BT /F1 9 Tf 9 9 Td (Stay) Tj ET', font: font);
+    final locked = PdfFile(name: 'x', bytes: await pdfEditor.setPassword(open, 'secret'), password: 'secret');
+    final changed = await type(locked, (line) => line.text == 'Hi', 'Hello');
+    expect((await lastLine(changed)).text, 'Hello');
+    final now = PdfFile(name: 'x', bytes: await pdfEditor.setPassword(changed, null));
+    expect(everythingIn(now), contains('(Readable)'));
   });
 }

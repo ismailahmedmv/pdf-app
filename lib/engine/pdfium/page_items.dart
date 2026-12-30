@@ -134,7 +134,7 @@ Map<int, Map<String, Object?>> _writtenOn(
   PageDrawing drawing,
 ) {
   final found = <int, Map<String, Object?>>{};
-  for (final (:ids, :line, start: _, end: _) in writtenLines(drawing)) {
+  for (final (:ids, :line, mark: _, start: _, end: _) in writtenLines(drawing)) {
     final bounds = boundsOf(pdfium, objects[ids.first]);
     final area = _onPage(geometry, bounds);
     if (area == null) continue;
@@ -144,7 +144,18 @@ Map<int, Map<String, Object?>> _writtenOn(
     final (upX, upY) = geometry.toDisplay(x + c, y + d);
     final [left, bottom, right, top] = bounds;
     final written = line(geometry.displayRect(left, bottom, right, top));
+    final [x1, y1, wide, high] = written.box;
+    final [x2, y2, areaWide, areaHigh] = area;
+    // A picture can be far larger than the page. Then its line cannot be typed in.
+    final isNear =
+        x1 > x2 - geometry.displayWidth &&
+        y1 > y2 - geometry.displayHeight &&
+        x1 + wide < x2 + areaWide + geometry.displayWidth &&
+        y1 + high < y2 + areaHigh + geometry.displayHeight &&
+        written.size >= 0.1 &&
+        written.size < 2000;
     final isLevel =
+        isNear &&
         alongX > startX &&
         upY < startY &&
         (alongY - startY).abs() < 0.01 * (alongX - startX) &&
@@ -153,6 +164,7 @@ Map<int, Map<String, Object?>> _writtenOn(
       'ids': ids,
       'text': written.text,
       'isRightToLeft': written.isRightToLeft,
+      'isRightAligned': written.isRightAligned,
       'box': isLevel ? written.box : area,
       'area': area,
       'baseline': written.baseline,

@@ -25,6 +25,7 @@ class WrittenLine {
     required this.isBold,
     required this.isItalic,
     required this.isRightToLeft,
+    required this.isRightAligned,
     this.letters = const [],
   });
 
@@ -41,6 +42,7 @@ class WrittenLine {
       isBold: map['isBold']! as bool,
       isItalic: map['isItalic']! as bool,
       isRightToLeft: map['isRightToLeft']! as bool,
+      isRightAligned: map['isRightAligned']! as bool,
       letters: [
         for (final letter in map['letters']! as List)
           (
@@ -64,6 +66,9 @@ class WrittenLine {
   final bool isBold;
   final bool isItalic;
   final bool isRightToLeft;
+
+  /// Whether the right end stays where it is when the line gets longer.
+  final bool isRightAligned;
   final List<WrittenLetter> letters;
 }
 
@@ -92,12 +97,12 @@ typedef UnseenFont = ({Map<String, Object?> dictionary, Uint8List names, List<St
   final [x, y, wide, high] = line.box;
   String part(double value) => value.toStringAsFixed(6);
   final facts = [
-    '/Text [${line.text.codeUnits.join(' ')}]',
+    '/Text [${_shown(line.text).codeUnits.join(' ')}]',
     '/Box [${[(x - left) / width, (y - top) / height, wide / width, high / height].map(part).join(' ')}]',
     '/Baseline ${part((line.baseline - top) / height)}',
     '/Size ${part(line.size / height)}',
-    '/Color ${line.color & 0xffffff}',
-    '/Look [${_families.indexOf(line.family)} ${[line.isBold, line.isItalic, line.isRightToLeft].map((isSo) => isSo ? 1 : 0).join(' ')}]',
+    '/Color ${line.color & 0xffffffff}',
+    '/Look [${_families.indexOf(line.family)} ${[line.isBold, line.isItalic, line.isRightToLeft, line.isRightAligned].map((isSo) => isSo ? 1 : 0).join(' ')}]',
   ];
   final unseen = StringBuffer();
   final codes = _codesOf(line);
@@ -116,9 +121,17 @@ typedef UnseenFont = ({Map<String, Object?> dictionary, Uint8List names, List<St
   return (before: '/$_mark <<${facts.join(' ')}>> BDC\n', after: '${unseen}EMC\n');
 }
 
+/// [text] without signs that nobody sees, such as a bell, and without halves of letters.
+String _shown(String text) => String.fromCharCodes([
+  for (final unicode in text.runes)
+    if (unicode >= 0xd800 && unicode <= 0xdfff) 0xfffd else if (!_isHidden(unicode)) unicode,
+]);
+
+bool _isHidden(int unicode) =>
+    unicode < 0x20 || unicode >= 0x7f && unicode <= 0x9f || unicode == 0x2028 || unicode == 0x2029;
+
 /// How many texts [writeLine] makes for [line].
-int unseenTexts(WrittenLine line) =>
-    (line.letters.fold(0, (sum, letter) => sum + letter.text.runes.length) / _mostCodes).ceil();
+int unseenTexts(WrittenLine line) => (_codesOf(line).length / _mostCodes).ceil();
 
 typedef _Code = ({int unicode, double start, double width});
 
@@ -134,7 +147,9 @@ List<_Code> _codesOf(WrittenLine line) {
   for (final (index, (_, letter)) in letters.indexed) {
     final next = index + 1 < letters.length ? letters[index + 1].$2.left : letter.right;
     final width = max(next - letter.left, 0.0);
-    final units = [...letter.text.runes];
+    var units = [..._shown(letter.text).runes];
+    // PDFium turns the two halves of such letters around, as if they were two.
+    if (letter.isRightToLeft && units.any((unicode) => unicode > 0xffff)) units = [0x20];
     // The sign that is read last comes first, and has no room of its own.
     final ordered = letter.isRightToLeft ? units.reversed.map(turned).toList() : units;
     final wide = letter.isRightToLeft ? ordered.length - 1 : 0;
@@ -197,15 +212,24 @@ bool isWrittenLine(PageStream stream, Instruction mark) =>
     mark.name == 'BDC' && mark.operands.length > 1 && stream.textOf(mark.operands.first) == '/$_mark';
 
 /// The part of the page that holds a line, from its mark to the end of it.
-typedef WrittenPart = ({List<int> ids, int start, int end, WrittenLine Function(List<double> picture) line});
+///
+/// `mark` is the place of its first instruction in the list of instructions.
+typedef WrittenPart = ({
+  List<int> ids,
+  int mark,
+  int start,
+  int end,
+  WrittenLine Function(List<double> picture) line,
+});
 
 /// The lines on the page that [writeLine] wrote, with the ids of their pieces. The picture comes first.
 List<WrittenPart> writtenLines(PageDrawing drawing) {
   final PageDrawing(:stream, :pieces) = drawing;
   final parts = <int, List<int>>{};
+  final isLine = <int, bool>{};
   for (final (id, piece) in pieces.indexed) {
     for (final mark in piece.marks) {
-      if (isWrittenLine(stream, stream.instructions[mark])) (parts[mark] ??= []).add(id);
+      if (isLine[mark] ??= isWrittenLine(stream, stream.instructions[mark])) (parts[mark] ??= []).add(id);
     }
   }
   return [
@@ -214,7 +238,7 @@ List<WrittenPart> writtenLines(PageDrawing drawing) {
       if (!pieces[ids.first].isText && ids.skip(1).every((id) => pieces[id].isText))
         if (_factsOf(stream, stream.instructions[mark].operands.last) case final line?)
           if (_endOf(stream, mark) case final end?)
-            (ids: ids, start: stream.instructions[mark].start, end: end, line: line),
+            (ids: ids, mark: mark, start: stream.instructions[mark].start, end: end, line: line),
   ];
 }
 
@@ -252,31 +276,42 @@ WrittenLine Function(List<double> picture)? _factsOf(PageStream stream, Operand 
   double number(String key) => facts[key] == null ? 0 : stream.numberOf(facts[key]!);
   final text = numbers('/Text'), box = numbers('/Box'), look = numbers('/Look');
   final baseline = number('/Baseline'), size = number('/Size');
+  final color = number('/Color');
+  // Any program can write anything there. Comparing is false for what is not a number.
   final isWhole =
       text.isNotEmpty &&
       text.every((unit) => unit >= 0x20 && unit <= 0xffff) &&
       box.length == 4 &&
+      box.every((value) => value > -2 && value < 2) &&
       box[2] > 0 &&
       box[3] > 0 &&
-      look.length == 4 &&
+      baseline > -2 &&
+      baseline < 2 &&
+      size > 0 &&
+      size < 1000 &&
+      color >= 0 &&
+      color <= 0xffffffff &&
+      look.length == 5 &&
       look[0] >= 0 &&
-      look[0] < _families.length &&
-      size > 0;
+      look[0] < _families.length;
   if (!isWhole) return null;
+  final words = String.fromCharCodes([for (final unit in text) unit.toInt()]);
+  if (words != _shown(words)) return null;
   // Without what was lost in writing it down.
   double rounded(double value) => (value * 1000).roundToDouble() / 1000;
   return (picture) {
     final [left, top, width, height] = picture;
     return WrittenLine(
-      text: String.fromCharCodes([for (final unit in text) unit.toInt()]),
+      text: words,
       box: [left + box[0] * width, top + box[1] * height, box[2] * width, box[3] * height],
       baseline: top + baseline * height,
       size: rounded(size * height),
-      color: 0xff000000 | number('/Color').toInt() & 0xffffff,
+      color: color.toInt(),
       family: _families[look[0].toInt()],
       isBold: look[1] == 1,
       isItalic: look[2] == 1,
       isRightToLeft: look[3] == 1,
+      isRightAligned: look[4] == 1,
     );
   };
 }
