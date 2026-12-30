@@ -69,6 +69,7 @@ final class EditOverlay: UIView, UITextViewDelegate {
         field.accessibilityIdentifier = "edit-line"
         field.accessibilityLabel = String(localized: "Line of text")
         field.delegate = self
+        field.staysOpen = { [weak self] in self?.keepsKeyboard ?? false }
         field.isHidden = true
         underline.backgroundColor = .systemBlue
         underline.isUserInteractionEnabled = false
@@ -173,6 +174,9 @@ final class EditOverlay: UIView, UITextViewDelegate {
     }
 
     // MARK: Typing
+
+    /// The person can still end the typing at any moment, because then the tool ends it first.
+    private var keepsKeyboard: Bool { shownTyping != nil && tool?.typing != nil && screen.wasJustDrawnAgain }
 
     private func showTyping(_ tool: EditTool, _ document: PDFDocument) {
         guard let typing = tool.typing, let page = document.page(at: typing.page) else { return endTyping() }
@@ -284,7 +288,14 @@ final class EditOverlay: UIView, UITextViewDelegate {
     }
 
     /// Also when the person hides the keyboard, or another part of the app takes it.
-    func textViewDidEndEditing(_ field: UITextView) { if shownTyping != nil { finish() } }
+    func textViewDidEndEditing(_ field: UITextView) {
+        guard shownTyping != nil else { return }
+        guard keepsKeyboard else { return finish() }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.shownTyping != nil, !self.field.isFirstResponder else { return }
+            if !self.field.becomeFirstResponder() { self.finish() }
+        }
+    }
 
     func finish() { tool?.finishTyping() }
     func delete() { tool?.deleteLine() }
@@ -295,6 +306,9 @@ final class EditOverlay: UIView, UITextViewDelegate {
 /// Doesn't give away the words of a PDF whose owner doesn't allow copying.
 private final class LineField: UITextView {
     var mayCopy = true { didSet { textDragInteraction?.isEnabled = mayCopy } }
+    var staysOpen: () -> Bool = { false }
+
+    override func resignFirstResponder() -> Bool { !staysOpen() && super.resignFirstResponder() }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         let harmless = [#selector(paste(_:)), #selector(select(_:)), #selector(selectAll(_:)), #selector(delete(_:))]
