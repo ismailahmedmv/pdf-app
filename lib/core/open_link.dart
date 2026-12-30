@@ -18,6 +18,10 @@ bool canOpenLink(Uri link) => switch (link.scheme) {
 };
 final _onlyWords = RegExp(r'^((to|cc|bcc|subject|body)=[^&]*(&|$))*$', caseSensitive: false);
 
+/// [link] for one line that ends where there is no more room. A name for the site can stand before its address and look
+/// like another site, as in `https://www.bank.example@evil.example`, so it is left out.
+String linkInSight(Uri link) => '${link.userInfo.isEmpty ? link : link.replace(userInfo: '')}';
+
 /// Opens [link] in the person's own browser or mail app, because this one never uses the internet. False when there is no
 /// such app, or [canOpenLink] says no.
 Future<bool> openLink(Uri link) async {
