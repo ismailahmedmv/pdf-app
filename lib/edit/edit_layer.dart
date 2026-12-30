@@ -90,7 +90,7 @@ class _EditLayerState extends State<EditLayer> {
 
   /// The places on this page where something is gone, by id. The line being typed in comes first, because it waits.
   Map<int, Rect> get _gone => {
-    for (final line in [?_editingHere, ..._session.changedLines(_page)]) line.line.ids.first: line.line.box,
+    for (final line in [?_editingHere, ..._session.changedLines(_page)]) line.line.ids.first: line.line.area,
     for (final picture in _session.itemsOn(_page)?.pictures ?? const <PictureOnPage>[])
       if (_session.isPictureDeleted((page: _page, id: picture.id))) picture.id: picture.box,
   };
@@ -499,7 +499,8 @@ class _LineFieldState extends State<_LineField> {
     super.dispose();
   }
 
-  static final _breaks = RegExp('[\r\n\t\u000b\u000c\u0085\u2028\u2029]+');
+  /// Also signs that nobody sees, such as a bell.
+  static final _breaks = RegExp('[\u0000-\u001f\u007f-\u009f\u2028\u2029]+');
 
   static TextEditingValue _inOneLine(TextEditingValue value) {
     if (!value.text.contains(_breaks)) return value;

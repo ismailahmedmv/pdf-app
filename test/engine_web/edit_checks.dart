@@ -4,6 +4,7 @@ import 'dart:ui';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 /// Finding text and pictures on a page, and taking them out.
 Future<void> runEditChecks(
@@ -59,4 +60,37 @@ Future<void> runEditChecks(
   check('edit keeps the password', (await pdfEditor.inspect(still)).isEncrypted, true);
   final left = await pdfEditor.readPageItems(still, 0);
   check('edit with a password', (left.lines.length, left.pictures.length), (0, 2));
+
+  const text = 'Boat މިއަދު';
+  final title = items.lines.first;
+  final written = result(
+    'edit-written',
+    await pdfEditor.editPages(file, [
+      PageEdit(
+        page: 0,
+        removed: title.ids,
+        added: [
+          PictureStamp(
+            page: 0,
+            rect: title.box,
+            picture: red,
+            line: PageLine(ids: const {}, text: text, box: title.box, baseline: title.baseline, size: 12.5),
+            letters: [
+              for (final (i, letter) in ['B', 'o', 'a', 't', ' '].indexed)
+                (text: letter, left: 20.0 + i * 4, right: 24.0 + i * 4, isRightToLeft: false),
+              for (final (i, letter) in ['މި', 'އަ', 'ދު'].indexed)
+                (text: letter, left: 50.0 - i * 4, right: 54.0 - i * 4, isRightToLeft: true),
+            ],
+          ),
+        ],
+      ),
+    ]),
+  );
+  final again = await pdfEditor.readPageItems(written, 0);
+  check('a changed line is a line again', (again.lines.last.text, again.lines.last.size), (text, 12.5));
+  check('its picture is not one to delete', again.pictures.length, 1);
+  final document = await PdfDocument.openData(written.bytes);
+  final found = (await document.pages.first.loadText())!.fullText;
+  await document.dispose();
+  check('search finds a changed line', (found.contains('Boat'), found.contains('މިއަދު')), (true, true));
 }
