@@ -848,9 +848,9 @@
   "@promiseExport": {
     "source_text": "For use in other apps."
   },
-  "picturesLeftOut": "މި ފައިލްތައް ހިމަނާފައެއް ނުވެއެވެ. އެއީ ހަލާކުވެފައިވާ ފައިލްތަކަކަށް ނުވަތަ ފޮޓޯ ނޫން އެއްޗެއްސަކަށް ވެދާނެއެވެ: {names}",
+  "picturesLeftOut": "މި ފައިލްތައް ހިމަނާފައެއް ނުވެއެވެ. އެއީ ހަލާކުވެފައިވާ ފައިލްތަކަކަށް ނުވަތަ މި ޑިވައިސްއަށް ކިޔަން ނޭނގޭ ބާވަތެއްގެ ފައިލްތަކަކަށް ވެދާނެއެވެ: {names}",
   "@picturesLeftOut": {
-    "source_text": "Left out, because they may be damaged or not pictures: {names}.",
+    "source_text": "Left out, because they may be damaged or of a kind that this device cannot read: {names}.",
     "description": "{names} are the names of files"
   },
   "@_recent": {
@@ -1006,6 +1006,26 @@
   "licencesHint": "މި އެޕް ހެދުމުގައި ބޭނުންކޮށްފައިވާ ހިލޭ ސޮފްޓްވެއަރ",
   "@licencesHint": {
     "source_text": "The free software used to make this app"
+  },
+  "privacyPolicy": "ޕްރައިވެސީ ޕޮލިސީ",
+  "@privacyPolicy": {
+    "source_text": "Privacy policy"
+  },
+  "privacyPolicyHint": "ބްރައުޒަރުގައި GitHub ގެ ޞަފްޙާއެއް ހުޅުވޭނެ",
+  "@privacyPolicyHint": {
+    "source_text": "Opens a page on GitHub in your browser"
+  },
+  "contactUs": "އަޅުގަނޑުމެންނާ ގުޅުއްވާ",
+  "@contactUs": {
+    "source_text": "Contact us"
+  },
+  "contactPageHint": "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ",
+  "@contactPageHint": {
+    "source_text": "Opens a public page on GitHub. Do not put private details or documents there"
+  },
+  "contactMailHint": "މިއިން ހުޅުވޭނީ އީމެއިލް އެޕެވެ. އެޑްރެހަކީ {address} އެވެ",
+  "@contactMailHint": {
+    "source_text": "Opens your mail app. The address is {address}"
   },
   "version": "ވާޝަން {version}",
   "@version": {
@@ -2036,18 +2056,44 @@
     "source_text": "This link leaves the file",
     "description": "Title"
   },
-  "linkText": "މިއީ އިންޓަނެޓާ ނުލައި މަސައްކަތްކުރާ އެޕަކަށްވާތީ، މި އެޕަކުން ލިންކެއް ނުހުޅުވޭނެއެވެ. އެހެން އެޕެއްގައި ބޭނުންކުރެއްވުމަށް ލިންކް ކޮޕީކުރައްވާށެވެ.",
+  "openLinkTitle": "މި ލިންކް ހުޅުވަންވީތަ؟",
+  "@openLinkTitle": {
+    "source_text": "Open this link?",
+    "description": "Title. The address is below it"
+  },
+  "openLinkText": "އެ ހުޅުވޭނީ މި އެޕުން ބޭރުގައި، އާންމުގޮތެއްގައި ބްރައުޒަރުގައެވެ.",
+  "@openLinkText": {
+    "source_text": "It opens outside this app, usually in your browser."
+  },
+  "openMailText": "އެ ހުޅުވޭނީ މި އެޕުން ބޭރުގައި، އީމެއިލް އެޕުގައެވެ.",
+  "@openMailText": {
+    "source_text": "It opens in your mail app, outside this app."
+  },
+  "linkText": "މި އެޕަކުން މި ބާވަތުގެ ލިންކެއް ނުހުޅުވޭނެއެވެ. އެހެން އެޕެއްގައި ބޭނުންކުރެއްވުމަށް ލިންކް ކޮޕީކުރައްވާށެވެ.",
   "@linkText": {
-    "source_text": "This app works offline and does not open links. Copy it to use in another app."
+    "source_text": "This app cannot open this kind of link. Copy it to use in another app."
   },
   "copyLink": "ލިންކް ކޮޕީކުރޭ",
   "@copyLink": {
     "source_text": "Copy link",
     "description": "Button"
   },
+  "copyAddress": "އެޑްރެސް ކޮޕީކުރޭ",
+  "@copyAddress": {
+    "source_text": "Copy address",
+    "description": "Button. The address of a mail"
+  },
   "linkCopied": "ލިންކް ކޮޕީކުރެވިއްޖެ",
   "@linkCopied": {
     "source_text": "Link copied"
+  },
+  "addressCopied": "އެޑްރެސް ކޮޕީކުރެވިއްޖެ",
+  "@addressCopied": {
+    "source_text": "Address copied"
+  },
+  "linkNotOpened": "މި އެއްވެސް އެޕަކުން ނުހުޅުވުނެވެ. އެހެން އެޕެއްގައި ބޭނުންކުރެއްވޭނެގޮތަށް އެޑްރެސް ވަނީ ކޮޕީކުރެވިފައެވެ.",
+  "@linkNotOpened": {
+    "source_text": "No app could open this. The address is copied, so you can use it in another app."
   },
   "printingNotAllowed": "މި ފައިލުގެ ވެރިފަރާތުން ޕްރިންޓްކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. ނުވަތަ ހުއްދަދެނީ ހަމައެކަނި ސާފުކަން ކުޑަކޮށެވެ.",
   "@printingNotAllowed": {
@@ -2526,9 +2572,9 @@
   "@refusedTitle": {
     "source_text": "{count, plural, =1{This file cannot be opened} other{Some files cannot be opened}}"
   },
-  "refusedNotPdf": "{name} އަކީ ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފައިލް ހެއްދެވި އެޕުން ހުޅުއްވާފައި، އެތަނުން ޕީޑީއެފް އެއްގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ. އެއަށްފަހު އެ ޕީޑީއެފް މިތަނުން ހުޅުއްވާށެވެ.",
+  "refusedNotPdf": "{name} އަކީ ޕީޑީއެފް އެއް ނުވަތަ މި އެޕަށް ކިޔޭނެ ފޮޓޯއެއް ނޫނެވެ. އެ ފައިލް ހެއްދެވި އެޕުން ހުޅުއްވާފައި، އެތަނުން ޕީޑީއެފް އެއްގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ. އެއަށްފަހު އެ ޕީޑީއެފް މިތަނުން ހުޅުއްވާށެވެ.",
   "@refusedNotPdf": {
-    "source_text": "{name} is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here."
+    "source_text": "{name} is not a PDF or a picture that this app can read. Open it in the app that made it, and save it as a PDF there. Then open that here."
   },
   "refusedPicture": "{name} އަކީ ފޮޓޯއެކެވެ. ޕީޑީއެފް އެއް ނޫނެވެ. އެ ފޮޓޯއިން ޕީޑީއެފް އެއް ހެއްދެވުމަށް، މި އެޕުން \"{tool}\" އިޚްތިޔާރުކުރައްވާށެވެ.",
   "@refusedPicture": {
@@ -2772,6 +2818,26 @@
   "signatureHint": "ސޮއި ޖައްސަންވީ ތަނަށް ޖައްސަވާ",
   "@signatureHint": {
     "source_text": "Tap the page where the signature goes"
+  },
+  "signHintFirst": "އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮވުމަށްފަހު، ޞަފްޙާގައި ޖައްސަވާ",
+  "@signHintFirst": {
+    "source_text": "Choose what to add, then tap the page",
+    "description": "For somebody who has never signed or filled in a file. The buttons are beside or below the page"
+  },
+  "signHintSpoken": "އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮއްވަވާށެވެ. އެ ޖެހޭނީ ސްކްރީނުގެ މެދުގައެވެ. އެއަށްފަހު އެހެން ތަނަކަށް ގެންދެވޭނެއެވެ.",
+  "@signHintSpoken": {
+    "source_text": "Choose what to add. It goes in the middle of the screen. Then you can move it.",
+    "description": "What a screen reader says instead of signHintFirst"
+  },
+  "signHintFields": "ފުރިހަމަކުރުމަށް ފީލްޑުގައި ޖައްސަވާ، ނުވަތަ އިތުރުކުރަން ބޭނުންވާ އެއްޗެއް ހޮއްވަވާ",
+  "@signHintFields": {
+    "source_text": "Tap a field to fill it in, or choose what to add",
+    "description": "Like signHintFirst, for a form"
+  },
+  "signHintOnlyFields": "ފުރިހަމަކުރުމަށް ފީލްޑުގައި ޖައްސަވާ",
+  "@signHintOnlyFields": {
+    "source_text": "Tap a field to fill it in",
+    "description": "Like signHintFirst, for a form to which nothing can be added"
   },
   "stopAdding": "ޖެއްސުން ނިންމާ",
   "@stopAdding": {

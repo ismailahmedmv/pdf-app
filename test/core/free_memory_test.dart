@@ -118,6 +118,30 @@ void main() {
       expect(await asks(app, cropTool), isFalse);
     });
 
+    testWidgets('comes before a locked file is printed, which takes an open copy', (tester) async {
+      setFree(1000);
+      final app = await AppTester.start(tester);
+      await app.open('beta.pdf');
+      app.controller.print().ignore();
+      await app.settle();
+      expect(question, findsNothing);
+      expect(app.files.done, ['print beta.pdf']);
+
+      await app.open('locked.pdf');
+      await tester.enterText(find.byType(TextField), 'secret');
+      await app.tapText('Open');
+      app.controller.print().ignore();
+      await app.settle();
+      expect(question, findsOneWidget);
+      await app.tapText('Go back');
+      expect(app.files.done, hasLength(1));
+      app.controller.print().ignore();
+      await app.settle();
+      await app.tapText('Continue');
+      await app.until(() => app.files.done.length == 2);
+      expect(app.files.done.last, 'print locked.pdf');
+    });
+
     testWidgets('counts the files that were added', (tester) async {
       setFree(1 << 30);
       final app = await AppTester.start(tester);

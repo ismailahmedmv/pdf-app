@@ -8,6 +8,7 @@ import 'package:pdfrx/pdfrx.dart';
 import '../comment/file_comments.dart';
 import '../comment/open_comment.dart';
 import '../core/open_document.dart';
+import '../core/open_link.dart';
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../read_aloud/read_aloud_bar.dart';
@@ -196,14 +197,17 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
 
   bool get _turnsSideways => _reading.onePage && pageTurnAxis == Axis.horizontal;
 
+  /// Where the page in sight is in [layout], which has fewer pages for a moment when some were deleted.
+  Rect _pageIn(PdfPageLayout layout) => layout.pageLayouts[min(_page.value, layout.pageLayouts.length) - 1];
+
   /// Where the page has to be in the new view, so that it looks as it does at [place] now, or fits.
   Matrix4 _placeOnePage(Matrix4 place) {
     final layout = OnePageLayout(room: _showsBars ? _roomOfBars : EdgeInsets.zero);
     final size = (_showsBars ? _roomOfBars : -_roomOfBars).inflateSize(_viewer.viewSize);
-    final page = layout
-        .resolve(PdfPageLayoutContext(pages: _document.pages, viewport: size, paged: true))
-        .pageLayouts[_page.value - 1];
-    final shown = MatrixUtils.transformRect(place, _viewer.layout.pageLayouts[_page.value - 1]);
+    final page = _pageIn(
+      layout.resolve(PdfPageLayoutContext(pages: _document.pages, viewport: size, paged: true)),
+    );
+    final shown = MatrixUtils.transformRect(place, _pageIn(_viewer.layout));
     final zoom = _fits ? 1.0 : max(1.0, shown.width / page.width);
     final at = shown.center - page.center * zoom;
     return Matrix4.diagonal3Values(zoom, zoom, zoom)..setTranslationRaw(at.dx, zoom > 1 ? at.dy : 0, 0);
@@ -214,7 +218,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     final inside = viewer.calcMatrixForClampedToNearestBoundary(place, viewSize: viewSize);
     if (!_turnsSideways) return inside;
     // A page that is larger than the view goes as far as it does with the bars, so that it can stay when they are back.
-    final page = layout.pageLayouts[_page.value - 1].inflate(layout.margin);
+    final page = _pageIn(layout).inflate(layout.margin);
     final most = max(0.0, (place.zoom - 1) * viewSize.height);
     double beyond(double bar, double free) => min(most, bar - place.zoom * min(bar, free));
     final lowest = beyond(_freeRoom.top, page.top);
@@ -259,7 +263,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
 
   void _fitPage() {
     if (!_ready) return;
-    final page = _viewer.layout.pageLayouts[_page.value - 1];
+    final page = _pageIn(_viewer.layout);
     _viewer.goTo(_viewer.calcMatrixFor(page.center, zoom: _fitZoom));
   }
 
@@ -299,7 +303,7 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   /// With one page at a time, moves over a page that is larger than the window, and turns it otherwise.
   bool _onArrow(Offset direction, {required bool isRealKeyPress}) {
     final view = _viewer.visibleRect;
-    final page = _viewer.layout.pageLayouts[_page.value - 1].inflate(_viewer.layout.margin);
+    final page = _pageIn(_viewer.layout).inflate(_viewer.layout.margin);
     final moved = _fits ? null : moveOnPage(view, page, direction * 64 / _viewer.currentZoom);
     if (moved != null) {
       _viewer.goTo(_viewer.calcMatrixFor(moved.center), duration: const Duration(milliseconds: 100));
@@ -375,15 +379,26 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     if (link.dest case final dest?) {
       pages.goToDest(dest);
     } else if (link.url case final url?) {
-      showDialog<bool>(
-        context: context,
-        builder: (context) => LinkDialog(url: url),
-      ).then((copied) {
-        if (copied ?? false) _tell(currentWords.linkCopied);
-      });
+      unawaited(_askAboutLink(fullLink(url)));
     } else if (_viewer.globalToDocument(_lastTouch) case final position?) {
       // The viewer also takes comments with words, and form fields, for links.
       _tapPage(position);
+    }
+  }
+
+  Future<void> _askAboutLink(Uri link) async {
+    final choice = await showDialog<LinkChoice>(
+      context: context,
+      builder: (context) => LinkDialog(link: link),
+    );
+    switch (choice) {
+      case LinkChoice.open:
+        if (await openLink(link)) return;
+        await copyLink(link);
+        _tell(currentWords.linkNotOpened);
+      case LinkChoice.copied:
+        _tell(link.isScheme('mailto') ? currentWords.addressCopied : currentWords.linkCopied);
+      case null:
     }
   }
 

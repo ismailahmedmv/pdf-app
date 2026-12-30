@@ -295,7 +295,7 @@ class _KeptViewState extends State<KeptView> {
           final size = words.apart(fileSizeText(_work?.left ?? 0));
           final text = [
             words.deleteWorkText(work.length, size),
-            if (work.any((work) => work.isNew ?? false)) words.deleteNewWork,
+            if (work.any((work) => work.isNew ?? true)) words.deleteNewWork,
           ].join('\n\n');
           if (!await ask(words.deleteWorkTitle, text)) return;
         case KeptPart.places:
@@ -331,7 +331,7 @@ class _KeptViewState extends State<KeptView> {
                 text: [
                   _amountOf(words, part),
                   if (part == KeptPart.recent && _starred > 0) words.starredGoToo(_starred),
-                  if (part == KeptPart.work && _drafts.unfinished.any((work) => work.isNew ?? false))
+                  if (part == KeptPart.work && _drafts.unfinished.any((work) => work.isNew ?? true))
                     words.deleteNewWork,
                 ].join('\n'),
               ),

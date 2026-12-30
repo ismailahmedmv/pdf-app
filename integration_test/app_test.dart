@@ -195,9 +195,9 @@ class _Files extends FileService {
   Future<List<PdfFile>> pickPdfs({bool allowMultiple = true}) async => [toOpen];
 
   @override
-  Future<bool> saveCopy(PdfFile file) async {
+  Future<String?> saveCopy(PdfFile file) async {
     saved = file;
-    return true;
+    return file.name;
   }
 }
 

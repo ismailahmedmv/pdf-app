@@ -84,14 +84,15 @@ class DraftTester {
       }
       final before = look();
       try {
-        for (final (path, _) in before) {
+        for (final (path, modified) in before) {
           final place = p.join(to.path, p.relative(path, from: from.path));
           if (FileSystemEntity.isDirectorySync(path)) {
             Directory(place).createSync(recursive: true);
           } else {
             File(place)
               ..createSync(recursive: true)
-              ..writeAsBytesSync(File(path).readAsBytesSync());
+              ..writeAsBytesSync(File(path).readAsBytesSync())
+              ..setLastModifiedSync(modified);
           }
         }
         isWhole = listEquals(look(), before);

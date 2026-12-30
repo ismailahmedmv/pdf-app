@@ -49,6 +49,9 @@ class FakeFileService extends FileService {
   List<PdfFile>? chosen;
   bool fails = false;
 
+  /// What the person calls a file in the window for saving. Null when they leave the name as it is.
+  String? typedName;
+
   /// What happened: 'save', 'share' or 'print' with the name of the file.
   final done = <String>[];
   PdfFile? saved;
@@ -74,9 +77,9 @@ class FakeFileService extends FileService {
   }
 
   @override
-  Future<bool> saveCopy(PdfFile file) async {
+  Future<String?> saveCopy(PdfFile file) async {
     _do('save', saved = file);
-    return true;
+    return typedName ?? file.name;
   }
 
   @override
@@ -89,11 +92,11 @@ class FakeFileService extends FileService {
   final files = <PdfFile>[];
 
   @override
-  Future<bool> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
+  Future<String?> saveFile(String name, Uint8List bytes, {required String mimeType}) async {
     final file = PdfFile(name: name, bytes: bytes);
     _do('save $mimeType', file);
     files.add(file);
-    return true;
+    return typedName ?? name;
   }
 
   @override

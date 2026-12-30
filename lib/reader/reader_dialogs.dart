@@ -3,6 +3,7 @@ import '../core/close_page.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/open_link.dart';
 import '../core/problem_text.dart';
 import '../core/question_buttons.dart';
 import '../words/words.dart';
@@ -135,33 +136,57 @@ class _BookmarkDialogState extends State<BookmarkDialog> {
   );
 }
 
-/// Shows where a link leads. Pops with true once it has been copied.
+/// What a person wants to do with a link.
+enum LinkChoice { open, copied }
+
+/// Shows where a link leads, because anybody can put any address behind any words. Pops with what the person has chosen.
 class LinkDialog extends StatelessWidget {
-  const LinkDialog({super.key, required this.url});
-  final Uri url;
+  const LinkDialog({super.key, required this.link});
+  final Uri link;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: Text(context.words.linkTitle),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        SelectableText('$url', textDirection: TextDirection.ltr),
-        const SizedBox(height: 16),
-        Text(context.words.linkText),
-      ],
-    ),
-    actions: [
-      TextButton(onPressed: () => Navigator.pop(context), child: Text(context.words.cancel)),
-      FilledButton(
-        onPressed: () async {
-          await Clipboard.setData(ClipboardData(text: '$url'));
-          if (context.mounted) closePage(context, true);
-        },
-        child: Text(context.words.copyLink),
+  Widget build(BuildContext context) {
+    final words = context.words;
+    final isMail = link.isScheme('mailto');
+    final canOpen = canOpenLink(link);
+    Future<void> copy() async {
+      await copyLink(link);
+      if (context.mounted) closePage(context, LinkChoice.copied);
+    }
+
+    return AlertDialog(
+      scrollable: true,
+      title: Text(canOpen ? words.openLinkTitle : words.linkTitle),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 16,
+        children: [
+          // The site comes first and alone. A long address can start like another site and hide its own far below.
+          if (canOpen && !isMail)
+            Text(
+              link.host,
+              textDirection: TextDirection.ltr,
+              style: Theme.of(context).textTheme.titleMedium!.copyWith(fontWeight: FontWeight.bold),
+            ),
+          SelectableText('$link', textDirection: TextDirection.ltr),
+          Text(
+            !canOpen
+                ? words.linkText
+                : isMail
+                ? words.openMailText
+                : words.openLinkText,
+          ),
+        ],
       ),
-    ],
-  );
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel)),
+        if (canOpen) ...[
+          TextButton(onPressed: copy, child: Text(isMail ? words.copyAddress : words.copyLink)),
+          FilledButton(onPressed: () => Navigator.pop(context, LinkChoice.open), child: Text(words.open)),
+        ] else
+          FilledButton(onPressed: copy, child: Text(words.copyLink)),
+      ],
+    );
+  }
 }

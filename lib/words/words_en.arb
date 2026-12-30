@@ -705,7 +705,7 @@
   "promiseShrink": "You get a smaller copy. The original is not changed.",
   "promiseProtect": "Add a password, or remove one from a locked file.",
   "promiseExport": "For use in other apps.",
-  "picturesLeftOut": "Left out, because they may be damaged or not pictures: {names}.",
+  "picturesLeftOut": "Left out, because they may be damaged or of a kind that this device cannot read: {names}.",
   "@picturesLeftOut": {
     "description": "{names} are the names of files",
     "placeholders": {
@@ -851,6 +851,18 @@
     "description": "Button"
   },
   "licencesHint": "The free software used to make this app",
+  "privacyPolicy": "Privacy policy",
+  "privacyPolicyHint": "Opens a page on GitHub in your browser",
+  "contactUs": "Contact us",
+  "contactPageHint": "Opens a public page on GitHub. Do not put private details or documents there",
+  "contactMailHint": "Opens your mail app. The address is {address}",
+  "@contactMailHint": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
   "version": "Version {version}",
   "@version": {
     "placeholders": {
@@ -1823,12 +1835,24 @@
   "@linkTitle": {
     "description": "Title"
   },
-  "linkText": "This app works offline and does not open links. Copy it to use in another app.",
+  "openLinkTitle": "Open this link?",
+  "@openLinkTitle": {
+    "description": "Title. The address is below it"
+  },
+  "openLinkText": "It opens outside this app, usually in your browser.",
+  "openMailText": "It opens in your mail app, outside this app.",
+  "linkText": "This app cannot open this kind of link. Copy it to use in another app.",
   "copyLink": "Copy link",
   "@copyLink": {
     "description": "Button"
   },
+  "copyAddress": "Copy address",
+  "@copyAddress": {
+    "description": "Button. The address of a mail"
+  },
   "linkCopied": "Link copied",
+  "addressCopied": "Address copied",
+  "linkNotOpened": "No app could open this. The address is copied, so you can use it in another app.",
   "printingNotAllowed": "The owner of this file does not allow printing, or only in low quality.",
   "copyingNotAllowed": "The owner of this file does not allow copying.",
   "copyingNotAllowedShort": "Copying is not allowed",
@@ -2234,7 +2258,7 @@
       }
     }
   },
-  "refusedNotPdf": "{name} is not a PDF. Open it in the app that made it, and save it as a PDF there. Then open that here.",
+  "refusedNotPdf": "{name} is not a PDF or a picture that this app can read. Open it in the app that made it, and save it as a PDF there. Then open that here.",
   "@refusedNotPdf": {
     "placeholders": {
       "name": {
@@ -2485,6 +2509,22 @@
   "crossesHint": "Tap the page to add crosses",
   "dateHint": "Tap the page where the date goes",
   "signatureHint": "Tap the page where the signature goes",
+  "signHintFirst": "Choose what to add, then tap the page",
+  "@signHintFirst": {
+    "description": "For somebody who has never signed or filled in a file. The buttons are beside or below the page"
+  },
+  "signHintSpoken": "Choose what to add. It goes in the middle of the screen. Then you can move it.",
+  "@signHintSpoken": {
+    "description": "What a screen reader says instead of signHintFirst"
+  },
+  "signHintFields": "Tap a field to fill it in, or choose what to add",
+  "@signHintFields": {
+    "description": "Like signHintFirst, for a form"
+  },
+  "signHintOnlyFields": "Tap a field to fill it in",
+  "@signHintOnlyFields": {
+    "description": "Like signHintFirst, for a form to which nothing can be added"
+  },
   "stopAdding": "Stop adding",
   "@stopAdding": {
     "description": "Button. The next tap on the page adds nothing then"

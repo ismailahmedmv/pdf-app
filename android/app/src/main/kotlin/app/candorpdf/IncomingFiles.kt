@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Parcelable
 import android.os.SystemClock
-import android.provider.OpenableColumns
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -25,7 +24,7 @@ import java.util.concurrent.TimeoutException
 import kotlin.concurrent.thread
 
 /**
- * Copies PDFs from other apps into the private cache and keeps them until Dart asks for them.
+ * Copies PDFs and pictures from other apps into the private cache and keeps them until Dart asks for them.
  *
  * Other files can come too, because many apps do not say what they send. Those are not copied, only reported. Dart
  * deletes each copy once it has read it. Everything except copying runs on the main thread.
@@ -140,7 +139,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
      * [whenOver] is the problem of a file that is larger than [room].
      */
     private inner class Copying(private val uri: Uri, private val room: Long, private val whenOver: String) {
-        val target = File(folder, "${UUID.randomUUID()}.pdf")
+        val target = File(folder, "${UUID.randomUUID()}")
 
         @Volatile
         var name = ""
@@ -189,7 +188,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
             return open(uri).use {
                 input = it
                 tellNews()
-                copyPdf(it)
+                copyFrom(it)
             }
         }
 
@@ -199,8 +198,8 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
             patienceEnds = SystemClock.uptimeMillis() + patience
         }
 
-        /** Looks at the start first, so that nobody waits until a film is copied that is not a PDF. */
-        private fun copyPdf(input: InputStream): String? {
+        /** Looks at the start first, so that nobody waits until a film is copied that the app cannot use. */
+        private fun copyFrom(input: InputStream): String? {
             val start = ByteArray(1024)
             var total = 0L
             while (total < start.size) {
@@ -210,7 +209,8 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
                 total += count
             }
             if (total == 0L) return "empty"
-            if ("%PDF-" !in String(start, 0, total.toInt(), Charsets.ISO_8859_1)) return "notPdf"
+            val text = String(start, 0, total.toInt(), Charsets.ISO_8859_1)
+            if ("%PDF-" !in text && !startsPicture(text)) return "notPdf"
             target.outputStream().use { output ->
                 output.write(start, 0, total.toInt())
                 val buffer = ByteArray(256 * 1024)
@@ -235,16 +235,18 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
     private fun isOurOwn(file: File): Boolean =
         file.canonicalFile.startsWith(File(context.applicationInfo.dataDir).canonicalFile)
 
-    private fun nameOf(uri: Uri): String {
-        val shownName = try {
-            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst()) it.getString(0) else null
-            }
-        } catch (_: Exception) {
-            null
-        }
-        return shownName ?: uri.lastPathSegment?.substringAfterLast('/') ?: ""
-    }
+    private fun nameOf(uri: Uri): String =
+        context.shownNameOf(uri) ?: uri.lastPathSegment?.substringAfterLast('/') ?: ""
+
+    /** The kinds of pictures that Android can read. Dart knows them the same way. */
+    private fun startsPicture(text: String): Boolean =
+        text.startsWith("\u00FF\u00D8\u00FF") || // JPEG
+            text.startsWith("\u0089PNG") ||
+            text.startsWith("GIF8") ||
+            (text.startsWith("RIFF") && text.startsWith("WEBP", 8)) ||
+            (text.startsWith("BM") && text.startsWith("\u0000\u0000\u0000\u0000", 6)) ||
+            // Photos of newer phones. Films begin like them, but with other names here.
+            (text.startsWith("ftyp", 4) && PHOTOS.any { text.startsWith(it, 8) })
 
     private companion object {
         /** Also on phones with much memory, because changing a file takes far more than opening it. */
@@ -255,5 +257,7 @@ class IncomingFiles(private val context: Context, messenger: BinaryMessenger) {
 
         /** Longer, because an app for files online may first download all of it. */
         const val PATIENCE_TO_OPEN = 5 * 60_000L
+
+        val PHOTOS = listOf("heic", "heix", "heim", "heis", "hevc", "mif1", "msf1", "avif")
     }
 }

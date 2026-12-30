@@ -26,7 +26,7 @@ import 'letter_tool.dart';
 /// The person takes for ever to choose a place.
 class _SlowFiles extends FakeFileService {
   @override
-  Future<bool> saveCopy(PdfFile file) => Completer<bool>().future;
+  Future<String?> saveCopy(PdfFile file) => Completer<String?>().future;
 }
 
 void main() {
@@ -225,6 +225,25 @@ void main() {
     await write();
     expect(question, findsOneWidget);
     expect(find.textContaining('This file is too big'), findsOneWidget);
+  });
+
+  testWidgets('a failure that only the question at Done has named is news later', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    final usual = DraftKeeper.maxSize;
+    await app.open('beta.pdf', tool: letterTool);
+    _limit(1);
+    (app.controller.work! as Letter).text.text = 'Dear neighbour';
+    await app.tapText('Done');
+    await device.rest();
+    await app.settle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await app.tapText('Go back');
+    expect(find.byType(SnackBar), findsNothing);
+    (app.controller.work! as Letter).write('!');
+    await app.until(() => find.byType(SnackBar).evaluate().isNotEmpty);
+    expect(find.textContaining('This file is too big'), findsOneWidget);
+    _limit(usual);
   });
 
   testWidgets('says it again when keeping the work fails, works and fails', (tester) async {

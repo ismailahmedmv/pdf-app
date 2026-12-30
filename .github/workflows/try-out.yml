@@ -98,6 +98,13 @@ jobs:
             timeout 300 "$adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
           done
           exit "$result"
+      - name: Try what only Android can show
+        timeout-minutes: 20
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          flutter build apk --debug --target-platform android-x64
+          timeout 400 adb -s emulator-5554 install -r build/app/outputs/flutter-apk/app-debug.apk
+          python3 tool/try_android.py emulator-5554
       - name: Try the app on a tablet
         if: ${{ matrix.api == 36 }}
         timeout-minutes: 15
