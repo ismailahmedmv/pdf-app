@@ -177,6 +177,23 @@ final _tools = <String, Future<_Result> Function(_Sample sample)>{
       ],
     );
   },
+  'deleting a line and a picture from each page': (sample) async {
+    final edits = <PageEdit>[];
+    final changed = [for (final _ in sample.pages) <Rect>[]];
+    for (final page in sample.pages) {
+      final items = await pdfEditor.readPageItems(sample.file, page);
+      if (!items.canEdit) continue;
+      final line = items.lines.firstOrNull, picture = items.pictures.firstOrNull;
+      if (line == null && picture == null) continue;
+      edits.add(PageEdit(page: page, removed: {...?line?.ids, ?picture?.id}));
+      // Slanted letters can stand out of their boxes.
+      changed[page].addAll([?line?.box.inflate(line.size / 4), ?picture?.box]);
+    }
+    return (
+      edits.isEmpty ? sample.file.bytes : await pdfEditor.editPages(sample.file, edits),
+      [for (final page in sample.pages) _Page(page, changed: changed[page])],
+    );
+  },
   'moving and repeating pages': (sample) => sample.arranged([
     ...sample.same.reversed,
     sample.turned(0, 1),
@@ -315,7 +332,7 @@ void main() {
       setUpAll(() async => sample = await _Sample.read(file));
       for (final MapEntry(key: tool, value: use) in _tools.entries) {
         test(tool, () async {
-          isSound = name != 'engine/missing.pdf';
+          isSound = !const {'engine/missing.pdf', 'edit/pictures.pdf'}.contains(name);
           addTearDown(() => isSound = true);
           final (bytes, pages) = await use(sample);
           final password = switch (tool) {

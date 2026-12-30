@@ -633,8 +633,11 @@ class _FileViewState extends State<FileView> implements FileController {
 
   Future<bool> _saveCopy([PdfFile? copy]) async {
     if (copy == null && (_refusesToSave() || !await _finishTool())) return false;
-    final saved = copy ?? file.copy;
-    if (!await _save(saved)) return false;
+    final offered = copy ?? file.copy;
+    final name = await _save(offered);
+    if (name == null) return false;
+    // The person may have given it another name. The open file and the list of recent files have that one from now on.
+    final saved = offered.copyWith(name: name);
     if (!mounted) return true;
     final isNew = file.isNew;
     // The list has a new file as the app made it. The person changed it before they saved it.
@@ -662,8 +665,9 @@ class _FileViewState extends State<FileView> implements FileController {
   @override
   Future<bool> saveNewFile(PdfFile made) async =>
       await _alone(() async {
-        if (!await _save(made)) return false;
-        _tell((words) => kIsWeb ? words.downloaded(words.apart(made.name)) : words.newFileSaved);
+        final name = await _save(made);
+        if (name == null) return false;
+        _tell((words) => kIsWeb ? words.downloaded(words.apart(name)) : words.newFileSaved);
         return true;
       }) ??
       false;
@@ -676,12 +680,13 @@ class _FileViewState extends State<FileView> implements FileController {
     return savesInPanel;
   }
 
-  Future<bool> _save(PdfFile copy) async {
+  /// Returns the name that the file has got, or null when it was not saved.
+  Future<String?> _save(PdfFile copy) async {
     try {
       return await fileService.saveCopy(copy);
     } on Object {
       _tell((words) => words.copyNotSaved);
-      return false;
+      return null;
     }
   }
 
@@ -702,6 +707,7 @@ class _FileViewState extends State<FileView> implements FileController {
     final isAllowed = file.facts?.allowsPrinting ?? true;
     if (!await _finishTool(goesOn: isAllowed) || !mounted) return;
     if (!isAllowed && !await _liftLimits(problem: context.words.printingNotAllowed)) return;
+    if (!mounted || (file.facts?.isEncrypted ?? false) && !await mayTakeMemory(_context, file)) return;
     String failure(Words words) => words.printingFailed;
     final PdfFile open;
     try {

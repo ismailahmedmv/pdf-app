@@ -244,6 +244,13 @@ class RecentFiles extends ChangeNotifier {
     return PdfFile(name: recent.name, bytes: bytes);
   }
 
+  /// The file whose [RecentFile.id] is [id]. Null when the list no longer has it.
+  Future<PdfFile?> openById(String id) async {
+    await _change(() async {});
+    final recent = _files.where((file) => file.id == id).firstOrNull;
+    return recent == null ? null : open(recent);
+  }
+
   /// Where the copy is. Null when it is no longer there.
   Future<String?> pathOf(RecentFile recent) async {
     final copy = await _copyOf(recent.id);

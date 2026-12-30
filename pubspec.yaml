@@ -43,8 +43,10 @@ dependencies:
   ffi: ^2.2.0
   web: ^1.1.2
   image: ^4.14.0
+  archive: ^4.8.0
   crypto: ^3.0.7
   flutter_tts: ^4.2.5
+  url_launcher: ^6.3.3
 
 # A copy with a newer PDFium. Its README says when to go back to the normal package.
 dependency_overrides:
@@ -109,6 +111,7 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
   assets:
+    - assets/contact.txt
     - assets/fonts/OFL.txt
     - assets/licences/android/
     - assets/licences/flutter_tts/

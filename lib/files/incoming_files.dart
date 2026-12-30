@@ -155,7 +155,7 @@ class IncomingFiles {
   /// Puts the file where it belongs in [arrival], going by what is in it. Its name may be wrong, or say nothing.
   static Future<void> _take(_Entry entry, Arrival arrival) async {
     final file = entry.file;
-    final name = _cleanName(entry.name);
+    final name = cleanName(entry.name);
     void refuse(Refusal reason) => arrival.refused.add(
       RefusedFile(name, reason == Refusal.notPdf && _isPicture(name) ? Refusal.picture : reason),
     );
@@ -164,13 +164,14 @@ class IncomingFiles {
       if (await file.isFolder()) return refuse(Refusal.folder);
       final size = await file.size();
       if (size == 0) return refuse(Refusal.empty);
-      final isPdf = startsPdf(await file.read(min(size, 1024)));
-      if (!isPdf && !_isPicture(name)) return refuse(Refusal.notPdf);
+      final start = await file.read(min(size, 1024));
+      final isPdf = startsPdf(start);
+      if (!isPdf && !startsPicture(start) && !_isPicture(name)) return refuse(Refusal.notPdf);
       if (size > maxFileSize) return refuse(Refusal.tooBig);
       final bytes = await file.read();
       isPdf
-          ? arrival.pdfs.add(PdfFile(name: shortName(_pdfName(name)), bytes: bytes))
-          : arrival.pictures.add(PdfFile(name: shortName(name), bytes: bytes));
+          ? arrival.pdfs.add(PdfFile(name: shortName(pdfName(name)), bytes: bytes))
+          : arrival.pictures.add(PdfFile(name: shortName(name.isEmpty ? 'Picture' : name), bytes: bytes));
     } on Object {
       refuse(Refusal.unreadable);
     } finally {
@@ -180,15 +181,6 @@ class IncomingFiles {
 
   static bool _isPicture(String name) =>
       FileService.pictureExtensions.any((extension) => name.toLowerCase().endsWith('.$extension'));
-
-  /// Other apps choose this name, so keep only what is safe in a file name.
-  static String _cleanName(String name) => name.replaceAll(RegExp(r'[/\\\x00-\x1f\x7f]'), ' ').trim();
-
-  static String _pdfName(String name) => name.isEmpty
-      ? 'Document.pdf'
-      : name.toLowerCase().endsWith('.pdf')
-      ? name
-      : '$name.pdf';
 
   static String _pathOf(String argument) {
     if (!argument.startsWith('file:')) return argument;
@@ -204,6 +196,17 @@ class IncomingFiles {
 /// Whether a file that begins with [start] is a PDF. There may be other bytes before its first line.
 bool startsPdf(Uint8List start) =>
     latin1.decode(Uint8List.sublistView(start, 0, min(start.length, 1024))).contains('%PDF-');
+
+/// Whether a file that begins with [start] is a picture of a kind that a phone sends. The system side of Android knows
+/// them the same way.
+bool startsPicture(Uint8List start) =>
+    _pictureStart.hasMatch(latin1.decode(Uint8List.sublistView(start, 0, min(start.length, 12))));
+
+/// JPEG, PNG, GIF, WebP, BMP, and the photos of newer phones. Films begin like those, but with other names.
+final _pictureStart = RegExp(
+  '^(\xff\xd8\xff|\x89PNG|GIF8|RIFF....WEBP|BM....\x00\x00\x00\x00|....ftyp(hei[cxms]|hevc|mif1|msf1|avif))',
+  dotAll: true,
+);
 
 /// A file as the system side offers it.
 class _Entry {

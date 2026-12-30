@@ -137,6 +137,62 @@ class PdfiumEditor implements PdfEditor {
   });
 
   @override
+  Future<PageItems> readPageItems(PdfFile file, int page) async {
+    final items = await _ask<Map<Object?, Object?>>('readPageItems', {'file': _file(file), 'page': page});
+    return PageItems(
+      canEdit: items['canEdit']! as bool,
+      isScan: items['isScan']! as bool,
+      lines: [for (final line in items['lines']! as List) _line(line! as Map)],
+      pictures: [
+        for (final picture in items['pictures']! as List)
+          PictureOnPage(id: _int((picture! as Map)['id']), box: _rect(picture['box'])),
+      ],
+    );
+  }
+
+  @override
+  Future<Uint8List> editPages(PdfFile file, List<PageEdit> edits) => _ask('editPages', {
+    'file': _file(file),
+    'changes': [
+      for (final PageEdit(:page, :removed, :added) in edits)
+        [
+          page,
+          [...removed],
+          [
+            for (final stamp in added)
+              [
+                _numbers(stamp.rect),
+                _picture(stamp.picture),
+                if (stamp.line case final line?) _written(line, stamp.letters) else null,
+              ],
+          ],
+        ],
+    ],
+  });
+
+  @override
+  Future<RgbaPicture> drawWithout(
+    PdfFile file,
+    int page,
+    Set<int> ids, {
+    required Rect area,
+    required double scale,
+  }) async {
+    final picture = await _ask<Map<Object?, Object?>>('drawWithout', {
+      'file': _file(file),
+      'page': page,
+      'ids': [...ids],
+      'area': _numbers(area),
+      'scale': scale,
+    });
+    return RgbaPicture(
+      pixels: picture['pixels']! as Uint8List,
+      width: _int(picture['width']),
+      height: _int(picture['height']),
+    );
+  }
+
+  @override
   Future<Uint8List> setPassword(PdfFile file, String? password, {bool onlyForThisApp = false}) =>
       _ask('setPassword', {'file': _file(file), 'password': password, 'onlyForThisApp': onlyForThisApp});
 
@@ -206,6 +262,38 @@ class PdfiumEditor implements PdfEditor {
       canRemove: comment['canRemove']! as bool,
     );
   }
+
+  static Map<String, Object?> _written(PageLine line, List<PlacedLetter> letters) => {
+    'text': line.text,
+    'box': _numbers(line.box),
+    'baseline': line.baseline,
+    'size': line.size,
+    'color': line.color,
+    'isRightToLeft': line.isRightToLeft,
+    'isRightAligned': line.isRightAligned,
+    'isBold': line.isBold,
+    'isItalic': line.isItalic,
+    'family': line.family.name,
+    'letters': [
+      for (final (:text, :left, :right, :isRightToLeft) in letters) [text, left, right, isRightToLeft],
+    ],
+  };
+
+  static PageLine _line(Map<Object?, Object?> line) => PageLine(
+    ids: {for (final id in line['ids']! as List) _int(id)},
+    text: line['text']! as String,
+    box: _rect(line['box']),
+    area: line['area'] == null ? null : _rect(line['area']),
+    baseline: (line['baseline']! as num).toDouble(),
+    size: (line['size']! as num).toDouble(),
+    color: _int(line['color']),
+    isRightToLeft: line['isRightToLeft']! as bool,
+    isRightAligned: line['isRightAligned'] as bool?,
+    isLevel: line['isLevel']! as bool,
+    isBold: line['isBold']! as bool,
+    isItalic: line['isItalic']! as bool,
+    family: LetterFamily.values.byName(line['family']! as String),
+  );
 
   static PdfField _field(Map<Object?, Object?> field) {
     final maxLength = field['maxLength'];

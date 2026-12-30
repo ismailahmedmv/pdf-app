@@ -108,7 +108,7 @@ Only the owner can do this. Do it in this order: an environment that every branc
 | `ASC_KEY_ID`, `ASC_ISSUER_ID` | The two IDs next to the key in App Store Connect | `testflight`, `stores` |
 | `ASC_KEY_P8` | The whole text of the `.p8` file | `testflight`, `stores` |
 | `APPLE_TEAM_ID` | Ten letters and digits, under Membership at developer.apple.com | `testflight` |
-| `CONTACT_EMAIL` | The address that Settings shows for questions. The job that signs puts it in, so it is never in this repository, a log or a file of a run. Without it Settings shows the public page for problems | `testflight` |
+| `CONTACT_EMAIL` | The address that Settings shows for questions. The job that signs puts it in, so it is never in this repository, a log or a file of a run. Without it Settings shows the public page for problems | `testflight`, `play-testing` |
 | `ANDROID_KEYSTORE_BASE64` | The file of the upload key, through `base64` | `play-testing` |
 | `ANDROID_KEYSTORE_PASSWORD` | Its password | `play-testing` |
 | `PLAY_WORKLOAD_PROVIDER`, `PLAY_SERVICE_ACCOUNT` | From `tool/setup_play.sh`, different for each environment | `play-testing`, `stores` |

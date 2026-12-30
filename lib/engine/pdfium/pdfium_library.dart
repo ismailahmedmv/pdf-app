@@ -124,6 +124,24 @@ abstract class PdfiumLibrary {
   int strokeAt(int annotation, int index, int points, int count);
   int addStroke(int annotation, int points, int count);
   int fieldFontSize(int form, int annotation, int value);
+
+  /// What is on a page, for `page_items.dart`. A letter that PDFium made up itself is not in the file.
+  int textPage(int page);
+  void closeTextPage(int textPage);
+  int letterCount(int textPage);
+  int letterAt(int textPage, int index);
+  int letterIsUnknown(int textPage, int index);
+  int letterIsMade(int textPage, int index);
+  int letterObject(int textPage, int index);
+  int letterBox(int textPage, int index, int left, int right, int bottom, int top);
+  int letterOrigin(int textPage, int index, int x, int y);
+  int objectBounds(int object, int left, int bottom, int right, int top);
+  int objectColor(int object, int red, int green, int blue, int alpha);
+  int textMode(int text);
+  int textSize(int text, int size);
+  int textFont(int text);
+  int fontName(int font, int buffer, int size);
+  int fontFlags(int font);
 }
 
 extension PdfiumMemory on PdfiumLibrary {

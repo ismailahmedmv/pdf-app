@@ -639,6 +639,52 @@ final class EditTests: XCTestCase {
         XCTAssertGreaterThan(count("Another page", in: without), 0)
     }
 
+    /// The other app draws a changed line as a picture, with its words unseen on top and in the name of the part.
+    func testALineChangedInTheOtherAppGoesAsAWhole() throws {
+        let facts = "/EditedLine <</Text [83 101 97] /Box [0.1 0.1 0.8 0.8] /Look [0 0 0 0 0]>> BDC"
+        let unseen = "q BT 3 Tr /NewText1 12 Tf 1 0 0 1 30 32 Tm <2021> Tj ET Q", picture = "q 60 0 0 20 30 30 cm /P1 Do Q"
+        let rest = "BT /F1 12 Tf 10 100 Td (  ) Tj ET"
+        let lists = "/Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[250]>>/NewText1 5 0 R>>/XObject<</P1<</Subtype/Image>>>>"
+        let font = "/Subtype/Type3/FontMatrix[0.001 0 0 0.001 0 0]/FirstChar 32/Widths[400 400]/Encoding<</Differences[32/OwnLetter/OwnLetter]>>"
+        func without(_ part: String) throws -> String {
+            let data = raw(rest + "\n" + part + "\n" + rest, resources: lists, font: font), page = try PageInstructions(SavedFile(data), page: 0)
+            XCTAssertEqual(page.lines().count, 1, "Unseen words are no line")
+            let all = try taken(data, pictures: [0]).all
+            XCTAssertEqual(count("OwnLetter", in: all), 0, "Its font names its letters")
+            XCTAssertEqual(count("NewText1 5", in: all), 0)
+            XCTAssertEqual(count("83 101 97", in: all), 0, "The name of the part has its words")
+            XCTAssertEqual(count("<2021>", in: all), 0)
+            XCTAssertEqual(count("Helvetica", in: all), 1, "The font of other words stays")
+            return all
+        }
+        XCTAssertEqual(count("EditedLine", in: try without("\(facts)\n\(picture)\n\(unseen)\nEMC")), 0)
+        XCTAssertEqual(count("NewText1", in: try without("\(facts)\n\(picture)\n\(unseen)\nEMC")), 0)
+        // Something else of the page is in the part, so only the words go.
+        XCTAssertEqual(count("0 0 9 9 re f", in: try without("\(facts)\n\(picture)\n\(unseen)\n0 0 9 9 re f\nEMC")), 1)
+        XCTAssertEqual(count("0 0 9 9 re f", in: try without("\(facts)\n\(picture)\n\(unseen) /Other BMC q 0 0 9 9 re f Q EMC\nEMC")), 1)
+        for other in ["q 0 0 9 9 re f Q", "q BI /W 1 /H 1 ID x EI 0 0 9 9 re f Q"] {
+            XCTAssertEqual(count("0 0 9 9 re f", in: try without("\(facts)\n\(picture)\n\(unseen)\n\(other)\nEMC")), 1)
+        }
+        // The mark has words for screen readers too, and what follows it stays whole.
+        let spoken = facts.replacingOccurrences(of: ">> BDC", with: " /ActualText (Sea and a lot more words than before) /MCID 3>> BDC")
+        let all = try without("\(spoken)\n\(picture)\n\(unseen)\n0 0 9 9 re f EMC")
+        XCTAssertEqual(count("Sea", in: all), 0)
+        XCTAssertEqual(count("/MCID 3", in: all), 1)
+        XCTAssertEqual(count("q 60 0 0 20 30 30 cm", in: all), 1)
+        // A line in a line, as nobody writes it.
+        _ = try without("\(facts)\n\(facts)\n\(picture)\n\(unseen)\nEMC\nEMC")
+        // The part is never closed. Unseen words far away are not its own.
+        let far = "BT 3 Tr /F1 12 Tf 10 150 Td (!!) Tj ET"
+        XCTAssertEqual(count("(!!)", in: try without("\(facts)\n\(picture)\n\(unseen)\n\(far)")), 1)
+
+        // Only a photo behind the line goes.
+        let photo = "q 100 0 0 90 10 10 cm /P1 Do Q"
+        let kept = try taken(raw("\(photo)\n\(facts)\n\(picture)\n\(unseen)\nEMC", resources: lists, font: font), pictures: [0]).all
+        XCTAssertEqual(count("<2021>", in: kept), 1)
+        XCTAssertEqual(count("83 101 97", in: kept), 1)
+        XCTAssertEqual(count("/P1 Do", in: kept), 1)
+    }
+
     func testAPictureOnTwoPagesGoesWithTheSecond() throws {
         let shared = try made("shared.pdf"), before = count("/Image", in: try everything(in: SavedFile(shared), shared))
         let one = try taken(shared, page: 0, pictures: [0])

@@ -423,4 +423,56 @@ class WebPdfiumLibrary extends PdfiumLibrary {
   @override
   int fieldFontSize(int form, int annotation, int value) =>
       _call('FPDFAnnot_GetFontSize', [form, annotation, value]);
+
+  @override
+  int textPage(int page) => _call('FPDFText_LoadPage', [page]);
+
+  @override
+  void closeTextPage(int textPage) => _call<num?>('FPDFText_ClosePage', [textPage]);
+
+  @override
+  int letterCount(int textPage) => _call('FPDFText_CountChars', [textPage]);
+
+  @override
+  int letterAt(int textPage, int index) => _call('FPDFText_GetUnicode', [textPage, index]);
+
+  @override
+  int letterIsUnknown(int textPage, int index) => _call('FPDFText_HasUnicodeMapError', [textPage, index]);
+
+  @override
+  int letterIsMade(int textPage, int index) => _call('FPDFText_IsGenerated', [textPage, index]);
+
+  @override
+  int letterObject(int textPage, int index) => _call('FPDFText_GetTextObject', [textPage, index]);
+
+  @override
+  int letterBox(int textPage, int index, int left, int right, int bottom, int top) =>
+      _call('FPDFText_GetCharBox', [textPage, index, left, right, bottom, top]);
+
+  @override
+  int letterOrigin(int textPage, int index, int x, int y) =>
+      _call('FPDFText_GetCharOrigin', [textPage, index, x, y]);
+
+  @override
+  int objectBounds(int object, int left, int bottom, int right, int top) =>
+      _call('FPDFPageObj_GetBounds', [object, left, bottom, right, top]);
+
+  @override
+  int objectColor(int object, int red, int green, int blue, int alpha) =>
+      _call('FPDFPageObj_GetFillColor', [object, red, green, blue, alpha]);
+
+  @override
+  int textMode(int text) => _call('FPDFTextObj_GetTextRenderMode', [text]);
+
+  @override
+  int textSize(int text, int size) => _call('FPDFTextObj_GetFontSize', [text, size]);
+
+  @override
+  int textFont(int text) => _call('FPDFTextObj_GetFont', [text]);
+
+  @override
+  int fontName(int font, int buffer, int size) => _call('FPDFFont_GetBaseFontName', [font, buffer, size]);
+
+  @override
+  int fontFlags(int font) => _call('FPDFFont_GetFlags', [font]);
 }

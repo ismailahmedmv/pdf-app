@@ -1,0 +1,224 @@
+import 'page_pieces.dart';
+import 'page_stream.dart';
+import 'saved_file.dart';
+
+/// What the instructions that were taken out of a page used, which can still tell what was there.
+class Leftovers {
+  /// The numbers of the marked parts that lost something, by page object. Descriptions of the document point to them.
+  final marks = <int, Set<String>>{};
+
+  /// Objects of pictures and of lists of facts that a changed page no longer needs.
+  final pictures = <int>{}, facts = <int>{};
+
+  /// Fonts of unseen words, or only the lists of letters in them. See [letterNamesOf].
+  final fonts = <int>{};
+
+  /// The names of the pictures and the facts that each changed page still uses.
+  final names = <int, Set<String>>{};
+
+  /// The same for fonts.
+  final fontNames = <int, Set<String>>{};
+}
+
+/// The object that has to go when [value], from the list of a page for [kind], is not used any more. Fonts can stand in
+/// the list itself, and then it is the one that says which letters they have.
+int? letterNamesOf(String kind, Object? value) => switch (value) {
+  Ref(:final number) => number,
+  {'ToUnicode': Ref(:final number)} when kind == 'Font' => number,
+  _ => null,
+};
+
+Set<String> fontNamesIn(PageDrawing drawing, {Set<int> without = const {}}) => {
+  for (final (id, piece) in drawing.pieces.indexed)
+    if (!without.contains(id)) ?piece.font,
+};
+
+/// The names in the lists of a page that its instructions use.
+Set<String> namesIn(PageDrawing drawing, {Set<int> without = const {}}) => {
+  for (final (id, piece) in drawing.pieces.indexed)
+    if (!without.contains(id)) ?piece.name,
+  for (final Instruction(:name, :operands) in drawing.stream.instructions)
+    if (name == 'BDC' && operands.lastOrNull?.kind == OperandKind.name)
+      drawing.stream.textOf(operands.last).substring(1),
+};
+
+/// Takes what is left of deleted things out of the rest of the file. [changed] holds the objects that are new already,
+/// by number, and gets more. An object of null is empty.
+///
+/// [file] is what is written, and can be locked. [plain] says the same without the lock.
+void removeLeftovers(
+  Leftovers left, {
+  required SavedFile plain,
+  required SavedFile file,
+  required List<int> pages,
+  required Map<int, Object?> changed,
+}) {
+  if (left.marks.values.any((marks) => marks.isNotEmpty)) {
+    _removeDescriptions(left.marks, plain, file, changed);
+  }
+  for (final (kind, numbers) in [
+    ('XObject', left.pictures),
+    ('Properties', left.facts),
+    ('Font', left.fonts),
+  ]) {
+    if (numbers.isEmpty) continue;
+    final used = _stillUsed(
+      kind,
+      numbers,
+      kind == 'Font' ? left.fontNames : left.names,
+      plain,
+      pages,
+      changed,
+    );
+    for (final number in numbers.difference(used)) {
+      changed[number] = null;
+    }
+  }
+}
+
+/// The structure for screen readers can say the words of a part of a page, or describe a picture on it.
+void _removeDescriptions(
+  Map<int, Set<String>> marks,
+  SavedFile plain,
+  SavedFile file,
+  Map<int, Object?> changed,
+) {
+  final root = plain.follow((plain.follow(plain.trailer['Root'])! as Map)['StructTreeRoot']);
+  if (root is! Map) return;
+  // Each part knows what it is in, so that all of them lose their words when something in them is gone.
+  final parts = <({int? number, Map<Object?, Object?> object, int above})>[];
+  final touched = <int>{}, seen = <int>{};
+  final waiting = <({Object? value, Object? page, int above})>[(value: root['K'], page: null, above: -1)];
+  while (waiting.isNotEmpty) {
+    final (:value, :page, :above) = waiting.removeLast();
+    void touch(Object? page, Object? mark) {
+      if (page is! Ref || !(marks[page.number]?.contains(mark) ?? false)) return;
+      for (var part = above; part >= 0 && touched.add(part); part = parts[part].above) {}
+    }
+
+    if (value is String) {
+      touch(page, value);
+      continue;
+    }
+    if (value is Ref && !seen.add(value.number)) continue;
+    final object = plain.follow(value);
+    if (object is List) {
+      waiting.addAll([for (final item in object) (value: item, page: page, above: above)]);
+    } else if (object is Map) {
+      if (object.containsKey('MCID')) {
+        touch(object['Pg'] ?? page, plain.follow(object['MCID']));
+      } else if (object.containsKey('K')) {
+        parts.add((number: value is Ref ? value.number : null, object: object, above: above));
+        waiting.add((value: object['K'], page: object['Pg'] ?? page, above: parts.length - 1));
+      }
+    }
+  }
+  const words = {'ActualText', 'Alt', 'E', 'T'};
+  for (final part in touched) {
+    final (:number, :object, above: _) = parts[part];
+    if (!words.any(object.containsKey)) continue;
+    // The rules of the format do not allow it to be anywhere but in an object of its own.
+    if (number == null) throw const UnknownStream('A description is in another object.');
+    changed[number] = {...file[number]! as Map<String, Object?>}
+      ..removeWhere((key, _) => words.contains(key));
+  }
+}
+
+/// Those of [numbers] that something else needs, or may need.
+Set<int> _stillUsed(
+  String kind,
+  Set<int> numbers,
+  Map<int, Set<String>> names,
+  SavedFile plain,
+  List<int> pages,
+  Map<int, Object?> changed,
+) {
+  Object? object(int number) => changed.containsKey(number) ? changed[number] : plain[number];
+  Object? follow(Object? value) => value is Ref ? object(value.number) : value;
+
+  final used = <int>{};
+  // The objects in which the lists of pages are.
+  final holders = <int>{...pages}, lists = <int>{};
+  for (final page in pages) {
+    Object? resources;
+    Object? group = Ref(page);
+    for (var depth = 0; group is Ref && depth < 100; depth++) {
+      final number = group.number, map = object(number);
+      if (map is! Map) break;
+      if (map['Resources'] case final found? when follow(found) is Map) {
+        holders.add(number);
+        resources = found;
+        break;
+      }
+      group = map['Parent'];
+    }
+    if (resources is Ref) lists.add(resources.number);
+    final all = follow(resources);
+    final listed = all is Map ? all[kind] : null;
+    if (listed is Ref) lists.add(listed.number);
+    final map = follow(listed);
+    if (map is! Map) continue;
+    final here = {
+      for (final MapEntry(:key, :value) in map.entries)
+        if (letterNamesOf(kind, value) case final number? when numbers.contains(number)) '$key': number,
+    };
+    if (here.isEmpty) continue;
+    var needed = names[page];
+    if (needed == null) {
+      try {
+        final drawing = PageDrawing.read(plain, page);
+        needed = kind == 'Font' ? fontNamesIn(drawing) : namesIn(drawing);
+      } on UnknownStream {
+        needed = {...here.keys};
+      }
+    }
+    if (hasBorrower(plain, all! as Map)) needed = {...here.keys};
+    used.addAll([
+      for (final MapEntry(key: name, value: number) in here.entries)
+        if (needed.contains(name)) number,
+    ]);
+  }
+
+  // Anything else that points to one of them, or to a list with it, such as a nested drawing.
+  for (final number in plain.numbers) {
+    final waiting = <(Object?, List<String>)>[(object(number), const [])];
+    while (waiting.isNotEmpty) {
+      final (value, fullPath) = waiting.removeLast();
+      final isInFont = kind == 'Font' && fullPath.length > 1 && fullPath.last == 'ToUnicode';
+      final path = isInFont ? fullPath.sublist(0, fullPath.length - 1) : fullPath;
+      if (value is Map) {
+        waiting.addAll([
+          for (final MapEntry(:key, :value) in value.entries) (value, [...fullPath, '$key']),
+        ]);
+      } else if (value is List) {
+        waiting.addAll([
+          for (final item in value) (item, [...fullPath, '']),
+        ]);
+      } else if (value is Ref) {
+        final isHolder = holders.contains(number), isList = lists.contains(number);
+        if (numbers.contains(value.number)) {
+          final isInList =
+              isHolder && path.length == 3 && path[0] == 'Resources' && path[1] == kind ||
+              isList && (path.length == 1 || path.length == 2 && path[0] == kind);
+          if (!isInList) used.add(value.number);
+        } else if (lists.contains(value.number)) {
+          final isForPage =
+              isHolder &&
+                  path[0] == 'Resources' &&
+                  (path.length == 1 || path.length == 2 && path[1] == kind) ||
+              isList && path.length == 1 && path[0] == kind;
+          if (!isForPage) return numbers;
+        }
+      }
+    }
+  }
+  return used;
+}
+
+/// In old files, a nested drawing can borrow from the lists of its page.
+bool hasBorrower(SavedFile file, Map<Object?, Object?> lists) => switch (file.follow(lists['XObject'])) {
+  final Map<Object?, Object?> drawings => drawings.values.map(file.follow).any((object) {
+    return object is Map && object['Subtype'] == '/Form' && !object.containsKey('Resources');
+  }),
+  _ => false,
+};

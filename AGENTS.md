@@ -7,9 +7,9 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0, with testers on iPhone, iPad and Android, not public. Last updated on 29 December 2026. It is made for Android 7, iOS 15, macOS 12 and
-Windows 10, and later versions of each. The oldest Android version comes from Flutter's own default, so check it after
-upgrading Flutter.
+Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 29 December 2026. It is made for
+Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from Flutter's own
+default, so check it after upgrading Flutter.
 
 | Part | State |
 | --- | --- |
@@ -17,6 +17,7 @@ upgrading Flutter.
 | Comment: highlight, underline, strike through, draw, notes | Done |
 | Arrange: move, turn, delete, extract, combine, add pictures | Done |
 | Crop, make smaller, passwords, pages as pictures or text | Done |
+| Edit: type in a line that is on the page already, delete lines and pictures | Done in the shared app. Moving, resizing and replacing pictures is not started |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
@@ -26,6 +27,8 @@ upgrading Flutter.
 | First screen, question for the language, help page, page of what the app keeps, lock on limited files | Done |
 | Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
+| Links in a PDF open after a question, and Settings leads to the privacy policy and a way to ask | Done. Not tried on a real device |
+| Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app | Done. Tried on emulators by `tool/try_android.py` |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
 | Real phones and tablets, printers, screen readers | Not tried |
@@ -60,6 +63,7 @@ upgrading Flutter.
 | `lib/comment` | Highlights, drawings and notes. `comment_session.dart` holds the work and undo |
 | `lib/arrange` | The page grid. `arrange_model.dart` holds the order, selection and undo, with no screen code |
 | `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
+| `lib/edit` | Changing text and pictures that are on the page already. `edit_session.dart` holds the work and undo, `edited_line.dart` where a changed line stands, and `edit_layer.dart` the typing on the page |
 | `lib/crop`, `lib/shrink`, `lib/protect`, `lib/export` | One small tool each |
 | `lib/tools` | The list of all tools, and parts that several of them use |
 | `lib/engine` | Everything that changes a PDF. `pdf_editor.dart` is the interface the screens use |
@@ -104,6 +108,16 @@ never mirrored.
   field's look on the page and hides the field, so other apps no longer offer it for filling in.
 - **Do not swap a picture through PDFium's page objects.** PDFium then writes the whole page again and loses its
   gradients and patterns. `saved_file.dart` swaps objects in the saved file instead, and the page stays as it was.
+- **Text on a page is edited without PDFium's page objects, for the same reason.** `page_stream.dart` reads the
+  instructions of the page and `page_editor.dart` takes out only those that draw the line. PDFium says what they draw
+  (`page_items.dart`), and the two must count the same things on the page, or the page cannot be edited. The new line
+  goes on top as a picture. `written_line.dart` puts its words over that, unseen, so that search finds them, and marks
+  the part of the page with the text and its look, so that the line can be typed in again. When the line goes, the font
+  of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
+  words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
+  scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page
+  (`.json`), which the tests of the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart`
+  writes it again.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
@@ -113,6 +127,18 @@ never mirrored.
   read whether it was saved. Tests set the time with `draftClock`.
 - **Done does not go on in silence when the work is not on disk.** `keepNow` gives the reason, and `_takesRisk` in
   `file_view.dart` asks first.
+- **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
+  and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
+- **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
+  Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
+  us" opens the public page for problems. A test fails when the file here is not empty.
+- **Android does not tell the app what name a person gave a copy.** `file_picker` returns a path that is often only a
+  number, so `SavedName.kt` asks for the name. `saveCopy` returns that name, and null when nothing was saved.
+- **Only the number of a recent file is left with Android** to find the file in sight again (`file_in_sight.dart`). A file
+  that another app sends at the same moment comes first.
+- **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
+  as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
+- **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
 - **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
   question comes again. Tests show the question with `asksLanguage`.
@@ -196,7 +222,8 @@ one folder. Worktrees share one `git stash`, so commit instead.
 
 On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go first: the Swift app on iPhone and iPad
 (`ios-native.yml`), and the shared app on Android. Mac, Windows, Linux and the web start only when the phones have passed.
-`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. A
+`build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. On
+Android, `tool/try_android.py` then hands it a photo, saves under another name and stops it in the background. A
 newer push ends the older checks of the same branch. Merge only when "Everything passed" is green, and the scans too. The
 finished apps are kept for five days at the bottom of each Checks run.
 
@@ -215,7 +242,8 @@ Ask the owner first. It is an earlier answer and replaces no check on GitHub, be
 
 ## Before a change is merged
 
-Look at the finished change once, not after every step, with the eyes of four people:
+Somebody who did not write the change looks at it once, when it is finished and not after every step, with the eyes of
+four people:
 
 1. **An outside reviewer** who has not seen it before: what is wrong, unclear or unproven?
 2. **A professional developer:** faults, missing tests, needless code, speed, and the rules above.
@@ -264,6 +292,13 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - One undo removes everything typed into a form field, not one word.
 - Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
   colours for printing (CMYK), and those that are also in a note or a pattern.
+- Edit cannot reach words and pictures inside a drawing that the page only refers to (a form XObject). Lines that are
+  not level can only be deleted. A changed line gets one look for all its words, with the closest letters of the
+  device, and is a picture with unseen words over it. Search can miss a phrase in a changed line that goes from
+  left-to-right to right-to-left words or back, because PDFium puts such parts in its own order. It finds the words on
+  either side. Words that a file keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A
+  page with more than 32 MB of instructions cannot be edited. A screen reader hears the words of a page twice, once
+  from the viewer of `pdfrx`.
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
   reader.
@@ -273,8 +308,7 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   the page of what the app keeps does not count them.
 - A screen reader hears links on a page without a name, because the viewer of `pdfrx` gives them none.
 - Changing a file of 300 MB takes about 3 GB of memory. The question about too little memory comes when a tool opens and at
-  Done, only on Android and Linux. It does not come for files that are combined, for printing a locked file and for removing
-  an old comment. `integration_test/speed.dart` measures speed and memory.
+  Done, only on Android and Linux. It does not come for files that are combined. `integration_test/speed.dart` measures speed and memory.
 - PDFium gives the letters of many Arabic and Dhivehi words in the wrong order. `inReadingOrder` in
   `lib/read_aloud/reading_text.dart` repairs this for reading aloud. Search does not use it yet, so it misses such words.
 - `flutter_tts` has no Swift package and uses the old Kotlin plugin. Flutter warns that later versions will refuse both.

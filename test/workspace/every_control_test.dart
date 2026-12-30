@@ -87,6 +87,7 @@ List<(_Step, Map<String, _Step>)> _screensOf(Size device) {
         for (final (name, tool) in [
           ('comment', commentTool),
           ('sign', signTool),
+          ('edit', editTool),
           ('arrange', arrangeTool),
           ('crop', cropTool),
           ('shrink', shrinkTool),

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/change_document.dart';
+import '../core/cover.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
 import '../core/theme.dart';
@@ -17,6 +18,7 @@ import '../scan/scanner.dart';
 import '../tools/document_tools.dart';
 import '../words/words.dart';
 import 'arrivals.dart';
+import 'file_in_sight.dart';
 import 'file_tabs.dart';
 import 'file_view.dart';
 import 'leave_page.dart';
@@ -91,14 +93,37 @@ class _WorkspacePageState extends State<WorkspacePage> {
     return AppExitResponse.exit;
   }
 
+  /// Ends when the file is open that was in sight before the system stopped the app.
+  Future<void>? _returning;
+  bool _hasArrival = false;
+
+  Future<void> _return(String id) => _quietly(() async {
+    if (_hasArrival || _workspace.tabs.isNotEmpty) return;
+    await showCover(context, context.words.oneMoment, () async {
+      final file = await _workspace.recentFiles.openById(id);
+      if (file != null && mounted && !_hasArrival) await _workspace.open(context, file);
+    });
+  });
+
   Future<void> _receive(Arrival arrival) async {
     if (!mounted) return;
+    _hasArrival = true;
+    if (_returning case final returning?) {
+      // A question for the password of the other file would be in the way.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      await returning;
+      if (!mounted) return;
+    }
     final Arrival(:pdfs, :pictures, :refused) = arrival;
     if (pdfs.isNotEmpty) await _openArrived(pdfs);
     // A file that comes in sight takes the keyboard, and a question after it needs that.
     if (pdfs.isNotEmpty) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
-    if (pictures.isNotEmpty && await askToUsePictures(context, pictures) && await _leaveScreens(pictures)) {
+    // Who sends photos to the app on a phone has said what they want. On a computer they may have dropped the wrong file.
+    final isMeant = !ScreenKind.hasWindows && pdfs.isEmpty;
+    if (pictures.isNotEmpty &&
+        (isMeant || await askToUsePictures(context, pictures)) &&
+        await _leaveScreens(pictures)) {
       if (mounted) await startFileTool(context, _workspace, picturesTool, files: pictures);
     }
     if (mounted && refused.isNotEmpty) await showRefused(context, refused);
@@ -234,7 +259,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
                     workspace: _workspace,
                     onOpen: _open,
                     onSettings: _showSettings,
-                    child: WindowTitle(tab: active, child: content),
+                    child: FileInSight(
+                      workspace: _workspace,
+                      onReturn: (id) => _returning = _return(id).whenComplete(() => _returning = null),
+                      child: WindowTitle(tab: active, child: content),
+                    ),
                   ),
                 ),
               ],
