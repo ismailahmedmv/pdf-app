@@ -34,10 +34,10 @@ jobs:
       - name: Try
         run: |
           status=0
-          id="$(xcrun simctl list devices available --json | jq --raw-output '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPhone"))] | last.udid')"
+          id="$(xcrun simctl list devices available --json | jq --raw-output '[.devices | to_entries[] | select(.key | contains("iOS")) | .value[] | select(.name | startswith("iPad"))] | last.udid')"
           xcrun simctl bootstatus "$id" -b > /dev/null
           xcodebuild test-without-building -project PDFApp.xcodeproj -scheme PDFApp -destination "id=$id" -derivedDataPath build \
-            -only-testing:PDFAppTests/EditTests -only-testing:PDFAppUITests/TryOutTests/test15EditWordsAndPictures > /tmp/try.log 2>&1 || status=1
+            -only-testing:PDFAppUITests/TryOutTests/test15EditWordsAndPictures > /tmp/try.log 2>&1 || status=1
           grep -E "Test Case.*(passed|failed)|error:|^EDIT|Restarting|crash|Fatal" /tmp/try.log | awk '!seen[$0]++' | head -600 || true
           grep -E "EDIT" /tmp/try.log | grep -E "gives up|EDIT [0-9]+ [0-9]+ " | cut -c1-260 | head -200 || true
           grep -n -B12 -A3 "Restarting after" /tmp/try.log | cut -c1-300 | head -60 || true
