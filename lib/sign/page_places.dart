@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -44,6 +46,35 @@ class PagePlaces {
       shortest = distance;
     }
     return (nearest, (place - _pages[nearest].topLeft) / _scaleOf(nearest));
+  }
+
+  /// Scrolls until [rect] on [page] is in view. On a small screen, zooms in until letters of [fontSize] can be read.
+  ///
+  /// When it does not fit, [end] is what has to be in sight, such as the cursor.
+  void show(int page, Rect rect, {double fontSize = double.infinity, Rect? end}) {
+    if (!_viewer.isReady) return;
+    const margin = 16.0, readable = 15.0;
+    final view = _viewer.viewSize;
+    final place = inDocument(page, rect);
+    final target = inDocument(page, end ?? rect);
+    final perPoint = _scaleOf(page);
+    final current = _viewer.currentZoom;
+    final zoom = max(current, readable / (fontSize * perPoint));
+    final space = Size(view.width / zoom, view.height / zoom), edge = margin / zoom;
+    double middle(double start, double end, double from, double to, double size, double now) {
+      final isWhole = end - start + edge * 2 <= size;
+      final (first, last) = isWhole ? (start, end) : (from, to);
+      // Stays where it is as far as it can.
+      return now.clamp(last + edge - size / 2, max(last + edge - size / 2, first - edge + size / 2));
+    }
+
+    final now = _viewer.visibleRect.center;
+    final center = Offset(
+      middle(place.left, place.right, target.left, target.right, space.width, now.dx),
+      middle(place.top, place.bottom, target.top, target.bottom, space.height, now.dy),
+    );
+    if (zoom == current && (center - now).distance * zoom < 1) return;
+    _viewer.goTo(_viewer.makeMatrixInSafeRange(_viewer.calcMatrixFor(center, zoom: zoom)));
   }
 
   /// Moves what is in view, as far as there is more to see.

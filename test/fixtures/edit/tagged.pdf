@@ -1,0 +1,56 @@
+%PDF-1.7
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /MarkInfo << /Marked true >> /StructTreeRoot 7 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /StructParents 0 /Contents 4 0 R /PieceInfo 5 0 R /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> /F2 << /Type /Font /Subtype /Type1 /BaseFont /Times-Bold >> /F3 << /Type /Font /Subtype /Type1 /BaseFont /Courier >> >> /Properties << /Facts 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 194  >>
+stream
+/P << /MCID 0 >> BDC BT /F1 14 Tf 30 350 Td (Secret name) Tj ET EMC /P /Facts BDC BT /F1 14 Tf 30 320 Td (Secret sum) Tj ET EMC /P << /MCID 2 >> BDC BT /F1 14 Tf 30 290 Td (Open words) Tj ET EMC
+endstream
+endobj
+5 0 obj
+<< /Maker << /LastModified (D:20260101) /Private (Secret name and Secret sum) >> >>
+endobj
+6 0 obj
+<< /MCID 1 /ActualText (Secret sum) >>
+endobj
+7 0 obj
+<< /Type /StructTreeRoot /K 8 0 R >>
+endobj
+8 0 obj
+<< /Type /StructElem /S /Document /P 7 0 R /Pg 3 0 R /K [9 0 R 10 0 R 11 0 R] /Alt (About Secret name) >>
+endobj
+9 0 obj
+<< /Type /StructElem /S /P /P 8 0 R /K 0 /ActualText (Secret name) /T (Secret name) /Lang (en) >>
+endobj
+10 0 obj
+<< /Type /StructElem /S /P /P 8 0 R /K << /Type /MCR /Pg 3 0 R /MCID 1 >> /ActualText (Secret sum) >>
+endobj
+11 0 obj
+<< /Type /StructElem /S /P /P 8 0 R /K [2] /ActualText (Open words) >>
+endobj
+xref
+0 12
+0000000000 65535 f 
+0000000009 00000 n 
+0000000109 00000 n 
+0000000166 00000 n 
+0000000523 00000 n 
+0000000769 00000 n 
+0000000868 00000 n 
+0000000922 00000 n 
+0000000974 00000 n 
+0000001095 00000 n 
+0000001208 00000 n 
+0000001326 00000 n 
+trailer
+<< /Size 12 /Root 1 0 R >>
+startxref
+1413
+%%EOF

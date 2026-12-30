@@ -15,6 +15,9 @@ import kotlin.concurrent.thread
  * Tells Dart what the person called a file in the system's window for saving.
  *
  * The package that opens this window gives only a part of the file's address, which has no name in it for many places.
+ *
+ * Also tells which files the person wanted to save when the system had stopped the app behind the window. What should
+ * go in them is gone, or is kept as unfinished work.
  */
 class SavedName(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "saved_name")
@@ -23,8 +26,17 @@ class SavedName(private val context: Context, messenger: BinaryMessenger) {
     /** What the window for saving gave back last. Other windows can give something too, but never the same path. */
     private var last: Uri? = null
 
+    /** The names of files that were not saved. Empty when nobody says the name. */
+    private var lost = emptyList<String>()
+    private var isClosed = false
+
     init {
         channel.setMethodCallHandler { call, result ->
+            if (call.method == "lost") {
+                val names = lost
+                lost = emptyList()
+                return@setMethodCallHandler result.success(names)
+            }
             if (call.method != "nameOf") return@setMethodCallHandler result.notImplemented()
             val file = (call.arguments as? String)?.let(::fileAt)
                 ?: return@setMethodCallHandler result.success(null)
@@ -40,7 +52,25 @@ class SavedName(private val context: Context, messenger: BinaryMessenger) {
         last = data?.data ?: last
     }
 
-    fun close() = channel.setMethodCallHandler(null)
+    /** The window has made an empty [file], or found one that is to be replaced. The person has turned back without one. */
+    fun takeBack(file: Uri?) {
+        if (file == null) return
+        thread(isDaemon = true, name = "Taking back a file") {
+            val name = context.shownNameOf(file).orEmpty()
+            context.deleteIfEmpty(file)
+            mainThread.post {
+                if (isClosed) return@post
+                lost = lost + name
+                // Dart may be listening already. Otherwise it asks when it is ready.
+                channel.invokeMethod("lost", null)
+            }
+        }
+    }
+
+    fun close() {
+        isClosed = true
+        channel.setMethodCallHandler(null)
+    }
 
     /** The package may have given the file another name since, and then its address is a new one. */
     private fun fileAt(path: String): Uri? {
@@ -60,4 +90,14 @@ fun Context.shownNameOf(uri: Uri): String? = try {
     }
 } catch (_: Exception) {
     null // The other app runs this request and can fail in any way.
+}
+
+/** Leaves a file alone when something is in it, or may be. */
+private fun Context.deleteIfEmpty(file: Uri) {
+    try {
+        val isEmpty = contentResolver.openInputStream(file)?.use { it.read() < 0 }
+        if (isEmpty == true) DocumentsContract.deleteDocument(contentResolver, file)
+    } catch (_: Exception) {
+        // The app that has the file can fail in any way. Then the empty file stays.
+    }
 }

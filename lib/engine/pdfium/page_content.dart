@@ -19,6 +19,8 @@ class Picture {
     );
   }
 
+  Map<String, Object?> toAnswer() => {'pixels': pixels, 'width': width, 'height': height};
+
   bool get isClear => Iterable<int>.generate(width * height).every((i) => pixels[i * 4 + 3] == 0);
 
   /// Red, green, blue, alpha.
@@ -283,11 +285,18 @@ void dropUnusedResources(OpenPdf pdf, int index) {
 bool sameBytes(Uint8List a, Uint8List b) =>
     a.length == b.length && Iterable<int>.generate(a.length).every((i) => a[i] == b[i]);
 
-/// What [draw] draws, on nothing, so that what it leaves open stays clear.
-Picture drawClear(PdfiumLibrary pdfium, int width, int height, void Function(int bitmap) draw) {
+/// What [draw] draws, on nothing, so that what it leaves open stays clear. Or on white paper with [isOnPaper].
+Picture drawClear(
+  PdfiumLibrary pdfium,
+  int width,
+  int height,
+  void Function(int bitmap) draw, {
+  bool isOnPaper = false,
+}) {
   const bgra = 4;
   final size = width * height * 4;
   return pdfium.withMemory(size, (address) {
+    if (isOnPaper) pdfium.view(address, size).fillRange(0, size, 255);
     final bitmap = pdfium.newBitmap(width, height, bgra, address, width * 4);
     if (bitmap == 0) throw const EngineFailure(PdfEditReason.noMemory);
     try {

@@ -11,6 +11,7 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
 import '../files/incoming_files.dart';
+import '../files/lost_answers.dart';
 import '../home/file_tools.dart';
 import '../home/home_page.dart';
 import '../reader/dark_pages.dart';
@@ -66,6 +67,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
         ),
       ),
     );
+    unawaited(_quietly(() => listenForLostSaves(_tellLostSave)));
     _incoming = widget.incomingFiles.arrivals.listen(_receive);
   }
 
@@ -104,6 +106,21 @@ class _WorkspacePageState extends State<WorkspacePage> {
       if (file != null && mounted && !_hasArrival) await _workspace.open(context, file);
     });
   });
+
+  /// Waits for a tap, because a short message would go unseen while the file that was in sight comes back.
+  Future<void> _tellLostSave(String name) async {
+    await _returning;
+    if (!mounted) return;
+    final words = context.words;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(words.notSaved),
+        content: Text(words.lostSaveText(name.isEmpty ? words.thatFile : words.apart(name))),
+        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(words.ok))],
+      ),
+    );
+  }
 
   Future<void> _receive(Arrival arrival) async {
     if (!mounted) return;

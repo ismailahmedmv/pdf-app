@@ -299,8 +299,8 @@ class AppTester {
       final flutter = File(Platform.resolvedExecutable).parent.path.split('/bin/cache/').first;
       final material = '$flutter/bin/cache/artifacts/material_fonts';
       final fonts = {
-        // The second one is what Windows has.
-        for (final family in ['Roboto', 'Segoe UI'])
+        // The second one is what Windows has. Lines that were on a page already get the last two.
+        for (final family in ['Roboto', 'Segoe UI', 'Arial', 'serif'])
           family: [
             for (final weight in ['Regular', 'Medium', 'Bold']) '$material/Roboto-$weight.ttf',
           ],

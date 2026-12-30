@@ -411,7 +411,7 @@ void main() {
       await app.press('Files');
       await app.press('Make a PDF from pictures');
       await app.rest();
-      expect(find.textContaining('not pictures: broken.jpg.'), findsOneWidget);
+      expect(find.textContaining('cannot read: broken.jpg.'), findsOneWidget);
       await app.press('OK');
       expect(app.controller.tool, arrangeTool);
       final file = app.controller.file;
