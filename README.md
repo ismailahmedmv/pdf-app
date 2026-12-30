@@ -72,7 +72,7 @@ in a PDF opens outside the app, and only after the app has shown where it leads 
 - The app tells you when pages of a file are damaged or part of it is missing. It cannot find every kind of damage.
 - When the owner limits what may be done with a file, a lock beside its name says what is allowed. The owner password
   lifts the limits while the file is open. A file that may only be printed in low quality needs that password for printing.
-- Changing a file takes up to five times its size in memory. On Android and Linux the app asks first when less is free.
+- Changing a file takes five to eight times its size in memory. On Android and Linux the app asks first when less is free.
 - On Windows, "Open PDFs from File Explorer" in the settings puts the app into the "Open with" list. Turn it off before you
   delete the app, or its entry stays in Windows.
 - The most important of these points are also in the app, in the settings.

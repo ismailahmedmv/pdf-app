@@ -31,6 +31,16 @@ void main() {
     },
   );
 
+  test('changing text takes six times the size of the file, and a locked file two more for each change', () {
+    setFree(1500);
+    expect([mayLackMemory(166, edits: true), mayLackMemory(167, edits: true)], [false, true]);
+    expect([mayLackMemory(142, isLocked: true), mayLackMemory(143, isLocked: true)], [false, true]);
+    for (final edits in [false, true]) {
+      bool lacks(int size) => mayLackMemory(size, edits: edits, arranges: !edits, isLocked: true);
+      expect([lacks(125), lacks(126)], [false, true]);
+    }
+  });
+
   testWidgets('asks before a tool opens that may need more memory than is free', (tester) async {
     setFree(1000);
     final app = await AppTester.start(tester);
