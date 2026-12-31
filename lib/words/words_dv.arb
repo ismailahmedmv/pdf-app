@@ -3653,6 +3653,10 @@
   "@toolWorkNotRead": {
     "source_text": "What you did in this tool could not be read. The rest is here."
   },
+  "toolWorkPartlyRead": "މި ޓޫލުން ކުރެއްވި ބައެއް ކަންތައް ނުކިޔުނެވެ. އެހެން ހުރިހާ އެއްޗެއް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@toolWorkPartlyRead": {
+    "source_text": "Some of what you did in this tool could not be read. The rest is here."
+  },
   "tooBigToKeep": "މި ފައިލް މާ ބޮޑުކަމުން، ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވޭނެއެވެ. މެދުމެދުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@tooBigToKeep": {
     "source_text": "This file is too big for the app to keep your unfinished work. Save a copy now and then."

@@ -2,12 +2,17 @@ import 'dart:convert';
 
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/drafts/old_words.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import '../drafts/draft_tester.dart';
+import 'edit_tester.dart' hide session;
+import 'edit_tester.dart' as screen show session;
 
 /// What the kept work of Edit says, and what it does not say. That it is safe on disk is in `password_draft_test.dart`.
 void main() {
@@ -106,12 +111,14 @@ void main() {
         {...right}..remove('was'),
         'a line',
       ]) {
-        await session.goOnWith((
+        final draft = (
           content: {
             'lines': [wrong],
           },
-          files: const [],
-        ));
+          files: const <PdfFile>[],
+        );
+        // So that the person is told.
+        await expectLater(session.goOnWith(draft), throwsFormatException, reason: '$wrong');
         expect(session.hasChanges, isFalse, reason: '$wrong');
       }
       await session.goOnWith((
@@ -122,5 +129,51 @@ void main() {
       ));
       expect(session.changedLines(0).single.text, 'My own words');
     });
+  });
+
+  testWidgets('says when only some of the changes could be brought back', (tester) async {
+    final device = DraftTester(tester);
+    app = await device.start();
+    Future<void> goOn(
+      void Function(List<Object?> lines) spoil, {
+      required int left,
+      required String? says,
+    }) async {
+      app = await device.stopAndStart();
+      final file = device.files.firstWhere((file) => file.path.endsWith('draft.json'));
+      final json = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      List<Object?>? lines;
+      void look(Object? value) {
+        if (value case {'lines': final List<Object?> found}) lines = found;
+        if (value is Map) value.values.forEach(look);
+      }
+
+      look(json);
+      spoil(lines!);
+      file.writeAsStringSync(jsonEncode(json));
+      await device.goOn();
+      await app.until(() => app.controller.work?.hasChanges ?? false);
+      expect(screen.session().changedLines(0), hasLength(left));
+      final news = find.textContaining('could not be read');
+      expect(news, says == null ? findsNothing : findsOneWidget);
+      if (says != null) expect(find.text(says), findsOneWidget);
+    }
+
+    await app.open('edit/browser.pdf', tool: editTool);
+    await app.until(() => screen.session().itemsOn(0) != null);
+    for (final text in ['Ferry times', 'The boat']) {
+      screen.session()
+        ..edit(0, line(text))
+        ..type('My own words', 0)
+        ..finishEditing();
+    }
+    await device.hide();
+    await goOn((_) {}, left: 2, says: null);
+    await device.hide();
+    await goOn(
+      (lines) => (lines.first! as Map)['was'] = 1 + ((lines.first! as Map)['was'] as int),
+      left: 1,
+      says: 'Some of what you did in this tool could not be read. The rest is here.',
+    );
   });
 }
