@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../engine/pdf_editor.dart';
 import '../tools/panel_parts.dart';
 import '../words/words.dart';
+import '../workspace/page_gestures.dart';
 import '../workspace/side_panel.dart';
 import 'edit_session.dart';
 import 'edited_line.dart';
@@ -78,6 +81,12 @@ class _EditBarState extends State<EditBar> {
     final words = context.words;
     final editing = session.editing;
     if (editing == null) _showsSize = false;
+    final news = switch (editing) {
+      final line? => _newsFor(context, session, line),
+      _ => null,
+    };
+    // Above the buttons it would take the last room of the pages.
+    final isBeside = _roomFor(context) < 220;
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,
       child: SafeArea(
@@ -87,7 +96,7 @@ class _EditBarState extends State<EditBar> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (editing != null) ...[
-              if (_newsFor(context, session, editing) case final news?)
+              if (news != null && !isBeside)
                 Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _News(news)),
               Row(
                 children: [
@@ -95,7 +104,15 @@ class _EditBarState extends State<EditBar> {
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.all(8),
-                      child: Row(spacing: 8, children: _buttons(words, editing)),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          if (news != null && isBeside && !_showsSize) _News(news),
+                          ..._buttons(words, editing),
+                          // Who has just chosen the size needs its buttons first.
+                          if (news != null && isBeside && _showsSize) _News(news),
+                        ],
+                      ),
                     ),
                   ),
                   IconButton(
@@ -125,7 +142,7 @@ class _EditBarState extends State<EditBar> {
                     TextButton.icon(
                       onPressed: session.delete,
                       icon: const Icon(Icons.delete_outline),
-                      label: Text(words.delete),
+                      label: Text(session.isScanSelected ? words.editDeleteWholePicture : words.delete),
                     ),
                     if (session.isScanSelected)
                       OutlinedButton(onPressed: onAddText, child: Text(words.addText)),
@@ -188,6 +205,32 @@ class EditNoticeBox extends StatelessWidget {
   final int page;
   final double viewHeight;
 
+  /// Of [viewHeight]. Large letters on a small phone would cover the whole page.
+  static const _most = 0.4;
+
+  /// How high it can get, so that the pages can be moved up by as much and their end can be seen.
+  static double highestOn(BuildContext context) {
+    final Size(:width, :height) = MediaQuery.sizeOf(context);
+    final words = context.words;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    var highest = 0.0;
+    for (final text in [
+      for (final notice in EditNotice.values) notice.inFull(words),
+      words.editLeavesWords,
+    ]) {
+      painter
+        ..text = TextSpan(text: text, style: Theme.of(context).textTheme.bodyMedium)
+        ..layout(maxWidth: max(0, width - 88));
+      highest = max(highest, painter.height);
+    }
+    painter.dispose();
+    // With the room around the words, below and above.
+    return min(highest + 40, height * _most);
+  }
+
   @override
   Widget build(BuildContext context) {
     final note = _noteFor(context.words, session, page);
@@ -196,12 +239,17 @@ class EditNoticeBox extends StatelessWidget {
       container: true,
       // After the page that it is about.
       sortKey: OrdinalSortKey(page + 1.7),
-      child: Material(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        child: ConstrainedBox(
-          // Large letters on a small phone would cover the whole page.
-          constraints: BoxConstraints(maxHeight: viewHeight * 0.4),
-          child: PanelScroll(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: InfoNote(note)),
+      // The pages can be moved from here too, because that is where a thumb is. A tap must not reach a line behind it.
+      child: PassThrough(
+        child: QuickTap(
+          onTap: (_) {},
+          child: Material(
+            color: Theme.of(context).colorScheme.surfaceContainer,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: viewHeight * _most),
+              child: PanelScroll(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4), child: InfoNote(note)),
+            ),
+          ),
         ),
       ),
     );
@@ -242,7 +290,13 @@ class EditPanel extends StatelessWidget {
     final delete = OutlinedButton.icon(
       onPressed: session.delete,
       icon: const Icon(Icons.delete_outline),
-      label: Text(editing == null ? words.delete : words.editDeleteLine),
+      label: Text(
+        editing != null
+            ? words.editDeleteLine
+            : session.isScanSelected
+            ? words.editDeleteWholePicture
+            : words.delete,
+      ),
     );
     return Padding(
       padding: const EdgeInsets.all(16),
@@ -282,6 +336,12 @@ class EditPanel extends StatelessWidget {
   }
 }
 
+/// How many points the keyboard leaves of the screen, for letters of the usual size. Twice as large ones need twice as
+/// many.
+double _roomFor(BuildContext context) =>
+    (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) /
+    MediaQuery.textScalerOf(context).scale(1);
+
 /// Something to know about the line being typed in.
 String? _newsFor(BuildContext context, EditSession session, EditedLine line) {
   final words = context.words;
@@ -290,9 +350,7 @@ String? _newsFor(BuildContext context, EditSession session, EditedLine line) {
   if (line.isFull && !line.isUnchanged) return words.editLineFull;
   if (line.line.text.isEmpty && line.text.isEmpty) return words.editUnknownLetters;
   // It is long, and on a small phone the line itself matters more. [_noteFor] says it after the typing.
-  final room = MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom;
-  final hasRoom = room >= 360 * MediaQuery.textScalerOf(context).scale(1);
-  return line.line.leavesWords && hasRoom ? words.editLeavesWords : null;
+  return line.line.leavesWords && _roomFor(context) >= 360 ? words.editLeavesWords : null;
 }
 
 /// Something to know about what is selected, or about the page in view while nothing is in use.

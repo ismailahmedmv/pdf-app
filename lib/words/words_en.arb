@@ -426,6 +426,10 @@
   "@editDeleteLine": {
     "description": "Button"
   },
+  "editDeleteWholePicture": "Delete the whole picture",
+  "@editDeleteWholePicture": {
+    "description": "Button, on a page that is one big picture"
+  },
   "editLineFull": "The line is full, so its letters get smaller",
   "@editLineFull": {
     "description": "When a line reaches the edge of the page or what is beside it"

@@ -37,6 +37,13 @@ class PagesHandle {
   /// For pages that nobody has zoomed yet.
   double get startZoom => min(widthZoom, _readingWidth / EvenWidthLayout.pageWidth);
 
+  /// Nearly the same, and never more, for a view of this width that has not laid out its pages yet. They have a little
+  /// room at both sides. The view can be nothing wide for a moment.
+  double startZoomIn(double viewWidth) => ((viewWidth - 2 * _sides) / (EvenWidthLayout.pageWidth + 20)).clamp(
+    0.25,
+    _readingWidth / EvenWidthLayout.pageWidth,
+  );
+
   /// The viewer calls itself ready before it has laid out its pages, and has a page in view only after that. Moving it
   /// earlier fails.
   bool get canMove => viewer.isReady && viewer.pageNumber != null;

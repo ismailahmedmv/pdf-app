@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/edit/edit_bar.dart';
 import 'package:pdf_app/edit/edit_layer.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
@@ -286,7 +287,63 @@ void main() {
     expect(seen, greaterThan(10));
   });
 
+  for (final (size, text) in [
+    (lowPhone, 1.0),
+    (lowPhone, 1.6),
+    (smallPhone, 1.0),
+    (smallPhone, 2.0),
+    (const Size(800, 360), 1.0),
+    (tablet, 1.0),
+  ]) {
+    testWidgets('all of the last page can be seen above what the app says about it, on ${size.width.round()} '
+        'x ${size.height.round()} with letters x$text', (tester) async {
+      final frames = await start(tester, pages: 'ts', size: size, text: text);
+      final says = find.textContaining('This page is a scan');
+      await frames.drag(size.width * 3, step: 20);
+      expect(says, findsOneWidget);
+      double end() =>
+          tester.getRect(find.byWidgetPredicate((widget) => widget is EditLayer && widget.page == 1)).bottom;
+      expect(end(), lessThanOrEqualTo(tester.getRect(find.byType(EditNoticeBox)).top + 0.5));
+      await app.picture('edit end ${size.width.round()} x$text');
+      // A finger on it moves the pages, unless there is more to read in it. A tap reaches nothing behind it.
+      if (text == 1) {
+        await frames.drag(-150);
+        final top = frames.top, middle = tester.getCenter(says);
+        final finger = await tester.startGesture(middle);
+        for (var i = 0; i < 20; i++) {
+          await finger.moveBy(const Offset(0, -5));
+          await frames.pass(1);
+        }
+        await finger.up();
+        await frames.pass(30);
+        expect(frames.top, greaterThan(top + 20));
+        await tester.tapAt(middle);
+        await frames.pass(20);
+        expect(session().selected, isNull);
+        await tester.tapAt(tester.getRect(find.byType(EditNoticeBox)).topCenter - const Offset(0, 40));
+        await frames.pass(20);
+        expect(session().selected, isNotNull);
+      }
+    });
+  }
+
   group('on a page that takes long to draw', () {
+    testWidgets('a deleted line goes at once', (tester) async {
+      final editor = SlowEditor.install()..waits = Completer();
+      final frames = await start(tester);
+      final old = line('Line 9');
+      Rect at() => Rect.fromPoints(onScreen(old.box.topLeft), onScreen(old.box.bottomRight));
+      await tester.tapAt(onScreen(old.box.center));
+      await frames.pass(40);
+      expect(await frames.ink(at()), greaterThan(20));
+      await tester.tap(find.byTooltip('Delete line'));
+      await frames.pass(1);
+      expect(await frames.ink(at()), 0);
+      editor.waits!.complete();
+      await frames.pass(40);
+      expect(await frames.ink(at()), 0);
+    });
+
     testWidgets('new letters are in sight at once, and stay', (tester) async {
       final editor = SlowEditor.install()..waits = Completer();
       final frames = await start(tester);

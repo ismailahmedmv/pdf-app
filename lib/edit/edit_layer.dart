@@ -315,10 +315,11 @@ class _EditLayerState extends State<EditLayer> {
                       for (final line in _session.changedLines(_page))
                         if (!line.isDeleted && line.line.ids.first != editing?.line.ids.first) line,
                     ],
-                    // New words are never kept back. A page with thousands of shapes takes long to draw.
+                    // Nobody waits for the change. A page with thousands of shapes takes long to draw.
                     covers: [
                       for (final line in _session.changedLines(_page))
-                        if (!line.isRemoved && !isReady(line)) line.line,
+                        // One at an angle would take its neighbours along.
+                        if (!isReady(line) && line.line.isLevel) line.line,
                     ],
                     // While typing, only the line itself stands out.
                     words: editing != null ? const [] : lines,

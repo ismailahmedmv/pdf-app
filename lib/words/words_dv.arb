@@ -480,6 +480,11 @@
     "source_text": "Delete line",
     "description": "Button"
   },
+  "editDeleteWholePicture": "މުޅި ފޮޓޯ ފޮހެލާ",
+  "@editDeleteWholePicture": {
+    "source_text": "Delete the whole picture",
+    "description": "Button, on a page that is one big picture"
+  },
   "editLineFull": "ފޮޅުވަތް ފުރިއްޖެއެވެ. އެހެންކަމުން އަކުރުތައް ކުޑަވަނީއެވެ",
   "@editLineFull": {
     "source_text": "The line is full, so its letters get smaller",
