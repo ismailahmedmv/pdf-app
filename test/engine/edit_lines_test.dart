@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
@@ -174,6 +177,22 @@ void main() {
       expect(await linesOf(page(content)), contains(whole));
     });
   });
+
+  // Both programs write a letter and its vowel sign as one shape. The files have the same lines in Noto Sans Thaana and in
+  // FreeSerif, which has narrow spaces.
+  for (final (name, program) in [('browser', 'Chrome'), ('office', 'LibreOffice')]) {
+    test('Dhivehi from $program is read as it was written', () async {
+      final lines = const LineSplitter().convert(File('test/fixtures/edit/dhivehi.txt').readAsStringSync());
+      final file = fixture('edit/dhivehi_$name.pdf');
+      final found = <String>[];
+      for (var page = 0; page < 2; page++) {
+        final items = await pdfEditor.readPageItems(file, page);
+        final inOrder = [...items.lines]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
+        found.addAll([for (final line in inOrder) line.text]);
+      }
+      expect(found, [...lines, ...lines]);
+    });
+  }
 
   group('a row in one text keeps the room between its cells', () {
     const fixed = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';

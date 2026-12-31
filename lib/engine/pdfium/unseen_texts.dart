@@ -81,12 +81,12 @@ class UnseenTexts {
     // PDFium gives no letters for a line that is over a copy of itself.
     for (final words in [spot.words, _Words(joinLines(here) ?? const [])]) {
       if (words.text.isEmpty) continue;
-      for (final ids in _words.find(words.text)) {
+      for (final ids in _words.find(words.text, _spend)) {
         if (!_belongsToOther(ids, words.text)) found.addAll(ids);
       }
       // A part of the line, such as one of two rows into which another program has broken it.
       for (final (i, part) in _wordsOfLines.indexed) {
-        if (part.text.length * 2 < words.text.length || words.find(part.text).isEmpty) continue;
+        if (part.text.length * 2 < words.text.length || words.find(part.text, _spend).isEmpty) continue;
         final ids = {for (final piece in _lines[i].pieces) piece.id};
         if (!_belongsToOther(ids, part.text)) found.addAll(ids);
       }
@@ -104,9 +104,11 @@ class UnseenTexts {
   /// Whether the texts [ids] are the copy of another line with the same [words], which people go on seeing.
   bool _belongsToOther(Set<int> ids, String words) {
     final [first, ...others] = [for (final id in ids) _holdersOf(_byId[id]!)];
-    _spend(first.length * ids.length);
+    _spend(first.length * others.fold(1, (count, holders) => count + holders.length));
     return first.any((line) {
-      return others.every((holders) => holders.contains(line)) && line.words.text.contains(words);
+      if (!others.every((holders) => holders.contains(line))) return false;
+      _spend(line.words.text.length * words.length);
+      return line.words.text.contains(words);
     });
   }
 
@@ -181,7 +183,8 @@ class _Words {
       var isAfterRoom = true;
       for (final (text: letter, :isAfterGap, :ids, box: _) in lettersOf(line)) {
         isAfterRoom = isAfterRoom || isAfterGap;
-        final small = letter.trim().toLowerCase();
+        // Which of the two signs it is depends on the room beside it.
+        final small = letter.trim().toLowerCase().replaceAll('\u201c', '\u201d');
         if (small.isEmpty) {
           isAfterRoom = true;
           continue;
@@ -206,18 +209,26 @@ class _Words {
   final _isEdge = <bool>[];
   final _ids = <List<int>>[];
 
-  /// The ids of the texts that say [words], for each time that they do.
-  Iterable<Set<int>> find(String words) sync* {
+  /// The ids of the texts that say [words], for each time that they do. [spend] counts what is compared.
+  Iterable<Set<int>> find(String words, void Function(int count) spend) sync* {
     if (words.isEmpty) return;
+    spend(text.length * words.length);
     for (var at = text.indexOf(words); at >= 0; at = text.indexOf(words, at + 1)) {
       final end = at + words.length;
       if (!_isEdge[at] || !_isEdge[end]) continue;
       // Something as short as a number can also be in lines about other things.
-      if (words.length < 4 && !(_isApart(at) && _isApart(end))) continue;
-      yield {for (var i = at; i < end; i++) ..._ids[i]};
+      if (words.length < 4 && !(_isApart(at, spend) && _isApart(end, spend))) continue;
+      final ids = [for (var i = at; i < end; i++) ..._ids[i]];
+      // A set takes longer than comparing two letters.
+      spend(ids.length * 20);
+      yield ids.toSet();
     }
   }
 
   /// Whether another text starts in front of the letter [at].
-  bool _isApart(int at) => at == 0 || at == text.length || !_ids[at].any(_ids[at - 1].contains);
+  bool _isApart(int at, void Function(int count) spend) {
+    if (at == 0 || at == text.length) return true;
+    spend(_ids[at].length * _ids[at - 1].length);
+    return !_ids[at].any(_ids[at - 1].contains);
+  }
 }

@@ -109,6 +109,48 @@ void main() {
     );
   });
 
+  test('a gap that is wider than any page does not become very many spaces', () async {
+    String row(double y, int room, int times) => '1 0 0 1 20 $y Tm [${'(a) -${room}000 ' * times}(b)] TJ ';
+    final items = await read(page('BT /F1 10 Tf ${row(200, 400000, 1)}ET'));
+    expect(items.lines.single.text, matches(RegExp(r'^a {200,1000}b$')));
+    expect((await read(page('BT /F1 10 Tf ${row(200, 400000, 2000)}ET'))).canEdit, isFalse);
+  });
+
+  group('when very much unseen text is in the place of a line,', () {
+    final unseen = StringBuffer('BT /F1 10 Tf 3 Tr 4 Tz ');
+    for (final (i, slope) in const [-0.042, -0.021, 0.0, 0.021].indexed) {
+      unseen
+        ..write('1 $slope ${-slope} 1 20 200 Tm (${'.' * (4900 - i)}) Tj ')
+        ..write('1 0 0 1 20 ${100 - i * 12} Tm (${'.' * (4860 - i)}) Tj ');
+    }
+    unseen.write('ET');
+    const seen = 'BT /F1 10 Tf 30 200 Td (....) Tj ET ';
+
+    test('the line stays, and that is said soon', () async {
+      final file = page('$seen$unseen');
+      final line = (await read(file)).lines.single;
+      final removed = [PageEdit(page: 0, removed: line.ids)];
+      await within(
+        12,
+        () => expectLater(pdfEditor.editPages(file, removed), throwsA(isA<PdfEditException>())),
+      );
+    });
+
+    test('the page is read soon when that text is in a nested drawing', () async {
+      final file = page(
+        '$seen /X1 Do',
+        lists: '/XObject << /X1 5 0 R >>',
+        more: [
+          '<< /Type /XObject /Subtype /Form /BBox [0 0 300 400] /Resources << /Font << /F1 '
+              '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Length ${unseen.length} >>\n'
+              'stream\n$unseen\nendstream',
+        ],
+      );
+      final items = await within(12, () => pdfEditor.readPageItems(file, 0));
+      expect(items.lines.single.leavesWords, isTrue);
+    });
+  });
+
   test('a line goes quickly when very many pages share a list of drawings', () async {
     const pages = 2500;
     const lists = '/Properties << /P 5 0 R >> /XObject 6 0 R';

@@ -14,6 +14,11 @@ class UnknownStream implements Exception {
   String toString() => what;
 }
 
+/// A stream with far more in it than any page has. PDFium could take very long to read that page.
+class TooMuchInStream extends UnknownStream {
+  const TooMuchInStream(super.what);
+}
+
 enum OperandKind { number, name, string, list, dictionary, other }
 
 /// What stands in front of an instruction, such as a number or a string.
@@ -96,7 +101,7 @@ class PageStream {
       final operand = _operand(0);
       if (operand != null) {
         if (operands.length > _mostInFront) {
-          throw const UnknownStream('Too much is in front of an instruction.');
+          throw const TooMuchInStream('Too much is in front of an instruction.');
         }
         operands.add(operand);
         continue;
@@ -107,7 +112,7 @@ class PageStream {
       if (name == 'BI') _skipPicture();
       if (_kept.contains(name)) {
         _count += 1 + operands.length;
-        if (_count > _mostKept) throw const UnknownStream('It has too many instructions.');
+        if (_count > _mostKept) throw const TooMuchInStream('It has too many instructions.');
         found.add(Instruction(name, operands, operands.isEmpty ? start : operands.first.start, _at));
       }
       operands = [];
@@ -116,7 +121,7 @@ class PageStream {
 
   /// Null when an instruction has its name here. That is read then.
   Operand? _operand(int depth) {
-    if (depth > 60) throw const UnknownStream('Lists are too deep.');
+    if (depth > 60) throw const TooMuchInStream('Lists are too deep.');
     final start = _at;
     switch (bytes[_at]) {
       case _slash:
@@ -161,7 +166,7 @@ class PageStream {
       }
       final start = _at, item = _operand(depth + 1);
       if (_at == start) throw const UnknownStream('A list has a wrong bracket.');
-      if (++_count > _mostKept) throw const UnknownStream('Its lists are too long.');
+      if (++_count > _mostKept) throw const TooMuchInStream('Its lists are too long.');
       items.add(item ?? Operand(OperandKind.other, start, _at));
     }
   }
@@ -257,7 +262,7 @@ Uint8List unpackStream(SavedFile file, int number, {int limit = _largestStream})
       _ => throw UnknownStream('It is packed with $name.'),
     };
   }
-  if (bytes.length > limit) throw const UnknownStream('It is too large.');
+  if (bytes.length > limit) throw const TooMuchInStream('It is too large.');
   return bytes;
 }
 
@@ -268,6 +273,8 @@ Uint8List _inflate(Uint8List bytes, int limit) {
     return result;
   } on UnknownStream {
     rethrow;
+  } on ArchiveLimitException {
+    throw const TooMuchInStream('It is too large.');
   } catch (error) {
     throw UnknownStream('It is damaged: $error');
   }

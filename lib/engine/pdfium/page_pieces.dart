@@ -190,7 +190,7 @@ class _Reader {
           state = (scale: state.scale, isDownward: _isDownward(fontName), font: fontName.substring(1));
         case 'BMC' || 'BDC':
           mark = Mark(index, mark);
-          if (mark.depth > 201) throw const UnknownStream('Marks are too deep.');
+          if (mark.depth > 201) throw const TooMuchInStream('Marks are too deep.');
         case 'EMC':
           mark = mark?.outer;
         case 'Tj' || "'" || '"' || 'TJ' when last != null && _showsText(last):
