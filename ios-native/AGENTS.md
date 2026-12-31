@@ -77,6 +77,10 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   copy, and `/ActualText` is gone. So `OriginalPage` reads the original page through Core Graphics, and `PageInstructions`
   takes the letters from the same places there. Without it, no Dhivehi from office programs can be read. Test such files
   with the copy that PDFKit writes: the tests keep it as `edit-dhivehi-office.pdf`.
+- **`OriginalPage.Source` is the file as it was opened.** `ReaderModel.source` follows the document through Done, arranging,
+  undo and redo, so the letters stay known. Anything that puts Edit's changes into another copy, as unfinished work does,
+  gets the same source: with another one the lines can have other numbers. `PageEdit.starts` holds where each changed line
+  began, and a copy where a line begins elsewhere is refused.
 - **A line that grows gets smaller letters, down to 70%.** What doesn't fit then is not added (`EditLine.hasRoom`).
 - **A line takes its unseen copies and its links along** (`UnseenCopies`, `PageLinks`). A link stays only on words or an
   address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
@@ -93,7 +97,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   when a translation is missing. Dhivehi turns the screens round, but the page, the crop area and the signature pad stay
   left to right.
 - **Never save while dark pages are on.** `DarkPage` turns the colours round as the page is drawn. Use
-  `DarkPage.withoutDark` around anything that makes a file or a picture.
+  `DarkPage.withoutDark` around anything that makes a file or a picture. It also leaves out Edit's
+  stand-in, because PDFKit draws a page to write it.
 - **To make PDFKit draw an annotation again, take it off the page and put it back.** `ReaderModel.change` does this.
 - **`PDFWork.arrange` moves pages out of the documents it is given.** Give it fresh copies.
 - **One finger marks and two fingers scroll** in Highlight and Draw. Once a Pencil has been used, the Pencil marks and one
