@@ -17,7 +17,7 @@ struct PageLines {
     typealias Words = PageInstructions.Words
 
     /// More than any page has. A small file could otherwise keep the app busy for hours.
-    static let mostLines = 5000, mostInLine = 5000
+    static let mostLines = 10_000, mostInLine = 5000
 
     /// How far a point is along text with this turn, and how far above its line.
     static func along(_ point: CGPoint, _ turn: CGFloat) -> CGFloat { [point.x, point.y, -point.x, -point.y][Int(turn) / 90] }
@@ -28,6 +28,8 @@ struct PageLines {
         var words: Words
         /// Its place among all that are drawn.
         var order: Int
+        /// The same, but without spaces and signs that are drawn on their own, as browsers do in justified lines.
+        var rank = 0
         var start: CGFloat, end: CGFloat, base: CGFloat, size: CGFloat
         var gaps: [CGFloat] = []
         var letters = 0
@@ -101,7 +103,7 @@ struct PageLines {
             }
             starts.sort()
             rooms.sort()
-            for (index, order) in pieces.map(\.order).sorted().enumerated() { drawn[order] = order - index }
+            for (index, rank) in pieces.map(\.rank).sorted().enumerated() { drawn[rank] = rank - index }
         }
 
         /// Whether something starts in the same place as `piece`, but for how numbers are rounded.
@@ -114,7 +116,7 @@ struct PageLines {
         func isUsual(_ room: CGFloat) -> Bool { countBefore(rooms) { $0 <= room * 1.15 } - countBefore(rooms) { $0 < room * 0.85 } > 3 }
 
         /// How many texts at other heights are drawn between two. A small number above the line is one too.
-        func drawnBetween(_ a: Piece, _ b: Piece) -> Int { abs((drawn[a.order] ?? 0) - (drawn[b.order] ?? 0)) }
+        func drawnBetween(_ a: Piece, _ b: Piece) -> Int { abs((drawn[a.rank] ?? 0) - (drawn[b.rank] ?? 0)) }
 
         /// The room between `a`, or what reaches further to `end`, and `b`, less what their letters need anyway.
         func room(between a: Piece, and b: Piece, from end: CGFloat) -> CGFloat {
@@ -205,7 +207,9 @@ struct PageLines {
         var rules = rules
         // Without its width, nobody knows which words belong to a piece when others stand beside it.
         let unsure = all.filter { $0.words.end == nil }, sure = all.filter { $0.words.end != nil }
-        let whole = sure.filter { !$0.words.isBlank && !$0.isExtra }.sorted { ($0.base, $0.order) < ($1.base, $1.order) }
+        var whole = sure.filter { !$0.words.isBlank && !$0.isExtra }
+        for index in whole.indices { whole[index].rank = index }
+        whole.sort { ($0.base, $0.rank) < ($1.base, $1.rank) }
         var rows: [Row] = [], at = 0
         while at < whole.count {
             var end = at + 1

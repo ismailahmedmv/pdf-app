@@ -594,10 +594,17 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
 
     static func mayOpen(_ url: URL) -> Bool { ["http", "https", "mailto"].contains(url.scheme?.lowercased() ?? "") }
 
-    /// The address as a question shows it. A very long one from a made-up file could keep the screen busy for minutes.
+    /// The address as a question shows it, where nobody has room for a very long one.
+    ///
+    /// What stands before the real site can look like another one, as in `https://www.bank.example@evil.example` or
+    /// `https://www.bank.example.evil.example`. So the first part is left out, and a long name of a site keeps its end.
     static func shown(_ url: URL) -> String {
-        let address = url.absoluteString
-        return address.utf8.count > 300 ? String(decoding: Array(address.utf8.prefix(300)), as: UTF8.self) + "…" : address
+        var address = Substring(url.absoluteString)
+        if let scheme = address.range(of: "://") {
+            let site = address[scheme.upperBound...].prefix { !"/?#".contains($0) }, name = site.split(separator: "@", omittingEmptySubsequences: false).last ?? site
+            address = address[..<scheme.upperBound] + (name.count > 40 ? "…" + name.suffix(40) : name) + address[site.endIndex...].prefix(300)
+        }
+        return address.count > 300 ? address.prefix(299) + "…" : String(address)
     }
 }
 

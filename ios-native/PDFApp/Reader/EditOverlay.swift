@@ -16,7 +16,8 @@ struct EditChoices: View {
             HStack(spacing: 12) {
                 Image(systemName: page.isScan ? "photo" : "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(page.isScan ? "This page is a scan. Its words are part of one picture, so you can't edit them." : "There is nothing on this page that the app can edit.")
+                    Text(!page.isKnown ? "The words in this PDF can't be edited. The file is built in a way that the app doesn't know."
+                        : page.isScan ? "This page is a scan. Its words are part of one picture, so you can't edit them." : "There is nothing on this page that the app can edit.")
                         .font(.subheadline)
                     Text("You can still put new text on top.").font(.caption).foregroundStyle(.secondary)
                 }

@@ -41,11 +41,17 @@ struct PageInstructions {
         fileprivate var parts: Parts?
         fileprivate var font: String
         fileprivate var instead: String?
+        /// Unseen words right behind these, where nobody knows how wide these are. They go along.
+        fileprivate var tail: [Tail] = []
         /// Whether it can go without moving text that stays: the width must be known if more text follows right behind it.
         var canGo: Bool { instead != nil }
         fileprivate func isSame(as other: Words) -> Bool {
             isBold == other.isBold && isSerif == other.isSerif && hypot(start.x - other.start.x, start.y - other.start.y) < 0.01 && abs(size - other.size) < 0.01
         }
+    }
+
+    fileprivate struct Tail: Equatable {
+        var place: Range<Int>, instead: String
     }
 
     struct Picture: Equatable {
@@ -118,7 +124,7 @@ struct PageInstructions {
         try self.init(file.instructions(of: page), Resources(file: file, items: try file.inherited("Resources", page: page)?.map ?? [:]))
     }
 
-    private init(_ bytes: [UInt8], _ resources: Resources) throws {
+    init(_ bytes: [UInt8], _ resources: Resources) throws {
         self.bytes = bytes
         self.resources = resources
         try read()
@@ -130,6 +136,7 @@ struct PageInstructions {
         for piece in gone {
             guard let instead = piece.instead else { throw PDFReader.Damaged() }
             changes.append((piece.place, instead))
+            changes += piece.tail.map { ($0.place, $0.instead) }
         }
         for part in PageInstructions.spoken(gone) {
             var reader = PDFReader(bytes, at: part.place.lowerBound)
@@ -149,10 +156,16 @@ struct PageInstructions {
                 changes.append((line.mark, line.number.map { "/EditedLine <</MCID \($0)>> BDC" } ?? "/EditedLine BMC"))
             }
         }
-        var result = bytes
-        for change in changes.sorted(by: { $0.place.lowerBound > $1.place.lowerBound }) {
-            result.replaceSubrange(change.place, with: Data(bytesOf: " \(change.text) "))
+        // From the start to the end once, because a page can have very many.
+        var result: [UInt8] = [], at = 0
+        result.reserveCapacity(bytes.count)
+        for change in changes.sorted(by: { $0.place.lowerBound < $1.place.lowerBound }) {
+            guard change.place.lowerBound >= at else { throw PDFReader.Damaged() }
+            result += bytes[at..<change.place.lowerBound]
+            result += Data(bytesOf: " \(change.text) ")
+            at = change.place.upperBound
         }
+        result += bytes[at...]
         // Better no change than one that moves other words.
         let after = try PageInstructions(result, resources)
         let places = Set(gone.map(\.place)), kept = words.filter { !places.contains($0.place) }, keptPictures = pictures.filter { !gonePictures.contains($0) }
@@ -335,7 +348,11 @@ struct PageInstructions {
                 }
                 if let width { text = CGAffineTransform(translationX: width, y: 0).concatenating(text) } else if !isFollowing, !words.isEmpty { unsure = words.count - 1 }
                 // More text right behind it would move.
-                if isFollowing, let unsure { words[unsure].instead = nil }
+                if isFollowing, let unsure {
+                    if words[unsure].isHidden, words[unsure].instead != nil, state.mode == 3 || state.strength == 0 {
+                        words[unsure].tail.append(Tail(place: place, instead: before))
+                    } else { words[unsure].instead = nil }
+                }
             }
 
             // Whatever else is drawn in a changed line belongs to somebody else, and has to stay.
@@ -513,10 +530,11 @@ struct PageInstructions {
 }
 
 /// Fonts and pictures that the instructions of a page call by name.
-private final class Resources {
+final class Resources {
     private let file: SavedFile
     private let items: [String: PDFItem]
     private var fonts: [String: PageFont?] = [:]
+    private let lists = FontLists()
     private var groups: [String: [String: PDFItem]] = [:], maps: [String: [String: PDFItem]] = [:]
 
     init(file: SavedFile, items: [String: PDFItem]) {
@@ -553,10 +571,10 @@ private final class Resources {
     /// What the file says about a part of the page.
     func facts(_ name: String) -> [String: PDFItem] { map("Properties", name) }
 
-    func font(_ name: String) -> PageFont? {
+    fileprivate func font(_ name: String) -> PageFont? {
         if let known = fonts[name] { return known }
         let map = name.hasPrefix("ref ") ? Int(name.dropFirst(4)).flatMap { try? file.object($0).map } : try? file.follow(item("Font", name))?.map
-        let font = map.flatMap { try? PageFont(file, $0) }
+        let font = map.flatMap { try? PageFont(file, $0, lists) }
         fonts[name] = .some(font)
         return font
     }
@@ -584,6 +602,29 @@ private final class Resources {
     }
 }
 
+/// What the fonts of a page say about their letters. Fonts can share it, and a small file can say very much.
+private final class FontLists {
+    private var known: [Int: [Int: String]] = [:]
+    /// Far more than the fonts of any page have.
+    private var room = 1_000_000, bytes = 64 << 20
+
+    func take(_ count: Int) throws {
+        room -= count
+        guard room >= 0 else { throw PDFReader.Damaged() }
+    }
+
+    func texts(_ number: Int, in file: SavedFile) throws -> [Int: String] {
+        if let known = known[number] { return known }
+        guard bytes > 0 else { throw PDFReader.Damaged() }
+        // Lists of letters are an extra. A font is of use without one.
+        let data = (try? file.stream(number, most: 4 << 20)) ?? []
+        bytes -= data.count + 1000
+        let texts = (try? PageFont.texts(data, self)) ?? [:]
+        known[number] = texts
+        return texts
+    }
+}
+
 /// How wide the letters of a font are, in parts of its size.
 private struct PageFont {
     let isSerif: Bool, isBold: Bool, isKnown: Bool, isFixed: Bool, isSign: Bool
@@ -592,7 +633,8 @@ private struct PageFont {
     private var isWide = false
     private var texts: [Int: String] = [:]
 
-    init(_ file: SavedFile, _ map: [String: PDFItem]) throws {
+    init(_ file: SavedFile, _ map: [String: PDFItem], _ lists: FontLists) throws {
+        try lists.take(1)
         let inner = try file.follow(try file.follow(map["DescendantFonts"])?.list?.first)?.map
         let name = (map["BaseFont"]?.name ?? "").lowercased()
         // Many files leave these marks out, so the name counts too. For bold, the marks can't be trusted.
@@ -603,8 +645,7 @@ private struct PageFont {
         isBold = ["bold", "black", "heavy", "demi"].contains(where: name.contains)
         isSerif = !["sans", "arial", "helvetica"].contains(where: name.contains)
             && (marks & 2 != 0 || ["serif", "times", "georgia", "garamond", "cambria", "palatino", "roman"].contains(where: name.contains))
-        // Lists of letters are an extra. A font is of use without one.
-        if case .ref(let list)? = map["ToUnicode"], let bytes = try? file.stream(list, most: 4 << 20) { texts = (try? PageFont.texts(bytes)) ?? [:] }
+        if case .ref(let list)? = map["ToUnicode"] { texts = try lists.texts(list, in: file) }
         if map["ToUnicode"] == nil, inner == nil, map["Subtype"] != .name("Type3") {
             let way = try file.follow(map["Encoding"]), base = way?.name ?? way?.map?["BaseEncoding"]?.name
             // Without a word about it, only plain letters are sure, and not in a font of signs.
@@ -614,16 +655,18 @@ private struct PageFont {
                 }
             }
             var code = 0
-            for item in try file.follow(way?.map?["Differences"])?.list ?? [] {
+            let others = try file.follow(way?.map?["Differences"])?.list ?? []
+            try lists.take(others.count)
+            for item in others {
                 if let next = item.int { code = next } else if (0..<256).contains(code) {
-                    let name = item.name ?? ""
-                    texts[code] = name.count == 1 ? name : name == "space" ? " " : name.hasPrefix("uni") && name.count == 7 ? PageFont.letter(name.dropFirst(3)) : nil
+                    texts[code] = LetterNames.text(item.name ?? "")
                     code += 1
                 }
             }
         }
         // These have pictures such as a box to tick where other fonts have letters, and a file can say that it is an o.
-        if ["wingding", "webding", "dingbat", "icons", "awesome", "marlett"].contains(where: name.contains) {
+        if ["wingding", "webding", "dingbat", "awesome", "marlett"].contains(where: name.contains)
+            || (map["BaseFont"]?.name ?? "").range(of: "(^|[^A-Za-z])icons|Icons", options: .regularExpression) != nil {
             texts = texts.filter { !$0.value.unicodeScalars.contains { (0x21..<0x100).contains($0.value) } }
             isSign = true
         } else { isSign = false }
@@ -634,15 +677,18 @@ private struct PageFont {
             isWide = true
             usual = (try number(inner["DW"]) ?? 1000) / 1000
             let list = try file.follow(inner["W"])?.list ?? []
+            try lists.take(list.count)
             var at = 0
             while at + 1 < list.count {
                 guard let first = list[at].int else { throw PDFReader.Damaged() }
                 if let each = try file.follow(list[at + 1])?.list {
                     guard (0..<65536).contains(first), each.count <= 65536 else { throw PDFReader.Damaged() }
+                    try lists.take(each.count)
                     for (index, width) in each.enumerated() { widths[first + index] = CGFloat(width.number ?? 0) / 1000 }
                     at += 2
                 } else {
                     guard at + 2 < list.count, let last = list[at + 1].int, let width = list[at + 2].number, first >= 0, last >= first, last < 65536 else { throw PDFReader.Damaged() }
+                    try lists.take(last - first + 1)
                     for code in first...last { widths[code] = CGFloat(width) / 1000 }
                     at += 3
                 }
@@ -651,15 +697,14 @@ private struct PageFont {
             var scale: CGFloat = 0.001
             if map["Subtype"] == .name("Type3") { scale = CGFloat(try file.follow(map["FontMatrix"])?.list?.first?.number ?? 0.001) }
             guard let list = try file.follow(map["Widths"])?.list, let first = try file.follow(map["FirstChar"])?.int, (0..<256).contains(first) else { throw PDFReader.Damaged() }
+            try lists.take(list.count)
             for (index, width) in list.enumerated() { widths[first + index] = (try number(width) ?? 0) * scale }
             usual = (try number(try file.follow(map["FontDescriptor"])?.map?["MissingWidth"]) ?? 0) * scale
         }
     }
 
-    private static func letter(_ hex: Substring) -> String? { UInt32(hex, radix: 16).flatMap { UnicodeScalar($0) }.map { String($0) } }
-
     /// Reads the list that says which letters the codes of a font stand for.
-    private static func texts(_ bytes: [UInt8]) throws -> [Int: String] {
+    static func texts(_ bytes: [UInt8], _ lists: FontLists) throws -> [Int: String] {
         var reader = PDFReader(bytes), items: [PDFItem] = [], result: [Int: String] = [:]
         reader.most = 500_000
         func code(_ item: PDFItem) -> Int? {
@@ -681,6 +726,7 @@ private struct PageFont {
             } else if name == "endbfrange" {
                 for at in stride(from: 0, to: items.count - 2, by: 3) {
                     guard let first = code(items[at]), let last = code(items[at + 1]), last >= first else { continue }
+                    try lists.take(last - first + 1)
                     for code in first...last {
                         if let list = items[at + 2].list { result[code] = code - first < list.count ? text(list[code - first]) : nil } else { result[code] = text(items[at + 2], plus: code - first) }
                     }
