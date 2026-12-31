@@ -7,9 +7,9 @@ app does and how to build it. This file says how it is put together, which rules
 
 ## Where things stand
 
-Version 0.1.0 is with testers on iPhone, iPad and Android, and not public. Last updated on 30 December 2026. It is made for
-Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from Flutter's own
-default, so check it after upgrading Flutter.
+Testers have version 0.2.0 on Android, and 0.1.0 on iPhone and iPad. Nothing is public. Last updated on 31 December 2026. The
+app is made for Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from
+Flutter's own default, so check it after upgrading Flutter.
 
 | Part | State |
 | --- | --- |
@@ -354,6 +354,10 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   page with more than 32 MB of instructions cannot be edited. Cells of a table with no more room between them than words
   have, and nothing drawn there, are still one line. A screen reader hears the words of a page twice, once
   from the viewer of `pdfrx`.
+- Small faults in Edit, to repair in the next version: a number that is changed in a right-aligned column keeps its left edge
+  (`lib/edit/edited_line.dart`). In rare files a single `<` or `>` beside a number turns around in a line from right to left. A
+  Dhivehi line with more English letters than Dhivehi ones is taken for an English line. After "Delete the whole picture" the
+  empty page still says that it is a scan. `releases/app-0.2.0.md` has the others under "Still broken".
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
   reader.
