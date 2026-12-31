@@ -71,7 +71,7 @@ jobs:
           printf '%s' "$NUMBER" > /tmp/big/number
       - name: Try it on an iPhone and an iPad
         # Leaves time to show the pictures.
-        timeout-minutes: ${{ inputs.full && 85 || 48 }}
+        timeout-minutes: ${{ inputs.full && 85 || 58 }}
         env:
           FULL: ${{ inputs.full }}
         run: |

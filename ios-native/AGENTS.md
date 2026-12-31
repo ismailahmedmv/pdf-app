@@ -71,12 +71,18 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   app has the same rules in `page_lines.dart`, so change both. Lines come in the order in which the page draws them.
 - **`LineText` decides what a line says**, from the places of its letters and the order in which they are drawn. A vowel sign
   of Dhivehi goes with the letter drawn beside it. Office programs say at each place which letters a shape stands for
-  (`/ActualText`), and that wins over the font's list when it is the same letter. Brackets are turned in pairs, never in an English line, and wide room
-  becomes several spaces. `test/fixtures/edit/dhivehi.txt` and `signs.txt` say how the samples must read.
+  (`/ActualText`), and that wins over the font's list when it is the same letter. Brackets are turned in pairs, and wide room
+  becomes several spaces. Numbers, their signs and brackets follow the rules of Unicode for two directions (UAX #9): a date
+  with "-" is seen turned round after Dhivehi and Arabic words, but not after Hebrew ones. `dhivehi.txt`, `signs.txt` and
+  `numbers.txt` in `test/fixtures/edit` say how the samples must read.
 - **PDFKit's copy forgets letters.** A shape that stands for a letter and its vowel sign is not in the lists of letters of the
   copy, and `/ActualText` is gone. So `OriginalPage` reads the original page through Core Graphics, and `PageInstructions`
   takes the letters from the same places there. Without it, no Dhivehi from office programs can be read. Test such files
   with the copy that PDFKit writes: the tests keep it as `edit-dhivehi-office.pdf`.
+- **`OriginalPage.Source` is the file as it was opened.** `ReaderModel.source` follows the document through Done, arranging,
+  undo and redo, so the letters stay known. Anything that puts Edit's changes into another copy, as unfinished work does,
+  gets the same source: with another one the lines can have other numbers. `PageEdit.starts` holds where each changed line
+  began, and a copy where a line begins elsewhere is refused.
 - **A line that grows gets smaller letters, down to 70%.** What doesn't fit then is not added (`EditLine.hasRoom`).
 - **A line takes its unseen copies and its links along** (`UnseenCopies`, `PageLinks`). A link stays only on words or an
   address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
@@ -93,7 +99,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   when a translation is missing. Dhivehi turns the screens round, but the page, the crop area and the signature pad stay
   left to right.
 - **Never save while dark pages are on.** `DarkPage` turns the colours round as the page is drawn. Use
-  `DarkPage.withoutDark` around anything that makes a file or a picture.
+  `DarkPage.withoutDark` around anything that makes a file or a picture. It also leaves out Edit's
+  stand-in, because PDFKit draws a page to write it.
 - **To make PDFKit draw an annotation again, take it off the page and put it back.** `ReaderModel.change` does this.
 - **`PDFWork.arrange` moves pages out of the documents it is given.** Give it fresh copies.
 - **One finger marks and two fingers scroll** in Highlight and Draw. Once a Pencil has been used, the Pencil marks and one
