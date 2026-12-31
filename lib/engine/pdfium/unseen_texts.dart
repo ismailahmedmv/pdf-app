@@ -21,22 +21,34 @@ class UnseenTexts {
     for (final line in _lines) _Words([line]),
   ];
   late final _byId = {for (final piece in _pieces) piece.id: piece};
-
-  /// False when there are more than any page has. Then only some of the copies are found.
-  bool get areFew => _joined != null;
-
   late final int _count = _countLetters(_pieces);
-  int _compared = 0;
+
+  /// The lines that stay and have a text in their place.
+  final _holders = <TextPiece, List<_Spot>>{};
+  List<_Spot> _holdersOf(TextPiece piece) => _holders[piece] ??= _placesOf(piece, _stay);
+
+  List<_Spot> _placesOf(TextPiece piece, List<_Spot> spots) {
+    _spend(spots.length * (piece.letters.length + 5));
+    return [
+      for (final spot in spots)
+        if (spot.holds(piece)) spot,
+    ];
+  }
+
+  int _spent = 0;
+
+  /// Counts what is compared. A small file could otherwise keep the app busy for hours.
+  void _spend(int count) {
+    _spent += count;
+    if (_spent > 1000000000) throw const _TooMuch();
+  }
 
   static int _countLetters(List<TextPiece> pieces) =>
       pieces.fold(0, (count, piece) => count + piece.letters.length);
 
   /// Whether there is a copy of [line], or too much text to find out in a short time.
-  bool haveCopyOf(TextLine line) {
-    if (_pieces.isEmpty || line.pieces.isEmpty) return false;
-    _compared += _count * _countLetters(line.pieces);
-    return !areFew || _compared > 1000000000 || copiesOf(line).isNotEmpty;
-  }
+  bool haveCopyOf(TextLine line) =>
+      _pieces.isNotEmpty && line.pieces.isNotEmpty && (copiesOf(line)?.isNotEmpty ?? true);
 
   /// Whether one of them has its middle over [area] of the page.
   bool haveOneOver(List<double> area) => _pieces.any((piece) {
@@ -48,12 +60,22 @@ class UnseenTexts {
   });
 
   /// The ids of the texts that are in the place of [line], whatever they say, and of those that say the same elsewhere.
-  Set<int> copiesOf(TextLine line) {
+  /// Null when there is far more text than on any page.
+  Set<int>? copiesOf(TextLine line) {
+    try {
+      return _joined == null ? null : _copiesOf(line);
+    } on _TooMuch {
+      return null;
+    }
+  }
+
+  Set<int> _copiesOf(TextLine line) {
+    _spend(_count * _countLetters(line.pieces));
     final spot = _Spot(line);
+    bool isOthers(TextPiece piece) => _holdersOf(piece).any((other) => other.isNearer(piece, spot));
     final here = [
       for (final piece in _pieces)
-        if (spot.holds(piece) && !_stay.any((other) => other.holds(piece) && other.isNearer(piece, spot)))
-          piece,
+        if (_placesOf(piece, [spot]).isNotEmpty && !isOthers(piece)) piece,
     ];
     final found = {for (final piece in here) piece.id};
     // PDFium gives no letters for a line that is over a copy of itself.
@@ -69,18 +91,24 @@ class UnseenTexts {
         if (!_belongsToOther(ids, part.text)) found.addAll(ids);
       }
     }
-    // Of a text that is there twice, PDFium gives the letters only once, until that one is gone.
-    final gone = [for (final id in found) _byId[id]!];
-    return {
-      ...found,
-      for (final piece in _pieces)
-        if (piece.letters.isEmpty && gone.any((other) => _areTogether(piece.box, other.box))) piece.id,
-    };
+    // Of a text that is there twice, a little apart, PDFium gives the letters only once.
+    final gone = [...line.pieces, for (final id in found) _byId[id]!];
+    for (final piece in _pieces) {
+      if (piece.letters.isNotEmpty || found.contains(piece.id)) continue;
+      _spend(gone.length);
+      if (gone.any((other) => _areTogether(piece.box, other.box)) && !isOthers(piece)) found.add(piece.id);
+    }
+    return found;
   }
 
   /// Whether the texts [ids] are the copy of another line with the same [words], which people go on seeing.
-  bool _belongsToOther(Set<int> ids, String words) =>
-      _stay.any((line) => ids.every((id) => line.holds(_byId[id]!)) && line.words.text.contains(words));
+  bool _belongsToOther(Set<int> ids, String words) {
+    final [first, ...others] = [for (final id in ids) _holdersOf(_byId[id]!)];
+    _spend(first.length * ids.length);
+    return first.any((line) {
+      return others.every((holders) => holders.contains(line)) && line.words.text.contains(words);
+    });
+  }
 
   static bool _areTogether(List<double>? a, List<double>? b) {
     if (a == null || b == null) return false;
@@ -88,6 +116,10 @@ class UnseenTexts {
     final high = min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1]);
     return high > 0 && wide > min(a[2], b[2]) / 2;
   }
+}
+
+class _TooMuch implements Exception {
+  const _TooMuch();
 }
 
 /// The place of a line on the page.
@@ -129,15 +161,16 @@ class _Spot {
 
   /// How many letters and digits [piece] has, or only those in this place.
   int _countIn(TextPiece piece, {bool isHere = false}) => piece.letters.where((letter) {
-    final place = main.along(letter.x, letter.y);
     // Those that the file does not tell count too.
-    return (letter.unicode == 0 || _isWord(String.fromCharCode(letter.unicode))) &&
-        (!isHere || place > start - main.size * 0.3 && place < end);
+    if (letter.unicode != 0 && !_isWord(String.fromCharCode(letter.unicode))) return false;
+    final place = main.along(letter.x, letter.y);
+    return !isHere || place > start - main.size * 0.3 && place < end;
   }).length;
 }
 
 final _wordSign = RegExp(r'[\p{L}\p{N}\p{M}]', unicode: true);
-bool _isWord(String letter) => _wordSign.hasMatch(letter);
+final _known = <String, bool>{};
+bool _isWord(String letter) => _known[letter] ??= _wordSign.hasMatch(letter);
 
 /// What some lines say, one after the other and without the room between words, which programs write in many ways.
 class _Words {

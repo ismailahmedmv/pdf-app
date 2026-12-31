@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
@@ -78,6 +79,56 @@ void main() {
       });
       expect(RegExp('/Subtype ?/Image').allMatches(latin1.decode(after)), hasLength(1999));
     }
+  });
+
+  Future<Uint8List> delete(PdfFile file, String text) async {
+    final line = (await read(file)).lines.firstWhere((line) => line.text == text);
+    return within(8, () {
+      return pdfEditor.editPages(file, [PageEdit(page: 0, removed: line.ids)]);
+    });
+  }
+
+  test('a line goes quickly from a page with very much unseen text', () async {
+    final words = [for (var i = 0; i < 20; i++) '1 0 0 1 ${10 + i * 14} 300 Tm (b) Tj'].join(' ');
+    final file = page(
+      'BT /F1 10 Tf 1 0 0 1 20 200 Tm (....) Tj /F1 6 Tf $words 3 Tr 3 Tz 1 0 0 1 5 300 Tm (${'.' * 4900}) Tj ET',
+    );
+    expect(await delete(file, '....'), isNotEmpty);
+  });
+
+  test('a page with very many pictures and links is refused', () async {
+    const link = '<< /Subtype /Link /Rect [20 200 60 210] /A << /S /URI /URI (https://a.example) >> >>';
+    final pictures = [
+      for (var i = 0; i < 15000; i++)
+        'q 1 0 0 1 ${i % 140 * 2} ${i ~/ 140 * 2} cm BI /W 1 /H 1 /BPC 8 /CS /G ID 0 EI Q',
+    ].join(' ');
+    final file = page('BT /F1 10 Tf 20 200 Td (hen) Tj ET $pictures', facts: '/Annots [${link * 20000}]');
+    await expectLater(
+      delete(file, 'hen'),
+      throwsA(isA<PdfEditException>().having((it) => it.reason, 'reason', PdfEditReason.pageUnchangeable)),
+    );
+  });
+
+  test('a line goes quickly when very many pages share a list of drawings', () async {
+    const pages = 2500;
+    const lists = '/Properties << /P 5 0 R >> /XObject 6 0 R';
+    final file = page(
+      '/Span /P BDC BT /F1 10 Tf 20 200 Td (hen) Tj ET EMC',
+      lists: lists,
+      more: [
+        '<< /ActualText (hen) >>',
+        '<< ${[for (var i = 0; i < pages; i++) '/D$i ${7 + i} 0 R'].join(' ')} >>',
+        for (var i = 0; i < pages; i++) '<< /Type /XObject /Subtype /Form /BBox [0 0 1 1] /Resources << >> /Length 1 >>\nstream\nn\nendstream',
+        for (var i = 0; i < pages; i++)
+          '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Resources << $lists >> >>',
+      ],
+    );
+    final kids = [for (var i = 0; i < pages; i++) '${7 + pages + i} 0 R'].join(' ');
+    final all = latin1
+        .decode(file.bytes)
+        .replaceFirst('/Kids [3 0 R] /Count 1', '/Kids [3 0 R $kids] /Count ${pages + 1}');
+    final after = await delete(PdfFile(name: 'many.pdf', bytes: latin1.encode(all)), 'hen');
+    expect(latin1.decode(after), isNot(contains('hen')));
   });
 }
 

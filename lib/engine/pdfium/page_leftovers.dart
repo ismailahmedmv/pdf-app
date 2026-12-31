@@ -139,18 +139,28 @@ Set<int> _stillUsed(
   final used = <int>{};
   // The objects in which the lists of pages are.
   final holders = <int>{...pages}, lists = <int>{};
+  // In many files all pages share their lists, or an object or a group that has them. Those are read only once.
+  final numbersIn = <int, Map<String, int>>{}, borrowersIn = <int, bool>{};
+  T once<T>(Map<int, T> known, Object? list, T Function() find) =>
+      list is Ref ? known[list.number] ??= find() : find();
   ({Map<String, int> here, bool borrows}) look(Map<String, Object?> all) {
-    final map = follow(all[kind]);
-    final here = {
-      if (map is Map)
-        for (final MapEntry(:key, :value) in map.entries)
-          if (letterNamesOf(kind, value) case final number? when numbers.contains(number)) '$key': number,
-    };
-    return (here: here, borrows: here.isNotEmpty && hasBorrower(plain, all));
+    final here = once(numbersIn, all[kind], () {
+      final map = follow(all[kind]);
+      return {
+        if (map is Map)
+          for (final MapEntry(:key, :value) in map.entries)
+            if (letterNamesOf(kind, value) case final number? when numbers.contains(number)) '$key': number,
+      };
+    });
+    return (
+      here: here,
+      borrows: here.isNotEmpty && once(borrowersIn, all['XObject'], () => hasBorrower(plain, all)),
+    );
   }
 
-  // In many files all pages share their lists, or an object or a group that has them. Those are read only once.
   final shared = <int, Object?>{}, known = <Object, ({Map<String, int> here, bool borrows})>{};
+  // Pages can share their instructions as well.
+  final namesOf = <Object, Set<String>>{}, seen = <Object>{};
   for (final page in pages) {
     Map<String, Object?>? all;
     var isShared = false;
@@ -172,26 +182,24 @@ Set<int> _stillUsed(
     }
     if (all == null) continue;
     if (all[kind] case Ref(:final number)) lists.add(number);
-    final key = switch ((all[kind], all['XObject'])) {
-      (Ref(number: final list), Ref(number: final drawings)) => (list, drawings),
-      _ when isShared => all,
-      _ => null,
-    };
-    final (:here, :borrows) = key == null ? look(all) : known[key] ??= look(all);
+    final (:here, :borrows) = isShared ? known[all] ??= look(all) : look(all);
     if (here.isEmpty) continue;
-    var needed = names[page];
-    if (needed == null) {
+    Set<String> read() {
       try {
         final drawing = PageDrawing.read(plain, page, lists: all);
-        needed = kind == 'Font' ? fontNamesIn(drawing) : namesIn(drawing);
+        return kind == 'Font' ? fontNamesIn(drawing) : namesIn(drawing);
       } on UnknownStream {
-        needed = {...here.keys};
+        return {...here.keys};
       }
     }
-    if (borrows) needed = {...here.keys};
+
+    final contents = asText((plain[page]! as Map)['Contents']);
+    final needed =
+        names[page] ?? (borrows ? null : namesOf[(contents, isShared ? all : asText(all))] ??= read());
+    if (!seen.add((here, needed))) continue;
     used.addAll([
       for (final MapEntry(key: name, value: number) in here.entries)
-        if (needed.contains(name)) number,
+        if (borrows || needed!.contains(name)) number,
     ]);
   }
 

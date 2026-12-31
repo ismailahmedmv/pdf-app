@@ -138,7 +138,7 @@ void main() {
       'Underline': '/QuadPoints [50 309 200 309 50 298 200 298]',
       'Ink': '/InkList [[50 298 200 309]]',
       'Stamp': '/Name /Draft',
-      'Widget': '/FT /Tx /T (Name) /V (Ali)',
+      'Widget': '/FT /Tx /T (Name) /V (Ali) /DA (/Helv 10 Tf)',
     };
     final file = _page(
       '/Annots [5 0 R ${_link(_onWords)} ${[for (var i = 6; i < kinds.length + 5; i++) '$i 0 R'].join(' ')}]',

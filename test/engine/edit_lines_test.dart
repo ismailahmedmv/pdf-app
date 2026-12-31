@@ -75,6 +75,31 @@ void main() {
     test('cells with nothing between them but some room', () async {
       expect(await linesOf(page(table(9))), unorderedEquals(cells));
     });
+
+    test('numbers that end in the same place, with only a little room before the next cell', () async {
+      const rows = [('12', 'bag'), ('140', 'dog and hen'), ('1', 'pen'), ('2500', 'hound'), ('90', 'pond')];
+      final content = [
+        for (final (i, (number, name)) in rows.indexed)
+          write(60 - widthOf(number), 300 - i * 14, number) + write(62.5, 300 - i * 14, name),
+      ].join();
+      expect(
+        await linesOf(page(content)),
+        unorderedEquals([
+          for (final (number, name) in rows) ...[number, name],
+        ]),
+      );
+    });
+
+    test('what is around a raised or a lowered figure', () async {
+      final water = page(
+        '${write(20, 300, 'H')} BT /F1 6 Tf 27.4 298 Td (2) Tj ET ${write(31, 300, 'O and')} ${write(61.2, 300, 'bread')}'
+        '${write(20, 200, 'one hound')} BT /F1 6 Tf 68 204 Td (1) Tj ET ${write(73, 200, 'had a bone')}',
+      );
+      expect(
+        await linesOf(water),
+        unorderedEquals(['H', '2', 'O and bread', 'one hound', '1', 'had a bone']),
+      );
+    });
   });
 
   group('keeps together', () {
@@ -103,6 +128,42 @@ void main() {
       });
     }
 
+    test('letters from right to left with a little room between some of them', () async {
+      // As in justified Arabic from browsers.
+      const names =
+          '1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <61> <7A> <0628> endbfrange';
+      var x = 20.0;
+      final row = StringBuffer();
+      for (final word in ['bane', 'onand', 'hound', 'ab', 'gapu', 'ebbe']) {
+        for (final (i, letter) in word.split('').indexed) {
+          row.write(write(x, 300, letter));
+          x += widthOf(letter) + (i.isOdd ? 0.9 : 0);
+        }
+        x += 6;
+      }
+      final file = page(
+        '$row',
+        font: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 5 0 R >>',
+        more: ['<< /Length ${names.length} >>\nstream\n$names\nendstream'],
+      );
+      expect((await linesOf(file)).single.split(' '), hasLength(6));
+    });
+
+    test('lines that all start with the same word', () async {
+      final rows = [
+        for (final (i, text) in ['a bone', 'one hen', 'bread', 'an egg'].indexed) 'bed ${i + 2} $text',
+      ];
+      final content = StringBuffer();
+      for (final (i, row) in rows.indexed) {
+        var x = 20.0;
+        for (final word in row.split(' ')) {
+          content.write(write(x, 300 - i * 14, word));
+          x += widthOf(word.replaceAll('r', 'n')) + 2.78;
+        }
+      }
+      expect(await linesOf(page('$content')), rows);
+    });
+
     test('also when the lines above and below are other ones', () async {
       final content = [
         for (final (i, text) in ['on and on and bang', 'a hound had a bone'].indexed)
@@ -111,6 +172,31 @@ void main() {
         write(20, 288, 'an ebb and a pond'),
       ].join();
       expect(await linesOf(page(content)), contains(whole));
+    });
+  });
+
+  group('a row in one text keeps the room between its cells', () {
+    const fixed = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';
+    test('in letters that are all as wide as each other', () async {
+      const row = '01.03.2026  Rent          8,500.00            12,300.00';
+      expect(await linesOf(page('BT /F1 8 Tf 20 300 Td ($row) Tj ET', font: fixed)), [row]);
+    });
+
+    test('when the room is a number', () async {
+      final file = page('BT /F1 10 Tf 20 300 Td [(one hen) -3000 (100) -5000 (20) -300 (and 3)] TJ ET');
+      expect((await linesOf(file)).single, matches(r'^one hen {11,14}100 {19,22}20 and 3$'));
+    });
+
+    test('from right to left', () async {
+      const names =
+          '1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <61> <0780> endbfchar '
+          '1 beginbfrange <30> <39> <0030> endbfrange 1 beginbfchar <2E> <002E> endbfchar';
+      final file = page(
+        'BT /F1 10 Tf 20 300 Td [(12.50) -4000 (340) -2000 (aaa) -300 (aa)] TJ ET',
+        font: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 5 0 R >>',
+        more: ['<< /Length ${names.length} >>\nstream\n$names\nendstream'],
+      );
+      expect((await linesOf(file)).single, matches('^\u0780{2} \u0780{3} {7,10}340 {15,18}12.50\$'));
     });
   });
 

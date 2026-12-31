@@ -123,13 +123,16 @@ Set<int> _copiesOf(
       if (pieces.any(test)) TextLine([...pieces.where(test)]),
   ];
   final texts = UnseenTexts(hidden, stay: where((piece) => !gone.contains(piece.id)));
-  if (letters == null || lines == null || !texts.areFew) {
+  final copies = letters == null || lines == null
+      ? null
+      : [for (final line in where((piece) => gone.contains(piece.id))) texts.copiesOf(line)];
+  if (copies == null || copies.contains(null)) {
     throw const EngineFailure(
       PdfEditReason.pageUnchangeable,
       detail: 'It has too much text to look through.',
     );
   }
-  return {for (final line in where((piece) => gone.contains(piece.id))) ...texts.copiesOf(line)};
+  return {for (final ids in copies) ...?ids};
 }
 
 /// What people see on [page], with the texts and pictures in [gone] apart from the rest.

@@ -18,7 +18,16 @@ class SeenOnPage {
        stayingLetters = _boxesOf(stayingTexts);
 
   final List<TextLine> goneLines;
+  late final _words = {
+    for (final line in goneLines) line: [...lettersOf(line)],
+  };
   final List<List<double>> goneLetters, gonePictures, stayingLetters, stayingPictures;
+
+  /// How long it takes to look at everything. The area of a picture takes longer than the middle of a letter.
+  late final int size =
+      goneLetters.length +
+      stayingLetters.length +
+      (gonePictures.length + stayingPictures.length + goneLines.length) * 5;
 
   static List<List<double>> _boxesOf(Iterable<List<Letter>> texts) => [
     for (final letters in texts)
@@ -54,17 +63,25 @@ void changeLinks({
   }..removeWhere((_, quads) => quads.isEmpty);
   if (links.isEmpty) return;
   final seen = see();
-  final things = seen.goneLetters.length + seen.stayingLetters.length;
+  var spent = 0;
   // Far more than on any page. A small file could otherwise keep the app busy for hours.
-  if (links.values.fold(0, (count, quads) => count + quads.length) * things > 50000000) {
-    throw const UnknownStream('It has too many links.');
+  void spend(int count) {
+    spent += count;
+    if (spent > 50000000) throw const UnknownStream('It has too many links.');
   }
 
   final result = <Object?>[...annotations];
   var isSame = true;
   links.forEach((i, quads) {
     final link = file.follow(annotations[i])! as Map<String, Object?>;
-    final now = _changed(plain, plain.follow(asPlain[i])! as Map<String, Object?>, quads, seen, newLines);
+    final now = _changed(
+      plain,
+      plain.follow(asPlain[i])! as Map<String, Object?>,
+      quads,
+      seen,
+      newLines,
+      spend,
+    );
     if (now == null) return;
     isSame = false;
     final Map<String, Object?>? object = now.isEmpty
@@ -132,7 +149,9 @@ List<_Quad>? _changed(
   List<_Quad> quads,
   SeenOnPage seen,
   List<WrittenLine> newLines,
+  void Function(int count) spend,
 ) {
+  spend(quads.length * seen.size + newLines.length);
   bool holds(List<double> box) => quads.any((quad) => _isOver(quad.box, box));
   final goneLetters = seen.goneLetters.where(holds).toList();
   final gonePictures = seen.gonePictures.where((box) => quads.any((quad) => _sharedOf(box, quad.box) > 0.5));
@@ -176,10 +195,11 @@ List<_Quad>? _changed(
       ? ''
       : [
           for (final line in lines)
-            for (final (:text, :isAfterGap, :box, ids: _) in lettersOf(line))
+            for (final (:text, :isAfterGap, :box, ids: _) in seen._words[line]!)
               if (holds(box)) '${isAfterGap ? ' ' : ''}$text',
         ].join();
   for (final wanted in [words, ?address]) {
+    spend(wanted.length * inPlace.first.letters.length);
     if (_placeOf(wanted, inPlace.first) case final box?) return [(box: box, points: null)];
   }
   return const [];

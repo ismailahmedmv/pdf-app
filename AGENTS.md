@@ -125,14 +125,16 @@ never mirrored.
   `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
 - **When it is not clear whether texts are one line, they stay two.** A PDF only says where each text stands.
   `page_lines.dart` looks at the room between them, at lines between them, and at what starts in the same place above
-  and below. A line taken for two is a small nuisance, but one that reaches into the next column or cell loses words
-  there. A sign that the file does not explain, such as a box to tick, is always a line of its own, because typing
-  cannot bring it back.
+  and below, or ends there when it is a number. A line taken for two is a small nuisance, but one that reaches into the
+  next column or cell loses words there. A sign that the file does not explain, such as a box to tick, is always a line of
+  its own, because typing cannot bring it back. For the same reason a line ends at a raised or lowered text. Wide room in
+  one text, such as a row of a bank statement, is kept as several spaces.
 - **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
   knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
   seconds, and when another tool needs the memory. Then it is sent again.
 - **A small file can be made to keep the app busy for hours.** In `lib/engine/pdfium`, do not look at everything on a page
-  for each thing on it. A page with more than 20,000 texts and pictures or 5,000 lines cannot be edited.
+  for each thing on it. A page with more than 20,000 texts and pictures or 5,000 lines cannot be edited. Where such a look
+  is needed, `unseen_texts.dart` and `page_links.dart` count what they compare, and refuse the page above a limit.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
