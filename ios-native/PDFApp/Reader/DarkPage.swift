@@ -12,7 +12,8 @@ final class DarkPage: PDFPage {
         set { lock.withLock { isDark = newValue } }
     }
 
-    /// Only for this thread, so that pages drawn for the screen meanwhile stay dark.
+    /// For writing the PDF: as it is in the file, not dark and without what Edit shows in its place. Only for this thread, so
+    /// that pages drawn for the screen meanwhile stay dark.
     static func withoutDark<T>(_ work: () throws -> T) rethrows -> T {
         let marks = Thread.current.threadDictionary, before = marks["plainPages"]
         marks["plainPages"] = true
@@ -33,15 +34,17 @@ final class DarkPage: PDFPage {
     var isUpToDate: Bool { standInLock.withLock { wasDrawn } }
 
     override func draw(with box: PDFDisplayBox, to context: CGContext) {
-        if let page = standIn?.page(at: 0) {
+        let isPlain = Thread.current.threadDictionary["plainPages"] != nil
+        // PDFKit draws a page to write it. What Edit changes goes into the file later, and would be changed twice.
+        if !isPlain, let page = standIn?.page(at: 0) {
             context.saveGState()
             page.draw(with: box, to: context)
             context.restoreGState()
             // The stand-in has what was in the file, and not what the person put there since.
             for case let item as PlacedItem in annotations { item.draw(with: box, in: context) }
         } else { super.draw(with: box, to: context) }
-        standInLock.withLock { wasDrawn = true }
-        guard DarkPage.isOn, Thread.current.threadDictionary["plainPages"] == nil else { return }
+        if !isPlain { standInLock.withLock { wasDrawn = true } }
+        guard DarkPage.isOn, !isPlain else { return }
         context.saveGState()
         context.setBlendMode(.difference)
         context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)

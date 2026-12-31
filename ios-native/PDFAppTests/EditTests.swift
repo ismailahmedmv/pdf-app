@@ -300,7 +300,8 @@ final class EditTests: XCTestCase {
         tool.edit(first, page: 0)
         tool.write("Harbour")
         // Unfinished work comes from another copy, and has to change the same line.
-        let draft = try PDFWork.open(XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(model.document))))
+        try await wait("preview") { (model.document.page(at: 0) as? DarkPage)?.standIn != nil }
+        let draft = try DarkPage.withoutDark { try PDFWork.open(XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(model.document)))) }
         let left = try PageEditor(draft, source: model.source).page(0).lines
         XCTAssertTrue(left.contains { $0.text == "Harbour" })
         XCTAssertFalse(left.contains { $0.text != "Harbour" && abs($0.start.y - first.start.y) < 3 }, "The old line is gone")
@@ -384,7 +385,7 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(tool.lines(0).count, 5)
 
         // The draft is made from a copy of the open PDF.
-        let draft = try PDFWork.open(try XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(before))))
+        let draft = try DarkPage.withoutDark { try PDFWork.open(XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(before)))) }
         XCTAssertTrue((draft.page(at: 0)!.string ?? "").contains("Ferry times tomorrow"))
 
         model.finishTool()
