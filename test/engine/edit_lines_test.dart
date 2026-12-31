@@ -224,6 +224,19 @@ void main() {
       expect(await linesOf(file), ['\u05d1\u05d0 (\u05d0\u05d1\u05d1) \u05d0\u05d1']);
     });
 
+    test('signs in an English line with a Hebrew word say what they said', () async {
+      for (final text in [
+        'Age >98 years',
+        'Temp< 95 today',
+        'Total >= 98 days',
+        '9 <8 and 7> 6',
+        'Not so good :(',
+      ]) {
+        final file = seen('${text.replaceAll('(', r'\(')} 12', [alef, bet]);
+        expect(await linesOf(file), ['$text \u05d1\u05d0']);
+      }
+    });
+
     // Lam with khah between tah and alef, and lam with alef.
     for (final (name, lamKhah, lamAlef) in [
       ('one sign stands for', 'FCCB', 'FEFB'),

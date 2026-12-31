@@ -1123,9 +1123,11 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
           for (final i in brackets)
             if ([-1, 1].any((step) => beside(i, step) == 2 && ways[i + step]!)) i,
         ];
-  if (telling.every(looksAway) && (!isRightToLeft || telling.any(opens) && !telling.every(opens))) {
+  // One alone says too little, and in a line from left to right "<" is more often "less than" than a bracket.
+  if (telling.every(looksAway) && telling.any(opens) && !telling.every(opens)) {
     for (final i in brackets) {
-      letters[i].units.first = turned(letters[i].units.first);
+      final sign = letters[i].units.first;
+      if (isRightToLeft || sign != 0x3C && sign != 0x3E) letters[i].units.first = turned(sign);
     }
   }
   // In a line from right to left one goes with an English word when it opens before it or closes after it.

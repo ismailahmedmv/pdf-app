@@ -79,7 +79,7 @@ class UnseenTexts {
     ];
     final found = {for (final piece in here) piece.id};
     // Reading a letter takes as long as comparing hundreds.
-    _spend(_countLetters(here) * 500);
+    _spend((here.length + _countLetters(here)) * 500);
     // PDFium gives no letters for a line that is over a copy of itself.
     for (final words in [spot.words, _Words(joinLines(here) ?? const [])]) {
       if (words.text.isEmpty) continue;
