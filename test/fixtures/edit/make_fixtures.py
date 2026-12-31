@@ -1,8 +1,9 @@
 """Makes the PDFs in this folder, for the tests that take text and pictures out of pages.
 
 Needs pypdf with cryptography. The .json files beside them say what an app has to find. They come from
-test/engine/edit_test.dart and were read through by hand. For browser.pdf it needs a Chrome, and for the two with only
-Dhivehi also LibreOffice and the fonts Noto Sans Thaana and FreeSerif. What those say is in dhivehi.txt.
+test/engine/edit_test.dart and were read through by hand. For browser.pdf it needs a Chrome, and for those with
+Dhivehi also LibreOffice and the fonts Noto Sans Thaana and FreeSerif. What they say is in dhivehi.txt, signs.txt and
+numbers.txt.
 
 Usage: python3 make_fixtures.py [path of Chrome]
 """
@@ -11,6 +12,7 @@ import base64
 import html
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -275,11 +277,15 @@ def print_page(chrome, page, folder, name):
 
 def right_to_left(chrome, name, fonts):
     """The same lines from Chrome and from LibreOffice, on a page for each font. FreeSerif has narrow spaces and one shape
-    for some pairs of Arabic letters, and Chrome writes its Dhivehi vowel signs as letters of their own."""
+    for some pairs of Arabic letters, and Chrome writes its Dhivehi vowel signs as letters of their own. A line that
+    starts with an English letter, or with a number and one, goes from left to right."""
     with open(os.path.join(OUT, f"{name}.txt"), encoding="utf-8") as file:
-        texts = "".join(f"<p dir=rtl>{html.escape(line)}</p>" for line in file.read().split("\n") if line)
+        lines = [line for line in file.read().split("\n") if line]
+    way = {line: "ltr" if re.match(r"[0-9. ]*[A-Za-z]", line) else "rtl" for line in lines}
+    texts = "".join(f"<p dir={way[line]}>{html.escape(line)}</p>" for line in lines)
     pages = "".join(f"<div style=\"font-family:'{font}'\">{texts}</div>" for font in fonts)
-    page = "<meta charset=utf-8><style>@page{size:400px 420px;margin:20px} body{margin:0;font-size:14px}"
+    height = max(420, 38 * len(lines))
+    page = f"<meta charset=utf-8><style>@page{{size:400px {height}px;margin:20px}} body{{margin:0;font-size:14px}}"
     page += "p{margin:8px 0} div{break-after:page}</style>" + pages
     with tempfile.TemporaryDirectory() as folder:
         print_page(chrome, page, folder, f"{name}_browser.pdf")
@@ -314,3 +320,4 @@ if __name__ == "__main__":
         browser(sys.argv[1])
         right_to_left(sys.argv[1], "dhivehi", ["Noto Sans Thaana", "FreeSerif"])
         right_to_left(sys.argv[1], "signs", ["FreeSerif"])
+        right_to_left(sys.argv[1], "numbers", ["FreeSerif"])
