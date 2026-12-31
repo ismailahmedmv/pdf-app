@@ -12,6 +12,9 @@ struct UnseenCopies {
     private let hidden: [Words]
     private let stay: [Spot]
     private let lines: [Text], all: Text
+    /// How much may still be compared. Some pages are made to keep the app busy for hours.
+    private final class Work { var left = 300_000_000 }
+    private let work = Work()
 
     /// `stay` are the lines that people go on seeing. Nil when there is more than any page has.
     init?(_ hidden: [Words], stay: [[Words]]) {
@@ -25,22 +28,32 @@ struct UnseenCopies {
         all = Text(joined + slanted)
     }
 
-    /// The words that are in the place of `line`, whatever they say, and those that say the same elsewhere.
-    func copies(of line: [Words]) -> [Words] {
+    /// The words that are in the place of `line`, whatever they say, and those that say the same elsewhere. Nil when finding
+    /// them takes too long.
+    func copies(of line: [Words]) -> [Words]? {
         guard let spot = Spot(line) else { return [] }
-        let here = hidden.filter { piece in spot.holds(piece) && !stay.contains { $0.holds(piece) && $0.away(piece) < spot.away(piece) } }
+        func holds(_ spot: Spot, _ piece: Words) -> Bool {
+            guard work.left > 0 else { return false }
+            work.left -= spot.isNear(piece) ? 10 + piece.shapes.count : 1
+            return spot.holds(piece)
+        }
+        let here = hidden.filter { piece in holds(spot, piece) && !stay.contains { $0.away(piece) < spot.away(piece) && holds($0, piece) } }
         var found = Dictionary(here.map { ($0.place.lowerBound, $0) }) { first, _ in first }
+        func says(_ line: Text, _ text: [Unicode.Scalar]) -> Bool {
+            work.left -= line.letters.count + text.count
+            return work.left > 0 && !line.places(of: text).isEmpty
+        }
         func add(_ pieces: [Words], _ text: [Unicode.Scalar]) {
             // It can be the copy of another line with the same words, which people go on seeing.
-            guard !stay.contains(where: { line in pieces.allSatisfy(line.holds) && !line.text.places(of: text).isEmpty }) else { return }
+            guard !stay.contains(where: { line in pieces.allSatisfy { holds(line, $0) } && says(line.text, text) }) else { return }
             for piece in pieces { found[piece.place.lowerBound] = piece }
         }
         for words in [spot.text, Text(PageLines.join(here) ?? [])] where !words.letters.isEmpty {
             for pieces in all.places(of: words.letters) { add(pieces, words.letters) }
             // A part of the line, such as one of two rows into which another program has broken it.
-            for part in lines where part.letters.count * 2 >= words.letters.count && !words.places(of: part.letters).isEmpty { add(part.pieces, part.letters) }
+            for part in lines where part.letters.count * 2 >= words.letters.count && says(words, part.letters) { add(part.pieces, part.letters) }
         }
-        return Array(found.values)
+        return work.left > 0 ? Array(found.values) : nil
     }
 
     /// The place of a line on the page.
@@ -57,10 +70,12 @@ struct UnseenCopies {
 
         func away(_ piece: Words) -> CGFloat { abs(PageLines.across(piece.start, turn) - base) }
 
+        func isNear(_ piece: Words) -> Bool { away(piece) <= min(piece.size, main.size) * 0.5 }
+
         /// Whether `piece` is in this place, give or take a little, because recognised words are not quite where they are seen.
         func holds(_ piece: Words) -> Bool {
             let smaller = min(piece.size, main.size), last = piece.end ?? piece.start
-            guard max(piece.size, main.size) <= smaller * 2.5, away(piece) <= smaller * 0.5 else { return false }
+            guard max(piece.size, main.size) <= smaller * 2.5, isNear(piece) else { return false }
             let one = PageLines.along(piece.start, turn), other = PageLines.along(last, turn), room = main.size * 0.3
             // It has to run the same way.
             guard other - one >= hypot(last.x - piece.start.x, last.y - piece.start.y) * 0.98 else { return false }
@@ -156,7 +171,10 @@ extension PageInstructions {
         let stay = (lines() ?? []).filter { line in !line.contains { taken.contains($0.place.lowerBound) || places.contains($0.place.lowerBound) } }
         guard let copies = UnseenCopies(unseen, stay: stay) else { throw PDFReader.Damaged() }
         var found: [Int: Words] = [:]
-        for line in gone { for piece in copies.copies(of: line) { found[piece.place.lowerBound] = piece } }
+        for line in gone {
+            guard let same = copies.copies(of: line) else { throw PDFReader.Damaged() }
+            for piece in same { found[piece.place.lowerBound] = piece }
+        }
         return found.values.sorted { $0.place.lowerBound < $1.place.lowerBound }
     }
 }

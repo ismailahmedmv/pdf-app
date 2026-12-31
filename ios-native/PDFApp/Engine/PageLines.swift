@@ -38,6 +38,8 @@ struct PageLines {
         /// Whether it only adds to letters that are elsewhere. Browsers often write vowel signs on their own.
         var isExtra = false
         var first: Character?, last: Character?
+        /// Whether it is a number, as far as it goes, and whether it has letters from right to left.
+        var isNumber = false, leftwards = 0
 
         /// The room at the sides of letters, which their widths have in them.
         static let sides: CGFloat = 0.07
@@ -47,12 +49,16 @@ struct PageLines {
             let from = along(words.start, turn)
             (start, end) = (from, words.end.map { along($0, turn) } ?? from)
             let seen = words.shapes.filter { !$0.isSpace }
+            isExtra = words.isPart
             guard let left = seen.map(\.from).min(), let right = seen.map({ $0.to - words.spread }).max() else { return }
             (start, end) = (from + left, from + max(left, right))
             isExtra = seen.allSatisfy(\.isMark)
             isUnread = !words.isKnown || seen.contains { !$0.isKnown }
             first = seen.first?.text?.first
             last = seen.last?.text?.last
+            let all = seen.compactMap(\.text)
+            leftwards = all.filter(\.isRightToLeft).count
+            isNumber = all.contains { $0.unicodeScalars.contains { $0.properties.numericType != nil } }
             var reached = seen[0].to
             for shape in seen {
                 if shape.text?.unicodeScalars.contains(where: \.properties.isAlphabetic) == true { letters += 1 }
@@ -64,17 +70,25 @@ struct PageLines {
         }
     }
 
-    /// Words usually have 0.2 to 0.4 between them. What is `noticed` can be a justified line, but also two cells, and more
-    /// than `wide` is hardly ever the room between two words.
-    private static let noticed: CGFloat = 0.35, wide: CGFloat = 0.6, most: CGFloat = 1.3, larger: CGFloat = 1.7
+    /// Words usually have 0.2 to 0.4 between them, and never more than `noSpace` when it is only a space. What is `noticed` can
+    /// be a justified line, but also two cells, and more than `wide` is hardly ever the room between two words.
+    private static let narrow: CGFloat = 0.12, noticed: CGFloat = 0.35, noSpace: CGFloat = 0.45, wide: CGFloat = 0.6, most: CGFloat = 1.3, larger: CGFloat = 1.7
+
+    /// The room between two words: where the word before it starts and ends, and where the next one does.
+    private struct Space {
+        var word: CGFloat, isNumber: Bool, end: CGFloat, start: CGFloat, next: CGFloat, room: CGFloat
+    }
 
     /// All texts at one height, in the order of their places.
     private struct Row {
         var pieces: [Piece]
         /// How much more room letters have than usual, on both sides of a space.
         var spacing: CGFloat = 0
-        /// Where a column could start, and how much room there is between letters and words.
-        private var starts: [CGFloat] = [], rooms: [CGFloat] = []
+        private(set) var isLeftwards = false
+        /// The places where a column could start or end, in the order of those, and how much room there is between letters.
+        private var byStart: [Space] = [], byEnd: [Space] = [], rooms: [CGFloat] = []
+        /// What is before a piece, by its rank, when that could be room between two words.
+        private(set) var before: [Int: Space] = [:]
         /// How many texts at other heights are drawn before each.
         private var drawn: [Int: Int] = [:]
 
@@ -91,25 +105,64 @@ struct PageLines {
             let usual = all.count < 5 ? 0 : all[all.count / 2]
             if usual > 0.18, usual < 0.8, pieces.reduce(0, { $0 + $1.letters }) * 2 > all.count { spacing = (usual - 0.1) * 2 }
 
-            end = pieces[0].end
-            starts = [pieces[0].start]
+            isLeftwards = pieces.reduce(0) { $0 + $1.leftwards } * 2 > pieces.reduce(0) { $0 + $1.letters }
+
+            // Each word with where it ends and the room before it.
+            var words: [(pieces: ArraySlice<Piece>, end: CGFloat, room: CGFloat)] = [(pieces[0...0], pieces[0].end, .infinity)]
             rooms = rooms(in: pieces[0])
-            for (last, piece) in zip(pieces, pieces.dropFirst()) {
-                let room = room(between: last, and: piece, from: end)
-                if room >= noticed { starts.append(piece.start) }
+            for index in pieces.indices.dropFirst() {
+                let piece = pieces[index], last = words.count - 1, room = room(between: pieces[index - 1], and: piece, from: words[last].end)
+                if room < narrow {
+                    words[last].pieces = pieces[words[last].pieces.startIndex...index]
+                    words[last].end = max(words[last].end, piece.end)
+                } else { words.append((pieces[index...index], max(words[last].end, piece.end), room)) }
                 rooms.append(room)
                 rooms += rooms(in: piece)
-                end = max(end, piece.end)
             }
-            starts.sort()
+            for index in 0...words.count {
+                let last = index > 0 ? words[index - 1] : nil, next = index < words.count ? words[index] : nil
+                let space = Space(word: last?.pieces.first?.start ?? -.infinity, isNumber: last.map { $0.pieces.contains(where: \.isNumber) && $0.pieces.allSatisfy { $0.letters == 0 } } ?? false,
+                                  end: last?.end ?? -.infinity, start: next?.pieces.first?.start ?? .infinity, next: next?.end ?? .infinity, room: next?.room ?? .infinity)
+                if let first = next?.pieces.first {
+                    before[first.rank] = space
+                    byStart.append(space)
+                }
+                if last != nil { byEnd.append(space) }
+            }
+            byStart.sort { $0.start < $1.start }
+            byEnd.sort { $0.end < $1.end }
             rooms.sort()
             for (index, rank) in pieces.map(\.rank).sorted().enumerated() { drawn[rank] = rank - index }
         }
 
-        /// Whether something starts in the same place as `piece`, but for how numbers are rounded.
-        func hasStart(_ piece: Piece) -> Bool {
-            let next = countBefore(starts) { $0 < piece.start - piece.size * 0.02 }
-            return next < starts.count && starts[next] <= piece.start + piece.size * 0.02
+        /// Whether something starts in the same place as after `space`, but for how numbers are rounded. In a narrow space that
+        /// says little, unless there is more room here or both are after a number.
+        func hasStart(_ space: Space, _ size: CGFloat) -> Bool {
+            byStart.dropFirst(countBefore(byStart) { $0.start < space.start - size * 0.02 }).prefix(5).contains { other in
+                guard other.start <= space.start + size * 0.02 else { return false }
+                if space.room >= noSpace { return other.room >= noticed }
+                return (other.room >= noticed || space.isNumber && other.isNumber) && Row.isOtherWord(space, other, size)
+                    // Those from right to left start with the next one.
+                    && !(isLeftwards && abs(space.next - other.next) <= size * 0.2)
+            }
+        }
+
+        /// Whether another number ends in the same place as the one before `space`, as they do in a column.
+        func hasEnd(_ space: Space, _ size: CGFloat) -> Bool {
+            space.isNumber && byEnd.dropFirst(countBefore(byEnd) { $0.end < space.end - size * 0.04 }).prefix(5).contains { other in
+                guard other.end <= space.end + size * 0.04, space.room < noticed || other.room >= noticed else { return false }
+                return other.isNumber && Row.isOtherWord(space, other, size)
+            }
+        }
+
+        /// Lines can start with the same word, such as the steps of a list. That makes no columns.
+        private static func isOtherWord(_ one: Space, _ other: Space, _ size: CGFloat) -> Bool {
+            abs(one.word - other.word) > size * 0.2 || abs(one.end - other.end) > size * 0.2
+        }
+
+        /// Whether a text stands between these places.
+        func hasBetween(_ from: CGFloat, _ to: CGFloat) -> Bool {
+            pieces.dropFirst(countBefore(pieces) { $0.start < from }).prefix(5).contains { $0.start < to && $0.end <= to }
         }
 
         /// Whether several others are like `room`, as in a justified line.
@@ -269,18 +322,39 @@ struct PageLines {
         let row = rows[index], last = line.pieces[line.pieces.count - 1], size = max(last.size, piece.size)
         let room = row.room(between: last, and: piece, from: line.end)
         // One word can have a colour behind it. Next to that there is only the room of a space.
-        if rules.isBetween(line.end, piece, hasRoom: room >= 0.45) { return true }
-        if room < noticed { return false }
-        if row.drawnBetween(last, piece) > (room >= wide ? 0 : 5) { return true }
-        if room < wide, row.isUsual(room) { return false }
-        var count = 0
+        if rules.isBetween(line.end, piece, hasRoom: room >= noSpace) { return true }
+        if isAroundOther(rows, index, line.end, piece) { return true }
+        if room >= noticed {
+            if row.drawnBetween(last, piece) > (room >= wide ? 0 : 5) { return true }
+            if room < wide, row.isUsual(room) { return false }
+        }
+        guard let space = row.before[piece.rank] else { return false }
+        var starts = 0, ends = 0, alike = 0
         for step in [-1, 1] {
             for away in 1...3 {
                 let other = index + step * away
                 guard rows.indices.contains(other), abs(rows[other].pieces[0].base - piece.base) <= size * 12 else { break }
-                if rows[other].hasStart(piece) { count += 1 }
-                // One can be there by chance.
-                if count == 2 { return true }
+                let hasStart = rows[other].hasStart(space, size), hasEnd = rows[other].hasEnd(space, size)
+                if hasStart { starts += 1 }
+                if hasEnd { ends += 1 }
+                if hasStart || hasEnd { alike += 1 }
+                // One can be there by chance, and in a narrow space even two.
+                if room >= noticed ? starts == 2 || ends == 2 : alike == 3 { return true }
+            }
+        }
+        return false
+    }
+
+    /// Whether a raised or lowered text stands between `end` and `next`, such as the 2 in H2O. It would end up in the middle of
+    /// other words when the line is typed in again.
+    private static func isAroundOther(_ rows: [Row], _ index: Int, _ end: CGFloat, _ next: Piece) -> Bool {
+        let reach = next.size * 0.1
+        for step in [-1, 1] {
+            // There are only few rows so close to each other.
+            for away in 1...20 {
+                let other = index + step * away
+                guard rows.indices.contains(other), abs(rows[other].pieces[0].base - next.base) <= next.size * 0.6 else { break }
+                if rows[other].hasBetween(end - reach, next.start + reach) { return true }
             }
         }
         return false
@@ -294,7 +368,7 @@ struct PageLines {
             end = max(end, piece.end)
         }
         guard rooms.contains(where: { $0 >= wide }) else { return [pieces] }
-        let here = rooms.filter { $0 > 0.15 }.sorted(), inTexts = pieces.flatMap(row.rooms(in:)).filter { $0 > 0.15 }.sorted()
+        let here = rooms.filter { $0 > 0.25 }.sorted(), inTexts = pieces.flatMap(row.rooms(in:)).filter { $0 > 0.25 }.sorted()
         func count(_ rooms: [CGFloat], from room: CGFloat) -> Int { rooms.count - countBefore(rooms) { $0 < room } }
         var found = [[pieces[0]]]
         for (index, room) in rooms.enumerated() {

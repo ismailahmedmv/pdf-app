@@ -112,7 +112,18 @@ final class EditTool: ObservableObject {
         picture = (page, hit)
     }
 
-    func write(_ text: String) { retype { $0.text = text } }
+    /// False when there is no room for so many words. The line then stays as it was.
+    @discardableResult func write(_ text: String) -> Bool {
+        if let typing, text.count > typing.now.text.count {
+            let page = room(typing.old, typing.page)
+            guard typing.old.with(text, face: typing.now.face, wanted: typing.now.wanted, on: page).hasRoom(from: typing.old, on: page) else {
+                model.toast = String(localized: "That text is too long for this line, so it was not added.")
+                return false
+            }
+        }
+        retype { $0.text = text }
+        return true
+    }
     func set(face: TextFace) { retype { $0.face = face } }
     func set(size: CGFloat) { retype { $0.wanted = min(144, max(4, size)) } }
 

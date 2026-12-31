@@ -266,7 +266,12 @@ final class EditOverlay: UIView, UITextViewDelegate {
     }
 
     func textViewDidChange(_ field: UITextView) {
-        tool?.write(field.text.components(separatedBy: .newlines).joined(separator: " "))
+        if let tool, let typing = tool.typing, !tool.write(field.text.components(separatedBy: .newlines).joined(separator: " ")) {
+            // The cursor goes back to where it was, before the words that didn't fit.
+            let after = field.selectedTextRange.map { field.offset(from: $0.end, to: field.endOfDocument) } ?? 0
+            field.text = typing.now.text
+            if let place = field.position(from: field.endOfDocument, offset: -after) { field.selectedTextRange = field.textRange(from: place, to: place) }
+        }
         shownKey = []
         follow()
         showCursor()

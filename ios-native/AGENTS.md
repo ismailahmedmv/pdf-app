@@ -69,6 +69,11 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **`PageLines` decides what a line is.** A page has only pieces of text at places. Columns, table cells and boxes to tick
   stay apart: it looks at rules and colours between them, at the room, and at what the rows above and below do. The shared
   app has the same rules in `page_lines.dart`, so change both. Lines come in the order in which the page draws them.
+- **`LineText` decides what a line says**, from the places of its letters and the order in which they are drawn. A vowel sign
+  of Dhivehi goes with the letter drawn beside it. Office programs say at each place which letters a shape stands for
+  (`/ActualText`), and that wins over the font's list. Brackets are turned in pairs, never in an English line, and wide room
+  becomes several spaces. `test/fixtures/edit/dhivehi.txt` and `signs.txt` say how the samples must read.
+- **A line that grows gets smaller letters, down to 70%.** What doesn't fit then is not added (`EditLine.hasRoom`).
 - **A line takes its unseen copies and its links along** (`UnseenCopies`, `PageLinks`). A link stays only on words or an
   address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
 - **A small file can be made to hang the app.** Everything that compares many things with many others in these files has a

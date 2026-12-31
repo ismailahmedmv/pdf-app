@@ -15,6 +15,14 @@ indirect enum PDFItem: Hashable {
     var list: [PDFItem]? { if case .list(let list) = self { return list } else { return nil } }
     var map: [String: PDFItem]? { if case .map(let map) = self { return map } else { return nil } }
 
+    /// What a string says, in the ways in which files write texts.
+    var text: String? {
+        guard case .string(let data) = self else { return nil }
+        if data.starts(with: [0xFE, 0xFF]) { return String(data: data.dropFirst(2), encoding: .utf16BigEndian) }
+        if data.starts(with: [0xEF, 0xBB, 0xBF]) { return String(data: data.dropFirst(3), encoding: .utf8) }
+        return String(data: data, encoding: .isoLatin1)
+    }
+
     /// Where a file keeps words for screen readers.
     static let words = ["ActualText", "Alt", "E", "T"]
 
