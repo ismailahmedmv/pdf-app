@@ -527,7 +527,8 @@ final class EditTests: XCTestCase {
                 let new = line.with(line.text, face: line.face, wanted: line.wanted, on: document.page(at: 0)!.bounds(for: .cropBox))
                 let result = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [line.number!], added: [new])], like: document))
                 let again = try PageEditor(result).page(0).lines.filter { abs($0.start.y - line.start.y) < 3 }
-                XCTAssertEqual(again.map(\.text), [line.text], program)
+                // In the middle of a word, the Arabic and the Persian yeh are one shape.
+                XCTAssertEqual(again.map { $0.text.replacingOccurrences(of: "\u{6CC}", with: "\u{64A}") }, [line.text], program)
             }
         }
     }
@@ -1017,6 +1018,29 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(try named(at(5, 100, "36-03-4046 ??"), EditTests.lists.replacingOccurrences(of: "<31>", with: "<61>"))?.first, "36-03-4046 ??")
         XCTAssertEqual(try named(at(5, 100, "46-03-4046 aa"), EditTests.lists.replacingOccurrences(of: "<31>", with: "<61>"))?.first, "\u{780}\u{780} 4046-03-46")
         XCTAssertEqual(try named(at(5, 100, "44/03/4046 4,450.00 aa"), EditTests.lists.replacingOccurrences(of: "<31>", with: "<61>"))?.first, "\u{780}\u{780} 4,450.00 44/03/4046")
+    }
+
+    /// `text` as it is seen, from left to right, in a file that says which bracket is which.
+    private static func sure(_ text: String) -> LineText? {
+        LineText(text.unicodeScalars.enumerated().map { LineText.Shape(text: String($0.element), from: CGFloat($0.offset) * 5, to: CGFloat($0.offset) * 5 + 5, isSure: $0.element != " ") }, size: 10)
+    }
+
+    /// An English name with its Hebrew one in brackets, in lines of both directions. `A` and `B` stand for Hebrew letters.
+    func testBracketsShowWhichWayALineRuns() {
+        func hebrew(_ text: String) -> String { text.replacingOccurrences(of: "A", with: "\u{5D0}").replacingOccurrences(of: "B", with: "\u{5D1}") }
+        for (seen, isLeftwards, text) in [(")BA( name", true, "name (AB)"), ("name )BA(", true, "(AB) name"), ("name (BA)", false, "name (AB)"), ("(BA) BA", false, "(AB) AB"),
+                                          ("(12) BA", false, "(12) AB"), ("BA )12(", true, "(12) AB"), ("for (BA) $50 $70", false, "for (AB) $70 $50"), ("for (BA) 70% 5", false, "for (AB) 5 70%")] {
+            let line = Self.sure(hebrew(seen))
+            XCTAssertEqual(line?.text, hebrew(text), seen)
+            XCTAssertEqual(line?.isLeftwards, isLeftwards, seen)
+        }
+    }
+
+    func testBracketsThatSayWhatTheyAreAreReadSoon() {
+        let started = Date()
+        XCTAssertNotNil(Self.sure("a" + String(repeating: ")", count: 6000) + String(repeating: "1", count: 6000) + String(repeating: "(", count: 6000)))
+        XCTAssertNotNil(Self.sure("a" + String(repeating: "(", count: 6000) + String(repeating: "[]", count: 6000)))
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5)
     }
 
     func testVeryManyBracketsAreReadSoon() throws {

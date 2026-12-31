@@ -167,22 +167,43 @@ struct LineText: Equatable {
         return isEnglish(first + 1) && isEnglish(second - 1) && (isRoomAt(first - 1) || isRoomAt(second + 1)) ? brackets : []
     }
 
-    /// Whether the line runs from right to left, for as far as its brackets prove it. They go the way of the line as soon as one
-    /// letter in them does (UAX #9, N0). Nil when the file doesn't say which bracket is which.
+    /// Whether the line runs from right to left, for as far as its brackets prove it (UAX #9, N0). Nil when they don't, or when
+    /// the file doesn't say which bracket is which.
     private static func wayOfBrackets(_ seen: [Place]) -> Bool? {
         guard seen.contains(where: \.isSure) else { return nil }
-        var open: [Int] = [], found: Bool?
-        for right in seen.indices where seen[right].isBracket && kind(seen[right].text) < 3 {
-            guard let index = open.lastIndex(where: { kind(seen[$0].text) == kind(seen[right].text) }) else { open.append(right); continue }
-            let left = open[index]
-            guard seen[left].text == turned(seen[right].text) else { open.append(right); continue }
-            open.removeSubrange(index...)
-            let isTurned = !seen[left].isOpening
-            guard seen[left..<right].contains(where: { $0.isLeft == !isTurned && !isNumber($0.text) }) else { continue }
-            if let found, found != isTurned { return nil }
-            found = isTurned
+        // How many of each come before a place, and the way of the nearest words beside it.
+        var english = [0], leftwards = [0], numbers = [0], before: [Bool?] = [], after: [Bool?] = Array(repeating: nil, count: seen.count), last: Bool?
+        for place in seen {
+            let isDigit = isNumber(place.text)
+            english.append(english.last! + (place.isLeft == false && !isDigit ? 1 : 0))
+            leftwards.append(leftwards.last! + (place.isLeft == true ? 1 : 0))
+            numbers.append(numbers.last! + (isDigit ? 1 : 0))
+            before.append(last)
+            if place.isLeft != nil, !isDigit { last = place.isLeft }
         }
-        return found
+        last = nil
+        for at in seen.indices.reversed() {
+            after[at] = last
+            if seen[at].isLeft != nil, !isNumber(seen[at].text) { last = seen[at].isLeft }
+        }
+        var open: [Int] = [], sure = Set<Bool>(), likely = Set<Bool>()
+        for right in seen.indices where seen[right].isBracket && kind(seen[right].text) < 3 {
+            guard let index = open.lastIndex(where: { seen[$0].text == turned(seen[right].text) }) else {
+                // Unicode gives up at the same number.
+                if open.count == 63 { break }
+                open.append(right)
+                continue
+            }
+            let left = open[index], isTurned = !seen[left].isOpening
+            open.removeSubrange(index...)
+            let hasEnglish = english[left] < english[right], hasLeft = leftwards[left] < leftwards[right], hasNumber = numbers[left] < numbers[right]
+            if isTurned ? hasEnglish : hasLeft { sure.insert(isTurned) }
+            // Turned ones in an English line come after a Dhivehi word, which is at their right, or after a number that does.
+            // Others in a Dhivehi line are among English words.
+            if isTurned ? (hasLeft || hasNumber) && after[right] != true : hasNumber && !hasEnglish && before[left] != false && after[right] != false { likely.insert(isTurned) }
+        }
+        let found = sure.isEmpty ? likely : sure
+        return found.count == 1 ? found.first : nil
     }
 
     /// Whether a number is at the right end, beside a word from right to left. In a line from left to right it would be seen
@@ -261,7 +282,22 @@ struct LineText: Equatable {
         // The whole line, or in an English one each stretch from a Dhivehi word to the last one before the next English word.
         var isLeftward = Array(repeating: isLeftwards, count: places.count)
         if !isLeftwards {
-            let ofPairs = waysOfPairs(pairs, seen, before)
+            var ofPairs = waysOfPairs(pairs, seen, before)
+            if seen.contains(where: \.isSure) {
+                for (left, right) in pairs where ofPairs[left] != nil && seen[left].isOpening != seen[right].isOpening {
+                    (ofPairs[left], ofPairs[right]) = (!seen[left].isOpening, !seen[left].isOpening)
+                }
+            }
+            // With the signs that touch a number, such as "$".
+            var isOfNumber = seen.map { isNumber($0.text) }
+            for order in [Array(seen.indices), seen.indices.reversed()] {
+                var isJoined = false
+                for at in order {
+                    if isNumber(seen[at].text) { isJoined = true; continue }
+                    isJoined = isJoined && !arabicBefore[at] && isSignOfNumber(seen[at].text)
+                    if isJoined { isOfNumber[at] = true }
+                }
+            }
             for (at, way) in ofPairs { ways[at] = way }
             var last: Int?, isAfterPair = false
             for at in seen.indices {
@@ -271,7 +307,7 @@ struct LineText: Equatable {
                     // Numbers in or after such brackets still go with the Dhivehi word before them.
                     isAfterPair = !isEnglish && before[at] == true
                 }
-                guard ways[at] == true || isAfterPair && isNumber(seen[at].text) else { continue }
+                guard ways[at] == true || isAfterPair && isOfNumber[at] else { continue }
                 for between in (last ?? at)...at { isLeftward[between] = true }
                 last = at
             }
