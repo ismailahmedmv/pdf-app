@@ -29,6 +29,9 @@ jobs:
         api: [24, 36]
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # What Flutter says when it loses a busy phone before any test has begun. Only then it starts again.
+      LOST: Failed to start Dart Development Service|Connecting to the VM Service timed out
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -89,7 +92,7 @@ jobs:
             sleep 2
             [ "$result" -ne 0 ] || break
             # The connection to a busy phone can break for a moment, before any test has begun.
-            if grep -q 'Failed to start Dart Development Service' try-out.log; then
+            if grep -qE "$LOST" try-out.log; then
               echo "::warning::Flutter lost Android ${{ matrix.api }} before the first test (attempt $attempt)."
               continue
             fi
@@ -123,7 +126,7 @@ jobs:
             flutter test integration_test -d emulator-5554 2>&1 | tee try-out.log || result=$?
             [ "$result" -ne 0 ] || break
             # As above.
-            grep -q 'Failed to start Dart Development Service' try-out.log || break
+            grep -qE "$LOST" try-out.log || break
             echo "::warning::Flutter lost the tablet before the first test (attempt $attempt)."
           done
           exit "$result"
