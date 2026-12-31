@@ -186,10 +186,8 @@ struct PageInstructions {
                 guard let best, let letter = letters[best.cell]?[best.index] else { continue }
                 letters[best.cell]?[best.index].isUsed = true
                 let isListed = original.words[letter.piece].isListed
-                if let text = letter.shape.text {
-                    // A letter that the copy has in its list is right, but for its vowel sign.
-                    if piece.isListed, let own = shape.text, LineText.isReadable(LineText.plain(own)), !LineText.isSameShape(own, text) { continue }
-                } else if !isListed || abs(letter.width) >= 0.001 { continue }
+                // Also when the copy has another one: PDFKit makes up letters in a copy of its own copy.
+                guard letter.shape.text != nil || isListed && abs(letter.width) < 0.001 else { continue }
                 // A sign whose letter says both has no text of its own.
                 (words[index].shapes[number].text, words[index].shapes[number].isSure) = (letter.shape.text, letter.shape.isSure)
                 words[index].shapes[number].to = shape.from + (letter.shape.text == nil ? 0 : letter.width + piece.spread)

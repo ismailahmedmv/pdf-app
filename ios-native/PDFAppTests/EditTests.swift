@@ -301,7 +301,7 @@ final class EditTests: XCTestCase {
         tool.write("Harbour")
         // Unfinished work comes from another copy, and has to change the same line.
         let draft = try PDFWork.open(XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(model.document))))
-        let left = try PageEditor(draft).page(0).lines
+        let left = try PageEditor(draft, source: model.source).page(0).lines
         XCTAssertTrue(left.contains { $0.text == "Harbour" })
         XCTAssertFalse(left.contains { $0.text != "Harbour" && abs($0.start.y - first.start.y) < 3 }, "The old line is gone")
         XCTAssertTrue(left.contains { abs($0.start.y - tool.lines(0)[0].start.y) < 3 }, "And no other one")
@@ -530,6 +530,21 @@ final class EditTests: XCTestCase {
         var again = line, words = "Short"
         while fits(words + " x", again), words.count < 500 { words += " x"; again = again.with(words, face: again.face, wanted: again.wanted, on: page) }
         XCTAssertEqual(again.size, 14, accuracy: 1)
+    }
+
+    /// Unfinished work is written from another copy, with the numbers of the lines of this one.
+    func testAnotherCopyHasTheSameLines() throws {
+        let samples = try ["dhivehi_office", "dhivehi_browser", "signs_office", "signs_browser", "browser", "layout", "tagged"].map { ($0, try made($0 + ".pdf")) }
+            + ["edit", "beta", "offset", "guide", "old_font", "turned"].map { ($0, try data($0)) }
+        for (name, data) in samples {
+            let document = try PDFWork.open(data), source = OriginalPage.Source(file: data, password: nil, pages: (0..<document.pageCount).map { ($0, []) })
+            let one = try PageEditor(document, source: source), other = try PageEditor(PDFWork.open(PDFWork.write(PDFWork.open(data))), source: source)
+            for page in 0..<document.pageCount {
+                let lines = one.page(page).lines, others = other.page(page).lines
+                XCTAssertEqual(lines.map(\.text), others.map(\.text), name)
+                for (line, same) in zip(lines, others) { XCTAssertLessThan(hypot(line.start.x - same.start.x, line.start.y - same.start.y), 1, "\(name) \(line.text)") }
+            }
+        }
     }
 
     /// Takes out each line and picture alone. Then every other line must stay, and nothing outside its place may look different.
