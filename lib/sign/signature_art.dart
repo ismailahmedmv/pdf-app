@@ -1,10 +1,10 @@
 import 'dart:convert';
-import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/painting.dart';
 
+import '../core/picture_room.dart';
 import '../core/theme.dart';
 import 'ink_color.dart';
 import 'text_direction.dart';
@@ -176,23 +176,9 @@ class TypedSignature extends SignatureArt {
 class PictureSignature extends SignatureArt {
   const PictureSignature(this.image, this.data);
 
-  /// Opens a picture file. Throws when it is not a picture.
-  static Future<PictureSignature> decode(Uint8List data) async {
-    final buffer = await ui.ImmutableBuffer.fromUint8List(data);
-    final codec = await ui.instantiateImageCodecWithSize(
-      buffer,
-      getTargetSize: (width, height) {
-        final shrink = min(1.0, _longestSide / max(width, height));
-        return ui.TargetImageSize(
-          width: max(1, (width * shrink).round()),
-          height: max(1, (height * shrink).round()),
-        );
-      },
-    );
-    final frame = await codec.getNextFrame();
-    codec.dispose();
-    return PictureSignature(frame.image, data);
-  }
+  /// Opens a picture file. Throws when it is not a picture, or too large. See [unpackPicture].
+  static Future<PictureSignature> decode(Uint8List data) async =>
+      PictureSignature(await unpackPicture(data, longestSide: _longestSide), data);
 
   static const _longestSide = 1600;
 

@@ -166,8 +166,8 @@ never mirrored.
   neither offer nor keep files until it is gone.
 - **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer. While that
   question is open for a photo from outside, whatever else comes in waits, because it would close the question.
-- **Ask `hasRoomForPicture` before a picture is unpacked.** A small file can hold one that takes gigabytes. HEIC photos need
-  that question before Flutter sees them, because Android unpacks them before it tells their size.
+- **Unpack every picture with `unpackPicture`,** which asks first whether there is room. A small file can hold one that takes
+  gigabytes. HEIC photos need that question before Flutter sees them, because Android unpacks them before it tells their size.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
   as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.

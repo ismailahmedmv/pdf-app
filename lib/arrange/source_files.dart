@@ -5,11 +5,11 @@ import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
+import '../core/picture_room.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
 import 'picture_page.dart';
-import 'picture_room.dart';
 
 /// A file whose pages go into another one. A picture is a PDF with one page here.
 typedef SourceFile = ({PdfDocument document, PdfFile file, bool isPicture});
