@@ -71,8 +71,10 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   app has the same rules in `page_lines.dart`, so change both. Lines come in the order in which the page draws them.
 - **`LineText` decides what a line says**, from the places of its letters and the order in which they are drawn. A vowel sign
   of Dhivehi goes with the letter drawn beside it. Office programs say at each place which letters a shape stands for
-  (`/ActualText`), and that wins over the font's list when it is the same letter. Brackets are turned in pairs, never in an English line, and wide room
-  becomes several spaces. `test/fixtures/edit/dhivehi.txt` and `signs.txt` say how the samples must read.
+  (`/ActualText`), and that wins over the font's list when it is the same letter. Brackets are turned in pairs, and wide room
+  becomes several spaces. Numbers, their signs and brackets follow the rules of Unicode for two directions (UAX #9): a date
+  with "-" is seen turned round after Dhivehi and Arabic words, but not after Hebrew ones. `dhivehi.txt`, `signs.txt` and
+  `numbers.txt` in `test/fixtures/edit` say how the samples must read.
 - **PDFKit's copy forgets letters.** A shape that stands for a letter and its vowel sign is not in the lists of letters of the
   copy, and `/ActualText` is gone. So `OriginalPage` reads the original page through Core Graphics, and `PageInstructions`
   takes the letters from the same places there. Without it, no Dhivehi from office programs can be read. Test such files

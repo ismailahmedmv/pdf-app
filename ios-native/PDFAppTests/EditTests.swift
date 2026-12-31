@@ -505,7 +505,7 @@ final class EditTests: XCTestCase {
     /// The same lines from Chrome and from LibreOffice, on a page for each font. Both write a letter and its vowel sign as one
     /// shape or as two, each in its own way.
     func testDhivehiFromOtherProgramsIsReadAsItWasWritten() throws {
-        for name in ["dhivehi", "signs"] {
+        for name in ["dhivehi", "signs", "numbers"] {
             let wanted = try String(decoding: made(name + ".txt"), as: UTF8.self).split(separator: "\n").map(String.init)
             for program in ["browser", "office"] {
                 let document = try PDFWork.open(made("\(name)_\(program).pdf")), editor = try PageEditor(document)
@@ -513,6 +513,21 @@ final class EditTests: XCTestCase {
                 var found: [String] = []
                 for page in 0..<document.pageCount { found += editor.page(page).lines.sorted { $0.start.y > $1.start.y }.map(\.text) }
                 XCTAssertEqual(found.sorted(), Array(repeating: wanted, count: name == "dhivehi" ? 2 : 1).joined().sorted(), "\(name) \(program)")
+            }
+        }
+    }
+
+    /// Otherwise a change in one word would turn a date or a phone number around that nobody touched.
+    func testNumbersBesideDhivehiLookTheSameWhenTheLineIsWrittenAgain() throws {
+        for program in ["browser", "office"] {
+            let data = try made("numbers_\(program).pdf"), document = try PDFWork.open(data)
+            let editor = try PageEditor(document, source: OriginalPage.Source(file: data, password: nil, pages: [(0, [])])), lines = editor.page(0).lines
+            XCTAssertEqual(lines.count, 18)
+            for line in lines {
+                let new = line.with(line.text, face: line.face, wanted: line.wanted, on: document.page(at: 0)!.bounds(for: .cropBox))
+                let result = try PDFWork.open(editor.finished([0: PageEdit(goneLines: [line.number!], added: [new])], like: document))
+                let again = try PageEditor(result).page(0).lines.filter { abs($0.start.y - line.start.y) < 3 }
+                XCTAssertEqual(again.map(\.text), [line.text], program)
             }
         }
     }
@@ -535,7 +550,7 @@ final class EditTests: XCTestCase {
 
     /// Unfinished work is written from another copy, with the numbers of the lines of this one.
     func testAnotherCopyHasTheSameLines() throws {
-        let samples = try ["dhivehi_office", "dhivehi_browser", "signs_office", "signs_browser", "browser", "layout", "tagged"].map { ($0, try made($0 + ".pdf")) }
+        let samples = try ["dhivehi_office", "dhivehi_browser", "signs_office", "signs_browser", "numbers_office", "numbers_browser", "browser", "layout", "tagged"].map { ($0, try made($0 + ".pdf")) }
             + ["edit", "beta", "offset", "guide", "old_font", "turned"].map { ($0, try data($0)) }
         for (name, data) in samples {
             let document = try PDFWork.open(data), source = OriginalPage.Source(file: data, password: nil, pages: (0..<document.pageCount).map { ($0, []) })
@@ -935,9 +950,12 @@ final class EditTests: XCTestCase {
 
     func testBracketsAndSignsBesideHebrewWords() throws {
         let hebrew = ["05D0", "05D1"]
-        XCTAssertEqual(try seen("21 \\)Annual\\(", hebrew), ["\u{5D0}\u{5D1} (Annual)"])
+        XCTAssertEqual(try seen("21 \\)Annual\\(", hebrew), ["(Annual) \u{5D0}\u{5D1}"])
         XCTAssertEqual(try seen("21 \\(Annual\\)", hebrew), ["\u{5D0}\u{5D1} (Annual)"])
         XCTAssertEqual(try seen("21 \\(221\\) 12", hebrew), ["\u{5D1}\u{5D0} (\u{5D0}\u{5D1}\u{5D1}) \u{5D0}\u{5D1}"])
+        XCTAssertEqual(try seen("A-B/CDEF\\)HRM\\( 1", hebrew), ["\u{5D0} (HRM)A-B/CDEF"])
+        XCTAssertEqual(try seen("A-B/CDEF\\)HRM\\(", hebrew), ["A-B/CDEF(HRM)"])
+        XCTAssertEqual(try seen("A\\) first \\(see", hebrew), ["A) first (see"])
         for text in ["Age >98 years", "Temp< 95 today", "Total >= 98 days", "9 <8 and 7> 6", "Not so good :("] {
             XCTAssertEqual(try seen(text.replacingOccurrences(of: "(", with: "\\(") + " 12", hebrew), ["\(text) \u{5D1}\u{5D0}"])
         }

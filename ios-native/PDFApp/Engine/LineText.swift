@@ -103,10 +103,13 @@ struct LineText: Equatable {
         }
         func count(_ isLeft: Bool) -> Int { places.reduce(0) { $0 + ($1.isLeft == isLeft && !LineText.isNumber($1.text) ? $1.text.unicodeScalars.count : 0) } }
         let left = count(true), right = count(false)
-        isLeftwards = left > right
         // In a line of both kinds, the middles tell the order, because letters reach over each other.
         if left > 0 { places = places.enumerated().sorted { ($0.element.middle, $0.offset) < ($1.element.middle, $1.offset) }.map(\.element) }
-        text = LineText.written(LineText.inOrder(LineText.spaced(places, size: size, isFixed: isFixed), isLeftwards: isLeftwards))
+        var seen = LineText.spaced(places, size: size, isFixed: isFixed)
+        let turned = LineText.turnedPair(seen)
+        isLeftwards = LineText.wayOfBrackets(seen) ?? (left > right || left > 0 && (LineText.startsWithNumber(seen) || !turned.isEmpty))
+        if left == 0 { for at in turned { seen[at].text = LineText.turned(seen[at].text) } }
+        text = LineText.written(LineText.inOrder(seen, isLeftwards: isLeftwards))
     }
 
     /// Which letter the vowel signs of Dhivehi belong to, for as far as the order in which they are drawn says so: a sign and
@@ -153,6 +156,45 @@ struct LineText: Equatable {
 
     private static func written(_ places: [Place]) -> String { places.map(\.text).joined().trimmingCharacters(in: .whitespaces) }
 
+    /// The brackets of a line such as "257-HR/2026)IUL(", or none. A file can have that for "(IUL)257-HR/2026" when the
+    /// paragraph goes from right to left. Letters touch both on the inside, and nothing one of them outside.
+    private static func turnedPair(_ seen: [Place]) -> [Int] {
+        let brackets = seen.indices.filter { seen[$0].isBracket }
+        guard brackets.count == 2, let first = brackets.first, let second = brackets.last, !seen[first].isSure, !seen[second].isSure,
+              kind(seen[first].text) < 3, !seen[first].isOpening, seen[second].text == turned(seen[first].text) else { return [] }
+        func isEnglish(_ at: Int) -> Bool { seen[at].isLeft == false && !isNumber(seen[at].text) }
+        func isRoomAt(_ at: Int) -> Bool { !seen.indices.contains(at) || isRoom(seen[at]) }
+        return isEnglish(first + 1) && isEnglish(second - 1) && (isRoomAt(first - 1) || isRoomAt(second + 1)) ? brackets : []
+    }
+
+    /// Whether the line runs from right to left, for as far as its brackets prove it. They go the way of the line as soon as one
+    /// letter in them does (UAX #9, N0). Nil when the file doesn't say which bracket is which.
+    private static func wayOfBrackets(_ seen: [Place]) -> Bool? {
+        guard seen.contains(where: \.isSure) else { return nil }
+        var open: [Int] = [], found: Bool?
+        for right in seen.indices where seen[right].isBracket && kind(seen[right].text) < 3 {
+            guard let index = open.lastIndex(where: { kind(seen[$0].text) == kind(seen[right].text) }) else { open.append(right); continue }
+            let left = open[index]
+            guard seen[left].text == turned(seen[right].text) else { open.append(right); continue }
+            open.removeSubrange(index...)
+            let isTurned = !seen[left].isOpening
+            guard seen[left..<right].contains(where: { $0.isLeft == !isTurned && !isNumber($0.text) }) else { continue }
+            if let found, found != isTurned { return nil }
+            found = isTurned
+        }
+        return found
+    }
+
+    /// Whether a number is at the right end, beside a word from right to left. In a line from left to right it would be seen
+    /// on the other side of that word, so such a line starts with it. A word in brackets says nothing, because both kinds of
+    /// line look the same then: "Island (މާލެ) 2026".
+    private static func startsWithNumber(_ seen: [Place]) -> Bool {
+        guard let last = seen.lastIndex(where: { $0.isLeft != nil && !isNumber($0.text) }), seen[last].isLeft == true else { return false }
+        let after = seen[(last + 1)...]
+        let isInBrackets = after.filter(\.isBracket).count % 2 == 1 && seen[..<last].contains(where: \.isBracket)
+        return after.contains { isNumber($0.text) } && !isInBrackets
+    }
+
     /// The places in the order in which they are read. They come as they are seen, from left to right. The shared app does
     /// the same, in `page_lines.dart`.
     private static func inOrder(_ seen: [Place], isLeftwards: Bool) -> [Place] {
@@ -165,17 +207,18 @@ struct LineText: Equatable {
             return seen[other].isLeft == nil ? 1 : 2
         }
         // The nearest words before and after each place, without numbers, and how many letters from right to left come before it.
-        var before: [Bool?] = [], after: [Bool?] = Array(repeating: nil, count: seen.count), arabic = after, leftwards = [0]
-        var last: Bool?, lastArabic: Bool?
+        var before: [Bool?] = [], after: [Bool?] = Array(repeating: nil, count: seen.count), arabicBefore: [Bool] = [], leftwards = [0]
+        var last: Bool?, isLastArabic = false, pairs: [(Int, Int)] = []
         for place in seen {
             before.append(last)
-            if place.isLeft != nil, !isNumber(place.text) { last = place.isLeft }
+            arabicBefore.append(isLastArabic)
+            if place.isLeft != nil, !isNumber(place.text) { (last, isLastArabic) = (place.isLeft, isArabic(place.text)) }
             leftwards.append(leftwards.last! + (place.isLeft == true ? 1 : 0))
         }
         last = nil
         for at in seen.indices.reversed() {
-            (after[at], arabic[at]) = (last, lastArabic)
-            if seen[at].isLeft != nil, !isNumber(seen[at].text) { (last, lastArabic) = (seen[at].isLeft, isArabic(seen[at].text)) }
+            after[at] = last
+            if seen[at].isLeft != nil, !isNumber(seen[at].text) { last = seen[at].isLeft }
         }
         let brackets = places.indices.filter { places[$0].isBracket }
         if isLeftwards {
@@ -188,8 +231,8 @@ struct LineText: Equatable {
                 guard let left = open[kind].last, places[left].text == turned(places[right].text) else { open[kind].append(right); continue }
                 for kind in open.indices { while let one = open[kind].last, one >= left { open[kind].removeLast() } }
                 paired.formUnion([left, right])
-                // It goes with English words when there are some on one side and nothing else in it.
-                let isEnglish = isSure ? places[left].isOpening : (before[left] == false || after[right] == false) && leftwards[left] == leftwards[right]
+                // It goes with English words when nothing else is in it, and one comes before it, which is at the right here.
+                let isEnglish = isSure ? places[left].isOpening : after[right] == false && leftwards[left] == leftwards[right]
                 if !isEnglish { looks[kind] = looks[kind] ?? places[left].isOpening }
                 (ways[left], ways[right]) = (!isEnglish, !isEnglish)
                 if places[left].isOpening != isEnglish { (places[left].text, places[right].text) = (places[right].text, places[left].text) }
@@ -198,20 +241,68 @@ struct LineText: Equatable {
         } else {
             // A line from right to left can have more letters from left to right. One bracket alone says too little, and "<" is
             // more often "less than" than a bracket.
-            func looksAway(_ at: Int) -> Bool {
+            func isOther(_ at: Int) -> Bool {
                 let inside = places[at].isOpening ? 1 : -1
-                return beside(at, inside) < beside(at, -inside)
+                return !["<", ">"].contains(places[at].text) && beside(at, inside) < beside(at, -inside)
             }
-            if brackets.allSatisfy(looksAway), brackets.contains(where: { places[$0].isOpening }), brackets.contains(where: { !places[$0].isOpening }) {
-                for at in brackets where !["<", ">"].contains(places[at].text) { places[at].text = turned(places[at].text) }
-            }
+            func isNearWord(_ at: Int) -> Bool { before[at] == true || after[at] == true }
+            // Quotation marks are no pairs to Unicode, and neither are "<" and ">". They go with the letters around them.
+            func canPair(_ at: Int) -> Bool { kind(places[at].text) < 3 }
+            let areOther = brackets.allSatisfy(isOther)
+            // In English words only those that all look away can be the other ones.
+            pairs = pairsOf(brackets.filter(canPair), places) { places[$0].isOpening != isOther($0) }
+                .filter { areOther || !isOther($0.0) && !isOther($0.1) || isNearWord($0.0) || isNearWord($0.1) }
+            let paired = Set(pairs.flatMap { [$0.0, $0.1] })
+            pairs += pairsOf(brackets.filter { canPair($0) && !paired.contains($0) }, places) { places[$0].isOpening }
+            let toTurn = pairs.flatMap { [places[$0.0].isOpening ? nil : $0.0, places[$0.1].isOpening ? $0.1 : nil].compactMap { $0 } }
+                + brackets.filter { !canPair($0) && isOther($0) && (areOther || isNearWord($0)) }
+            for at in toTurn { places[at].text = turned(places[at].text) }
         }
-        // Two numbers with room between them are read from right to left as well, unless they are in words from left to right.
+        // The whole line, or in an English one each stretch from a Dhivehi word to the last one before the next English word.
+        var isLeftward = Array(repeating: isLeftwards, count: places.count)
+        if !isLeftwards {
+            let ofPairs = waysOfPairs(pairs, seen, before)
+            for (at, way) in ofPairs { ways[at] = way }
+            var last: Int?, isAfterPair = false
+            for at in seen.indices {
+                let isEnglish = seen[at].isLeft == false && !isNumber(seen[at].text)
+                if isEnglish || ofPairs[at] == false {
+                    last = nil
+                    // Numbers in or after such brackets still go with the Dhivehi word before them.
+                    isAfterPair = !isEnglish && before[at] == true
+                }
+                guard ways[at] == true || isAfterPair && isNumber(seen[at].text) else { continue }
+                for between in (last ?? at)...at { isLeftward[between] = true }
+                last = at
+            }
+            for at in brackets where isLeftward[at] { places[at].text = turned(places[at].text) }
+            // A file that says what they are has them right already.
+            if seen.contains(where: \.isSure) { for at in brackets { places[at].text = seen[at].text } }
+        }
+        // Two numbers with room between them are read from right to left there as well, unless they are in English words.
         var areNumbers = Array(repeating: false, count: places.count), start = 0
-        while isLeftwards, start < places.count {
-            let end = ways[start...].firstIndex(of: true) ?? places.count
-            if !places[start..<end].contains(where: { $0.isLeft == false && !isNumber($0.text) }) { for at in start..<end { areNumbers[at] = true } }
+        while start < places.count {
+            var end = start
+            while end < places.count, isLeftward[end], ways[end] != true { end += 1 }
+            if !seen[start..<end].contains(where: { $0.isLeft == false && !isNumber($0.text) }) { for at in start..<end { areNumbers[at] = true } }
             start = end + 1
+        }
+        // Numbers after Arabic or Dhivehi words keep fewer signs than others. What comes before is at the right here.
+        var isPlain = Array(repeating: true, count: places.count), isAfterArabic: Bool?
+        for at in seen.indices.reversed() {
+            if seen[at].isLeft != nil, !isNumber(seen[at].text) { isAfterArabic = isArabic(seen[at].text) }
+            if !isLeftward[at] { isAfterArabic = nil }
+            let isAfter = isAfterArabic ?? (!isLeftwards && arabicBefore[at])
+            isPlain[at] = !(isAfter && areNumbers[at]) && !isArabicNumber(seen[at].text)
+        }
+        // Signs such as "$", "%" and "°" go with the number that they touch (UAX #9, W5).
+        for order in [Array(seen.indices), seen.indices.reversed()] {
+            var isJoined = false
+            for at in order {
+                if isNumber(seen[at].text) { isJoined = isPlain[at]; continue }
+                isJoined = isJoined && isSignOfNumber(seen[at].text)
+                if isJoined { ways[at] = false }
+            }
         }
         // Signs such as a full stop go with the letters around them, or else with the line.
         start = 0
@@ -220,26 +311,82 @@ struct LineText: Equatable {
             var end = start
             while end < places.count, ways[end] == nil { end += 1 }
             let before = start > 0 ? ways[start - 1]! : isLeftwards, after = end < places.count ? ways[end]! : isLeftwards
-            let isApart = areNumbers[start] && (places[start..<end].contains(where: isRoom) || !isInNumber(places[start..<end], besideArabic: arabic[end - 1] == true))
-            for at in start..<end { ways[at] = before == after && !isApart ? before : isLeftwards }
+            let isApart = areNumbers[start] && !(end == start + 1 && isInNumber(start, seen, isPlain))
+            for at in start..<end { ways[at] = before == after && !isApart ? before : isLeftward[at] }
             start = end
         }
-        var runs: [ArraySlice<Place>] = []
+        var ordered: [Place] = []
         start = 0
         while start < places.count {
-            let end = ways[start...].firstIndex { $0 != ways[start] } ?? places.count
-            runs.append(ways[start]! ? ArraySlice(places[start..<end].reversed()) : places[start..<end])
-            start = end
+            let stretch = isLeftward[start...].firstIndex { $0 != isLeftward[start] } ?? places.count
+            var runs: [[Place]] = [], first = start
+            while first < stretch {
+                let end = ways[first..<stretch].firstIndex { $0 != ways[first] } ?? stretch
+                runs.append(ways[first]! ? places[first..<end].reversed() : Array(places[first..<end]))
+                first = end
+            }
+            ordered += (isLeftward[start] ? runs.reversed() : runs).flatMap { $0 }
+            start = stretch
         }
-        return (isLeftwards ? runs.reversed() : runs).flatMap { $0 }
+        return ordered
     }
 
-    /// Whether signs between two numbers keep them in the order from left to right. Dates with "-" beside Arabic or Dhivehi
-    /// words are seen the other way round, but not beside Hebrew ones. It is the same wherever such words are shown.
-    private static func isInNumber(_ signs: ArraySlice<Place>, besideArabic: Bool) -> Bool {
-        guard signs.count == 1, let sign = signs.first?.text else { return false }
-        return [",", ".", ":", "/", "\u{60C}"].contains(sign) || !besideArabic && ["+", "-"].contains(sign)
+    /// The brackets that belong to each other, from left to right as they are seen. `opens` says which way one looks.
+    private static func pairsOf(_ brackets: [Int], _ places: [Place], opens: (Int) -> Bool) -> [(Int, Int)] {
+        var open: [Int] = [], found: [(Int, Int)] = []
+        for at in brackets {
+            if opens(at) {
+                // Unicode gives up at the same number.
+                if open.count == 63 { break }
+                open.append(at)
+            } else if let index = open.lastIndex(where: { kind(places[$0].text) == kind(places[at].text) }) {
+                found.append((open[index], at))
+                open.removeSubrange(index...)
+            }
+        }
+        return found
     }
+
+    /// Whether each of the pairs of brackets in an English line goes with the Dhivehi words beside it (true) or with the line
+    /// (false), as Unicode does it (UAX #9, N0). One with an English word in it goes with the line, and so does one that has
+    /// nothing from right to left in front of it, which would be at its right. `before` has the way of the word to the left.
+    private static func waysOfPairs(_ pairs: [(Int, Int)], _ seen: [Place], _ before: [Bool?]) -> [Int: Bool] {
+        func isEnglish(_ at: Int) -> Bool { seen[at].isLeft == false && !isNumber(seen[at].text) }
+        var nextEnglish = Array(repeating: seen.count, count: seen.count), nextWord = nextEnglish, english = seen.count, word = seen.count
+        for at in seen.indices.reversed() {
+            (nextEnglish[at], nextWord[at]) = (english, word)
+            if isEnglish(at) { english = at }
+            if seen[at].isLeft != nil { word = at }
+        }
+        // Those with nothing in them say nothing.
+        let starts = Dictionary(pairs.filter { nextWord[$0.0] < $0.1 }.map { ($0.1, $0.0) }) { first, _ in first }
+        var ways: [Int: Bool] = [:]
+        // The last thing before the next English word at the right: true for a Dhivehi letter and false for a number.
+        var isWord: Bool?
+        for at in seen.indices.reversed() {
+            if let start = starts[at] {
+                let way = nextEnglish[start] > at && isWord != nil && (isWord == true || before[start] == true)
+                (ways[at], ways[start]) = (way, way)
+            }
+            if isEnglish(at) || ways[at] == false { isWord = nil } else if seen[at].isLeft != nil { isWord = isWord ?? (seen[at].isLeft == true) }
+        }
+        return ways
+    }
+
+    /// Whether the sign between two numbers keeps them in the order from left to right. "/" does, and "-" only where `isPlain`
+    /// says so: a date such as 2026-03-12 is seen as 12-03-2026 after a Dhivehi word, but not after a Hebrew one (UAX #9, W4).
+    private static func isInNumber(_ at: Int, _ seen: [Place], _ isPlain: [Bool]) -> Bool {
+        guard at > 0, at < seen.count - 1, isNumber(seen[at - 1].text), isNumber(seen[at + 1].text) else { return false }
+        return [",", ".", ":", "/", "\u{60C}", "\u{2044}"].contains(seen[at].text) || ["+", "-", "\u{2212}"].contains(seen[at].text) && isPlain[at - 1] && isPlain[at + 1]
+    }
+
+    /// Signs that belong to the number beside them, such as those of currencies.
+    private static func isSignOfNumber(_ text: String) -> Bool {
+        guard let sign = text.unicodeScalars.first?.value else { return false }
+        return [0x23...0x25, 0xA2...0xA5, 0xB0...0xB1, 0x66A...0x66A, 0x2030...0x2034, 0x20A0...0x20CF].contains { $0.contains(sign) }
+    }
+
+    private static func isArabicNumber(_ text: String) -> Bool { text.unicodeScalars.contains { (0x0660...0x066C).contains($0.value) } }
 
     private static func isArabic(_ text: String) -> Bool { text.unicodeScalars.contains { (0x0600...0x08FF).contains($0.value) || (0xFB50...0xFEFC).contains($0.value) } }
 
@@ -259,7 +406,8 @@ struct LineText: Equatable {
     }
 
     private static func isNumber(_ text: String) -> Bool {
-        text.unicodeScalars.contains { $0.properties.numericType != nil } && !text.unicodeScalars.contains(where: \.properties.isAlphabetic)
+        // The signs in Arabic numbers count as digits.
+        text.unicodeScalars.contains { $0.properties.numericType != nil || $0.value == 0x66B || $0.value == 0x66C } && !text.unicodeScalars.contains(where: \.properties.isAlphabetic)
     }
 
     /// Fonts have shapes for letters at the end of a word, or for two letters in one. People type the plain ones.
