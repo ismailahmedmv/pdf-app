@@ -333,7 +333,7 @@ class _SignPageState extends State<SignPage> {
 
   void _showTooLong(TextItem item) {
     _session.select(item.id);
-    _show(item.page, item.rect, item.fontSize);
+    _show(item.page, item.rect, fontSize: item.fontSize, opens: true);
     showMessage(context, context.words.tooLongForField);
   }
 
@@ -552,27 +552,32 @@ class _SignPageState extends State<SignPage> {
     _lastTool = session.shownTool ?? _lastTool;
     if (editing?.id == _shownItemId && field?.id == _shownFieldId && height == _shownHeight) return;
     if (_shownItemId != null && editing == null && field == null) _viewerFocus.requestFocus();
+    final opens = editing?.id != _shownItemId || field?.id != _shownFieldId;
     _shownItemId = editing?.id;
     _shownFieldId = field?.id;
     _shownHeight = height;
-    _revealSoon();
+    _revealSoon(opens: opens);
   }
 
-  void _revealSoon() => WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  /// After the bars and the keyboard have taken their place. Small letters get larger only when a text or a field
+  /// [opens], because the person may want to see more of the page meanwhile.
+  void _revealSoon({bool opens = false}) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(opens: opens));
 
-  void _reveal() {
+  void _reveal({required bool opens}) {
     if (!mounted || !_viewer.isReady) return;
     final editing = _session.editing;
     final field = _session.activeField;
     if (editing != null) {
-      _show(editing.page, editing.rect, editing.fontSize);
+      _show(editing.page, editing.rect, fontSize: editing.fontSize, opens: opens);
     } else if (field != null) {
-      _show(field.page, field.rect, fieldFontSize(field));
+      _show(field.page, field.rect, fontSize: fieldFontSize(field), opens: opens);
     }
   }
 
-  /// Scrolls until [rect] is in view. On a small screen, zooms in until letters of [fontSize] can be read.
-  void _show(int page, Rect rect, [double fontSize = double.infinity]) {
+  /// Scrolls until [rect] is in view. On a small screen, zooms in until letters of [fontSize] can be read when it
+  /// [opens]. Otherwise only a zoom that is on its way goes on.
+  void _show(int page, Rect rect, {double fontSize = double.infinity, bool opens = false}) {
     const side = 16.0;
     const readable = 15.0;
     final view = _viewer.viewSize;
@@ -580,7 +585,7 @@ class _SignPageState extends State<SignPage> {
     final perPoint = place.width / rect.width;
     final current = _viewer.currentZoom;
     final widest = max(current, (view.width - side * 2) / max(place.width, 1));
-    final zoom = max(current, min(readable / (fontSize * perPoint), widest));
+    final zoom = opens ? max(current, min(readable / (fontSize * perPoint), widest)) : _places.nextZoom;
     // Of a long text, one line is enough.
     final line = min(rect.height, fontSize * 1.5) * perPoint * zoom;
     final margin = PagePlaces.marginFor(line, viewHeight: view.height);

@@ -58,6 +58,21 @@ class Frames {
     await pass(30, look);
   }
 
+  /// Two fingers go apart by [distance] pixels, one below the other. Together when it is negative.
+  Future<void> pinch(double distance) async {
+    final middle = pages.center, apart = Offset(0, distance > 0 ? 30 : 30 - distance / 2);
+    final one = await tester.startGesture(middle - apart);
+    final two = await tester.startGesture(middle + apart);
+    for (var i = 0; i < 12; i++) {
+      await one.moveBy(Offset(0, -distance / 24));
+      await two.moveBy(Offset(0, distance / 24));
+      await pass(1);
+    }
+    await one.up();
+    await two.up();
+    await pass(40);
+  }
+
   /// How many pixels of [area] are dark.
   Future<int> ink(Rect area) async {
     final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(const ValueKey('screen')));

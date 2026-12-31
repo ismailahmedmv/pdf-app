@@ -61,6 +61,9 @@ class PagePlaces {
     _ => _viewer.currentZoom,
   };
 
+  /// The zoom to which letters are being enlarged, and the one of the view when they are not.
+  double get nextZoom => _zooming == null ? _viewer.currentZoom : _enlarged!.after;
+
   int _moves = 0;
 
   /// Whether some of [rect] on [page] was in sight, or on its way there, when the view had the size [before].
@@ -102,10 +105,7 @@ class PagePlaces {
     final place = inDocument(page, rect);
     final target = inDocument(page, end ?? rect);
     final current = _viewer.currentZoom;
-    final zoom = max(current, switch (fontSize) {
-      final size? => readable / (size * _scaleOf(page)),
-      _ => _zooming == null ? current : _enlarged!.after,
-    });
+    final zoom = fontSize == null ? nextZoom : max(current, readable / (fontSize * _scaleOf(page)));
     final space = Size(view.width / zoom, view.height / zoom);
     double middle(double start, double end, double from, double to, double size, double now, double margin) {
       final edge = margin / zoom;

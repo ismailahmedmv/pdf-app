@@ -80,6 +80,37 @@ void main() {
     expect(frames.viewer.visibleRect.width, moreOrLessEquals(frames.viewer.documentSize.width, epsilon: 1));
   });
 
+  testWidgets('Done keeps the zoom that the person has chosen, also a near one', (tester) async {
+    final frames = await type(tester, const Offset(200, 260));
+    final near = frames.viewer.currentZoom;
+    await frames.pinch(160);
+    final chosen = frames.viewer.currentZoom;
+    expect(chosen, greaterThan(near * 1.5));
+    await tester.tap(find.text('Done'));
+    await app.until(() => app.controller.tool == null);
+    await frames.pass(60);
+    expect(frames.viewer.currentZoom, moreOrLessEquals(chosen, epsilon: 0.01));
+  });
+
+  group('who zooms out to see more of the page keeps that', () {
+    for (final (what, act) in <(String, Future<void> Function(WidgetTester, Frames))>[
+      ('with a new line', (tester, _) => tester.enterText(find.byType(TextField), 'Aishath\nMalé')),
+      ('without the keyboard', (_, frames) async => frames.isKeyboardAway = true),
+      ('when the phone turns', (tester, _) async => tester.view.physicalSize = const Size(800, 360)),
+    ]) {
+      testWidgets(what, (tester) async {
+        final frames = await type(tester, const Offset(200, 260));
+        final near = frames.viewer.currentZoom;
+        await frames.pinch(-120);
+        final chosen = frames.viewer.currentZoom;
+        expect(chosen, lessThan(near * 0.8));
+        await act(tester, frames);
+        await frames.pass(60, () => expect(frames.viewer.currentZoom, lessThan(near * 0.8)));
+        expect(session().editing, isNotNull);
+      });
+    }
+  });
+
   for (final (size, keyboard) in [
     (const Size(640, 360), 210.0),
     (const Size(915, 412), 250.0),

@@ -187,17 +187,7 @@ void main() {
       final near = frames.viewer.currentZoom;
       expect(near, greaterThan(whole * 1.5));
       // Two fingers show more of the page.
-      final middle = frames.pages.center;
-      final one = await tester.startGesture(middle - const Offset(0, 90));
-      final two = await tester.startGesture(middle + const Offset(0, 90));
-      for (var i = 0; i < 12; i++) {
-        await one.moveBy(const Offset(0, 5));
-        await two.moveBy(const Offset(0, -5));
-        await frames.pass(1);
-      }
-      await one.up();
-      await two.up();
-      await frames.pass(40);
+      await frames.pinch(-120);
       final chosen = frames.viewer.currentZoom;
       expect(chosen, lessThan(near * 0.8));
       await tester.enterText(find.byType(TextField), 'New words');
@@ -226,6 +216,22 @@ void main() {
       await app.until(() => app.controller.tool == null);
       await frames.pass(60);
       expect(frames.viewer.currentZoom, moreOrLessEquals(whole, epsilon: 0.001));
+    });
+
+    testWidgets('Done keeps the zoom that the person has chosen, also a near one', (tester) async {
+      final frames = await start(tester);
+      await tester.tapAt(onScreen(line('Line 9').box.center));
+      await frames.pass(60);
+      await tester.enterText(find.byType(TextField), 'New words');
+      await frames.pass(20);
+      final near = frames.viewer.currentZoom;
+      await frames.pinch(160);
+      final chosen = frames.viewer.currentZoom;
+      expect(chosen, greaterThan(near * 1.5));
+      await tester.tap(find.text('Done'));
+      await app.until(() => app.controller.tool == null);
+      await frames.pass(60);
+      expect(frames.viewer.currentZoom, moreOrLessEquals(chosen, epsilon: 0.01));
     });
   });
 
