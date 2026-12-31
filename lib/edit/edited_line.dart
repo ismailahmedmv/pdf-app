@@ -40,7 +40,7 @@ class EditedLine {
   final LetterFamily family;
   final bool isBold;
 
-  /// The size that was chosen. The letters are smaller when the line is full.
+  /// The size that was chosen, as the file counts it. The letters are smaller when the line is full. See also [_fit].
   final double size;
 
   /// Where the words or the picture beside it begin, on the side to which it gets longer. Null when nothing is there.
@@ -49,7 +49,7 @@ class EditedLine {
   static const smallestSize = 4.0, largestSize = 144.0;
 
   /// Letters can stand out a little on both sides, such as slanted ones. They must not be cut off.
-  double get _room => shownSize * 0.3;
+  double get _room => shownSize * _fit * 0.3;
 
   /// Whether the whole line was taken out in one go. The file does not always tell the words, so they can be empty before.
   final bool isRemoved;
@@ -90,6 +90,22 @@ class EditedLine {
   /// Whether the line reaches what is beside it, so that its letters are smaller than [size].
   bool get isFull => shownSize < size;
 
+  /// The letters of this device can be wider than those of the file. On Android, those with serifs are by about a fifth.
+  /// All sizes are multiplied by this, so that the old words would be as wide as they were.
+  late final double _fit = () {
+    // The person chose other letters, or they are the app's own from the last time.
+    if (family != line.family || line.text.isEmpty || line.area != line.box) return 1.0;
+    final painter = _painterOf(
+      line.text,
+      styleOf(line, line.family, isBold: line.isBold, size: line.size),
+      line.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
+    );
+    final width = painter.width;
+    painter.dispose();
+    // Not every file tells its words rightly.
+    return width <= 0 ? 1.0 : (line.box.width / width).clamp(0.75, 1.0);
+  }();
+
   late final double shownSize = _fittingSize();
 
   double _fittingSize() {
@@ -107,8 +123,8 @@ class EditedLine {
     return fitting;
   }
 
-  /// Whether the letters can still be read.
-  bool get hasRoom => shownSize >= min(smallestSize, line.size);
+  /// Whether the letters still look like those around them, and can be read. Smaller ones only come from the buttons.
+  bool get hasRoom => shownSize >= max(size * 0.7, min(smallestSize, line.size));
 
   static TextStyle styleOf(PageLine line, LetterFamily family, {required bool isBold, required double size}) {
     final (name, others) = switch (family) {
@@ -134,16 +150,16 @@ class EditedLine {
     );
   }
 
-  TextStyle get style => styleOf(line, family, isBold: isBold, size: shownSize);
+  TextStyle get style => _styleAt(shownSize);
+  TextStyle _styleAt(double size) => styleOf(line, family, isBold: isBold, size: size * _fit);
 
-  TextPainter _paintedAt(double size) => TextPainter(
-    text: TextSpan(
-      text: text,
-      style: styleOf(line, family, isBold: isBold, size: size),
-    ),
+  static TextPainter _painterOf(String text, TextStyle style, TextDirection direction) => TextPainter(
+    text: TextSpan(text: text, style: style),
     textDirection: direction,
     maxLines: 1,
   )..layout();
+
+  TextPainter _paintedAt(double size) => _painterOf(text, _styleAt(size), direction);
 
   late final TextPainter _painter = _paintedAt(shownSize);
 
@@ -169,8 +185,8 @@ class EditedLine {
     text: text,
     box: textBox,
     baseline: line.baseline,
-    // With room again, the letters can be as large as they were meant to be.
-    size: size,
+    // With room again, the letters can be as large as they were meant to be. From now on they are the app's own.
+    size: size * _fit,
     color: line.color,
     isRightToLeft: isRightToLeft,
     isRightAligned: line.isRightAligned,

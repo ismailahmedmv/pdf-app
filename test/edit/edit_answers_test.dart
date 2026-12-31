@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/edit/edit_layer.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/sign_page.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
@@ -48,22 +49,27 @@ void main() {
   group('a line ends where the next words begin', () {
     testWidgets('in a column and in a table', (tester) async {
       await openPage(tester, columns());
-      for (final (text, beside) in [
-        ('The first column', 'The second column'),
-        ('goes on here', 'and its end'),
-        ('Rent', '300'),
-        ('300', 'monthly'),
+      for (final (text, more, beside) in [
+        ('The first column', 'and more words', 'The second column'),
+        ('goes on here', 'and even more words', 'and its end'),
+        ('Rent', 'for August', '300'),
+        ('300', 'dollars net', 'monthly'),
       ]) {
         await tapPage(line(text).box.center);
         expect(find.textContaining('The line is full'), findsNothing, reason: 'nothing is typed yet');
-        await tester.enterText(find.byType(TextField), '$text and more words');
+        await tester.enterText(find.byType(TextField), '$text $more');
         await app.settle();
         final editing = session().editing!;
-        expect(editing.isFull, isTrue);
+        expect(editing.isFull, isTrue, reason: text);
         expect(editing.textBox.right, lessThan(line(beside).box.left - 7), reason: text);
         // It uses the room that there is.
         expect(editing.textBox.right, greaterThan(line(beside).box.left - 10), reason: text);
         expect(find.textContaining('The line is full'), findsOneWidget);
+        // Not so many that nobody could read them.
+        await tester.enterText(find.byType(TextField), '$text $more, $text $more');
+        await app.settle();
+        expect(session().editing!.text, '$text $more');
+        expect(find.textContaining('too long for this line'), findsOneWidget);
         await app.tapButton('Finish typing');
       }
       await app.picture('edit columns');
@@ -110,6 +116,39 @@ void main() {
       await app.settle();
       expect(session().editing!.isFull, isFalse);
     });
+  });
+
+  testWidgets('letters that are wider than those of the file get smaller, not the line longer', (
+    tester,
+  ) async {
+    // Those of the file have only four fifths of their usual width.
+    const text = 'The ferry leaves the old harbour at eight every morning';
+    await openPage(tester, page('BT /F1 12 Tf 80 Tz 30 300 Td ($text) Tj 0 -14 Td (Boats go daily) Tj ET'));
+    final old = line('The ferry'), beside = line('Boats');
+    await tapPage(old.box.center);
+    expect(session().editing!.textBox.right, closeTo(old.box.right, 0.5));
+    await tester.enterText(find.byType(TextField), '${text}s');
+    await app.settle();
+    expect(session().editing!.textBox.right, closeTo(old.box.right, 7));
+    expect(session().editing!.shownSize, 12, reason: 'it is as large as the others for the person');
+    expect(
+      (session().editing!.isFull, find.textContaining('The line is full').evaluate().length),
+      (false, 0),
+    );
+    await tapPage(beside.box.center);
+    await tester.enterText(find.byType(TextField), 'Boats go hourly');
+    await app.settle();
+    expect(session().editing!.textBox.right, closeTo(beside.box.right, 7));
+    await app.picture('edit wide letters');
+    // Not smaller again with every change.
+    final PageLine(:box, :size) = (await saved(tester)).lines.firstWhere((line) => line.text == '${text}s');
+    app.controller.open(editTool).ignore();
+    await app.until(() => find.byType(EditLayer).evaluate().isNotEmpty && session().itemsOn(0) != null);
+    await tapPage(line('The ferry').box.center);
+    await tester.enterText(find.byType(TextField), '$text!');
+    await app.settle();
+    expect(session().editing!.textBox.right, closeTo(box.right, 7));
+    expect((await saved(tester)).lines.firstWhere((line) => line.text == '$text!').size, closeTo(size, 0.01));
   });
 
   testWidgets('a text that is too long is not taken, and the app says so', (tester) async {
@@ -176,10 +215,11 @@ void main() {
     for (final (name, size, text) in [('phone', phone, 1.0), ('small phone', smallPhone, 2.0)]) {
       testWidgets('says why its words cannot be changed, on a $name', (tester) async {
         await openPage(tester, scan(), size: size, text: text);
-        expect(find.textContaining('This page is a scan'), findsNothing);
+        final why = find.textContaining('This page is a scan. Its words are part of one picture');
+        expect(why, findsOneWidget);
         await tapPage(const Offset(100, 100));
         expect(session().selected, isNotNull);
-        expect(find.textContaining('This page is a scan. Its words are part of one picture'), findsOneWidget);
+        expect(why, findsOneWidget);
         await app.picture('edit $name scan with a line');
         expect(find.text('Delete').hitTestable(), findsOneWidget);
         expect(app.cutOff, isEmpty);
