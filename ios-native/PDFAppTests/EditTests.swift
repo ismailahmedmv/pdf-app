@@ -480,6 +480,7 @@ final class EditTests: XCTestCase {
             let wanted = try String(decoding: made(name + ".txt"), as: UTF8.self).split(separator: "\n").map(String.init)
             for program in ["browser", "office"] {
                 let document = try PDFWork.open(made("\(name)_\(program).pdf")), editor = try PageEditor(document)
+                try keep(PDFWork.plain(document), "\(name)-\(program)")
                 var found: [String] = []
                 for page in 0..<document.pageCount { found += editor.page(page).lines.sorted { $0.start.y > $1.start.y }.map(\.text) }
                 XCTAssertEqual(found.sorted(), Array(repeating: wanted, count: name == "dhivehi" ? 2 : 1).joined().sorted(), "\(name) \(program)")
