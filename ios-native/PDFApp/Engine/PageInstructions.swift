@@ -29,6 +29,8 @@ struct PageInstructions {
         var isHidden: Bool
         /// Whether the font says which letters these are.
         var isKnown: Bool
+        /// Whether the font has a list of its letters. One that isn't in it is not known to anybody.
+        var isListed: Bool
         /// Whether the font has pictures instead of letters.
         var isSign: Bool
         /// Whether all letters are as wide as each other.
@@ -124,16 +126,69 @@ struct PageInstructions {
     private var left = 0, missing = 0
     private let resources: Resources
 
-    init(_ file: SavedFile, page: Int) throws {
-        try self.init(file.instructions(of: page), Resources(file: file, items: try file.inherited("Resources", page: page)?.map ?? [:]))
+    /// `original` is the same page before PDFKit wrote it, whose letters stand `moved` away. See `OriginalPage`.
+    init(_ file: SavedFile, page: Int, original: PageInstructions? = nil, moved: CGPoint = .zero) throws {
+        try self.init(file.instructions(of: page), Resources(file: file, items: try file.inherited("Resources", page: page)?.map ?? [:]), original, moved)
     }
 
-    init(_ bytes: [UInt8], _ resources: Resources) throws {
+    /// With `isOriginal`, only the letters and their places count, for the `original` of another.
+    init(_ bytes: [UInt8], _ resources: Resources, _ original: PageInstructions? = nil, _ moved: CGPoint = .zero, isOriginal: Bool = false) throws {
         self.bytes = bytes
         self.resources = resources
         try read()
         readActualText()
-        findParts()
+        if let original { takeLetters(of: original, moved) }
+        if !isOriginal { findParts() }
+    }
+
+    /// PDFKit leaves out which letters a shape stands for when it is more than one, and what the page itself says about it.
+    /// So the letters come from the same place on the original page.
+    private mutating func takeLetters(of original: PageInstructions, _ moved: CGPoint) {
+        struct Cell: Hashable { let x: Int, y: Int }
+        func place(_ piece: Words, _ shape: LineText.Shape) -> CGPoint? {
+            guard let turn = piece.turn else { return nil }
+            let way = [CGPoint(x: 1, y: 0), CGPoint(x: 0, y: 1), CGPoint(x: -1, y: 0), CGPoint(x: 0, y: -1)][Int(turn) / 90]
+            let point = CGPoint(x: piece.start.x + way.x * shape.from, y: piece.start.y + way.y * shape.from)
+            return abs(point.x) < 1e6 && abs(point.y) < 1e6 ? point : nil
+        }
+        func cell(_ point: CGPoint) -> Cell { Cell(x: Int((point.x / 2).rounded(.down)), y: Int((point.y / 2).rounded(.down))) }
+        var letters: [Cell: [(at: CGPoint, piece: Words, shape: LineText.Shape, width: CGFloat, isUsed: Bool)]] = [:]
+        for piece in original.words {
+            for shape in piece.shapes {
+                guard var at = place(piece, shape) else { continue }
+                at = CGPoint(x: at.x + moved.x, y: at.y + moved.y)
+                letters[cell(at), default: []].append((at, piece, shape, shape.to - shape.from - piece.spread, false))
+            }
+        }
+        for index in words.indices {
+            let piece = words[index], reach = min(1.9, max(0.15, piece.size * 0.04))
+            for number in piece.shapes.indices {
+                guard let at = place(piece, piece.shapes[number]) else { continue }
+                // PDFKit makes room for a vowel sign with room between letters.
+                let shape = piece.shapes[number], width = shape.to - shape.from - piece.spread, middle = cell(at)
+                var best: (cell: Cell, index: Int, away: CGFloat)?
+                for x in middle.x - 1...middle.x + 1 {
+                    for y in middle.y - 1...middle.y + 1 {
+                        let cell = Cell(x: x, y: y)
+                        // More on one spot than any page has.
+                        guard let here = letters[cell], here.count <= 100 else { continue }
+                        for (index, letter) in here.enumerated() where !letter.isUsed && letter.piece.turn == piece.turn && abs(letter.piece.size - piece.size) < piece.size * 0.05
+                            && abs(letter.width - width) < piece.size * 0.05 {
+                            let away = hypot(letter.at.x - at.x, letter.at.y - at.y)
+                            if away <= reach, away < best?.away ?? .infinity { best = (cell, index, away) }
+                        }
+                    }
+                }
+                guard let best, let letter = letters[best.cell]?[best.index] else { continue }
+                letters[best.cell]?[best.index].isUsed = true
+                // A sign whose letter says both has no text of its own.
+                let isInLetter = letter.shape.text == nil && abs(letter.width) < 0.001 && letter.piece.isListed
+                guard letter.shape.text != nil || isInLetter else { continue }
+                (words[index].shapes[number].text, words[index].shapes[number].isSure) = (letter.shape.text, letter.shape.isSure)
+                words[index].shapes[number].to = shape.from + (isInLetter ? 0 : letter.width + piece.spread)
+            }
+            if !words[index].shapes.isEmpty, words[index].shapes.allSatisfy({ $0.text != nil }) { words[index].isBlank = words[index].shapes.allSatisfy(\.isSpace) }
+        }
     }
 
     /// The instructions without some words and pictures. Whatever is drawn after them starts afresh.
@@ -401,7 +456,7 @@ struct PageInstructions {
                                        turn: PageInstructions.turn(whole),
                                        isSerif: font?.isSerif ?? false, isBold: font?.isBold ?? false || state.mode == 2, isBlank: isBlank, color: state.shownColor,
                                        isSeen: state.mode < 3 && state.strength > 0, isHidden: state.mode == 3 || state.strength == 0,
-                                       isKnown: font?.isKnown ?? false, isSign: font?.isSign ?? false, isFixed: font?.isFixed ?? false,
+                                       isKnown: font?.isKnown ?? false, isListed: font?.isListed ?? false, isSign: font?.isSign ?? false, isFixed: font?.isFixed ?? false,
                                        spread: state.letterGap * state.stretch * scale, shapes: width == nil ? [] : shapes, parts: parts, font: state.font, instead: instead))
                     for index in open.indices {
                         open[index].words.insert(words.count - 1)
@@ -689,7 +744,7 @@ private final class FontLists {
 
 /// How wide the letters of a font are, in parts of its size.
 private struct PageFont {
-    let isSerif: Bool, isBold: Bool, isKnown: Bool, isFixed: Bool, isSign: Bool
+    let isSerif: Bool, isBold: Bool, isKnown: Bool, isListed: Bool, isFixed: Bool, isSign: Bool
     private var widths: [Int: CGFloat] = [:]
     private var usual: CGFloat?
     private var isWide = false
@@ -703,6 +758,7 @@ private struct PageFont {
         let marks = try file.follow(file.follow((inner ?? map)["FontDescriptor"])?.map?["Flags"])?.int ?? 0
         // Numbers of two bytes mean nothing without a list of letters.
         isKnown = inner == nil || map["ToUnicode"] != nil
+        isListed = map["ToUnicode"] != nil
         isFixed = marks & 1 != 0 || ["courier", "mono", "consolas"].contains(where: name.contains)
         isBold = ["bold", "black", "heavy", "demi"].contains(where: name.contains)
         isSerif = !["sans", "arial", "helvetica"].contains(where: name.contains)

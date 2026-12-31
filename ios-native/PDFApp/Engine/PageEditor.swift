@@ -149,6 +149,8 @@ struct PageEdit: Equatable {
 final class PageEditor: @unchecked Sendable {
     private let file: SavedFile
     private let document: PDFDocument
+    /// The PDF as it was given, for what PDFKit leaves out of its copy.
+    private let original: PDFDocument
     private let lock = NSLock()
     private var known: [Int: Page] = [:]
 
@@ -168,6 +170,7 @@ final class PageEditor: @unchecked Sendable {
             data = try PDFWork.withoutPassword(copy)
         }
         file = try SavedFile(data)
+        original = copy
         document = try PDFWork.open(data)
         guard document.pageCount == file.pages.count else { throw PDFProblem.unreadable }
     }
@@ -177,9 +180,15 @@ final class PageEditor: @unchecked Sendable {
 
     func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero, isKnown: false) } }
 
+    private func instructions(_ index: Int) throws -> PageInstructions {
+        guard let first = original.page(at: index), let reference = first.pageRef, let letters = OriginalPage.letters(of: reference) else { return try PageInstructions(file, page: index) }
+        let from = first.bounds(for: .mediaBox).origin, to = corner(index)
+        return try PageInstructions(file, page: index, original: letters, moved: CGPoint(x: to.x - from.x, y: to.y - from.y))
+    }
+
     private func read(_ index: Int) -> Page? {
         if let page = known[index] { return page }
-        guard let page = document.page(at: index), let instructions = try? PageInstructions(file, page: index) else { return nil }
+        guard let page = document.page(at: index), let instructions = try? instructions(index) else { return nil }
         let room = page.bounds(for: .cropBox)
         var lines: [EditLine] = [], pieces: [[PageInstructions.Words]] = [], others: [EditLine] = []
         // A page with more than any page has can't be edited.
@@ -225,8 +234,9 @@ final class PageEditor: @unchecked Sendable {
                      wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: start, end: end, turn: turn, isLeftwards: isLeftwards)
         }
         if !isUnsure, let known = PageInstructions.text(of: line) { return known.text.isEmpty ? nil : made(known.text, known.isLeftwards) }
-        // For signs, PDFKit gives the letters that other fonts have there.
-        if line.contains(where: { $0.isSign && !$0.isBlank }) { return made("", false) }
+        // For signs, PDFKit gives the letters that other fonts have there, and for letters that aren't in the list of their font,
+        // the ones that happen to have the same number.
+        if line.contains(where: { $0.isSign && !$0.isBlank || $0.isListed && $0.shapes.contains { $0.text == nil } }) { return made("", false) }
         // PDFKit may know better. Only a strip through the middle of the letters, so that the lines above and below stay out.
         let low = start.moved(right: 0.1, up: main.size * 0.15, turn: turn), high = end.moved(right: -0.1, up: main.size * 0.4, turn: turn)
         let strip = CGRect(x: min(low.x, high.x), y: min(low.y, high.y), width: abs(low.x - high.x), height: abs(low.y - high.y))
