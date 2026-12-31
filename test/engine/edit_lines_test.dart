@@ -247,5 +247,20 @@ void main() {
         }
       });
     }
+
+    test('but fonts with a similar name have letters', () async {
+      for (final (name, text) in [
+        ('LexiconSans-Regular', 'bee'),
+        ('SiliconSerif', 'bee'),
+        ('MaterialIcons-Regular', ''),
+        ('bootstrap-icons', ''),
+      ]) {
+        final file = page(
+          'BT /F1 10 Tf 20 300 Td (bee) Tj ET',
+          font: '<< /Type /Font /Subtype /TrueType /BaseFont /$name >>',
+        );
+        expect(await linesOf(file), [text], reason: name);
+      }
+    });
   });
 }

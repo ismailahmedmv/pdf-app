@@ -543,7 +543,8 @@ int _colorOf(PdfiumLibrary pdfium, int object) => pdfium.withMemory(16, (parts) 
 });
 
 /// These have pictures such as a box to tick where other fonts have letters, and a file can say that it is an o.
-final _signFont = RegExp('wingding|webding|dingbat|icons|awesome|marlett');
+/// The letters after "icons" leave out fonts such as Lexicon Sans.
+final _signFont = RegExp('wingding|webding|dingbat|icons(?!ans|erif|lab|cript)|awesome|marlett');
 
 /// In small letters.
 String _fontNameOf(PdfiumLibrary pdfium, int font) {
