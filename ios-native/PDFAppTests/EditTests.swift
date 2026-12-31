@@ -134,7 +134,7 @@ final class EditTests: XCTestCase {
 
     func testAnotherLookDoesNotDeleteWordsThatNobodyCanRead() {
         let line = EditLine(number: 0, text: "", wanted: 14, size: 14, color: [0, 0, 0], start: .zero, end: CGPoint(x: 50, y: 0), turn: 0)
-        var typing = EditTool.Typing(page: 0, old: line, now: line, cursor: 0)
+        var typing = EditTool.Typing(page: 0, old: line, now: line, settled: "", cursor: 0)
         typing.now.face.isBold = true
         XCTAssertFalse(typing.isChanged)
         typing.now.text = "New"
@@ -260,7 +260,11 @@ final class EditTests: XCTestCase {
     // MARK: The tool
 
     private func open(_ name: String) throws -> ReaderModel {
-        let url = try library.save(data(name), name: name)
+        try open(data(name), name)
+    }
+
+    private func open(_ data: Data, _ name: String) throws -> ReaderModel {
+        let url = try library.save(data, name: name)
         let copy = try AppFolders.newWorkingFolder().appendingPathComponent(url.lastPathComponent)
         try FileManager.default.copyItem(at: url, to: copy)
         let document = try XCTUnwrap(PDFDocument(url: copy))
@@ -276,11 +280,35 @@ final class EditTests: XCTestCase {
 
     private func edited(_ name: String) async throws -> (ReaderModel, EditTool) {
         let model = try open(name)
+        return (model, try await edit(model))
+    }
+
+    private func edit(_ model: ReaderModel) async throws -> EditTool {
         model.start(ReaderMode.edit)
         try await wait("tool \(model.message ?? "")") { model.mode == .edit }
         let tool = try XCTUnwrap(model.editTool)
         try await wait("page") { tool.page(0) != nil }
-        return (model, tool)
+        return tool
+    }
+
+    /// PDFKit's copies don't say which letters these are, so they come from the file as it was opened, also later.
+    func testDhivehiFromAnOfficeProgramCanBeEditedAgainAndAgain() async throws {
+        let model = try open(made("dhivehi_office.pdf"), "office")
+        var tool = try await edit(model)
+        let texts = tool.lines(0).map(\.text), first = try XCTUnwrap(tool.lines(0).first { $0.text == "ބޮޑު ބަނދަރު އިނގިރޭސި ބަހުން" })
+        XCTAssertEqual(texts.count, 10)
+        tool.edit(first, page: 0)
+        tool.write("Harbour")
+        // Unfinished work comes from another copy, and has to change the same line.
+        let draft = try PDFWork.open(XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(model.document))))
+        let left = try PageEditor(draft).page(0).lines
+        XCTAssertTrue(left.contains { $0.text == "Harbour" })
+        XCTAssertFalse(left.contains { $0.text != "Harbour" && abs($0.start.y - first.start.y) < 3 }, "The old line is gone")
+        XCTAssertTrue(left.contains { abs($0.start.y - tool.lines(0)[0].start.y) < 3 }, "And no other one")
+        model.finishTool()
+        try await wait("done \(model.message ?? "")") { model.mode == .reading && !model.busy }
+        tool = try await edit(model)
+        XCTAssertEqual(tool.lines(0).map(\.text).sorted(), (texts.filter { $0 != first.text } + ["Harbour"]).sorted())
     }
 
     /// The line has the keyboard, and keeps it while the page below is drawn again.

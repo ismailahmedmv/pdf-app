@@ -203,7 +203,7 @@ struct LineText: Equatable {
                 return beside(at, inside) < beside(at, -inside)
             }
             if brackets.allSatisfy(looksAway), brackets.contains(where: { places[$0].isOpening }), brackets.contains(where: { !places[$0].isOpening }) {
-                for at in brackets where !["<", ">"].contains(places[at].text) && !places[at].isSure { places[at].text = turned(places[at].text) }
+                for at in brackets where !["<", ">"].contains(places[at].text) { places[at].text = turned(places[at].text) }
             }
         }
         // Two numbers with room between them are read from right to left as well, unless they are in words from left to right.

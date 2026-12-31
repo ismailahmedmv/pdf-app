@@ -42,8 +42,8 @@ final class EditTool: ObservableObject {
 
     /// Reads the PDF, away from the screen. `copy` is a copy to keep.
     func open(_ copy: PDFDocument) async throws {
-        let queue = queue
-        editor = try await withCheckedThrowingContinuation { next in queue.async { next.resume(with: Result { try PageEditor(copy) }) } }
+        let queue = queue, source = model.source
+        editor = try await withCheckedThrowingContinuation { next in queue.async { next.resume(with: Result { try PageEditor(copy, source: source) }) } }
     }
 
     // MARK: What is on the pages
@@ -157,6 +157,8 @@ final class EditTool: ObservableObject {
 
     /// Keeps what was typed. Without words, the line is gone.
     func finishTyping() {
+        // Letters that a keyboard was still putting together may not fit.
+        if let typing, typing.now.text != typing.settled { write(typing.now.text) }
         guard let typing else { return }
         self.typing = nil
         guard typing.isChanged else { return show(typing.page) }
@@ -188,7 +190,10 @@ final class EditTool: ObservableObject {
 
     private func without(_ line: EditLine, on page: Int) -> PageEdit {
         var edit = edits[page] ?? PageEdit()
-        if let number = line.number { edit.goneLines.insert(number) } else { edit.added.removeAll { $0.id == line.id } }
+        if let number = line.number {
+            edit.goneLines.insert(number)
+            edit.starts[number] = line.start
+        } else { edit.added.removeAll { $0.id == line.id } }
         return edit
     }
 
@@ -245,15 +250,15 @@ final class EditTool: ObservableObject {
 
     /// Unfinished work is kept as if the person tapped Done now.
     private func setDraft() {
-        let edits = allEdits
-        model.coverDraft = edits.isEmpty ? nil : { copy in try PageEditor(copy).finished(edits, like: copy) }
+        let edits = allEdits, source = model.source
+        model.coverDraft = edits.isEmpty ? nil : { copy in try PageEditor(copy, source: source).finished(edits, like: copy) }
     }
 
-    /// The PDF with everything that was changed.
-    func finished() async throws -> Data {
+    /// The PDF with everything that was changed, and what is still known about its letters.
+    func finished() async throws -> (Data, OriginalPage.Source?) {
         guard let editor else { throw PDFProblem.cannotWrite }
         let edits = edits, document = document, queue = queue
-        return try await withCheckedThrowingContinuation { next in queue.async { next.resume(with: Result { try editor.finished(edits, like: document) }) } }
+        return try await withCheckedThrowingContinuation { next in queue.async { next.resume(with: Result { (try editor.finished(edits, like: document), editor.source(after: edits)) }) } }
     }
 
     func close() {

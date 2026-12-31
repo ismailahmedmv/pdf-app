@@ -136,6 +136,8 @@ struct EditablePage: Equatable {
 /// What a person changed on a page.
 struct PageEdit: Equatable {
     var goneLines = Set<Int>()
+    /// Where those lines start, to be sure that another copy of the PDF has the same ones.
+    var starts: [Int: CGPoint] = [:]
     var gonePictures = Set<Int>()
     var added: [EditLine] = []
     var isEmpty: Bool { goneLines.isEmpty && gonePictures.isEmpty && added.isEmpty }
@@ -151,6 +153,7 @@ final class PageEditor: @unchecked Sendable {
     private let document: PDFDocument
     /// The PDF as it was given, for what PDFKit leaves out of its copy.
     private let original: PDFDocument
+    private let source: OriginalPage.Source?
     private let lock = NSLock()
     private var known: [Int: Page] = [:]
 
@@ -160,8 +163,8 @@ final class PageEditor: @unchecked Sendable {
         var shown: EditablePage
     }
 
-    /// `copy` is a separate copy of the PDF, without what is still being placed.
-    init(_ copy: PDFDocument) throws {
+    /// `copy` is a separate copy of the PDF, without what is still being placed. `source` is the file that it comes from.
+    init(_ copy: PDFDocument, source: OriginalPage.Source? = nil) throws {
         // PDFKit writes a file with a password with one again. Pages in a new PDF have none, but there the form and the
         // attachments are lost, so a file that has both can't be edited.
         var data = try PDFWork.plain(copy)
@@ -170,7 +173,9 @@ final class PageEditor: @unchecked Sendable {
             data = try PDFWork.withoutPassword(copy)
         }
         file = try SavedFile(data)
-        original = copy
+        let first = try? source.map { try PDFWork.open($0.file, password: $0.password) }
+        original = first ?? copy
+        self.source = first == nil || source?.pages.count != copy.pageCount ? nil : source
         document = try PDFWork.open(data)
         guard document.pageCount == file.pages.count else { throw PDFProblem.unreadable }
     }
@@ -181,9 +186,35 @@ final class PageEditor: @unchecked Sendable {
     func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero, isKnown: false) } }
 
     private func instructions(_ index: Int) throws -> PageInstructions {
-        guard let first = original.page(at: index), let reference = first.pageRef, let letters = OriginalPage.letters(of: reference) else { return try PageInstructions(file, page: index) }
-        let from = first.bounds(for: .mediaBox).origin, to = corner(index)
-        return try PageInstructions(file, page: index, original: letters, moved: CGPoint(x: to.x - from.x, y: to.y - from.y))
+        let (number, changed) = source?.pages[index] ?? (index, [])
+        guard let number, let first = original.page(at: number)?.pageRef, var letters = OriginalPage.letters(of: first) else { return try PageInstructions(file, page: index) }
+        letters.forget(changed)
+        let moved = moved(index)
+        return try PageInstructions(file, page: index, original: letters, moved: moved)
+    }
+
+    /// How far the letters of a page are from where they were in the file that the person opened.
+    private func moved(_ index: Int) -> CGPoint {
+        guard let number = source.map({ $0.pages[index].page }) ?? index, let from = original.page(at: number)?.bounds(for: .mediaBox).origin else { return .zero }
+        let to = corner(index)
+        return CGPoint(x: to.x - from.x, y: to.y - from.y)
+    }
+
+    /// `source` once these changes are in the PDF.
+    func source(after edits: [Int: PageEdit]) -> OriginalPage.Source? {
+        guard var source else { return nil }
+        lock.withLock {
+            for (index, edit) in edits {
+                guard let page = read(index) else { continue }
+                let moved = moved(index)
+                for number in edit.goneLines where page.shown.lines.indices.contains(number) {
+                    let line = page.shown.lines[number], reach = -line.size * 0.15
+                    source.pages[index].changed.append(CGRect(x: min(line.start.x, line.end.x) - moved.x, y: min(line.start.y, line.end.y) - moved.y,
+                                                              width: abs(line.start.x - line.end.x), height: abs(line.start.y - line.end.y)).insetBy(dx: reach, dy: reach))
+                }
+            }
+        }
+        return source
     }
 
     private func read(_ index: Int) -> Page? {
@@ -250,7 +281,8 @@ final class PageEditor: @unchecked Sendable {
 
     private func change(_ index: Int, _ edit: PageEdit) throws -> SavedFile.Change {
         guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
-              edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains) else { throw PDFProblem.cannotWrite }
+              edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains),
+              edit.starts.allSatisfy({ page.shown.lines.indices.contains($0) && hypot(page.shown.lines[$0].start.x - $1.x, page.shown.lines[$0].start.y - $1.y) < 1 }) else { throw PDFProblem.cannotWrite }
         let pictures = edit.gonePictures.map { page.instructions.pictures[$0] }
         let lines = edit.goneLines.sorted().map { page.lines[$0] }, hidden = page.instructions.hidden(on: pictures), taken = Set(hidden.map(\.place))
         let words = try lines.flatMap { $0 } + hidden + page.instructions.copies(of: lines, in: page.shown.room).filter { !taken.contains($0.place) }
