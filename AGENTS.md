@@ -131,8 +131,9 @@ never mirrored.
   one text, such as a row of a bank statement, is kept as several spaces.
 - **Try each change in how lines are read with Dhivehi.** PDFium gives a letter and its vowel sign to one of the texts
   that draw them, in any order, and says nothing of a space that is a text of its own. `page_lines.dart` finds both by
-  their places. `test/fixtures/edit/dhivehi.txt` has the lines that Chrome and LibreOffice wrote into the files beside it,
-  and `edit_lines_test.dart` reads them back.
+  their places. It also turns brackets and quotation marks that come after a word from right to left, and the letters of
+  some Arabic shapes. `turnBack` and `orderShapes` undo that. `test/fixtures/edit/dhivehi.txt` and `signs.txt` have the
+  lines that Chrome and LibreOffice wrote into the files beside them, and `edit_lines_test.dart` reads them back.
 - **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
   knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
   seconds, and when another tool needs the memory. Then it is sent again.

@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/engine/pdfium/page_lines.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import 'engine_test_tools.dart';
@@ -181,18 +182,91 @@ void main() {
   // Both programs write a letter and its vowel sign as one shape. The files have the same lines in Noto Sans Thaana and in
   // FreeSerif, which has narrow spaces.
   for (final (name, program) in [('browser', 'Chrome'), ('office', 'LibreOffice')]) {
-    test('Dhivehi from $program is read as it was written', () async {
-      final lines = const LineSplitter().convert(File('test/fixtures/edit/dhivehi.txt').readAsStringSync());
-      final file = fixture('edit/dhivehi_$name.pdf');
-      final found = <String>[];
-      for (var page = 0; page < 2; page++) {
-        final items = await pdfEditor.readPageItems(file, page);
-        final inOrder = [...items.lines]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
-        found.addAll([for (final line in inOrder) line.text]);
-      }
-      expect(found, [...lines, ...lines]);
-    });
+    for (final (kind, what, pages) in [
+      ('dhivehi', 'Dhivehi', 2),
+      ('signs', 'a line from right to left with brackets, quotation marks and joined letters', 1),
+    ]) {
+      test('$what from $program is read as it was written', () async {
+        final lines = const LineSplitter().convert(File('test/fixtures/edit/$kind.txt').readAsStringSync());
+        final file = fixture('edit/${kind}_$name.pdf');
+        final found = <String>[];
+        for (var page = 0; page < pages; page++) {
+          final items = await pdfEditor.readPageItems(file, page);
+          final inOrder = [...items.lines]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
+          found.addAll([for (final line in inOrder) line.text]);
+        }
+        expect(found, [for (var page = 0; page < pages; page++) ...lines]);
+      });
+    }
   }
+
+  group('from right to left,', () {
+    /// [text] as it is seen, in a font that says that the digits from 1 stand for [letters].
+    PdfFile seen(String text, List<String> letters) {
+      final digits = [for (final (i, letter) in letters.indexed) '<3${i + 1}> <$letter>'].join(' ');
+      final names =
+          'begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <20> <30> <0020> endbfrange '
+          '1 beginbfrange <41> <7E> <0041> endbfrange ${letters.length} beginbfchar $digits endbfchar endcmap';
+      return page(
+        'BT /F1 10 Tf 20 300 Td ($text) Tj ET',
+        font: '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 5 0 R >>',
+        more: ['<< /Length ${names.length} >>\nstream\n$names\nendstream'],
+      );
+    }
+
+    const alef = '05D0', bet = '05D1';
+    test('brackets are around a long English name', () async {
+      expect(await linesOf(seen(r'21 \)Annual\(', [alef, bet])), ['\u05d0\u05d1 (Annual)']);
+    });
+
+    test('brackets are around a word in a file that says what they look like', () async {
+      final file = seen(r'21 \(221\) 12', [alef, bet]);
+      expect(await linesOf(file), ['\u05d1\u05d0 (\u05d0\u05d1\u05d1) \u05d0\u05d1']);
+    });
+
+    // Lam with khah between tah and alef, and lam with alef.
+    for (final (name, lamKhah, lamAlef) in [
+      ('one sign stands for', 'FCCB', 'FEFB'),
+      ('the file names', '0644062E', '06440627'),
+    ]) {
+      test('two Arabic letters in one shape are in order when $name them', () async {
+        final file = seen('4 321', ['0627', lamKhah, '0637', lamAlef]);
+        expect(await linesOf(file), ['\u0627\u0644\u062e\u0637 \u0644\u0627']);
+      });
+    }
+
+    test(
+      'lam and alef with a vowel sign between them are in order when they come back to front, as in browsers',
+      () {
+        TextPiece piece(int id, List<Letter> letters) => TextPiece(
+          id: id,
+          x: 50,
+          y: 100,
+          angle: 0,
+          isMirrored: false,
+          size: 10,
+          box: const [50, 90, 6, 12],
+          letters: letters,
+          color: 0xff000000,
+          look: (isBold: false, isItalic: false, family: 'plain'),
+        );
+        final letters = [
+          for (final (i, unicode) in [0x627, 0x64e, 0x644].indexed)
+            Letter(
+              unicode: unicode,
+              index: i,
+              x: 50,
+              y: 100,
+              box: [50.0 + 2 * i, 90, 2, 12],
+              isAfterSpace: false,
+            ),
+        ];
+        // The vowel sign is a text of its own, of which PDFium gives no letter.
+        final [line] = joinLines([piece(1, letters), piece(2, const [])])!;
+        expect(lettersOf(line).single.text, '\u0644\u064e\u0627');
+      },
+    );
+  });
 
   group('a row in one text keeps the room between its cells', () {
     const fixed = '<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>';

@@ -273,22 +273,22 @@ def print_page(chrome, page, folder, name):
     )
 
 
-def dhivehi(chrome):
-    """The same lines from Chrome and from LibreOffice, on a page for each font. FreeSerif has narrow spaces, and Chrome
-    writes its vowel signs as letters of their own."""
-    with open(os.path.join(OUT, "dhivehi.txt"), encoding="utf-8") as file:
+def right_to_left(chrome, name, fonts):
+    """The same lines from Chrome and from LibreOffice, on a page for each font. FreeSerif has narrow spaces and one shape
+    for some pairs of Arabic letters, and Chrome writes its Dhivehi vowel signs as letters of their own."""
+    with open(os.path.join(OUT, f"{name}.txt"), encoding="utf-8") as file:
         texts = "".join(f"<p dir=rtl>{html.escape(line)}</p>" for line in file.read().split("\n") if line)
-    pages = "".join(f"<div style=\"font-family:'{font}'\">{texts}</div>" for font in ("Noto Sans Thaana", "FreeSerif"))
+    pages = "".join(f"<div style=\"font-family:'{font}'\">{texts}</div>" for font in fonts)
     page = "<meta charset=utf-8><style>@page{size:400px 420px;margin:20px} body{margin:0;font-size:14px}"
     page += "p{margin:8px 0} div{break-after:page}</style>" + pages
     with tempfile.TemporaryDirectory() as folder:
-        print_page(chrome, page, folder, "dhivehi_browser.pdf")
+        print_page(chrome, page, folder, f"{name}_browser.pdf")
         subprocess.run(
             ["soffice", f"-env:UserInstallation=file://{folder}/home", "--headless", "--convert-to",
              "pdf:writer_web_pdf_Export", "--outdir", folder, os.path.join(folder, "page.html")],
             check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120,
         )
-        shutil.copy(os.path.join(folder, "page.pdf"), os.path.join(OUT, "dhivehi_office.pdf"))
+        shutil.copy(os.path.join(folder, "page.pdf"), os.path.join(OUT, f"{name}_office.pdf"))
 
 
 def png():
@@ -312,4 +312,5 @@ if __name__ == "__main__":
     locked(data)
     if len(sys.argv) > 1:
         browser(sys.argv[1])
-        dhivehi(sys.argv[1])
+        right_to_left(sys.argv[1], "dhivehi", ["Noto Sans Thaana", "FreeSerif"])
+        right_to_left(sys.argv[1], "signs", ["FreeSerif"])

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -148,6 +149,31 @@ void main() {
       );
       final items = await within(12, () => pdfEditor.readPageItems(file, 0));
       expect(items.lines.single.leavesWords, isTrue);
+    });
+
+    test('the page is read soon when nobody knows what that text says', () async {
+      const names =
+          'begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <61> <E000> endbfchar endcmap';
+      final dots = [
+        for (var i = 0; i < 420; i++) '1 0 0 1 ${5 + i % 140 * 2} ${200 + i ~/ 140 * 0.16} Tm (.) Tj',
+      ];
+      final unknown = <String>[];
+      for (var i = 0; i < 40; i++) {
+        final angle = (i % 18 - 9) * 0.021;
+        final along = cos(angle).toStringAsFixed(4),
+            up = sin(angle).toStringAsFixed(4),
+            down = sin(-angle).toStringAsFixed(4);
+        unknown.add('$along $up $down $along 0 ${200 + i ~/ 18 * 0.31} Tm (${'a' * (4750 - i)}) Tj');
+      }
+      final file = page(
+        'BT /F1 1 Tf ${dots.join(' ')} /F2 2 Tf 7 Tr ${unknown.join(' ')} ET',
+        font:
+            '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> '
+            '/F2 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 5 0 R >>',
+        more: ['<< /Length ${names.length} >>\nstream\n$names\nendstream'],
+      );
+      final items = await within(12, () => pdfEditor.readPageItems(file, 0));
+      expect(items.lines, hasLength(420));
     });
   });
 
