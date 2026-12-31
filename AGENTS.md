@@ -129,12 +129,17 @@ never mirrored.
   next column or cell loses words there. A sign that the file does not explain, such as a box to tick, is always a line of
   its own, because typing cannot bring it back. For the same reason a line ends at a raised or lowered text. Wide room in
   one text, such as a row of a bank statement, is kept as several spaces.
+- **Try each change in how lines are read with Dhivehi.** PDFium gives a letter and its vowel sign to one of the texts
+  that draw them, in any order, and says nothing of a space that is a text of its own. `page_lines.dart` finds both by
+  their places. `test/fixtures/edit/dhivehi.txt` has the lines that Chrome and LibreOffice wrote into the files beside it,
+  and `edit_lines_test.dart` reads them back.
 - **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
   knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
   seconds, and when another tool needs the memory. Then it is sent again.
 - **A small file can be made to keep the app busy for hours.** In `lib/engine/pdfium`, do not look at everything on a page
   for each thing on it. A page with more than 20,000 texts and pictures or 5,000 lines cannot be edited. Where such a look
   is needed, `unseen_texts.dart` and `page_links.dart` count what they compare, and refuse the page above a limit.
+  `TooMuchInStream` ends it before PDFium reads such a page, which can take longer than all the rest.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way

@@ -30,6 +30,8 @@ class Letter {
   final bool isAfterSpace;
 
   Letter asUnknown() => Letter(unicode: 0, index: index, x: x, y: y, box: box, isAfterSpace: isAfterSpace);
+  Letter filling(List<double> box) =>
+      Letter(unicode: unicode, index: index, x: x, y: y, box: box, isAfterSpace: isAfterSpace);
 }
 
 /// What one instruction writes. Many files have only a letter or a few in each.
@@ -111,6 +113,30 @@ class TextPiece {
   /// Whether it only adds to letters that are elsewhere. Browsers often write vowel signs on their own, and PDFium leaves
   /// out letters that are drawn twice to look bold.
   bool get isExtra => letters.every((letter) => isMark(letter.unicode));
+
+  /// Whether it is one letter with a vowel sign.
+  late final bool isSign =
+      box != null &&
+      letters.length > 1 &&
+      letters.any((letter) => isMark(letter.unicode)) &&
+      letters.every((letter) => letter.x == letters.first.x && letter.y == letters.first.y);
+
+  /// The same, with a letter that fills [whole].
+  TextPiece filling(List<double> whole) => TextPiece(
+    id: id,
+    x: x,
+    y: y,
+    angle: angle,
+    isMirrored: isMirrored,
+    size: size,
+    box: box,
+    letters: [for (final letter in letters) letter.filling(whole)],
+    color: color,
+    look: look,
+  );
+
+  /// Whether it is Dhivehi. PDFium can give a letter the place of its vowel sign, a little above or below the line.
+  late final bool isThaana = letters.any((letter) => letter.unicode >= 0x780 && letter.unicode <= 0x7b1);
 }
 
 (double, double)? rangeOf(List<double>? box, double Function(double, double) place) {
@@ -125,7 +151,8 @@ class TextLine {
 
   final List<TextPiece> pieces;
 
-  Map<String, Object?> toAnswer() {
+  /// Null when it says far more than any line does.
+  Map<String, Object?>? toAnswer() {
     final counts = <(int, FontLook), int>{};
     for (final piece in pieces) {
       counts.update(
@@ -139,6 +166,7 @@ class TextLine {
     final (color, look) = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
     final main = pieces.reduce((a, b) => b.letters.length > a.letters.length ? b : a);
     final (text, isRightToLeft) = textOf(this);
+    if (text.length > _mostInText) return null;
     final boxes = [for (final piece in pieces) ?piece.box];
     final left = boxes.map((box) => box[0]).reduce(min), top = boxes.map((box) => box[1]).reduce(min);
     return {
@@ -163,7 +191,8 @@ class TextLine {
 }
 
 /// More than any page has. A small file could otherwise keep the app busy for hours.
-const mostLines = 5000, _mostInLine = 5000;
+/// The text of a line has spaces as well.
+const mostLines = 5000, _mostInLine = 5000, _mostInText = 2 * _mostInLine;
 
 /// Something drawn at a right angle to the text beside it, such as the line between two cells of a table. An edge of a
 /// coloured area is no [isLine].
@@ -174,7 +203,8 @@ typedef Rule = ({double x1, double y1, double x2, double y2, bool isLine});
 /// too many letters in one.
 ///
 /// When it is not clear, the texts stay apart: that is a small nuisance, but words lost in the next column are not.
-List<TextLine>? joinLines(List<TextPiece> pieces, {List<Rule> rules = const []}) {
+List<TextLine>? joinLines(List<TextPiece> all, {List<Rule> rules = const []}) {
+  final pieces = _withWholeLetters(all);
   final groups = <List<TextPiece>>[];
   final whole = [
     for (final piece in pieces)
@@ -195,7 +225,8 @@ List<TextLine>? joinLines(List<TextPiece> pieces, {List<Rule> rules = const []})
     while (end < whole.length &&
         quarter(whole[end]) == quarter(whole[i]) &&
         whole[end].isMirrored == whole[i].isMirrored &&
-        whole[end].baseline - whole[i].baseline < 0.15 * min(whole[i].size, whole[end].size)) {
+        whole[end].baseline - whole[i].baseline <
+            (whole[i].isThaana && whole[end].isThaana ? 0.3 : 0.15) * min(whole[i].size, whole[end].size)) {
       end++;
     }
     rows.add(_Row(whole.sublist(i, end)..sort((a, b) => a.inkStart.compareTo(b.inkStart)), order));
@@ -226,13 +257,42 @@ List<TextLine>? joinLines(List<TextPiece> pieces, {List<Rule> rules = const []})
   return lines..sort((a, b) => a.pieces.first.id - b.pieces.first.id);
 }
 
+/// Some fonts draw a Dhivehi letter and its vowel sign as two texts, and PDFium gives both to only one of them. That one
+/// gets the room of the other here, which would look like room between two words.
+List<TextPiece> _withWholeLetters(List<TextPiece> pieces) {
+  final boxes = <int, List<double>>{};
+  for (final (i, piece) in pieces.indexed) {
+    if (piece.letters.isNotEmpty || piece.box == null) continue;
+    int? whole;
+    var most = 0.0;
+    for (final near in [i - 1, i + 1]) {
+      if (near < 0 || near >= pieces.length || !pieces[near].isSign) continue;
+      final (from, to) = rangeOf(pieces[near].box, piece.along)!;
+      final shared = min(to, piece.end) - max(from, piece.start);
+      if (shared > most) {
+        most = shared;
+        whole = near;
+      }
+    }
+    if (whole != null) boxes[whole] = _around(boxes[whole] ?? pieces[whole].box!, piece.box!);
+  }
+  return boxes.isEmpty
+      ? pieces
+      : [for (final (i, piece) in pieces.indexed) boxes.containsKey(i) ? piece.filling(boxes[i]!) : piece];
+}
+
+List<double> _around(List<double> a, List<double> b) {
+  final left = min(a[0], b[0]), top = min(a[1], b[1]);
+  return [left, top, max(a[0] + a[2], b[0] + b[2]) - left, max(a[1] + a[3], b[1] + b[3]) - top];
+}
+
 /// Room between texts, in parts of the size of the letters. Words usually have 0.2 to 0.4 between them, and never more
 /// than [_noSpace] when it is only a space. [_noticed] can be a justified line, but also two cells, and more than [_wide]
 /// is hardly ever the room between two words.
 const _narrow = 0.12, _noticed = 0.35, _noSpace = 0.45, _wide = 0.6, _mostRoom = 1.3;
 
-/// The room between two texts: where the word before it starts and ends, and where the next one starts.
-typedef _Space = ({double word, bool isNumber, double end, double start, double room});
+/// The room between two texts: where the word before it starts and ends, and where the next text starts and ends.
+typedef _Space = ({double word, bool isNumber, double end, double start, double next, double room});
 
 /// All texts at one height, in the order of their places.
 class _Row {
@@ -250,32 +310,43 @@ class _Row {
         .expand((piece) => piece.letters)
         .where((letter) => _goesRight(letter.unicode) || _goesLeft(letter.unicode));
     spacing = usual > 0.18 && usual < 0.8 && letters.length * 2 > all.length ? (usual - 0.1) * 2 : 0;
+    isRightToLeft = letters.where((letter) => _goesLeft(letter.unicode)).length * 2 > letters.length;
 
-    end = pieces.first.inkEnd;
-    _rooms.addAll(roomsIn(pieces.first));
-    var word = [pieces.first];
-    _Space after({required double start, required double room}) =>
-        (word: word.first.origin, isNumber: _isNumber(word), end: end, start: start, room: room);
     const far = double.infinity;
-    _byStart.add((word: -far, isNumber: false, end: -far, start: pieces.first.origin, room: far));
+    final words = [
+      [pieces.first],
+    ];
+    final ends = [pieces.first.inkEnd], rooms = [far];
+    _rooms.addAll(roomsIn(pieces.first));
     for (final (i, piece) in pieces.indexed.skip(1)) {
-      final room = roomBetween(pieces[i - 1], piece, end);
+      final room = roomBetween(pieces[i - 1], piece, ends.last);
       if (room < _narrow) {
-        word.add(piece);
+        words.last.add(piece);
       } else {
-        _byStart.add(_before[piece] = after(start: piece.origin, room: room));
-        word = [piece];
+        words.add([piece]);
+        ends.add(ends.last);
+        rooms.add(room);
       }
       _rooms
         ..add(room)
         ..addAll(roomsIn(piece));
-      end = max(end, piece.inkEnd);
+      ends.last = max(ends.last, piece.inkEnd);
     }
-    _byEnd
-      ..addAll(_byStart.skip(1))
-      ..add(after(start: far, room: far))
-      ..sort((a, b) => a.end.compareTo(b.end));
+    for (var i = 0; i <= words.length; i++) {
+      final before = i > 0 ? words[i - 1] : null, next = i < words.length ? words[i] : null;
+      final space = (
+        word: before?.first.origin ?? -far,
+        isNumber: before != null && _isNumber(before),
+        end: before == null ? -far : ends[i - 1],
+        start: next?.first.origin ?? far,
+        next: next == null ? far : ends[i],
+        room: next == null ? far : rooms[i],
+      );
+      if (next != null) _byStart.add(_before[next.first] = space);
+      if (before != null) _byEnd.add(space);
+    }
     _byStart.sort((a, b) => a.start.compareTo(b.start));
+    _byEnd.sort((a, b) => a.end.compareTo(b.end));
     _rooms.sort();
 
     final drawn = [...pieces]..sort((a, b) => order[a]! - order[b]!);
@@ -289,6 +360,7 @@ class _Row {
 
   /// How much more room letters have than usual, on both sides of a space.
   late final double spacing;
+  late final bool isRightToLeft;
 
   /// The places where a column could start or end, in the order of those.
   final _byStart = <_Space>[], _byEnd = <_Space>[];
@@ -306,7 +378,9 @@ class _Row {
       .any((other) {
         if (space.room >= _noSpace) return other.room >= _noticed;
         return (other.room >= _noticed || space.isNumber && other.isNumber) &&
-            _isOtherWord(space, other, size);
+            _isOtherWord(space, other, size) &&
+            // Those from right to left start with the next one.
+            !(isRightToLeft && (space.next - other.next).abs() <= size * 0.2);
       });
 
   /// Whether another number ends in the same place as the one before [space], as they do in a column.
@@ -676,6 +750,9 @@ class _Place {
   int lastIndex;
   final bool isAfterSpace;
 
+  /// The letter before it in the same text, when PDFium finds room for a space between the two.
+  _Place? wordBefore;
+
   /// Whether a word starts here, in the order in which the line is read.
   bool isAfterGap = false;
   final List<int> units;
@@ -746,11 +823,14 @@ Map<int, int> _spacesIn(List<_Place> letters, TextLine line) {
   }
   final width = line.pieces.first.look.family == 'fixed' ? 0.6 : 0.25;
   final found = <int, int>{};
-  var count = 0, sum = 0;
+  var count = 0, sum = 0, spaces = 0;
   for (final (place, room) in rooms.indexed) {
     count += changes[place];
     sum += sums[place];
-    if (room > _mostRoom && count == 1) found[sum] = (room / width).round();
+    // A file can put the next letter as far away as it likes.
+    if (room > _mostRoom && count == 1 && spaces <= _mostInText) {
+      spaces += found[sum] = min(1000, room / width).round();
+    }
   }
   return found;
 }
@@ -770,24 +850,45 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
 /// that one would be lost when the line is typed in again.
 ({List<_Place> places, bool isRightToLeft, bool isKnown}) _read(TextLine line) {
   final pieces = [...line.pieces]..sort((a, b) => a.start.compareTo(b.start));
+  final units = [
+    for (final piece in pieces)
+      for (final letter in piece.letters) letter.unicode,
+  ];
+  final right = units.where(_goesRight).length, left = units.where(_goesLeft).length;
+  final isRightToLeft = left > right;
   final places = <_Place>[];
   for (final piece in pieces) {
     Letter? before;
+    _Place? wordBefore;
     for (final letter in piece.letters) {
+      // PDFium puts a space between two letters of a text that are far apart, though others can stand between them.
+      if (left > 0 && before != null && letter.unicode == 0x20 && letter.box[2] == 0) {
+        wordBefore = places.last;
+        continue;
+      }
+      // It can count letters of other texts between a letter and the vowel sign in the same shape.
       final isSameShape =
-          before != null && before.x == letter.x && before.y == letter.y && before.index == letter.index - 1;
-      isSameShape ? places.last.join(letter, piece) : places.add(_Place(letter, piece));
+          before != null &&
+          wordBefore == null &&
+          before.x == letter.x &&
+          before.y == letter.y &&
+          (before.index == letter.index - 1 || isMark(before.unicode) || isMark(letter.unicode));
+      isSameShape
+          ? places.last.join(letter, piece)
+          : places.add(_Place(letter, piece)..wordBefore = wordBefore);
       before = letter;
+      wordBefore = null;
     }
   }
-  final right = places.where((place) => _goesRight(place.letter.unicode)).length;
-  final left = places.where((place) => _goesLeft(place.letter.unicode)).length;
-  final isRightToLeft = left > right;
   final known = [
     for (final place in places)
       if (place.units.every(_isKnown)) place,
   ];
   final isKnown = places.isNotEmpty && !line.pieces.any((piece) => piece.isUnread);
+  final spaces = [
+    for (final piece in line.pieces)
+      if (piece.isBlank && piece.letters.isEmpty) piece.start,
+  ]..sort();
 
   final size = line.pieces.map((piece) => piece.size).reduce(max);
   final List<_Place> ordered;
@@ -797,7 +898,12 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
       known[i].isAfterGap = _hasGap(known[i - 1], known[i], size, isMixed: false);
     }
   } else {
-    ordered = _inOrder(known, size, isRightToLeft: isRightToLeft);
+    ordered = _inOrder(known, spaces, size, isRightToLeft: isRightToLeft);
+    // PDFium turns the first of these signs, but not the last.
+    for (final (i, place) in ordered.indexed) {
+      final isFirst = i == 0 || place.isAfterGap || ordered[i - 1].isSpace;
+      if (isFirst && place.units.first == 0x201d) place.units.first = 0x201c;
+    }
   }
   return (places: ordered, isRightToLeft: isRightToLeft, isKnown: isKnown);
 }
@@ -812,7 +918,7 @@ bool _hasGap(_Place a, _Place b, double size, {required bool isMixed}) {
   // It loses count at brackets beside words from right to left.
   final isBesideBracket = [a, b].any((place) => turned(place.letter.unicode) != place.letter.unicode);
   if (isBesideBracket && isMixed) return gap > size * 0.2;
-  return second.isAfterSpace && gap > size * 0.05;
+  return second.isAfterSpace && gap > size * (isMixed ? 0.1 : 0.05);
 }
 
 /// Brackets in text from right to left look the other way around, and files tell what they look like.
@@ -856,15 +962,11 @@ _Place _nearest(List<_Place> bases, double place, {required double widest}) {
   return nearest!;
 }
 
-List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightToLeft}) {
-  final letters = [
-    for (final place in places)
-      if (!isMark(place.letter.unicode)) place,
-  ];
-  final signs = [
-    for (final place in places)
-      if (isMark(place.letter.unicode)) place,
-  ];
+List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {required bool isRightToLeft}) {
+  final letters = <_Place>[], signs = <_Place>[];
+  for (final place in places) {
+    (isMark(place.letter.unicode) ? signs : letters).add(place);
+  }
   final bases = letters.where((place) => !place.isSpace).toList()..sort(_byMiddle);
   if (bases.isEmpty) return places;
   final widest = bases.map((base) => base.end - base.start).reduce(max);
@@ -909,11 +1011,22 @@ List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightTo
     ways.fillRange(i, end, before == after && !isApart ? before : isRightToLeft);
     i = end - 1;
   }
+  // A space can be a text of its own, of which PDFium says nothing. Where a line has spaces, what PDFium takes for room
+  // between two words can be the place of a vowel sign.
+  final hasSpaces = spaces.isNotEmpty || letters.any((place) => place.isSpace);
+  bool isGap(_Place a, _Place b) {
+    if (a.isSpace || b.isSpace) return false;
+    if (a.wordBefore == b || b.wordBefore == a) return true;
+    final next = _countBefore(spaces, (space) => space < a.middle);
+    if (next < spaces.length && spaces[next] < b.middle) return true;
+    return _hasGap(a, b, size, isMixed: true) && (!hasSpaces || b.start - a.end > size * 0.25);
+  }
+
   final runs = <({List<_Place> places, bool isAfterGap})>[];
   for (var i = 0; i < letters.length; i++) {
     final isLeft = ways[i]!;
     if (isLeft) letters[i].units[0] = turned(letters[i].units[0]);
-    final hasGap = i > 0 && _hasGap(letters[i - 1], letters[i], size, isMixed: true);
+    final hasGap = i > 0 && isGap(letters[i - 1], letters[i]);
     if (i == 0 || ways[i] != ways[i - 1] || hasGap && !isLeft && areNumbers[i]) {
       runs.add((places: [letters[i]], isAfterGap: hasGap));
     } else {

@@ -204,7 +204,12 @@ bool _hasScan(PdfiumLibrary pdfium, PageGeometry geometry, List<int> objects) {
 Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int index) =>
     using(OpenPdf.open(pdfium, source), (pdf) {
       pdf.checkPage(index);
-      final drawing = pdf.isDynamicForm ? null : _drawingOf(pdf, source, index);
+      final PageDrawing? drawing;
+      try {
+        drawing = pdf.isDynamicForm ? null : _drawingOf(pdf, source, index);
+      } on TooMuchInStream {
+        return _notEditable;
+      }
       if (drawing != null && drawing.pieces.length > _mostPieces) return _notEditable;
       return pdf.withPage(index, (page) {
         final geometry = readGeometry(pdfium, page);
@@ -231,8 +236,10 @@ Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int i
                 if (min(box[2], box[3]) >= 3) {'id': id, 'box': box, 'leavesWords': fixed.haveOneOver(box)},
         ];
         if (lines.length + written.length + pictures.length > mostLines) return _notEditable;
+        final answers = [for (final line in lines) line.toAnswer()];
+        if (answers.contains(null)) return _notEditable;
         final shown = [
-          for (final line in lines) {...line.toAnswer(), 'leavesWords': fixed.haveCopyOf(line)},
+          for (final (i, line) in lines.indexed) {...?answers[i], 'leavesWords': fixed.haveCopyOf(line)},
           for (final line in written.values)
             {
               ...line,
@@ -318,6 +325,8 @@ PageDrawing? _drawingOf(OpenPdf pdf, PdfSource source, int index) {
   if (pages.length != pdf.pageCount) return null;
   try {
     return PageDrawing.read(file, pages[index]);
+  } on TooMuchInStream {
+    rethrow;
   } on UnknownStream {
     return null;
   }
