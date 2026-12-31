@@ -137,7 +137,8 @@ class SignSession extends ChangeNotifier {
   // Unfinished work
 
   /// See [ToolWork.draft].
-  ToolDraft? get draft => hasChanges ? writeSignDraft(_content, valueOf: _valueInFile) : null;
+  ToolDraft? get draft =>
+      hasChanges ? writeSignDraft(_content, fields: _fieldsById.keys, valueOf: _valueInFile) : null;
 
   String _valueInFile(String id) => _fieldsById[id]?.value ?? '';
 

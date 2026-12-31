@@ -7,6 +7,7 @@ import 'package:pdf_app/crop/crop_work.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/sign/placed_item.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
@@ -326,18 +327,22 @@ void main() {
     }
 
     await readFields();
-    session()
-      ..setText(field(name.id), 'Aishath Zahira Ali')
-      ..setText(field(note.id), '');
-    await device.wait();
-    await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
-    app = await device.stopAndStart();
-    await device.goOn();
-    await type(app, _password);
-    await readFields();
-    await app.until(() => session().hasChanges);
-    expect(session().textOf(field(name.id)), 'Aishath Zahira Ali');
-    expect(session().textOf(field(note.id)), '');
+    session().setText(field(name.id), 'Aishath Zahira Ali');
+    // An answer that is too long for its field can go to the page. Then the field gets another one, or the old one again.
+    session().moveToPage([note.id]);
+    for (final now in ['', 'See the page', 'Harbour']) {
+      session().setText(field(note.id), now);
+      await device.wait();
+      await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
+      app = await device.stopAndStart();
+      await device.goOn();
+      await type(app, _password);
+      await readFields();
+      await app.until(() => session().hasChanges);
+      expect(session().textOf(field(name.id)), 'Aishath Zahira Ali');
+      expect(session().textOf(field(note.id)), now);
+      expect((session().items.single as TextItem).text, 'Harbour');
+    }
     await device.wait();
     await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
   });

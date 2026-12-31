@@ -21,9 +21,9 @@ String _oldWords(List<PdfComment> inFile, Iterable<String> texts, Iterable<Strin
 
 /// [changes] to keep on disk, without any words of the comments [inFile].
 Map<String, Object?> writeCommentDraft(CommentChanges changes, {required List<PdfComment> inFile}) {
-  final old = _oldWords(inFile, changes.texts.keys, changes.removed);
+  final words = _oldWords(inFile, changes.texts.keys, changes.removed), old = KnownWords(words);
   return {
-    'old': old.length,
+    'old': words.length,
     'added': [
       for (final comment in changes.added)
         {
@@ -36,10 +36,10 @@ Map<String, Object?> writeCommentDraft(CommentChanges changes, {required List<Pd
             'strokes': [for (final stroke in comment.strokes) _known[stroke] ??= _numbers(stroke)],
           'color': comment.color,
           'width': comment.strokeWidth,
-          'text': withoutOldWords(comment.text, old),
+          'text': old.leftOutOf(comment.text),
         },
     ],
-    'texts': changes.texts.map((id, text) => MapEntry(id, withoutOldWords(text, old))),
+    'texts': changes.texts.map((id, text) => MapEntry(id, old.leftOutOf(text))),
     'removed': [...changes.removed],
   };
 }
