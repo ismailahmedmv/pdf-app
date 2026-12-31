@@ -429,7 +429,12 @@ class _PageState extends State<_Page> {
     enabled: widget.isShown,
     child: ExcludeFocus(
       excluding: !widget.isShown,
-      child: FocusScope(node: _focus, child: widget.child),
+      // A message stays with its page. Two pages can have the same one, which Flutter takes for one that moves
+      // to the next screen.
+      child: HeroMode(
+        enabled: false,
+        child: FocusScope(node: _focus, child: widget.child),
+      ),
     ),
   );
 }

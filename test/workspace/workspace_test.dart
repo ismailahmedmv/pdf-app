@@ -5,11 +5,13 @@ import 'dart:ui' show AppExitResponse;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/open_document.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
+import 'package:pdf_app/home/home_page.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
@@ -64,6 +66,27 @@ void main() {
     // Another file with the same name is another file.
     await app.openFile(AppTester.read('test/fixtures/beta.pdf').copyWith(name: 'form.pdf'));
     expect(app.names, ['form.pdf', 'beta.pdf', 'form.pdf']);
+  });
+
+  testWidgets('two pages can have the same message when another screen opens', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.open('form.pdf');
+    BuildContext inside(Type page) => tester.element(
+      find
+          .descendant(
+            of: find.byType(page, skipOffstage: false),
+            matching: find.byType(Scaffold, skipOffstage: false),
+          )
+          .first,
+    );
+    for (final page in [HomePage, FileView]) {
+      showMessage(inside(page), 'That file could not be read.');
+    }
+    await app.settle();
+    expect(find.text('That file could not be read.', skipOffstage: false), findsNWidgets(2));
+    Navigator.of(inside(HomePage)).push(MaterialPageRoute<void>(builder: (_) => const Scaffold())).ignore();
+    await app.settle();
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('each open file keeps its place, its tool and its lists', variant: onComputer, (tester) async {

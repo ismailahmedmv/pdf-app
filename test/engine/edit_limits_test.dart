@@ -43,6 +43,23 @@ void main() {
     expect((await read(signs([64000]))).canEdit, isFalse);
   });
 
+  test('a page with letters that have no shape is refused', () async {
+    const proc = '1000 0 d0';
+    const names = '1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfchar <61> <0061> endbfchar';
+    final file = page(
+      'BT /F1 10 Tf 20 300 Td (aaa) Tj ET',
+      font:
+          '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] '
+          '/CharProcs << /a 5 0 R >> /Encoding << /Type /Encoding /Differences [97 /a] >> '
+          '/FirstChar 97 /LastChar 97 /Widths [1000] /ToUnicode 6 0 R >>',
+      more: [
+        for (final text in [proc, names]) '<< /Length ${text.length} >>\nstream\n$text\nendstream',
+      ],
+    );
+    final items = await read(file);
+    expect((items.canEdit, items.lines.length), (false, 0));
+  });
+
   test('more text than any page has is refused, on one line or on many', () async {
     Future<(bool, int)> linesOf(String content) async {
       final items = await read(page('BT /F1 0.6 Tf $content ET'));

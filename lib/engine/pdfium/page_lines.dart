@@ -153,7 +153,7 @@ class TextLine {
 
   final List<TextPiece> pieces;
 
-  /// Null when it says far more than any line does.
+  /// Null when it says far more than any line does, or shows nothing.
   Map<String, Object?>? toAnswer() {
     final counts = <(int, FontLook), int>{};
     for (final piece in pieces) {
@@ -170,6 +170,8 @@ class TextLine {
     final (text, isRightToLeft) = textOf(this);
     if (text.length > _mostInText) return null;
     final boxes = [for (final piece in pieces) ?piece.box];
+    // Letters without a shape are in no place that a person could tap.
+    if (boxes.isEmpty) return null;
     final left = boxes.map((box) => box[0]).reduce(min), top = boxes.map((box) => box[1]).reduce(min);
     return {
       'ids': [for (final piece in pieces) piece.id],
