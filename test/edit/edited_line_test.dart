@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/painting.dart';
@@ -7,6 +8,7 @@ import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/edit/edited_line.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 PageLine _line(
   String text, {
@@ -47,6 +49,7 @@ class _Editor implements PdfEditor {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final realEditor = pdfEditor;
+  setUpAll(pdfrxInitialize);
   tearDown(() => pdfEditor = realEditor);
 
   Future<EditSession> start(PageLine line, {List<PageLine> others = const []}) async {
@@ -142,6 +145,33 @@ void main() {
       final again = await start(line);
       await again.goOnWith(session.draft!);
       expect(again.changedLines(0).single.size, size);
+    }
+  });
+
+  // Otherwise a change in one word would turn a date or a phone number around that nobody touched.
+  test('numbers beside Dhivehi, Arabic and Hebrew words look as they do in the file', () async {
+    final bytes = File('test/fixtures/edit/numbers_browser.pdf').readAsBytesSync();
+    final document = await PdfDocument.openData(bytes);
+    addTearDown(document.dispose);
+    final page = document.pages.single;
+    final words = (await page.loadText())!;
+    // A bracket is seen as the other one there.
+    final sign = RegExp(r'[^\s()\[\]«»\u0590-\u08ff]');
+    String seen(Iterable<(String, double)> letters) => ([
+      ...letters.where((letter) => sign.hasMatch(letter.$1)),
+    ]..sort((a, b) => a.$2.compareTo(b.$2))).map((letter) => letter.$1).join();
+
+    final items = await realEditor.readPageItems(PdfFile(name: 'a.pdf', bytes: bytes), 0);
+    expect(items.lines, hasLength(18));
+    for (final line in items.lines) {
+      final inFile = seen([
+        for (final (i, box) in words.charRects.indexed)
+          if (line.box.contains(Offset(box.center.x, page.height - box.center.y)))
+            (words.fullText[i], box.center.x),
+      ]);
+      final edited = _edited(line);
+      expect(inFile, isNotEmpty);
+      expect(seen(edited.letters.map((letter) => (letter.text, letter.left))), inFile, reason: line.text);
     }
   });
 }

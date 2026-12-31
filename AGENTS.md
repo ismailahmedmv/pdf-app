@@ -132,8 +132,14 @@ never mirrored.
 - **Try each change in how lines are read with Dhivehi.** PDFium gives a letter and its vowel sign to one of the texts
   that draw them, in any order, and says nothing of a space that is a text of its own. `page_lines.dart` finds both by
   their places. It also turns brackets and quotation marks that come after a word from right to left, and the letters of
-  some Arabic shapes. `turnBack` and `orderShapes` undo that. `test/fixtures/edit/dhivehi.txt` and `signs.txt` have the
-  lines that Chrome and LibreOffice wrote into the files beside them, and `edit_lines_test.dart` reads them back.
+  some Arabic shapes. `turnBack` and `orderShapes` undo that. `test/fixtures/edit/dhivehi.txt`, `signs.txt` and
+  `numbers.txt` have the lines that Chrome and LibreOffice wrote into the files beside them, and `edit_lines_test.dart`
+  reads them back.
+- **A line that is read must look the same when it is drawn again.** Otherwise a change in one word turns a date or a phone
+  number around that nobody touched. `_inOrder` in `page_lines.dart` undoes the rules of Unicode for text in two directions
+  (UAX #9). After Arabic and Dhivehi words 2026-03-12 is seen as 12-03-2026, but not after Hebrew ones. To try a change,
+  let Chrome and LibreOffice write some hundred made-up lines with numbers and brackets, and compare how each line and what
+  was read would look.
 - **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
   knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
   seconds, and when another tool needs the memory. Then it is sent again.
@@ -355,8 +361,9 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   have, and nothing drawn there, are still one line. A screen reader hears the words of a page twice, once
   from the viewer of `pdfrx`.
 - Small faults in Edit, to repair in the next version: a number that is changed in a right-aligned column keeps its left edge
-  (`lib/edit/edited_line.dart`). In rare files a single `<` or `>` beside a number turns around in a line from right to left. A
-  Dhivehi line with more English letters than Dhivehi ones is taken for an English line. After "Delete the whole picture" the
+  (`lib/edit/edited_line.dart`). In rare files a single `<` or `>` beside a number turns around in a line from right to left, and
+  so can brackets with only a number in them after a Dhivehi word in an English line. A Dhivehi line with more English
+  letters than Dhivehi ones is taken for an English line. After "Delete the whole picture" the
   empty page still says that it is a scan. `releases/app-0.2.0.md` has the others under "Still broken".
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen

@@ -185,17 +185,22 @@ void main() {
     for (final (kind, what, pages) in [
       ('dhivehi', 'Dhivehi', 2),
       ('signs', 'a line from right to left with brackets, quotation marks and joined letters', 1),
+      ('numbers', 'a line with dates, phone numbers and prices beside words from right to left', 1),
     ]) {
       test('$what from $program is read as it was written', () async {
         final lines = const LineSplitter().convert(File('test/fixtures/edit/$kind.txt').readAsStringSync());
         final file = fixture('edit/${kind}_$name.pdf');
-        final found = <String>[];
+        final found = <String>[], ways = <bool>[];
         for (var page = 0; page < pages; page++) {
           final items = await pdfEditor.readPageItems(file, page);
           final inOrder = [...items.lines]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
           found.addAll([for (final line in inOrder) line.text]);
+          ways.addAll([for (final line in inOrder) line.isRightToLeft]);
         }
         expect(found, [for (var page = 0; page < pages; page++) ...lines]);
+        // As in make_fixtures.py.
+        final english = RegExp('^[0-9. ]*[A-Za-z]');
+        expect(ways, [for (final line in found) !english.hasMatch(line)]);
       });
     }
   }
@@ -216,7 +221,18 @@ void main() {
 
     const alef = '05D0', bet = '05D1';
     test('brackets are around a long English name', () async {
-      expect(await linesOf(seen(r'21 \)Annual\(', [alef, bet])), ['\u05d0\u05d1 (Annual)']);
+      expect(await linesOf(seen(r'21 \)Annual\(', [alef, bet])), ['(Annual) \u05d0\u05d1']);
+    });
+
+    test('brackets are around the start of a reference number, also without another word', () async {
+      expect(await linesOf(seen(r'A-B/CDEF\)HRM\( 1', [alef])), ['\u05d0 (HRM)A-B/CDEF']);
+      expect(await linesOf(seen(r'A-B/CDEF\)HRM\(', [alef])), ['A-B/CDEF(HRM)']);
+      // These are not such brackets.
+      expect(await linesOf(seen(r'A\) first \(see', [alef])), ['A) first (see']);
+    });
+
+    test('a page can be read that has one sign for a bracket and two letters', () async {
+      expect(await linesOf(seen('1', ['002800410787'])), hasLength(1));
     });
 
     test('brackets are around a word in a file that says what they look like', () async {

@@ -691,13 +691,19 @@ bool isMark(int unicode) =>
     unicode >= 0x7a6 && unicode <= 0x7b0;
 
 bool _goesLeft(int unicode) =>
-    unicode >= 0x590 && unicode <= 0x8ff && !_isDigit(unicode) ||
+    unicode >= 0x590 && unicode <= 0x8ff && !_isDigit(unicode) && unicode != 0x60c && unicode != 0x66a ||
     unicode >= 0xfb1d && unicode <= 0xfdff ||
     unicode >= 0xfe70 && unicode <= 0xfeff;
 
+/// Also the "²" of "m²" and the signs in Arabic numbers, which count as digits in the rules of Unicode.
 bool _isDigit(int unicode) =>
     unicode >= 0x30 && unicode <= 0x39 ||
+    unicode == 0xb2 ||
+    unicode == 0xb3 ||
+    unicode == 0xb9 ||
     unicode >= 0x660 && unicode <= 0x669 ||
+    unicode == 0x66b ||
+    unicode == 0x66c ||
     unicode >= 0x6f0 && unicode <= 0x6f9;
 
 bool _goesRight(int unicode) =>
@@ -708,7 +714,15 @@ bool _goesRight(int unicode) =>
     unicode >= 0x3040 && unicode < 0xe000 ||
     unicode >= 0x10000;
 
+bool _isLetter(int unicode) => _goesLeft(unicode) || _goesRight(unicode);
+
 bool _isArabic(int unicode) => unicode >= 0x620 && unicode <= 0x6d5 && !isMark(unicode) && !_isDigit(unicode);
+
+/// Whether a letter is of one of the scripts that show the numbers after them as Arabic does. Hebrew does not.
+bool _isOfArabicKind(int unicode) =>
+    unicode >= 0x600 && unicode <= 0x8ff ||
+    unicode >= 0xfb50 && unicode <= 0xfdff ||
+    unicode >= 0xfe70 && unicode <= 0xfefc;
 
 bool _isAlef(int unicode) => unicode == 0x627 || unicode == 0x622 || unicode == 0x623 || unicode == 0x625;
 
@@ -884,7 +898,6 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
       for (final letter in piece.letters) letter.unicode,
   ];
   final right = units.where(_goesRight).length, left = units.where(_goesLeft).length;
-  final isRightToLeft = left > right;
   final places = <_Place>[];
   for (final piece in pieces) {
     Letter? before;
@@ -912,6 +925,9 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
   for (final place in places) {
     place.order();
   }
+  final size = line.pieces.map((piece) => piece.size).reduce(max);
+  final turnedPair = _turnedPair(places, size);
+  final isRightToLeft = left > right || left > 0 && (_startsWithNumber(places) || turnedPair.isNotEmpty);
   final known = [
     for (final place in places)
       if (place.units.every(_isKnown)) place,
@@ -922,10 +938,12 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
       if (piece.isBlank && piece.letters.isEmpty) piece.start,
   ]..sort();
 
-  final size = line.pieces.map((piece) => piece.size).reduce(max);
   final List<_Place> ordered;
   if (left == 0) {
     ordered = known;
+    for (final place in turnedPair) {
+      place.units.first = turned(place.units.first);
+    }
     for (var i = 1; i < known.length; i++) {
       known[i].isAfterGap = _hasGap(known[i - 1], known[i], size, isMixed: false);
     }
@@ -933,6 +951,43 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
     ordered = _inOrder(known, spaces, size, isRightToLeft: isRightToLeft);
   }
   return (places: ordered, isRightToLeft: isRightToLeft, isKnown: isKnown);
+}
+
+/// The brackets of a line such as "257-HR/2026)IUL(", or none. PDFium gives that for "(IUL)257-HR/2026" when the paragraph
+/// goes from right to left. Letters touch both on the inside, and nothing one of them outside.
+List<_Place> _turnedPair(List<_Place> places, double size) {
+  final brackets = places.where((place) => _isBracket(place.units.first)).toList()..sort(_byMiddle);
+  if (brackets.length != 2) return const [];
+  final [first, second] = brackets;
+  final sign = first.units.first;
+  if (_brackets.indexOf(sign) > 5 || _isOpening(sign) || second.units.first != turned(sign)) return const [];
+  final inOrder = [...places]..sort(_byMiddle);
+  final a = inOrder.indexOf(first), b = inOrder.indexOf(second);
+  // The letter beside a bracket, or null where there is room.
+  int? beside(int i, int step) {
+    final other = i + step;
+    if (other < 0 || other == inOrder.length || inOrder[other].isSpace) return null;
+    final (left, right) = step < 0 ? (inOrder[other], inOrder[i]) : (inOrder[i], inOrder[other]);
+    return _hasGap(left, right, size, isMixed: true) ? null : inOrder[other].letter.unicode;
+  }
+
+  final isAround = [beside(a, 1), beside(b, -1)].every((letter) => letter != null && _goesRight(letter));
+  final isBesideRoom = beside(a, -1) == null || beside(b, 1) == null;
+  return isAround && isBesideRoom ? brackets : const [];
+}
+
+/// Whether a number is at the right end, beside a word from right to left. In a line from left to right it would be seen on
+/// the other side of that word, so such a line starts with it. A word in brackets says nothing, because both kinds of
+/// line look the same then: "Island (މާލެ) 2026".
+bool _startsWithNumber(List<_Place> places) {
+  final inOrder = [...places]..sort(_byMiddle);
+  final last = inOrder.lastIndexWhere((place) => _isLetter(place.letter.unicode));
+  if (last < 0 || !_goesLeft(inOrder[last].letter.unicode)) return false;
+  final after = inOrder.skip(last + 1).map((place) => place.letter.unicode);
+  final isInBrackets =
+      after.where(_isBracket).length.isOdd &&
+      inOrder.take(last).any((place) => _isBracket(place.letter.unicode));
+  return after.any(_isDigit) && !isInBrackets;
 }
 
 /// Whether a word ends between two letters that are next to each other. PDFium knows how wide each letter should be, so its
@@ -1061,6 +1116,112 @@ _Place _nearest(List<_Place> bases, double place, {required double widest}) {
   return nearest!;
 }
 
+/// The brackets that belong to each other, from left to right as they are seen. [opens] says which way one looks.
+List<(int, int)> _pairsOf(List<_Place> letters, Iterable<int> brackets, bool Function(int) opens) {
+  int kindOf(int i) => _brackets.indexOf(letters[i].units.first) ~/ 2;
+  final open = <int>[], found = <(int, int)>[];
+  for (final i in brackets) {
+    if (opens(i)) {
+      // Unicode gives up at the same number.
+      if (open.length == 63) break;
+      open.add(i);
+      continue;
+    }
+    final at = open.lastIndexWhere((other) => kindOf(other) == kindOf(i));
+    if (at < 0) continue;
+    found.add((open[at], i));
+    open.length = at;
+  }
+  return found;
+}
+
+/// Whether each of the [pairs] of brackets in an English line goes with the Dhivehi words beside it (true) or with the line
+/// (false), as Unicode does it (UAX #9, N0). One with an English word in it goes with the line, and so does one that
+/// has nothing from right to left in front of it, which would be at its right. [before] has the letter to the left.
+Map<int, bool> _waysOfPairs(List<_Place> letters, List<(int, int)> pairs, List<int?> before) {
+  final starts = {
+    for (final (a, b) in pairs)
+      if (letters
+          .getRange(a, b)
+          .any((place) => _isLetter(place.letter.unicode) || _isDigit(place.letter.unicode)))
+        b: a,
+  };
+  final ways = <int, bool>{};
+  // The last thing before the next English word at the right: true for a Dhivehi letter and false for a number.
+  bool? isWord;
+  var english = letters.length;
+  final nextEnglish = List.filled(letters.length, 0);
+  for (var i = letters.length - 1; i >= 0; i--) {
+    nextEnglish[i] = english;
+    if (_goesRight(letters[i].letter.unicode)) english = i;
+  }
+  for (var i = letters.length - 1; i >= 0; i--) {
+    final unicode = letters[i].letter.unicode;
+    final start = starts[i];
+    if (start != null) {
+      final isBesideWord = before[start] != null && _goesLeft(before[start]!);
+      ways[i] = ways[start] = nextEnglish[start] > i && isWord != null && (isWord || isBesideWord);
+    }
+    if (_goesRight(unicode) || ways[i] == false) {
+      isWord = null;
+    } else if (_goesLeft(unicode) || _isDigit(unicode)) {
+      isWord ??= _goesLeft(unicode);
+    }
+  }
+  return ways;
+}
+
+/// Gives signs such as "$", "%" and "°" the way of the number that they touch, as the rules of Unicode for text in two
+/// directions do (UAX #9, W5). [isPlain] says of which numbers.
+void _joinToNumbers(
+  List<_Place> letters,
+  List<bool?> ways, {
+  required List<bool> isPlain,
+  required bool Function(_Place, _Place) isGap,
+}) {
+  for (final step in const [1, -1]) {
+    var isJoined = false;
+    for (var i = step > 0 ? 0 : letters.length - 1; i >= 0 && i < letters.length; i += step) {
+      if (_isDigit(letters[i].letter.unicode)) {
+        isJoined = isPlain[i];
+        continue;
+      }
+      final last = i - step;
+      isJoined =
+          isJoined &&
+          _isSignOfNumber(letters[i].units.first) &&
+          !(step > 0 ? isGap(letters[last], letters[i]) : isGap(letters[i], letters[last]));
+      if (isJoined) ways[i] = false;
+    }
+  }
+}
+
+/// Whether the sign at [i] keeps the numbers beside it in the order from left to right. "/" does, and "-" only where
+/// [isPlain] says so: a date such as 2026-03-12 is seen as 12-03-2026 after a Dhivehi word (UAX #9, W4).
+bool _isInNumber(
+  List<_Place> letters,
+  int i, {
+  required List<bool> isPlain,
+  required bool Function(_Place, _Place) isGap,
+}) {
+  if (i == 0 || i == letters.length - 1) return false;
+  if (!_isDigit(letters[i - 1].letter.unicode) || !_isDigit(letters[i + 1].letter.unicode)) return false;
+  if (isGap(letters[i - 1], letters[i]) || isGap(letters[i], letters[i + 1])) return false;
+  final sign = letters[i].units.first;
+  return const {0x2c, 0x2e, 0x2f, 0x3a, 0x60c, 0x2044}.contains(sign) ||
+      const {0x2b, 0x2d, 0x2212}.contains(sign) && isPlain[i - 1] && isPlain[i + 1];
+}
+
+/// Signs that belong to the number beside them, such as those of currencies.
+bool _isSignOfNumber(int unicode) =>
+    unicode >= 0x23 && unicode <= 0x25 ||
+    unicode >= 0xa2 && unicode <= 0xa5 ||
+    unicode == 0xb0 ||
+    unicode == 0xb1 ||
+    unicode == 0x66a ||
+    unicode >= 0x2030 && unicode <= 0x2034 ||
+    unicode >= 0x20a0 && unicode <= 0x20cf;
+
 List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {required bool isRightToLeft}) {
   final letters = <_Place>[], signs = <_Place>[];
   for (final place in places) {
@@ -1115,19 +1276,53 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
     return beside(i, inside) < beside(i, -inside);
   }
 
+  // The way of the nearest letter at the left and at the right of each place, up to the ends of the line.
+  final before = List<int?>.filled(letters.length, null), after = List<int?>.filled(letters.length, null);
+  for (var i = 1; i < letters.length; i++) {
+    before[i] = _isLetter(letters[i - 1].letter.unicode) ? letters[i - 1].letter.unicode : before[i - 1];
+    final back = letters.length - 1 - i;
+    after[back] = _isLetter(letters[back + 1].letter.unicode)
+        ? letters[back + 1].letter.unicode
+        : after[back + 1];
+  }
+
   // Some files have the other bracket: those that say what each looks like, and those with a line from right to left that
-  // has more letters from left to right.
-  final telling = !isRightToLeft
-      ? brackets
-      : [
-          for (final i in brackets)
-            if ([-1, 1].any((step) => beside(i, step) == 2 && ways[i + step]!)) i,
-        ];
-  // One alone says too little, and in a line from left to right "<" is more often "less than" than a bracket.
-  if (telling.every(looksAway) && telling.any(opens) && !telling.every(opens)) {
+  // has more letters from left to right. One alone says too little.
+  final telling = [
+    for (final i in brackets)
+      if ([-1, 1].any((step) => beside(i, step) == 2 && ways[i + step]!)) i,
+  ];
+  if (isRightToLeft && telling.every(looksAway) && telling.any(opens) && !telling.every(opens)) {
     for (final i in brackets) {
-      final sign = letters[i].units.first;
-      if (isRightToLeft || sign != 0x3C && sign != 0x3E) letters[i].units.first = turned(sign);
+      letters[i].units.first = turned(letters[i].units.first);
+    }
+  }
+  final pairs = <(int, int)>[];
+  if (!isRightToLeft) {
+    // "<" is more often "less than" than a bracket.
+    bool isOther(int i) => !const [0x3C, 0x3E].contains(letters[i].units.first) && looksAway(i);
+    bool isNearWord(int i) => [before[i], after[i]].any((letter) => letter != null && _goesLeft(letter));
+    final areOther = brackets.every(isOther);
+    // Quotation marks are no pairs to Unicode, and neither are "<" and ">". They go with the letters around them.
+    bool canPair(int i) => _brackets.indexOf(letters[i].units.first) < 6;
+    // In English words only those that all look away can be the other ones.
+    pairs.addAll(
+      _pairsOf(letters, brackets.where(canPair), (i) => opens(i) != isOther(i)).where((pair) {
+        final (a, b) = pair;
+        return areOther || !isOther(a) && !isOther(b) || isNearWord(a) || isNearWord(b);
+      }),
+    );
+    final paired = {
+      for (final (a, b) in pairs) ...[a, b],
+    };
+    pairs.addAll(_pairsOf(letters, brackets.where((i) => canPair(i) && !paired.contains(i)), opens));
+    final toTurn = [
+      for (final (a, b) in pairs) ...[if (!opens(a)) a, if (opens(b)) b],
+      for (final i in brackets)
+        if (!canPair(i) && isOther(i) && (areOther || isNearWord(i))) i,
+    ];
+    for (final i in toTurn) {
+      letters[i].units.first = turned(letters[i].units.first);
     }
   }
   // In a line from right to left one goes with an English word when it opens before it or closes after it.
@@ -1137,13 +1332,36 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
       final isBefore = beside(i, 1) == 2 && !ways[i + 1]!, isAfter = beside(i, -1) == 2 && !ways[i - 1]!;
       if (isBefore || isAfter) ends[i] = !(opens(i) ? isBefore : isAfter);
     }
+    // Both of a pair go the same way, as in "(IUL)257-HR/2026" after a Dhivehi word. PDFium has them the other way around.
+    final isPair = brackets.where((i) => _brackets.indexOf(letters[i].units.first) < 6);
+    for (final (a, b) in _pairsOf(letters, isPair, (i) => !opens(i))) {
+      if (ends[a] != null && ends[b] != null && ends[a] != ends[b]) ends[a] = ends[b] = true;
+    }
     ends.forEach((i, isLeft) => ways[i] = isLeft);
   }
-  // Two numbers with room between them are read from right to left as well, unless they are in words from left to right.
+  // The whole line, or in an English one each stretch from a Dhivehi word to the last one before the next English word.
+  final isLeftward = List.filled(letters.length, isRightToLeft);
+  final isApartFromLine = isRightToLeft ? const <int, bool>{} : _waysOfPairs(letters, pairs, before);
+  isApartFromLine.forEach((i, isLeft) => ways[i] = isLeft);
+  for (var i = 0, last = -1, isAfterPair = false; i < letters.length && !isRightToLeft; i++) {
+    final unicode = letters[i].letter.unicode;
+    if (_goesRight(unicode) || isApartFromLine[i] == false) {
+      last = -1;
+      // Numbers in or after such brackets still go with the Dhivehi word before them.
+      isAfterPair = !_goesRight(unicode) && before[i] != null && _goesLeft(before[i]!);
+    }
+    if (ways[i] != true && !(isAfterPair && _isDigit(unicode))) continue;
+    if (last >= 0) isLeftward.fillRange(last, i, true);
+    isLeftward[last = i] = true;
+  }
+  for (final i in brackets) {
+    if (!isRightToLeft && isLeftward[i]) letters[i].units.first = turned(letters[i].units.first);
+  }
+  // Two numbers with room between them are read from right to left there as well, unless they are in English words.
   final areNumbers = List.filled(letters.length, false);
-  for (var i = 0; i < ways.length && isRightToLeft; i++) {
+  for (var i = 0; i < ways.length; i++) {
     var end = i;
-    while (end < ways.length && ways[end] != true) {
+    while (end < ways.length && isLeftward[end] && ways[end] != true) {
       end++;
     }
     if (!letters.sublist(i, end).any((place) => _goesRight(place.letter.unicode))) {
@@ -1151,6 +1369,17 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
     }
     i = end;
   }
+  // Numbers after Arabic or Dhivehi words keep fewer signs than others. What comes before is at the right here.
+  final isPlain = List.filled(letters.length, true);
+  bool? isAfterArabic;
+  for (var i = letters.length - 1; i >= 0; i--) {
+    final unicode = letters[i].letter.unicode;
+    if (_isLetter(unicode)) isAfterArabic = _isOfArabicKind(unicode);
+    if (!isLeftward[i]) isAfterArabic = null;
+    final isAfter = isAfterArabic ?? (!isRightToLeft && before[i] != null && _isOfArabicKind(before[i]!));
+    isPlain[i] = !(isAfter && areNumbers[i]) && !(unicode >= 0x660 && unicode <= 0x66c);
+  }
+  _joinToNumbers(letters, ways, isPlain: isPlain, isGap: isGap);
   // Signs such as a full stop go with the letters around them, or else with the line.
   for (var i = 0; i < ways.length; i++) {
     if (ways[i] != null) continue;
@@ -1158,25 +1387,38 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
     while (end < ways.length && ways[end] == null) {
       end++;
     }
-    final before = i > 0 ? ways[i - 1] : isRightToLeft, after = end < ways.length ? ways[end] : isRightToLeft;
-    final isApart = areNumbers[i] && letters.sublist(i, end).any((place) => place.isSpace);
-    ways.fillRange(i, end, before == after && !isApart ? before : isRightToLeft);
+    final wayBefore = i > 0 ? ways[i - 1] : isRightToLeft;
+    final wayAfter = end < ways.length ? ways[end] : isRightToLeft;
+    final isApart =
+        areNumbers[i] && !(end == i + 1 && _isInNumber(letters, i, isPlain: isPlain, isGap: isGap));
+    for (var sign = i; sign < end; sign++) {
+      ways[sign] = wayBefore == wayAfter && !isApart ? wayBefore : isLeftward[sign];
+    }
     i = end - 1;
   }
-  final runs = <({List<_Place> places, bool isAfterGap})>[];
-  for (var i = 0; i < letters.length; i++) {
-    final isLeft = ways[i]!;
-    final hasGap = i > 0 && isGap(letters[i - 1], letters[i]);
-    if (i == 0 || ways[i] != ways[i - 1] || hasGap && !isLeft && areNumbers[i]) {
-      runs.add((places: [letters[i]], isAfterGap: hasGap));
-    } else {
-      (isLeft ? letters[i - 1] : letters[i]).isAfterGap = hasGap;
-      isLeft ? runs.last.places.insert(0, letters[i]) : runs.last.places.add(letters[i]);
+  final ordered = <_Place>[];
+  for (var i = 0, end = 0; i < letters.length; i = end) {
+    while (end < letters.length && isLeftward[end] == isLeftward[i]) {
+      end++;
     }
+    final runs = <List<_Place>>[];
+    final gaps = <bool>[];
+    for (var at = i; at < end; at++) {
+      final isLeft = ways[at]!;
+      final hasGap = at > 0 && isGap(letters[at - 1], letters[at]);
+      if (at == i || isLeft != ways[at - 1] || hasGap && !isLeft && areNumbers[at]) {
+        runs.add([letters[at]]);
+        gaps.add(hasGap);
+      } else {
+        (isLeft ? letters[at - 1] : letters[at]).isAfterGap = hasGap;
+        isLeft ? runs.last.insert(0, letters[at]) : runs.last.add(letters[at]);
+      }
+    }
+    // The gap in front of a run, as seen, is read after it when they go from right to left.
+    for (var run = 0; run < runs.length; run++) {
+      runs[run].first.isAfterGap = gaps[isLeftward[i] ? (run + 1) % runs.length : run];
+    }
+    ordered.addAll((isLeftward[i] ? runs.reversed : runs).expand((run) => run));
   }
-  // The gap in front of a run, as seen, is read after it when the line goes from right to left.
-  for (var i = 1; i < runs.length; i++) {
-    runs[isRightToLeft ? i - 1 : i].places.first.isAfterGap = runs[i].isAfterGap;
-  }
-  return [for (final run in isRightToLeft ? runs.reversed : runs) ...run.places];
+  return ordered;
 }
