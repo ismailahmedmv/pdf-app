@@ -29,7 +29,9 @@ class Letter {
   /// Whether PDFium finds that a word ends before it.
   final bool isAfterSpace;
 
-  Letter asUnknown() => Letter(unicode: 0, index: index, x: x, y: y, box: box, isAfterSpace: isAfterSpace);
+  Letter asUnknown() => named(0);
+  Letter named(int unicode) =>
+      Letter(unicode: unicode, index: index, x: x, y: y, box: box, isAfterSpace: isAfterSpace);
   Letter filling(List<double> box) =>
       Letter(unicode: unicode, index: index, x: x, y: y, box: box, isAfterSpace: isAfterSpace);
 }
@@ -704,7 +706,15 @@ bool _goesRight(int unicode) =>
     unicode >= 0x3040 && unicode < 0xe000 ||
     unicode >= 0x10000;
 
+bool _isArabic(int unicode) => unicode >= 0x620 && unicode <= 0x6d5 && !isMark(unicode) && !_isDigit(unicode);
+
 bool _isAlef(int unicode) => unicode == 0x627 || unicode == 0x622 || unicode == 0x623 || unicode == 0x625;
+
+/// Whether an Arabic letter never touches the one after it, as alef, dal, reh and waw.
+bool _isLastInShape(int unicode) =>
+    unicode >= 0x621 && unicode <= 0x625 ||
+    unicode >= 0x62f && unicode <= 0x632 ||
+    const {0x627, 0x629, 0x648, 0x649, 0x688, 0x691, 0x698}.contains(unicode);
 
 /// A letter with its vowel signs, and where it is along the line.
 class _Place {
@@ -720,19 +730,35 @@ class _Place {
       isAfterSpace = letter.isAfterSpace,
       units = [_cleaned(letter.unicode)];
 
-  /// One shape can stand for several letters. PDFium then gives each of them a part of its box.
+  /// One shape can stand for several letters. PDFium then gives each of them a part of its box, or all of them the whole.
   void join(Letter other, TextPiece piece) {
     final (otherStart, otherEnd) = _rangeOfLetter(other, piece);
+    (_parts ??= [
+      (unit: units.first, start: start, width: end - start),
+    ]).add((unit: _cleaned(other.unicode), start: otherStart, width: otherEnd - otherStart));
+    // [orderShapes] has seen to letters that have the whole box. With a vowel sign they can have it from [filling].
+    final isSeenTo = otherStart == start && otherEnd == end && !units.any(isMark);
     start = min(start, otherStart);
     end = max(end, otherEnd);
     lastIndex = other.index;
     units.add(_cleaned(other.unicode));
-    // Older versions of PDFium, as in browsers, give the letters of such a shape back to front.
     final isTurned =
-        isMark(letter.unicode) && !isMark(other.unicode) || _isAlef(letter.unicode) && other.unicode == 0x644;
+        isMark(letter.unicode) && !isMark(other.unicode) ||
+        _isAlef(letter.unicode) && other.unicode == 0x644 && !isSeenTo;
     if (!isTurned) return;
     letter = other;
     units.setAll(0, units.reversed.toList());
+  }
+
+  /// The parts of the box of an Arabic shape tell in which order it is read.
+  void order() {
+    final parts = _parts;
+    if (parts == null || !parts.any((part) => _isArabic(part.unit))) return;
+    if (parts.any((part) => (part.width - parts.first.width).abs() > 0.01)) return;
+    if (parts.every((part) => part.start == parts.first.start)) return;
+    parts.sort((a, b) => b.start.compareTo(a.start));
+    final isFromLeft = isMark(parts.first.unit) && !isMark(parts.last.unit);
+    units.setAll(0, [for (final part in isFromLeft ? parts.reversed : parts) part.unit]);
   }
 
   static (double, double) _rangeOfLetter(Letter letter, TextPiece piece) => switch (letter.box) {
@@ -756,6 +782,7 @@ class _Place {
   /// Whether a word starts here, in the order in which the line is read.
   bool isAfterGap = false;
   final List<int> units;
+  List<({int unit, double start, double width})>? _parts;
 
   double get middle => (start + end) / 2;
   bool get isSpace => letter.unicode == 0x20 || letter.unicode == 0xa0 || letter.unicode == 0x09;
@@ -880,6 +907,9 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
       wordBefore = null;
     }
   }
+  for (final place in places) {
+    place.order();
+  }
   final known = [
     for (final place in places)
       if (place.units.every(_isKnown)) place,
@@ -899,11 +929,6 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
     }
   } else {
     ordered = _inOrder(known, spaces, size, isRightToLeft: isRightToLeft);
-    // PDFium turns the first of these signs, but not the last.
-    for (final (i, place) in ordered.indexed) {
-      final isFirst = i == 0 || place.isAfterGap || ordered[i - 1].isSpace;
-      if (isFirst && place.units.first == 0x201d) place.units.first = 0x201c;
-    }
   }
   return (places: ordered, isRightToLeft: isRightToLeft, isKnown: isKnown);
 }
@@ -916,23 +941,95 @@ bool _hasGap(_Place a, _Place b, double size, {required bool isMixed}) {
   final (first, second) = a.firstIndex < b.firstIndex ? (a, b) : (b, a);
   if (second.firstIndex != first.lastIndex + 1) return gap > size * 0.25;
   // It loses count at brackets beside words from right to left.
-  final isBesideBracket = [a, b].any((place) => turned(place.letter.unicode) != place.letter.unicode);
+  final isBesideBracket = [a, b].any((place) => _isBracket(place.letter.unicode));
   if (isBesideBracket && isMixed) return gap > size * 0.2;
   return second.isAfterSpace && gap > size * (isMixed ? 0.1 : 0.05);
 }
 
-/// Brackets in text from right to left look the other way around, and files tell what they look like.
-int turned(int unicode) => switch (unicode) {
-  0x28 => 0x29,
-  0x29 => 0x28,
-  0x5b => 0x5d,
-  0x5d => 0x5b,
-  0x7b => 0x7d,
-  0x7d => 0x7b,
-  0xab => 0xbb,
-  0xbb => 0xab,
-  _ => unicode,
-};
+/// PDFium turns brackets and quotation marks that it reads with a word from right to left, which are all that come after
+/// such a word. This changes them back in [units], the letters of a page. [placeOf] tells how far to the right one is.
+void turnBack(List<int> units, double Function(int) placeOf) {
+  for (var start = 0, end = 0; start < units.length; start = end + 1) {
+    end = units.indexWhere((unit) => unit == 0x0a || unit == 0x0d, start);
+    if (end < 0) end = units.length;
+    if (!units.getRange(start, end).any(_goesLeft)) continue;
+    bool? isLeft;
+    for (var i = start; i < end; i++) {
+      if (_goesLeft(units[i])) isLeft = true;
+      if (_goesRight(units[i])) isLeft = false;
+      final other = _otherIn(_otherPairs, turned(units[i]));
+      if (other == units[i]) continue;
+      // In front of all words it is read with the line.
+      isLeft ??= placeOf(units.lastIndexWhere((unit) => unit != 0x20, end - 1)) < placeOf(i);
+      if (isLeft) units[i] = other;
+    }
+  }
+}
+
+/// PDFium turns the letters of an Arabic shape around when the file names each of them, but not when it has one sign for
+/// all, as Unicode has for some. This puts those in [letters], one of the texts on a page, in the order in which they are
+/// read. A shape that could be either goes with the others on the page.
+void orderShapes(Iterable<List<Letter>> texts) {
+  final unsure = <(List<Letter>, int, int)>[];
+  var most = 0;
+  void turn((List<Letter>, int, int) shape) {
+    final (letters, start, end) = shape;
+    final units = [for (final letter in letters.getRange(start, end)) letter.unicode];
+    for (var i = start; i < end; i++) {
+      letters[i] = letters[i].named(units[end - 1 - i]);
+    }
+  }
+
+  for (final letters in texts) {
+    for (var start = 0, end = 0; start < letters.length; start = end) {
+      final first = letters[start];
+      end = start + 1;
+      while (end < letters.length && _hasSameShape(first, letters[end])) {
+        end++;
+      }
+      if (end == start + 1) continue;
+      final units = [for (final letter in letters.getRange(start, end)) letter.unicode];
+      if (!units.any(_isArabic)) continue;
+      final isTurned = _isTurned(units);
+      if (isTurned == null) unsure.add((letters, start, end));
+      if (isTurned != null) most += isTurned ? 1 : -1;
+      if (isTurned ?? false) turn((letters, start, end));
+    }
+  }
+  if (most > 0) unsure.forEach(turn);
+}
+
+bool _hasSameShape(Letter a, Letter b) =>
+    a.x == b.x && a.y == b.y && [for (var i = 0; i < 4; i++) a.box[i] == b.box[i]].every((isSame) => isSame);
+
+/// Null when the letters of a shape make sense in both orders.
+bool? _isTurned(List<int> units) {
+  if (isMark(units.first) != isMark(units.last)) return isMark(units.first);
+  final letters = [
+    for (final unit in units)
+      if (!isMark(unit)) unit,
+  ];
+  // The word Allah can be one shape, or all of it after the alef.
+  if (letters.length > 2 && letters.first == 0x647) return true;
+  if (letters.length > 2 && letters.last == 0x647) return false;
+  final canStay = !letters.take(letters.length - 1).any(_isLastInShape);
+  final canTurn = !letters.skip(1).any(_isLastInShape);
+  return canStay == canTurn ? null : canTurn;
+}
+
+/// Each beside the one that looks the other way.
+const _brackets = [0x28, 0x29, 0x5b, 0x5d, 0x7b, 0x7d, 0x3c, 0x3e, 0xab, 0xbb, 0x2039, 0x203a];
+
+/// PDFium turns these too.
+const _otherPairs = [0x2018, 0x2019, 0x201c, 0x201d, 0x2264, 0x2265];
+
+bool _isBracket(int unicode) => _brackets.contains(unicode);
+bool _isOpening(int unicode) => _isBracket(unicode) && _brackets.indexOf(unicode).isEven;
+int turned(int unicode) => _otherIn(_brackets, unicode);
+int _otherIn(List<int> pairs, int unicode) {
+  final place = pairs.indexOf(unicode);
+  return place < 0 ? unicode : pairs[place ^ 1];
+}
 
 int _byMiddle(_Place a, _Place b) {
   final byPlace = a.middle.compareTo(b.middle);
@@ -987,6 +1084,57 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
           ? false
           : null,
   ];
+  // A space can be a text of its own, of which PDFium says nothing. Where a line has spaces, what PDFium takes for room
+  // between two words can be the place of a vowel sign.
+  final hasSpaces = spaces.isNotEmpty || letters.any((place) => place.isSpace);
+  bool isGap(_Place a, _Place b) {
+    if (a.isSpace || b.isSpace) return false;
+    if (a.wordBefore == b || b.wordBefore == a) return true;
+    final next = _countBefore(spaces, (space) => space < a.middle);
+    if (next < spaces.length && spaces[next] < b.middle) return true;
+    return _hasGap(a, b, size, isMixed: true) && (!hasSpaces || b.start - a.end > size * 0.25);
+  }
+
+  // 0 for room beside a letter, 1 for a sign and 2 for a word.
+  int beside(int i, int step) {
+    final other = i + step;
+    if (other < 0 || other == letters.length || letters[other].isSpace) return 0;
+    if (step < 0 ? isGap(letters[other], letters[i]) : isGap(letters[i], letters[other])) return 0;
+    return ways[other] == null ? 1 : 2;
+  }
+
+  final brackets = [
+    for (final (i, place) in letters.indexed)
+      if (_isBracket(place.units.first)) i,
+  ];
+  bool opens(int i) => _isOpening(letters[i].units.first);
+  bool looksAway(int i) {
+    final inside = opens(i) == isRightToLeft ? -1 : 1;
+    return beside(i, inside) < beside(i, -inside);
+  }
+
+  // Some files have the other bracket: those that say what each looks like, and those with a line from right to left that
+  // has more letters from left to right.
+  final telling = !isRightToLeft
+      ? brackets
+      : [
+          for (final i in brackets)
+            if ([-1, 1].any((step) => beside(i, step) == 2 && ways[i + step]!)) i,
+        ];
+  if (telling.every(looksAway) && (!isRightToLeft || telling.any(opens) && !telling.every(opens))) {
+    for (final i in brackets) {
+      letters[i].units.first = turned(letters[i].units.first);
+    }
+  }
+  // In a line from right to left one goes with an English word when it opens before it or closes after it.
+  if (isRightToLeft) {
+    final ends = <int, bool>{};
+    for (final i in brackets) {
+      final isBefore = beside(i, 1) == 2 && !ways[i + 1]!, isAfter = beside(i, -1) == 2 && !ways[i - 1]!;
+      if (isBefore || isAfter) ends[i] = !(opens(i) ? isBefore : isAfter);
+    }
+    ends.forEach((i, isLeft) => ways[i] = isLeft);
+  }
   // Two numbers with room between them are read from right to left as well, unless they are in words from left to right.
   final areNumbers = List.filled(letters.length, false);
   for (var i = 0; i < ways.length && isRightToLeft; i++) {
@@ -1011,21 +1159,9 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
     ways.fillRange(i, end, before == after && !isApart ? before : isRightToLeft);
     i = end - 1;
   }
-  // A space can be a text of its own, of which PDFium says nothing. Where a line has spaces, what PDFium takes for room
-  // between two words can be the place of a vowel sign.
-  final hasSpaces = spaces.isNotEmpty || letters.any((place) => place.isSpace);
-  bool isGap(_Place a, _Place b) {
-    if (a.isSpace || b.isSpace) return false;
-    if (a.wordBefore == b || b.wordBefore == a) return true;
-    final next = _countBefore(spaces, (space) => space < a.middle);
-    if (next < spaces.length && spaces[next] < b.middle) return true;
-    return _hasGap(a, b, size, isMixed: true) && (!hasSpaces || b.start - a.end > size * 0.25);
-  }
-
   final runs = <({List<_Place> places, bool isAfterGap})>[];
   for (var i = 0; i < letters.length; i++) {
     final isLeft = ways[i]!;
-    if (isLeft) letters[i].units[0] = turned(letters[i].units[0]);
     final hasGap = i > 0 && isGap(letters[i - 1], letters[i]);
     if (i == 0 || ways[i] != ways[i - 1] || hasGap && !isLeft && areNumbers[i]) {
       runs.add((places: [letters[i]], isAfterGap: hasGap));

@@ -584,11 +584,17 @@ Map<int, List<Letter>>? _lettersOn(PdfiumLibrary pdfium, int page, PageGeometry 
   try {
     final all = pdfium.letterCount(text);
     if (all > _mostLetters) return null;
+    final units = [for (var i = 0; i < all; i++) pdfium.letterAt(text, i)];
     var hasSpace = false;
     var count = 0;
     pdfium.withMemory(48, (places) {
-      for (var i = 0; i < all; i++) {
-        final unicode = pdfium.letterAt(text, i);
+      double placeOf(int i) {
+        pdfium.letterOrigin(text, i, places, places + 8);
+        return Uint8List.fromList(pdfium.view(places, 8)).buffer.asFloat64List().first;
+      }
+
+      turnBack(units, placeOf);
+      for (final (i, unicode) in units.indexed) {
         final object = pdfium.letterIsMade(text, i) == 1 ? 0 : pdfium.letterObject(text, i);
         // PDFium does not say where most spaces come from.
         if (object == 0) {
@@ -615,6 +621,7 @@ Map<int, List<Letter>>? _lettersOn(PdfiumLibrary pdfium, int page, PageGeometry 
         hasSpace = false;
       }
     });
+    orderShapes(found.values);
   } finally {
     pdfium.closeTextPage(text);
   }
