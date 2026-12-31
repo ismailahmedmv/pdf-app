@@ -59,7 +59,7 @@ class _CropPageState extends State<CropPage> {
   }
 
   void _showPage(int page, {Duration duration = const Duration(milliseconds: 200)}) {
-    if (!_pages.viewer.isReady) return;
+    if (!_pages.canMove) return;
     _pages.viewer.goToPage(pageNumber: page, anchor: PdfPageAnchor.all, duration: duration);
   }
 

@@ -37,29 +37,36 @@ class PagesHandle {
   /// For pages that nobody has zoomed yet.
   double get startZoom => min(widthZoom, _readingWidth / EvenWidthLayout.pageWidth);
 
+  /// Nearly the same, and never more, for a view of this width that has not laid out its pages yet. They have a little
+  /// room at both sides. The view can be nothing wide for a moment.
+  double startZoomIn(double viewWidth) => ((viewWidth - 2 * _sides) / (EvenWidthLayout.pageWidth + 20)).clamp(
+    0.25,
+    _readingWidth / EvenWidthLayout.pageWidth,
+  );
+
   /// The viewer calls itself ready before it has laid out its pages, and has a page in view only after that. Moving it
   /// earlier fails.
-  bool get _canMove => viewer.isReady && viewer.pageNumber != null;
+  bool get canMove => viewer.isReady && viewer.pageNumber != null;
 
   /// How large the page in view is, where 100 is its size on paper. Null while there is nothing to see.
   int? get percent {
-    if (!_canMove) return null;
+    if (!canMove) return null;
     if (page.value > viewer.layout.pageLayouts.length) return null;
     final onScreen = viewer.layout.pageLayouts[page.value - 1].width * viewer.currentZoom;
     return (onScreen / (document.pages[page.value - 1].width * 96 / 72) * 100).round();
   }
 
   void zoomIn() {
-    if (_canMove) viewer.zoomUp();
+    if (canMove) viewer.zoomUp();
   }
 
   void zoomOut() {
-    if (_canMove) viewer.zoomDown();
+    if (canMove) viewer.zoomDown();
   }
 
   /// Shows the full width.
   void fit() {
-    if (!_canMove) return;
+    if (!canMove) return;
     if (_onFit != null) return _onFit();
     viewer.goTo(
       viewer.calcMatrixFor(
@@ -70,7 +77,7 @@ class PagesHandle {
   }
 
   void goToPage(int page) {
-    if (!_canMove || page < 1 || page > pageCount) return;
+    if (!canMove || page < 1 || page > pageCount) return;
     viewer.goToPage(pageNumber: page, anchor: PdfPageAnchor.top);
   }
 
@@ -80,7 +87,7 @@ class PagesHandle {
   /// Goes on by this many pages, or back. Quick presses add up, because the page in view follows only half way.
   Future<void> turn(int pages) async {
     final next = (_next ?? page.value) + pages;
-    if (!_canMove || next < 1 || next > pageCount) return;
+    if (!canMove || next < 1 || next > pageCount) return;
     _next = next;
     try {
       await viewer.goToPage(
@@ -94,12 +101,12 @@ class PagesHandle {
   }
 
   void goToEnd() {
-    if (_canMove) viewer.goToPage(pageNumber: pageCount, anchor: viewer.params.pageAnchorEnd);
+    if (canMove) viewer.goToPage(pageNumber: pageCount, anchor: viewer.params.pageAnchorEnd);
   }
 
   /// Follows a contents entry or link, keeping the zoom the person chose.
   void goToDest(PdfDest dest) {
-    if (!_canMove || dest.pageNumber < 1 || dest.pageNumber > pageCount) return;
+    if (!canMove || dest.pageNumber < 1 || dest.pageNumber > pageCount) return;
     final params = dest.params;
     final hasPosition = params != null && params.length >= 2 && params[1] != null;
     if (dest.command == PdfDestCommand.xyz && hasPosition) {

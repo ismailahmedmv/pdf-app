@@ -113,6 +113,7 @@ class _CommentPageState extends State<CommentPage> {
       _inFile = await commentsOf(widget.file);
       if (mounted) _session.addFromFile(_inFile);
     } on PdfEditException {
+      _session.endReading();
       if (mounted) _tell(context.words.commentsNotReadStill);
     }
   }

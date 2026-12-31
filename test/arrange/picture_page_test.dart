@@ -1,10 +1,13 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/arrange/picture_page.dart';
+import 'package:pdf_app/core/free_memory.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/core/picture_room.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
@@ -16,8 +19,40 @@ Future<Uint8List> png(int width, int height, ui.Color color) async {
   return (await image.toByteData(format: ui.ImageByteFormat.png))!.buffer.asUint8List();
 }
 
+/// A PNG that says it has 14,000 by 14,000 pixels.
+final hugePng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAANrAAADawCAAAAACBsKq1AAAADElEQVR4nGNgoD0AAABkAAGGZDw1AAAAAElFTkSuQmCC',
+);
+
+/// The start of a JPEG with three colours, of which [together] come at once. [kind] is 0xc2 for one that gets sharper
+/// step by step.
+Uint8List _jpeg({int kind = 0xc0, int together = 3}) => Uint8List.fromList([
+  ...[0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0],
+  ...[0xff, kind, 0, 17, 8, 1, 1, 1, 1, 3, ...List.filled(9, 1)],
+  ...[0xff, 0xda, 0, 12, together, ...List.filled(9, 0)],
+]);
+
+/// The start of a photo of [width] by [height] as newer phones make it, with a tile that has a size of its own.
+Uint8List _heic(int width, int height) {
+  List<int> size(int width, int height) => [
+    ...[0, 0, 0, 20, ...ascii.encode('ispe'), 0, 0, 0, 0],
+    for (final side in [width, height]) ...[side >> 24, side >> 16 & 255, side >> 8 & 255, side & 255],
+  ];
+  return Uint8List.fromList([
+    ...[0, 0, 0, 16, ...ascii.encode('ftypheic'), 0, 0, 0, 0],
+    ...size(512, 512),
+    ...size(width, height),
+  ]);
+}
+
 void main() {
   setUpAll(AppTester.prepare);
+
+  void setFree(int? bytes) {
+    final last = freeMemory;
+    addTearDown(() => freeMemory = last);
+    freeMemory = () => bytes;
+  }
 
   test('a sideways photo comes out upright', () async {
     // Stored 120 by 80 with red on its left, marked to be turned right.
@@ -34,6 +69,42 @@ void main() {
     expect(large.pixels.length, 2400 * 800 * 4);
     final small = await decodePicture(await png(30, 10, const ui.Color(0xFF0000FF)));
     expect((small.width, small.height), (30, 10));
+  });
+
+  test('photos of phones have room, small files that hold huge pictures have not', () {
+    setFree(4 << 30);
+    // As a camera makes them, at least.
+    Uint8List file(int size, [List<int> start = const []]) =>
+        Uint8List(size)..setRange(0, start.length, start);
+    for (final (name, picture, width, height, hasRoom) in [
+      ('JPEG of 200 million', _jpeg(), 16384, 12288, true),
+      ('JPEG as large as they get', _jpeg(), 65535, 65535, true),
+      ('HEIC of 200 million', file(5000000, _heic(16384, 12288)), 16384, 12288, true),
+      ('PNG of 108 million', file(20000000), 12000, 9000, true),
+      ('scan of paper in two colours', file(100000), 9921, 7016, true),
+      ('small PNG', file(700000), 14000, 14000, false),
+      ('padded PNG', file(90000000), 25000, 25000, false),
+      ('small HEIC', _heic(16384, 12288), 16384, 12288, false),
+      ('JPEG that is held as a whole', _jpeg(kind: 0xc2), 65535, 65535, false),
+      ('JPEG with its colours one by one', _jpeg(together: 1), 65535, 65535, false),
+    ]) {
+      expect(hasRoomForPicture(picture, width, height), hasRoom, reason: name);
+    }
+  });
+
+  test('with little free memory only smaller pictures have room', () {
+    setFree(100000000);
+    expect(hasRoomForPicture(Uint8List(100), 5000, 5000), isTrue);
+    expect(hasRoomForPicture(Uint8List(100), 5000, 5001), isFalse);
+    expect(hasRoomForPicture(_heic(5000, 5000), 5000, 5000), isFalse);
+    expect(hasRoomForPicture(_jpeg(), 16384, 12288), isTrue);
+  });
+
+  test('a picture without room is not unpacked', () async {
+    await expectLater(decodePicture(hugePng), throwsA(isA<PictureTooLarge>()));
+    // Android would unpack this one before it tells the size.
+    await expectLater(decodePicture(_heic(40000, 40000)), throwsA(isA<PictureTooLarge>()));
+    await expectLater(decodePicture(_heic(4000, 3000)), throwsA(isNot(isA<PictureTooLarge>())));
   });
 
   test('see-through colours are not darkened', () async {

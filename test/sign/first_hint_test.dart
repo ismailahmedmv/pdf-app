@@ -4,6 +4,7 @@ import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
 import 'package:pdf_app/tools/document_tools.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
 import 'fakes.dart';
@@ -53,25 +54,37 @@ void main() {
     expect((await tester.runAsync(readingMemory.settings))!.knowsSigning, isTrue);
   });
 
-  for (final (what, size, text, isThere) in [
-    ('a phone with large text', smallPhone, 2.0, true),
-    ('a small window with large text', const Size(720, 620), 2.0, false),
+  for (final (what, size, text, system) in [
+    ('a phone', phone, 1.0, TargetPlatform.android),
+    ('a phone with large text', smallPhone, 2.0, TargetPlatform.android),
+    ('a phone on its side', const Size(640, 360), 1.0, TargetPlatform.android),
+    ('a small window with large text', const Size(720, 620), 2.0, TargetPlatform.linux),
   ]) {
-    testWidgets(
-      'does not hide the page: $what',
-      variant: TargetPlatformVariant.only(isThere ? TargetPlatform.android : TargetPlatform.linux),
-      (tester) async {
-        await AppTester.loadFonts(tester);
-        final app = await AppTester.start(tester, size: size, text: text);
-        await app.open('beta.pdf', tool: signTool);
-        expect(find.text(first), isThere ? findsOneWidget : findsNothing);
-        expect(app.cutOff, isEmpty);
-        // The hint of a tool is always there: without it a tap on the page is a guess.
-        await app.tapText('Tick');
-        expect(find.text('Tap the page to add ticks'), findsOneWidget);
-      },
-    );
+    testWidgets('hides nothing of the pages: $what', variant: TargetPlatformVariant.only(system), (
+      tester,
+    ) async {
+      await AppTester.loadFonts(tester);
+      final app = await AppTester.start(tester, size: size, text: text);
+      await app.open('beta.pdf', tool: signTool);
+      final pages = tester.getRect(find.byType(PdfViewer)), hint = tester.getRect(find.text(first));
+      expect(hint.top, greaterThanOrEqualTo(pages.bottom));
+      expect(pages.height, greaterThan(hint.height));
+      expect(app.cutOff, isEmpty);
+      await app.picture('first hint on $what');
+      // The hint of a tool is always there: without it a tap on the page is a guess.
+      await app.tapText('Tick');
+      expect(find.text('Tap the page to add ticks'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
   }
+
+  testWidgets('leaves the room to the pages where it would take most of it', (tester) async {
+    await AppTester.loadFonts(tester);
+    final app = await AppTester.start(tester, size: smallPhone, text: 2, inDhivehi: true);
+    await app.open('form.pdf', tool: signTool);
+    expect(find.text(app.words.signHintFields), findsNothing);
+    expect(tester.getRect(find.byType(PdfViewer)).height, greaterThan(250));
+  });
 
   testWidgets('speaks of the fields of a form, and is not there while one is filled in', (tester) async {
     pdfEditor = FakeEditor(fields: formFields);

@@ -206,8 +206,8 @@ python3 tool/ios_test_log.py <run> --before <run>      what came out of it
 ```
 
 `--before` takes the last version that was released, or a run of it. Then only the pictures that changed are put side by
-side, on a few sheets. For the pictures of the Swift app, give the run of the checks of this commit and that of the last
-version. After a failure, repeat only that part: `--only taps`.
+side, on a few sheets, and the part `update` starts from that version. For the pictures of the Swift app, give the run of the
+checks of this commit and that of the last version. After a failure, repeat only that part: `--only taps`.
 
 | Part | The scripts do | Still to do for a release |
 | --- | --- | --- |
@@ -217,7 +217,7 @@ version. After a failure, repeat only that part: `--only taps`.
 | Random taps | `taps` does 2,000 things in each layout, three times, with new numbers each time. The Swift app has 200 seconds for each of three files | Nothing |
 | Accessibility | The names, size and contrast in the shared app, and Apple's own check in the Swift app. Only new notes are told | Use the app with a screen reader and with a keyboard only |
 | Speed: start, scrolling, a PDF of 1,000 pages and one of 300 MB | `speed` measures this version and the one before on the same computer. The Swift app is compared with its usual times | Try both files on a real device |
-| Update from the version before | Nothing yet. The first release has none | Install the old version, open files, leave work unfinished and change settings. After the update all of it must still be there |
+| Update from the version before | `update` lets the code of the old version leave files, settings, a signature and unfinished work of every tool, also of a file with a password. This version must find all of it and finish each work | On a real Android device, install the old version from Google Play, open a file, leave work unfinished and change a setting. After the update all of it must still be there |
 | The core: open, edit, sign, fill in, scan, Dhivehi text, save, share | The engine tests, and `try-out.yml` for part of it | Scan with a real camera, share, print |
 | Saved files in other apps | `files` opens every file of the engine tests in qpdf, Poppler and MuPDF | Open some in two apps that people use, and compare the pages, text, fields and comments with the original |
 | The icon next to others, when it is new | Nothing | Look up "PDF" and "sign PDF" in the App Store and on Google Play, and compare the icon with the first 20 of each, at the size of a phone. Tell the owner before the release if one is very close |

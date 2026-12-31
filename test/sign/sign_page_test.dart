@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
@@ -16,6 +17,7 @@ import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/workspace/quick_bar.dart';
 
 import '../app_tester.dart';
+import '../arrange/picture_page_test.dart' show hugePng;
 import 'fakes.dart';
 
 void main() {
@@ -373,6 +375,23 @@ void main() {
     await app.settle();
     await tester.tap(use.hitTestable());
     tester.view.viewInsets = FakeViewPadding.zero;
+    await app.settle();
+    expect(find.text('Tap the page where the signature goes'), findsOneWidget);
+  });
+
+  testWidgets('a picture that is too large for a signature is named', (tester) async {
+    await open(tester, FakeEditor(), fixture: 'beta.pdf');
+    await app.tapButton('Add a signature');
+    await app.tapText('Picture');
+    app.files.chosen = [PdfFile(name: 'huge.png', bytes: hugePng)];
+    await app.tapText('Choose a picture');
+    await app.until(() => find.byType(SnackBar).evaluate().isNotEmpty);
+    expect(find.textContaining('huge.png is too large for the memory of this device'), findsWidgets);
+    // Another one can be used.
+    app.files.chosen = [AppTester.read('test/arrange/sideways.jpg')];
+    await app.tapText('Choose a picture');
+    await app.until(() => find.text('Choose another picture').evaluate().isNotEmpty);
+    await tester.tap(use.hitTestable());
     await app.settle();
     expect(find.text('Tap the page where the signature goes'), findsOneWidget);
   });

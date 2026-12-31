@@ -37,6 +37,8 @@ struct PageInstructions {
         var spread: CGFloat
         /// Its letters, counted from `start`.
         var shapes: [LineText.Shape]
+        /// Whether it only draws a part of a letter that another piece says, such as its vowel sign.
+        var isPart = false
         /// The marked parts of the page that these words are in.
         fileprivate var parts: Parts?
         fileprivate var font: String
@@ -69,6 +71,8 @@ struct PageInstructions {
         /// What is said about it can stand in a list with names.
         var name: String?
         var hasWords: Bool
+        /// The letters that this part of the page stands for, when the file says so.
+        var text: String?
     }
 
     /// The parts that are open at one place. Those further out are shared, because a small file can have very many.
@@ -128,6 +132,8 @@ struct PageInstructions {
         self.bytes = bytes
         self.resources = resources
         try read()
+        readActualText()
+        findParts()
     }
 
     /// The instructions without some words and pictures. Whatever is drawn after them starts afresh.
@@ -215,12 +221,13 @@ struct PageInstructions {
     /// The letters of a line, or nil if the file doesn't say what they are.
     static func text(of line: [Words]) -> LineText? {
         guard let first = line.first, let turn = first.turn else { return nil }
-        let shapes = line.flatMap { piece in
+        // How it is drawn says which letter a vowel sign belongs to.
+        let shapes = line.sorted { $0.place.lowerBound < $1.place.lowerBound }.flatMap { piece in
             let away = CGPoint(x: piece.start.x - first.start.x, y: piece.start.y - first.start.y)
             let shift = [away.x, away.y, -away.x, -away.y][Int(turn) / 90]
             return piece.shapes.map { LineText.Shape(text: $0.text, from: $0.from + shift, to: $0.to + shift) }
         }
-        return LineText(shapes, size: line.map(\.size).max() ?? 1)
+        return LineText(shapes, size: line.map(\.size).max() ?? 1, isFixed: first.isFixed)
     }
 
     /// The names of pictures, facts and fonts of changed lines that the page doesn't use once these ones are gone.
@@ -268,6 +275,54 @@ struct PageInstructions {
 
         /// On white paper, words that can be seen through look lighter.
         var shownColor: [CGFloat]? { color.map { $0.map { $0 * strength + 1 - strength } } }
+    }
+
+    /// The list of letters of a font has only one text for each shape, but the same shape can stand for a letter with different
+    /// vowel signs. Office programs then say it at each place. Long texts are for screen readers, and don't tell which letter
+    /// is where.
+    private mutating func readActualText() {
+        var start = 0
+        while start < words.count {
+            let part = words[start].parts?.part
+            var end = start + 1
+            while end < words.count, end - start < 5, words[end].parts === words[start].parts { end += 1 }
+            defer { start = end }
+            guard let text = part?.text, !text.isEmpty, text.unicodeScalars.count <= 8, end == words.count || words[end].parts !== words[start].parts else { continue }
+            var shapes: [(piece: Int, shape: Int)] = []
+            for piece in start..<end { shapes += words[piece].shapes.indices.map { (piece, $0) } }
+            func width(_ at: (piece: Int, shape: Int)) -> CGFloat { words[at.piece].shapes[at.shape].to - words[at.piece].shapes[at.shape].from }
+            guard shapes.count <= 5, let widest = shapes.max(by: { width($0) < width($1) }), width(widest) > 0,
+                  // Several letters side by side have their own.
+                  shapes.filter({ width($0) > 0 }).count == 1 else { continue }
+            for at in shapes { words[at.piece].shapes[at.shape].text = at == widest ? text : nil }
+            words[widest.piece].isBlank = text.allSatisfy(\.isWhitespace)
+        }
+    }
+
+    /// Some programs draw a letter and its vowel sign as two shapes, and give the text of both to one of them. The other one
+    /// has no width and says nothing. It is no unknown sign then.
+    private mutating func findParts() {
+        func isEmpty(_ shape: LineText.Shape) -> Bool { shape.text == nil && shape.to == shape.from }
+        for index in words.indices where words[index].shapes.contains(where: isEmpty) {
+            let piece = words[index], reach = piece.size * 0.3
+            guard let turn = piece.turn else { continue }
+            let start = PageLines.along(piece.start, turn)
+            let near = [index, index - 1, index + 1].filter { words.indices.contains($0) && words[$0].turn == turn
+                && abs(PageLines.across(words[$0].start, turn) - PageLines.across(piece.start, turn)) < piece.size }
+            // One on each side is enough, or a long line would take minutes.
+            var whole: [(from: CGFloat, to: CGFloat)] = []
+            for other in near {
+                let from = PageLines.along(words[other].start, turn)
+                for shape in words[other].shapes where shape.isLetterWithMark { whole.append((from + shape.from - reach, from + shape.to + reach)) }
+            }
+            whole.sort { $0.from < $1.from }
+            words[index].shapes.removeAll { shape in
+                guard isEmpty(shape) else { return false }
+                let at = start + shape.from, before = PageLines.countBefore(whole) { $0.from <= at }
+                return whole[max(0, before - 4)..<before].contains { at <= $0.to }
+            }
+            words[index].isPart = words[index].shapes.isEmpty
+        }
     }
 
     private mutating func read() throws {
@@ -365,7 +420,7 @@ struct PageInstructions {
             case "BMC": parts = Parts(nil, in: parts)
             case "BDC":
                 let name = items.last?.name, about = name.map { resources.facts($0) } ?? items.last?.map ?? [:]
-                let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil })
+                let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil }, text: about["ActualText"]?.text)
                 if name != nil { named.append(part) }
                 if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts?.count ?? 0, depth: kept.count, number: part.number)) }
                 parts = Parts(part.number == nil && !part.hasWords ? nil : part, in: parts)

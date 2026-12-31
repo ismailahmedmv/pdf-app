@@ -63,9 +63,17 @@ class ToolFrame extends StatefulWidget {
 class _ToolFrameState extends State<ToolFrame> {
   FileController? _controller;
 
+  Size? _screen;
+
+  /// Whether the last change was more than the keyboard.
+  bool _hasTurned = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final screen = MediaQuery.sizeOf(context);
+    _hasTurned = screen != _screen;
+    _screen = screen;
     if (_controller != null) return;
     _controller = FileController.of(context)..toolPages = widget.pages;
     if (widget.work case final work?) _controller!.attach(work);
@@ -88,81 +96,117 @@ class _ToolFrameState extends State<ToolFrame> {
     super.dispose();
   }
 
+  /// Whether the keyboard leaves so little of the screen, as on a phone on its side, that with the bar at the top nobody
+  /// would see what they type.
+  static bool _isTight(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final room = MediaQuery.sizeOf(context).height - keyboard;
+    return keyboard > 0 && room < 140 + 60 * MediaQuery.textScalerOf(context).scale(1);
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = FileController.of(context);
     final isComputer = ScreenKind.of(context) == ScreenKind.computer;
+    final hasBar = !isComputer && !_isTight(context);
     final title = _FittingTitle(widget.title);
     // Beside the buttons, which grow with the letters.
     final hasRoom = MediaQuery.sizeOf(context).width >= 200 + 150 * MediaQuery.textScalerOf(context).scale(1);
-    return Scaffold(
-      appBar: isComputer
-          ? null
-          : AppBar(
-              leading: IconButton(
-                tooltip: context.words.closeWithoutKeeping,
-                icon: const Icon(Icons.close),
-                onPressed: controller.dropTool,
-              ),
-              titleSpacing: 4,
-              title: hasRoom ? title : null,
-              bottom: hasRoom ? null : _TitleLine(title: title),
-              actions: [
-                IconButton(
-                  tooltip: context.words.undo,
-                  icon: const Icon(Icons.undo),
-                  onPressed: controller.canUndo ? controller.undo : null,
-                ),
-                IconButton(
-                  tooltip: context.words.redo,
-                  icon: const Icon(Icons.redo),
-                  onPressed: controller.canRedo ? controller.redo : null,
-                ),
-                const SizedBox(width: 4),
-                FilledButton(
-                  onPressed: widget.work == null ? null : controller.finishTool,
-                  child: Text(context.words.done),
-                ),
-                const SizedBox(width: 12),
-              ],
-            ),
-      body: SafeArea(
-        top: false,
-        bottom: false,
-        child: PagesFrame(
-          pages: widget.pages,
-          comments: widget.comments,
-          right: widget.right,
-          hasQuickBar: isComputer && widget.hasQuickBar,
-          left: isComputer
-              ? SidePanel(
-                  title: widget.title,
-                  onBack: controller.toggleAllTools,
-                  onClose: controller.finishTool,
-                  child: LayoutBuilder(
-                    builder: (context, room) => PanelScroll(
-                      child: RoomBelow(
-                        height: room.maxHeight,
-                        below: widget.belowPanel,
-                        instead: widget.insteadBelow,
-                        child: widget.panel,
-                      ),
+    final bar = AppBar(
+      leading: IconButton(
+        tooltip: context.words.closeWithoutKeeping,
+        icon: const Icon(Icons.close),
+        onPressed: controller.dropTool,
+      ),
+      titleSpacing: 4,
+      title: hasRoom ? title : null,
+      bottom: hasRoom ? null : _TitleLine(title: title),
+      actions: [
+        IconButton(
+          tooltip: context.words.undo,
+          icon: const Icon(Icons.undo),
+          onPressed: controller.canUndo ? controller.undo : null,
+        ),
+        IconButton(
+          tooltip: context.words.redo,
+          icon: const Icon(Icons.redo),
+          onPressed: controller.canRedo ? controller.redo : null,
+        ),
+        const SizedBox(width: 4),
+        FilledButton(
+          onPressed: widget.work == null ? null : controller.finishTool,
+          child: Text(context.words.done),
+        ),
+        const SizedBox(width: 12),
+      ],
+    );
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: hasBar ? 1 : 0),
+      // In one step, the pages would jump by as much. It takes less time than the keyboard, so that these two hardly ever
+      // leave less room than there is in the end.
+      duration: _hasTurned || MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 100),
+      child: PagesFrame(
+        pages: widget.pages,
+        comments: widget.comments,
+        right: widget.right,
+        hasQuickBar: isComputer && widget.hasQuickBar,
+        left: isComputer
+            ? SidePanel(
+                title: widget.title,
+                onBack: controller.toggleAllTools,
+                onClose: controller.finishTool,
+                child: LayoutBuilder(
+                  builder: (context, room) => PanelScroll(
+                    child: RoomBelow(
+                      height: room.maxHeight,
+                      below: widget.belowPanel,
+                      instead: widget.insteadBelow,
+                      child: widget.panel,
                     ),
                   ),
-                )
-              : null,
-          child: widget.child,
-        ),
+                ),
+              )
+            : null,
+        child: widget.child,
       ),
-      // The bottom bar of a [Scaffold] stays behind the keyboard by itself.
-      bottomNavigationBar: isComputer
-          ? null
-          : Builder(
-              builder: (context) => Padding(
-                padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-                child: widget.bar,
+      builder: (context, part, pages) => Scaffold(
+        appBar: isComputer ? null : _PartOfBar(part: part, bar: bar),
+        body: SafeArea(top: false, bottom: false, child: pages!),
+        // The bottom bar of a [Scaffold] stays behind the keyboard by itself.
+        bottomNavigationBar: isComputer
+            ? null
+            : Builder(
+                builder: (context) => Padding(
+                  padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+                  child: widget.bar,
+                ),
               ),
-            ),
+      ),
+    );
+  }
+}
+
+/// The upper part of [bar], while it comes or goes.
+class _PartOfBar extends StatelessWidget implements PreferredSizeWidget {
+  const _PartOfBar({required this.part, required this.bar});
+
+  /// 1 for all of it.
+  final double part;
+  final PreferredSizeWidget bar;
+
+  @override
+  Size get preferredSize => Size.fromHeight(bar.preferredSize.height * part);
+
+  @override
+  Widget build(BuildContext context) {
+    // What is below keeps out of the way of the clock of the system.
+    final top = MediaQuery.paddingOf(context).top;
+    if (part == 0) return SizedBox(height: top);
+    final height = bar.preferredSize.height + top;
+    return ClipRect(
+      child: OverflowBox(alignment: Alignment.topCenter, minHeight: height, maxHeight: height, child: bar),
     );
   }
 }

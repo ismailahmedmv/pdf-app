@@ -28,7 +28,7 @@ abstract interface class ToolWork implements Listenable {
   ToolDraft? get draft;
 
   /// Goes on with a [draft] of the same tool on the same file. Called once, before the person has done anything.
-  /// Leaves out what it cannot read.
+  /// Leaves out what it cannot read. When it throws after that, the person is told that something is missing.
   Future<void> goOnWith(ToolDraft draft);
 }
 

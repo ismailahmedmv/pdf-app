@@ -321,7 +321,11 @@ class _WorkspacePageState extends State<WorkspacePage> {
             isShown: active == null,
             // Its messages belong above its own bar, and those of this page over whatever is in sight.
             child: ScaffoldMessenger(
-              child: HomePage(workspace: _workspace, view: _homeView),
+              child: HomePage(
+                workspace: _workspace,
+                view: _homeView,
+                isFileComing: widget.incomingFiles.isComing,
+              ),
             ),
           ),
           for (final tab in tabs)
@@ -425,7 +429,12 @@ class _PageState extends State<_Page> {
     enabled: widget.isShown,
     child: ExcludeFocus(
       excluding: !widget.isShown,
-      child: FocusScope(node: _focus, child: widget.child),
+      // A message stays with its page. Two pages can have the same one, which Flutter takes for one that moves
+      // to the next screen.
+      child: HeroMode(
+        enabled: false,
+        child: FocusScope(node: _focus, child: widget.child),
+      ),
     ),
   );
 }

@@ -484,4 +484,20 @@ class NativePdfiumLibrary extends PdfiumLibrary {
 
   @override
   int fontFlags(int font) => _pdfium.FPDFFont_GetFlags(_p(font));
+
+  @override
+  int pathDrawMode(int path, int fill, int stroke) =>
+      _pdfium.FPDFPath_GetDrawMode(_p(path), _p(fill), _p(stroke));
+
+  @override
+  int segmentCount(int path) => _pdfium.FPDFPath_CountSegments(_p(path));
+
+  @override
+  int segmentAt(int path, int index) => _pdfium.FPDFPath_GetPathSegment(_p(path), index).address;
+
+  @override
+  int segmentType(int segment) => _pdfium.FPDFPathSegment_GetType(_p(segment));
+
+  @override
+  int segmentPoint(int segment, int x, int y) => _pdfium.FPDFPathSegment_GetPoint(_p(segment), _p(x), _p(y));
 }

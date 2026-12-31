@@ -458,7 +458,7 @@ final class EditTests: XCTestCase {
                 // A picture that is the whole page is not offered here.
                 XCTAssertEqual(page.pictures.count, wanted.isScan ? 0 : wanted.pictures.count, what)
                 for expected in wanted.lines where expected.isLevel {
-                    guard let line = page.lines.first(where: { $0.text == expected.text }) else {
+                    guard let line = page.lines.first(where: { $0.text.replacingOccurrences(of: " +", with: " ", options: .regularExpression) == expected.text }) else {
                         XCTFail("\(what): \(expected.text) is not in \(page.lines.map(\.text))")
                         continue
                     }
@@ -471,6 +471,32 @@ final class EditTests: XCTestCase {
                 }
             }
         }
+    }
+
+    /// The same lines from Chrome and from LibreOffice, on a page for each font. Both write a letter and its vowel sign as one
+    /// shape or as two, each in its own way.
+    func testDhivehiFromOtherProgramsIsReadAsItWasWritten() throws {
+        for name in ["dhivehi", "signs"] {
+            let wanted = try String(decoding: made(name + ".txt"), as: UTF8.self).split(separator: "\n").map(String.init)
+            for program in ["browser", "office"] {
+                let document = try PDFWork.open(made("\(name)_\(program).pdf")), editor = try PageEditor(document)
+                var found: [String] = []
+                for page in 0..<document.pageCount { found += editor.page(page).lines.sorted { $0.start.y > $1.start.y }.map(\.text) }
+                XCTAssertEqual(found.sorted(), Array(repeating: wanted, count: name == "dhivehi" ? 2 : 1).joined().sorted(), "\(name) \(program)")
+            }
+        }
+    }
+
+    func testMoreWordsThanFitAreNotAdded() async throws {
+        let line = EditLine(text: "Short", wanted: 20, size: 20, color: [0, 0, 0], start: CGPoint(x: 100, y: 100), end: CGPoint(x: 150, y: 100), turn: 0)
+        let page = CGRect(x: 0, y: 0, width: 300, height: 300)
+        func fits(_ text: String, _ old: EditLine) -> Bool { old.with(text, face: old.face, wanted: old.wanted, on: page).hasRoom(from: old, on: page) }
+        XCTAssertTrue(fits("Short and a few more", line))
+        XCTAssertFalse(fits(String(repeating: "many words ", count: 6), line))
+        // Letters that were small before may stay so.
+        var small = line
+        (small.wanted, small.size) = (3, 3)
+        XCTAssertTrue(fits("Shorter", small))
     }
 
     /// Takes out each line and picture alone. Then every other line must stay, and nothing outside its place may look different.
@@ -809,6 +835,96 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(try found(at(5, 100, "ab") + at(20, 100, "cde"), resources: named), [",3 éfi."])
         XCTAssertEqual(try found("BT /F1 10 Tf 4 Tc 5 100 Td (a bone) Tj ( and a hen) Tj ET"), ["a bone and a hen"], "Letters that are set apart")
         XCTAssertEqual(try found(at(5, 124, "on and on and bang") + at(5, 112, "a hound had a bone") + row(4.5) + at(5, 88, "an ebb and a pond"))?.contains(whole), true)
+    }
+
+    /// The rules for lines are the same as in the shared app, which has these cases too, in `edit_lines_test.dart`.
+    func testNumbersAndRaisedFiguresStayApart() throws {
+        let rows = [("12", "bag"), ("140", "dog and hen"), ("1", "pen"), ("2500", "hound"), ("90", "pond")]
+        let table = rows.enumerated().map { at(60 - width($1.0), 180 - CGFloat($0) * 14, $1.0) + at(62.5, 180 - CGFloat($0) * 14, $1.1) }.joined()
+        XCTAssertEqual(try found(table)?.sorted(), rows.flatMap { [$0.0, $0.1] }.sorted())
+        let raised = at(20, 180, "H") + at(26.4, 178, "2", "/F1 6 Tf") + at(30, 180, "O and") + at(60.2, 180, "bread")
+            + at(20, 100, "one hound") + at(68, 104, "1", "/F1 6 Tf") + at(73, 100, "had a bone")
+        XCTAssertEqual(try found(raised)?.sorted(), ["H", "2", "O and bread", "one hound", "1", "had a bone"].sorted())
+    }
+
+    func testLinesThatStartWithTheSameWordStayWhole() throws {
+        let rows = ["bed 2 a bone", "bed 3 one hen", "bed 4 bread", "bed 5 an egg"]
+        let content = rows.enumerated().map { index, row in
+            var x: CGFloat = 20
+            return row.split(separator: " ").map { word in
+                defer { x += width(String(word)) + 2.78 }
+                return at(x, 180 - CGFloat(index) * 14, String(word))
+            }.joined()
+        }.joined()
+        XCTAssertEqual(try found(content), rows)
+    }
+
+    /// What a page says in a font whose list of letters is `names`.
+    private func named(_ content: String, _ names: String) throws -> [String]? {
+        let list = "begincmap 1 begincodespacerange <00> <FF> endcodespacerange \(names) endcmap"
+        let data = raw(content, font: EditTests.even + "/ToUnicode 6 0 R", more: ["<</Length \(list.utf8.count)>>\nstream\n\(list)\nendstream"])
+        return try PageInstructions(SavedFile(data), page: 0).lines()?.map { PageInstructions.text(of: $0)?.text ?? "" }
+    }
+
+    func testWordsFromRightToLeftWithRoomBetweenLetters() throws {
+        var x: CGFloat = 5
+        let row = ["bane", "onand", "hound", "ab", "gapu", "ebbe"].map { word in
+            defer { x += 6 }
+            return word.enumerated().map { index, letter in
+                defer { x += 5.56 + (index % 2 == 1 ? 0.9 : 0) }
+                return at(x, 100, String(letter))
+            }.joined()
+        }.joined()
+        XCTAssertEqual(try named(row, "1 beginbfrange <61> <7A> <0628> endbfrange")?.first?.split(separator: " ").count, 6)
+    }
+
+    /// `text` as it is seen, in a font that says that the digits from 1 stand for `letters`.
+    private func seen(_ text: String, _ letters: [String]) throws -> [String]? {
+        let digits = letters.enumerated().map { "<3\($0 + 1)> <\($1)>" }.joined(separator: " ")
+        return try named(at(5, 100, text), "1 beginbfrange <20> <30> <0020> endbfrange 1 beginbfrange <41> <7E> <0041> endbfrange 1 beginbfrange <35> <40> <0035> endbfrange \(letters.count) beginbfchar \(digits) endbfchar")
+    }
+
+    func testBracketsAndSignsBesideHebrewWords() throws {
+        let hebrew = ["05D0", "05D1"]
+        XCTAssertEqual(try seen("21 \\)Annual\\(", hebrew), ["\u{5D0}\u{5D1} (Annual)"])
+        XCTAssertEqual(try seen("21 \\(Annual\\)", hebrew), ["\u{5D0}\u{5D1} (Annual)"])
+        XCTAssertEqual(try seen("21 \\(221\\) 12", hebrew), ["\u{5D1}\u{5D0} (\u{5D0}\u{5D1}\u{5D1}) \u{5D0}\u{5D1}"])
+        for text in ["Age >98 years", "Temp< 95 today", "Total >= 98 days", "9 <8 and 7> 6", "Not so good :("] {
+            XCTAssertEqual(try seen(text.replacingOccurrences(of: "(", with: "\\(") + " 12", hebrew), ["\(text) \u{5D1}\u{5D0}"])
+        }
+        // Lam with khah between tah and alef, and lam with alef: one sign for both, and two.
+        for (khah, alef) in [("FCCB", "FEFB"), ("0644062E", "06440627")] {
+            XCTAssertEqual(try seen("4 321", ["0627", khah, "0637", alef]), ["\u{627}\u{644}\u{62E}\u{637} \u{644}\u{627}"], khah)
+        }
+    }
+
+    func testARowInOneTextKeepsItsRoom() throws {
+        let row = "01.03.2026  Rent          8,500.00            12,300.00", fixed = "/Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Courier/FirstChar 32/Widths[\(String(repeating: "600 ", count: 95))]>>>>"
+        XCTAssertEqual(try found("BT /F1 8 Tf 5 100 Td (\(row)) Tj ET", resources: fixed), [row])
+        func fits(_ text: String?, _ pattern: String) -> Bool { text?.range(of: "^\(pattern)$", options: .regularExpression) != nil }
+        let numbers = try found("BT /F1 10 Tf 5 100 Td [(one hen) -3000 (100) -5000 (20) -300 (and 3)] TJ ET")
+        XCTAssertEqual(fits(numbers?.first, "one hen {11,14}100 {19,22}20 and 3"), true, "\(numbers ?? [])")
+        let leftwards = try named("BT /F1 10 Tf 5 100 Td [(12.50) -4000 (340) -2000 (aaa) -300 (aa)] TJ ET",
+                                  "1 beginbfchar <61> <0780> endbfchar 1 beginbfrange <30> <39> <0030> endbfrange 1 beginbfchar <2E> <002E> endbfchar")
+        XCTAssertEqual(fits(leftwards?.first, "\u{780}{2} \u{780}{3} {7,10}340 {14,18}12.50"), true, "\(leftwards ?? [])")
+        let far = try found("BT /F1 10 Tf 5 100 Td [\(String(repeating: "(a) -400000000 ", count: 2000))(b)] TJ ET")
+        XCTAssertEqual((far?.first?.count ?? 0) < 20_000, true, "Room for more spaces than any page has")
+    }
+
+    /// Recognised words can stand a little below the line, as a line of their own.
+    func testAnUnseenCopyBelowItsLineGoesToo() throws {
+        let data = raw(at(20, 100, "Secret 4711") + at(20, 80, "Open words") + at(20, 93, "Secret 4711", "3 Tr /F1 10 Tf"), font: EditTests.even)
+        let all = try taken(data, lines: [0]).all
+        XCTAssertEqual(count("Secret", in: all), 0)
+        XCTAssertEqual(count("Open words", in: all), 1)
+    }
+
+    func testVeryMuchUnseenTextIsRefusedSoon() throws {
+        let start = Date()
+        let hidden = (0..<8).map { "1 0 0 1 5 \(100 + CGFloat($0) * 0.01) Tm (\(String(repeating: ".", count: 4900))) Tj" }.joined(separator: " ")
+        let rows = (0..<4000).map { "1 0 0 1 \(($0 % 40) * 5) \(97 + CGFloat($0 / 40) * 0.05) Tm (....) Tj" }.joined(separator: " ")
+        _ = try? taken(raw("BT /F1 0.7 Tf 3 Tr 10 Tz \(hidden) 0 Tr 100 Tz \(rows) ET", font: EditTests.even), lines: [0])
+        XCTAssertEqual(Date().timeIntervalSince(start) < 30, true, "\(Date().timeIntervalSince(start))")
     }
 
     /// Fonts of signs have a box where others have an o. Typing the line again would lose it.

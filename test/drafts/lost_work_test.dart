@@ -571,7 +571,8 @@ void main() {
       await device.rest();
       await app.tapText('Throw away');
       await app.tap(find.text('Throw away').last);
-      await device.rest();
+      // The work goes from the disk first, and then the file from the list.
+      await app.until(() => listed().length == 1);
       expect(
         [find.text('Unfinished work').evaluate(), listed()],
         [

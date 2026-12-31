@@ -80,8 +80,8 @@ abstract interface class PdfEditor {
   /// The lines of text and the pictures that are on a page already, for [editPages].
   Future<PageItems> readPageItems(PdfFile file, int page);
 
-  /// Takes texts and pictures out of pages and puts new pictures on top. Everything else stays as it was. Refuses when
-  /// that cannot be done for sure.
+  /// Takes texts and pictures out of pages and puts new pictures on top. Everything else stays as it was, but the copies
+  /// of a line that nobody sees go with it. Refuses when that cannot be done for sure.
   Future<Uint8List> editPages(PdfFile file, List<PageEdit> edits);
 
   /// Draws [area] of a page as it looks without the texts and pictures in [ids], with [scale] pixels a point. This is
@@ -273,7 +273,7 @@ class PageItems {
   /// False when the page is made in a way that this app cannot change. The lists are empty then.
   final bool canEdit;
 
-  /// Whether the page is one big picture and has no text that can be seen.
+  /// Whether the page is one big picture. It can still have a small line of text in [lines], as scanner apps add.
   final bool isScan;
 }
 
@@ -293,6 +293,7 @@ class PageLine {
     this.isBold = false,
     this.isItalic = false,
     this.family = LetterFamily.plain,
+    this.leavesWords = false,
     bool? isRightAligned,
     Rect? area,
   }) : area = area ?? box,
@@ -328,14 +329,21 @@ class PageLine {
   final bool isBold;
   final bool isItalic;
   final LetterFamily family;
+
+  /// Whether its words are also in a part of the page that cannot be changed, where nobody sees them. Searching and copying
+  /// still find them there after the line was deleted or changed.
+  final bool leavesWords;
 }
 
 class PictureOnPage {
-  const PictureOnPage({required this.id, required this.box});
+  const PictureOnPage({required this.id, required this.box, this.leavesWords = false});
 
   /// For [PageEdit.removed].
   final int id;
   final Rect box;
+
+  /// Whether unseen words over it stay when it is deleted, in the same way as with [PageLine.leavesWords].
+  final bool leavesWords;
 }
 
 /// The change to one page.

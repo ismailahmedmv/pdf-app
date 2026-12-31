@@ -42,8 +42,9 @@ class ScrollThrough extends StatelessWidget {
 /// Reports a tap as soon as the finger lifts. A plain tap would wait to see
 /// whether the viewer below gets a double tap.
 class QuickTap extends StatelessWidget {
-  const QuickTap({super.key, required this.onTap});
+  const QuickTap({super.key, required this.onTap, this.child});
   final void Function(Offset localPosition) onTap;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) => RawGestureDetector(
@@ -55,6 +56,7 @@ class QuickTap extends StatelessWidget {
         (recognizer) => recognizer.onTapUp = (details) => onTap(details.localPosition),
       ),
     },
+    child: child,
   );
 }
 

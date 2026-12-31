@@ -168,6 +168,32 @@ void main() {
       await early.goOnWith(draft);
       expect(values(early), ['yes=true']);
     });
+
+    test('of a very large form are quick to keep', timeout: const Timeout(Duration(seconds: 20)), () async {
+      PdfField field(int number, String value) => PdfField(
+        id: '$number',
+        name: '$number',
+        kind: PdfFieldKind.text,
+        page: 0,
+        rect: const Rect.fromLTWH(72, 100, 250, 26),
+        value: value,
+      );
+      final fields = [for (var i = 0; i < 1000; i++) field(i, 'Answer $i in this form. ' * 50)];
+      final before = session(fields)..moveToPage([for (var i = 0; i < 100; i++) '$i']);
+      for (final field in fields) {
+        before.setText(field, 'Not ${field.value}');
+      }
+      final draft = _onDisk(before.draft!);
+      expect(jsonEncode(draft.content).length, lessThan(200000));
+      final after = session(fields);
+      await after.goOnWith(draft);
+      expect(values(after), values(before));
+      expect(after.items.map(_describe), before.items.map(_describe));
+      // Never the words of something else.
+      final other = session([field(0, 'Something else in the form'), ...fields.skip(1)]);
+      await other.goOnWith(draft);
+      expect(other.items, isEmpty);
+    });
   });
 
   test('what is damaged does not cost the rest', () async {

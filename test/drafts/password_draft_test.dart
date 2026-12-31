@@ -4,13 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/crop/crop_work.dart';
+import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/sign/placed_item.dart';
+import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import '../arrange/arrange_tools.dart';
+import '../comment/comment_tester.dart';
 import 'draft_tester.dart';
 
 const _password = 'Correct-Horse-7';
@@ -24,12 +28,15 @@ void main() {
     return file.copyWith(bytes: bytes, password: password);
   }
 
-  /// Every PDF that is kept needs the password, and nothing says what it is.
-  Future<void> expectSafe(DraftTester device, {required int pdfs}) async {
+  /// Every PDF that is kept needs the password, and nothing says what it is. None of the [words] of the file is there.
+  Future<void> expectSafe(DraftTester device, {required int pdfs, Iterable<String> words = const []}) async {
     var count = 0;
     for (final file in device.files) {
       final bytes = file.readAsBytesSync();
-      expect(latin1.decode(bytes), isNot(contains(_password)));
+      final text = latin1.decode(bytes);
+      for (final word in [_password, ...words]) {
+        expect(text, isNot(contains(word)), reason: file.path);
+      }
       if (!file.path.endsWith('.pdf')) continue;
       count++;
       final pdf = PdfFile(name: 'x', bytes: bytes);
@@ -228,6 +235,116 @@ void main() {
     editor.canInspect = true;
     await device.goOn();
     expect((app.controller.tool, app.controller.work!.hasChanges), (arrangeTool, true));
+  });
+
+  testWidgets('lines of a locked file are kept without its words', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'edit/browser.pdf'));
+    app.controller.open(editTool).ignore();
+    EditSession session() => app.controller.work! as EditSession;
+    Future<void> readPage() async {
+      await app.until(() => app.controller.tool == editTool);
+      await app.until(() => session().itemsOn(0) != null);
+    }
+
+    await readPage();
+    final old = [for (final line in session().itemsOn(0)!.lines) line.text];
+    final words = old.take(3).join(' ').split(RegExp('[^A-Za-z]+')).where((word) => word.length > 3).toSet();
+    expect(words, containsAll(['Ferry', 'boat', 'harbour']));
+    void change(int index, String text) {
+      session()
+        ..edit(0, session().itemsOn(0)!.lines[index])
+        ..type(text, 0)
+        ..finishEditing();
+    }
+
+    final partly = '${old[1].substring(0, 9)}7 ${old[1].substring(9)}, tomorrow';
+    change(0, 'Something else');
+    change(1, partly);
+    session()
+      ..edit(0, session().itemsOn(0)!.lines[2])
+      ..delete();
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: words);
+    // What the person typed comes back, and what a line has kept of its words does too.
+    expect(jsonEncode(session().draft!.content), allOf(contains('Something else'), contains(', tomorrow')));
+
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await readPage();
+    await app.until(() => session().hasChanges);
+    final lines = {for (final line in session().changedLines(0)) line.line.text: line};
+    expect((lines[old[0]]!.text, lines[old[1]]!.text), ('Something else', partly));
+    expect(lines[old[2]]!.isRemoved, isTrue);
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: words);
+  });
+
+  testWidgets('comments of a locked file are kept without its words', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'engine/commented.pdf'));
+    app.controller.open(commentTool).ignore();
+    await app.until(() => app.controller.tool == commentTool && app.session.comments.isNotEmpty);
+    final comment = app.session.comments.firstWhere((comment) => comment.text == 'Plain');
+    app.session
+      ..startWriting(comment)
+      ..write('Plain and simple');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await app.until(() => app.controller.tool == commentTool && app.session.writing != null);
+    expect(app.session.written, 'Plain and simple');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
+  });
+
+  testWidgets('answers of a locked form are kept without its words', (tester) async {
+    final device = DraftTester(tester);
+    final form = AppTester.read('test/fixtures/engine/fields.pdf');
+    final fields = (await tester.runAsync(() => pdfEditor.readFields(form)))!;
+    final [name, note] = fields.where((field) => field.maxLength == 100 && !field.isReadOnly).toList();
+    final filled = await tester.runAsync(
+      () => pdfEditor.fill(
+        form,
+        values: [FieldValue.text(name.id, 'Aishath Zahira'), FieldValue.text(note.id, 'Harbour')],
+      ),
+    );
+    final bytes = await tester.runAsync(
+      () => pdfEditor.setPassword(form.copyWith(bytes: filled), _password, onlyForThisApp: true),
+    );
+    var app = await device.start();
+    await app.openFile(form.copyWith(bytes: bytes, password: _password));
+    app.controller.open(signTool).ignore();
+    SignSession session() => app.controller.work! as SignSession;
+    PdfField field(String id) => session().fields.firstWhere((field) => field.id == id);
+    Future<void> readFields() async {
+      await app.until(() => app.controller.tool == signTool && session().areFieldsRead);
+    }
+
+    await readFields();
+    session().setText(field(name.id), 'Aishath Zahira Ali');
+    // An answer that is too long for its field can go to the page. Then the field gets another one, or the old one again.
+    session().moveToPage([note.id]);
+    for (final now in ['', 'See the page', 'Harbour']) {
+      session().setText(field(note.id), now);
+      await device.wait();
+      await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
+      app = await device.stopAndStart();
+      await device.goOn();
+      await type(app, _password);
+      await readFields();
+      await app.until(() => session().hasChanges);
+      expect(session().textOf(field(name.id)), 'Aishath Zahira Ali');
+      expect(session().textOf(field(note.id)), now);
+      expect((session().items.single as TextItem).text, 'Harbour');
+    }
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
   });
 
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {

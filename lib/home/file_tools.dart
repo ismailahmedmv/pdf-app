@@ -4,9 +4,11 @@ import 'package:path/path.dart' as p;
 import '../arrange/combine_page.dart';
 import '../arrange/photo_pages.dart';
 import '../arrange/picture_page.dart';
+import '../arrange/source_files.dart';
 import '../core/cover.dart';
 import '../core/open_document.dart';
 import '../core/pdf_file.dart';
+import '../core/picture_room.dart';
 import '../files/file_service.dart';
 import '../scan/no_scanner_page.dart';
 import '../scan/scan_review.dart';
@@ -70,29 +72,25 @@ Future<_NewFile?> _usePictures(BuildContext context, [List<PdfFile>? files, Phot
   final look = photoPages ?? await askForPhotoPages(context);
   if (look == null || !context.mounted) return null;
   final pages = <PdfFile>[];
-  final unreadable = <String>[];
+  final unreadable = <String>[], tooLarge = <String>[];
   final bytes = await showCover(context, context.words.makingPdf, () async {
     for (final picture in pictures) {
       try {
         pages.add(await pictureAsPdf(picture, pages: look));
+      } on PictureTooLarge {
+        tooLarge.add(picture.name);
       } on Object {
         unreadable.add(picture.name);
       }
     }
     return pages.isEmpty ? null : joinPages(pages);
   });
-  if (unreadable.isNotEmpty && context.mounted) {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        scrollable: true,
-        title: Text(context.words.goodToKnow),
-        content: Text(
-          context.words.picturesLeftOut(unreadable.map(context.words.apart).join(context.words.listGap)),
-        ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(context), child: Text(context.words.ok))],
-      ),
-    );
+  if (context.mounted) {
+    final words = context.words;
+    await showNotes(context, [
+      if (unreadable.isNotEmpty) words.picturesLeftOut(unreadable.map(words.apart).join(words.listGap)),
+      if (tooLarge.isNotEmpty) words.picturesTooLarge(tooLarge.length, listNames(words, tooLarge)),
+    ]);
   }
   if (bytes == null) return null;
   final name = pictures.length == 1

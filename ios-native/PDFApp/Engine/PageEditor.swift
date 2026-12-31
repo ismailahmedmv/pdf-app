@@ -57,6 +57,12 @@ struct EditLine: Equatable, Identifiable {
         return new
     }
 
+    /// Whether this line, made from `old`, still has letters like those around it that can be read. Smaller ones only come
+    /// from the buttons, and from words that were as tight before.
+    func hasRoom(from old: EditLine, on page: CGRect) -> Bool {
+        size >= max(0.7 * old.with(old.text, face: face, wanted: wanted, on: page).size, min(4, old.size)) - 0.01
+    }
+
     var forLinks: PageLinks.NewLine {
         PageLinks.NewLine(text: text, box: box) { part in
             let line = EditLine.shaped(text, face: face, size: size, leftwards: isLeftwards), place = NSRange(part, in: text)

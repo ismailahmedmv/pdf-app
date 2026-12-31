@@ -118,9 +118,29 @@ never mirrored.
   the part of the page with the text and its look, so that the line can be typed in again. When the line goes, the font
   of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
   words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
-  scan. Think of it when a new kind of thing can go. `test/fixtures/edit` has a list of what is on each sample page
-  (`.json`), which the tests of the Swift app read too. `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart`
-  writes it again.
+  scan. `unseen_texts.dart` finds the copies of a line that nobody sees, over it, elsewhere or beside the page. Those in a
+  nested drawing stay, and `leavesWords` says so. `page_links.dart` takes off a link whose words went or say something
+  else, and never a comment or a form field. Think of all this when a new kind of thing can go. `test/fixtures/edit`
+  has a list of what is on each sample page (`.json`), which the tests of the Swift app read too.
+  `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
+- **When it is not clear whether texts are one line, they stay two.** A PDF only says where each text stands.
+  `page_lines.dart` looks at the room between them, at lines between them, and at what starts in the same place above
+  and below, or ends there when it is a number. A line taken for two is a small nuisance, but one that reaches into the
+  next column or cell loses words there. A sign that the file does not explain, such as a box to tick, is always a line of
+  its own, because typing cannot bring it back. For the same reason a line ends at a raised or lowered text. Wide room in
+  one text, such as a row of a bank statement, is kept as several spaces.
+- **Try each change in how lines are read with Dhivehi.** PDFium gives a letter and its vowel sign to one of the texts
+  that draw them, in any order, and says nothing of a space that is a text of its own. `page_lines.dart` finds both by
+  their places. It also turns brackets and quotation marks that come after a word from right to left, and the letters of
+  some Arabic shapes. `turnBack` and `orderShapes` undo that. `test/fixtures/edit/dhivehi.txt` and `signs.txt` have the
+  lines that Chrome and LibreOffice wrote into the files beside them, and `edit_lines_test.dart` reads them back.
+- **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
+  knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
+  seconds, and when another tool needs the memory. Then it is sent again.
+- **A small file can be made to keep the app busy for hours.** In `lib/engine/pdfium`, do not look at everything on a page
+  for each thing on it. A page with more than 20,000 texts and pictures or 5,000 lines cannot be edited. Where such a look
+  is needed, `unseen_texts.dart` and `page_links.dart` count what they compare, and refuse the page above a limit.
+  `TooMuchInStream` ends it before PDFium reads such a page, which can take longer than all the rest.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
@@ -131,9 +151,10 @@ never mirrored.
 - **Done does not go on in silence when the work is not on disk.** `keepNow` gives the reason, and `_takesRisk` in
   `file_view.dart` asks first.
 - **An address in a PDF is a stranger's.** Every link goes through `openLink` in `lib/core/open_link.dart`, which lets only web
-  and mail addresses pass, and the reader shows the site and the whole address before it opens. The app itself loads nothing.
-  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question. It leaves
-  out what stands before the real site, and keeps the end of a long name.
+  and mail addresses pass, and the reader shows the site and the address before it opens. The app itself loads nothing.
+  The line under the mouse (`link_address.dart`) can be cut short, so it never takes the place of that question. Whatever
+  is cut, such as an address of a million letters, leaves out what stands before the real site and keeps the end of a long
+  name, which says whose site it is.
 - **`assets/contact.txt` stays empty here.** The owner's address belongs only in the finished app, so the job that signs the
   Android app writes it into this file of the bundle (`put_in_contact` in `tool/play_store.py`). Without an address "Contact
   us" opens the public page for problems. A test fails when the file here is not empty.
@@ -153,10 +174,13 @@ never mirrored.
   neither offer nor keep files until it is gone.
 - **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer. While that
   question is open for a photo from outside, whatever else comes in waits, because it would close the question.
+- **Unpack every picture with `unpackPicture`,** which asks first whether there is room. A small file can hold one that takes
+  gigabytes. HEIC photos need that question before Flutter sees them, because Android unpacks them before it tells their size.
 - **Only Android has a `restorationScopeId`.** With one, the first frame is empty, and what counts on the first frame, such
   as the language of the texts for Windows, comes too early. `test/start_test.dart` starts the app as a real system does.
 - **A hint for beginners goes for good** once the person has done it: `knowsSigning` in `reading_memory.dart`.
-- **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it.
+- **Whatever the app newly keeps on the device belongs in `kept_view.dart`,** where people see it and can delete it. It also
+  belongs in `test/update/leave.dart`, which leaves it for the version after this one, and in `find_test.dart` beside it.
 - **A stored language of null means that nobody has asked yet.** Whoever deletes settings must leave it alone, or the
   question comes again. Tests show the question with `asksLanguage`.
 - **Do not put a `Localizations` inside another one.** It changes the language of the whole app for a screen reader.
@@ -164,6 +188,13 @@ never mirrored.
   Flutter's code, neither way works everywhere.
 - **Never write a password or an unlocked copy of a locked file to disk.** `lib/drafts` keeps locked files locked, and
   asks for the password again.
+- **Unfinished work never holds the words of the file.** A line, a comment or an answer that the person changed can keep some
+  of its old words. `lib/drafts/old_words.dart` writes down only their places, and the file gives them back. A new tool with
+  text has to do the same. `password_draft_test.dart` looks for such words in all that is kept.
+- **Nothing in a tool may change the height of the pages while somebody scrolls or types.** The view then counts another page
+  as the one in sight, and the two chase each other. Longer notices lie over the pages. `ToolPages.onLessRoom` tells when
+  the keyboard has taken room, and only then may the page move to the line being typed.
+- **Before moving the viewer, ask `PagesHandle.canMove`.** The viewer calls itself ready before it has laid out its pages.
 - **An open file reads its older versions from disk.** Compare `Contents`, not bytes, and expect that reading can fail.
 - **PDFium remembers fonts for as long as a document is open.** To check that a page still looks the same after a change,
   copy it to a fresh document before drawing it. A missing font is drawn as Helvetica, so that check does not see when
@@ -234,8 +265,9 @@ A test waits with `app.until` for the result of anything that uses the disk or P
 seconds for it. A fixed number of rounds with `app.settle` is only enough for what the app draws.
 
 `python3 tool/full_test.py --only pictures --before origin/main` shows only the screens that a change made different,
-side by side. It and `tool/ios_test_log.py` for the Swift app end in a few lines: read those, not the logs. Do not test
-by hand what a script can: write the test.
+side by side. `python3 tool/update_test.py --before app-v1.0.0` updates from that version, with the code of both: run it with
+the last release after a change to what is kept. These and `tool/ios_test_log.py` for the Swift app end in a few lines: read
+those, not the logs. Do not test by hand what a script can: write the test.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.
@@ -319,7 +351,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   device, and is a picture with unseen words over it. Search can miss a phrase in a changed line that goes from
   left-to-right to right-to-left words or back, because PDFium puts such parts in its own order. It finds the words on
   either side. Words that a file keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A
-  page with more than 32 MB of instructions cannot be edited. A screen reader hears the words of a page twice, once
+  page with more than 32 MB of instructions cannot be edited. Cells of a table with no more room between them than words
+  have, and nothing drawn there, are still one line. A screen reader hears the words of a page twice, once
   from the viewer of `pdfrx`.
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen

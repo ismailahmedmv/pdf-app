@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -53,12 +54,15 @@ enum HomeView {
 
 /// Everything outside an open file. A phone and a tablet have tabs at the bottom, a computer has a list at the left.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.workspace, required this.view});
+  const HomePage({super.key, required this.workspace, required this.view, required this.isFileComing});
 
   final Workspace workspace;
 
   /// The part in sight. Kept by whoever handles the system's way back.
   final ValueNotifier<HomeView> view;
+
+  /// See `IncomingFiles.isComing`.
+  final ValueListenable<bool> isFileComing;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -71,18 +75,45 @@ class _HomePageState extends State<HomePage> {
   bool _isByName = true;
   bool _isBusy = false;
 
+  /// Runs before the sign for a file on its way comes, and while it has to stay.
+  Timer? _signTimer;
+  bool _showsComing = false;
+
   RecentFiles get _recentFiles => widget.workspace.recentFiles;
 
   @override
   void initState() {
     super.initState();
     unawaited(_loadRecent());
+    widget.isFileComing.addListener(_onComing);
+    _onComing();
   }
 
   @override
   void dispose() {
+    widget.isFileComing.removeListener(_onComing);
+    _signTimer?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  /// Most files are there before anybody could see a sign. One that comes stays for a moment, or it would only blink.
+  void _onComing() {
+    final isComing = widget.isFileComing.value;
+    if (_showsComing) {
+      if (!isComing && !(_signTimer?.isActive ?? false)) setState(() => _showsComing = false);
+      return;
+    }
+    _signTimer?.cancel();
+    if (!isComing) return;
+    _signTimer = Timer(const Duration(milliseconds: 300), () {
+      setState(() => _showsComing = true);
+      _signTimer = Timer(const Duration(milliseconds: 500), _onComing);
+      // This screen is out of sight then, but not its messages.
+      if (widget.workspace.active != null) {
+        showMessage(Navigator.of(context).context, context.words.fileComing);
+      }
+    });
   }
 
   Future<void> _loadRecent() async {
@@ -424,8 +455,9 @@ class _HomePageState extends State<HomePage> {
             ),
           const SizedBox(width: 4),
         ],
-        bottom: _isBusy
-            ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
+        // Along the lower edge of the bar, so that nothing moves when it comes and goes.
+        flexibleSpace: _isBusy || _showsComing
+            ? const Align(alignment: Alignment.bottomCenter, child: LinearProgressIndicator())
             : null,
       ),
       body: SafeArea(
@@ -685,7 +717,7 @@ class _HomePageState extends State<HomePage> {
           Expanded(
             child: Column(
               children: [
-                SizedBox(height: 4, child: _isBusy ? const LinearProgressIndicator() : null),
+                SizedBox(height: 4, child: _isBusy || _showsComing ? const LinearProgressIndicator() : null),
                 Expanded(
                   child: switch (view) {
                     HomeView.tools => _buildComputerTools(),

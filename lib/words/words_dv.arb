@@ -199,6 +199,11 @@
   "@fileNotRead": {
     "source_text": "That file could not be read."
   },
+  "fileComing": "އިތުރު ފައިލެއް މި އެޕަށް އެބަ އާދެއެވެ.",
+  "@fileComing": {
+    "source_text": "Another file is on its way.",
+    "description": "While a file is open and another app gives this one a file that takes a while"
+  },
   "sharingFailed": "ޝެއަރެއް ނުކުރެވުނެވެ.",
   "@sharingFailed": {
     "source_text": "Sharing did not work."
@@ -480,10 +485,20 @@
     "source_text": "Delete line",
     "description": "Button"
   },
+  "editDeleteWholePicture": "މުޅި ފޮޓޯ ފޮހެލާ",
+  "@editDeleteWholePicture": {
+    "source_text": "Delete the whole picture",
+    "description": "Button, on a page that is one big picture"
+  },
   "editLineFull": "ފޮޅުވަތް ފުރިއްޖެއެވެ. އެހެންކަމުން އަކުރުތައް ކުޑަވަނީއެވެ",
   "@editLineFull": {
     "source_text": "The line is full, so its letters get smaller",
-    "description": "When a line reaches the edge of the page"
+    "description": "When a line reaches the edge of the page or what is beside it"
+  },
+  "editTooLong": "މި ލިޔުން މި ފޮޅުވަތަށްވުރެ ދިގުކަމުން އިތުރެއް ނުކުރެވުނެވެ.",
+  "@editTooLong": {
+    "source_text": "That text is too long for this line, so it was not added.",
+    "description": "After pasting or typing more than fits"
   },
   "editUnknownLetters": "މިއީ ކޮން އަކުރުތަކެއްކަން ފައިލުން އެނގެން ނެތެވެ. ފޮޅުވަތް އަލުން ލިޔުއްވާ، ނުވަތަ ފޮހެލައްވާށެވެ.",
   "@editUnknownLetters": {
@@ -493,6 +508,16 @@
   "@editOnlyDelete": {
     "source_text": "This line is not level, so you can only delete it.",
     "description": "For a line of text that goes up, down or at an angle"
+  },
+  "editLeavesWords": "ކުރީގެ ލިޔުން މި އެޕަކަށް ބަދަލުނުކުރެވޭ، މި ޞަފްޙާގެ ނުފެންނަ ބައެއްގައި ވެސް އެބައޮތެވެ. ހޯދާއިރު އެ ލިޔުން އަދި ވެސް ފެންނާނެއެވެ. ސިއްރު އެއްޗެއް ފޮނުއްވާނަމަ، ޞަފްޙާ ފޮޓޯގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ.",
+  "@editLeavesWords": {
+    "source_text": "The old words are also in an unseen part of this page, which the app can’t change. A search can still find them. To send something secret, save the page as a picture.",
+    "description": "For a line or a picture that is selected, changed or deleted"
+  },
+  "editMissed": "މިތަނުގައި މި އެޕަކަށް ބަދަލުކުރެވޭނެ އެއްޗެއް ނެތެވެ.",
+  "@editMissed": {
+    "source_text": "The app can’t change anything here.",
+    "description": "After a tap where there are no words and no picture, in place of editHint. As short as that"
   },
   "editScan": "މި ޞަފްޙާއަކީ ސްކޭނެކެވެ. އޭގެ ލިޔުމަކީ އެއް ފޮޓޯއެއްގެ ބައެއް ކަމުން، އެޑިޓެއް ނުކުރެވޭނެއެވެ.",
   "@editScan": {
@@ -511,6 +536,10 @@
   "@editAddInstead": {
     "source_text": "You can still put new text on top.",
     "description": "After editScan, editNotPossible or editNothing, above the button addText"
+  },
+  "editNeedsCopying": "މި ފައިލުގެ ވެރިފަރާތުން ކޮޕީކުރުމުގެ ހުއްދައެއް ނުދެއެވެ. އެޑިޓުކުރާއިރު އޭގެ ލިޔުން ކޮޕީކުރެވިދާނެއެވެ.",
+  "@editNeedsCopying": {
+    "source_text": "The owner of this file does not allow copying. In Edit, its words could be copied."
   },
   "editPicture": "ފޮޓޯ",
   "@editPicture": {
@@ -848,6 +877,11 @@
     "source_text": "Left out, because they may be damaged or of a kind that this device cannot read: {names}.",
     "description": "{names} are the names of files"
   },
+  "picturesTooLarge": "{count, plural, =1{{names} އަށްޓަކައި މި ޑިވައިސްގެ މެމޮރީ ނުފުދެއެވެ. ފުރަތަމަ އެ ފޮޓޯ ކުޑަކުރައްވާށެވެ.} other{{names} އަށްޓަކައި މި ޑިވައިސްގެ މެމޮރީ ނުފުދެއެވެ. ފުރަތަމަ އެ ފޮޓޯތައް ކުޑަކުރައްވާށެވެ.}}",
+  "@picturesTooLarge": {
+    "source_text": "{count, plural, =1{{names} is too large for the memory of this device. Make the picture smaller first.} other{{names} are too large for the memory of this device. Make the pictures smaller first.}}",
+    "description": "{names} are the names of files"
+  },
   "@_recent": {
     "description": "The list of recent files"
   },
@@ -949,9 +983,9 @@
     "source_text": "Keep a list of recent files",
     "description": "A switch"
   },
-  "keepRecentOn": "އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތަކާއި، ކޮމްޕިއުޓަރެއްގައި ނަމަ ހުޅުވިފައި ހުރި ފައިލްތައް މި އެޕުގައި ރައްކާކުރޭ",
+  "keepRecentOn": "{system, select, android{އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ} iOS{އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތައް މި އެޕުގައި ރައްކާކުރޭ} other{އެ ފައިލްތަކުގެ އަމިއްލަ ކޮޕީތަކާއި، ކިޔުއްވަމުން ގެންދެވި ޞަފްޙާއާއި، ބުކްމާކުތަކާއި، ހުޅުވިފައި ހުރި ފައިލްތައް މި އެޕުގައި ރައްކާކުރޭ}}",
   "@keepRecentOn": {
-    "source_text": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
+    "source_text": "{system, select, android{The app keeps private copies of them, the page where you stopped and your bookmarks} iOS{The app keeps private copies of them, the page where you stopped and your bookmarks} other{The app keeps private copies of them, the page where you stopped, your bookmarks and which ones were open}}",
     "description": "Below the switch while it is on"
   },
   "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއި، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
@@ -1014,9 +1048,9 @@
   "@contactUs": {
     "source_text": "Contact us"
   },
-  "contactPageHint": "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ",
+  "contactPageHint": "މިއިން ހުޅުވޭނީ GitHub ގައިވާ އާންމު ޞަފްޙާއެކެވެ. އެތަނުގައި ލިޔުއްވުމަށް އެކައުންޓެއް ބޭނުންވެއެވެ. އެތަނުގައި އަމިއްލަ މަޢުލޫމާތާއި ލިޔެކިޔުންތައް ނުޖައްސަވާށެވެ",
   "@contactPageHint": {
-    "source_text": "Opens a public page on GitHub. Do not put private details or documents there"
+    "source_text": "Opens a public page on GitHub, where you need an account to write. Do not put private details or documents there"
   },
   "contactMailHint": "މިއިން ހުޅުވޭނީ އީމެއިލް އެޕެވެ. އެޑްރެހަކީ {address} އެވެ",
   "@contactMailHint": {
@@ -2067,6 +2101,10 @@
   "linkText": "މި އެޕަކުން މި ބާވަތުގެ ލިންކެއް ނުހުޅުވޭނެއެވެ. އެހެން އެޕެއްގައި ބޭނުންކުރެއްވުމަށް ލިންކް ކޮޕީކުރައްވާށެވެ.",
   "@linkText": {
     "source_text": "This app cannot open this kind of link. Copy it to use in another app."
+  },
+  "linkGoesOn": "އެޑްރެސް ވަރަށް ދިގުކަމުން، މި ފެންނަނީ އެއިން ބައެކެވެ.",
+  "@linkGoesOn": {
+    "source_text": "This is only a part of the address, because it is very long."
   },
   "copyLink": "ލިންކް ކޮޕީކުރޭ",
   "@copyLink": {
@@ -3625,6 +3663,10 @@
   "@toolWorkNotRead": {
     "source_text": "What you did in this tool could not be read. The rest is here."
   },
+  "toolWorkPartlyRead": "މި ޓޫލުން ކުރެއްވި ބައެއް ކަންތައް ނުކިޔުނެވެ. އެހެން ހުރިހާ އެއްޗެއް މިތަނުގައި އެބަހުއްޓެވެ.",
+  "@toolWorkPartlyRead": {
+    "source_text": "Some of what you did in this tool could not be read. The rest is here."
+  },
   "tooBigToKeep": "މި ފައިލް މާ ބޮޑުކަމުން، ނުނިމި ހުރި މަސައްކަތެއް މި އެޕަކަށް ރައްކައެއް ނުކުރެވޭނެއެވެ. މެދުމެދުން ކޮޕީއެއް ސޭވްކުރައްވާށެވެ.",
   "@tooBigToKeep": {
     "source_text": "This file is too big for the app to keep your unfinished work. Save a copy now and then."
@@ -4045,6 +4087,24 @@
   "@helpCroppingText": {
     "source_text": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those."
   },
+  "helpChanging": "ޕީޑީއެފް އެއްގައިވާ ލިޔުން ބަދަލުކުރެވޭނެތަ؟",
+  "@helpChanging": {
+    "source_text": "Can I change words in a PDF?",
+    "description": "Question"
+  },
+  "helpChangingText": "ބަދަލުކުރެވޭނެއެވެ. އެއީ \"އެޑިޓުކުރޭ\" އިން، އެއް ފަހަރަކު އެއް ފޮޅުވަތެވެ. ބަދަލުކުރާ ފޮޅުވަތެއްގެ ހުރިހާ އަކުރެއް އެއް ގޮތަކަށް ހެދޭނެއެވެ. އެހެންކަމުން ބޯކޮށް ނުވަތަ ކުލަކޮށް ލިޔެފައިވާ ބަސްތައް ވެސް އެހެން ބަސްތަކާ އެއްގޮތްވާނެއެވެ. ދަށުން ދެމި ރޮނގުތަކާއި، ލިސްޓެއްގެ ކުރީގައިވާ ތިކިތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ލިޔުން ބަދަލުކުރުމުން އޭގެ ލިންކް ފޮހެވޭނެއެވެ. ސްކޭނަކީ ފޮޓޯއަކަށްވާތީ އޭގެ ލިޔުމަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ.",
+  "@helpChangingText": {
+    "source_text": "Yes, with Edit, line by line. A changed line gets one look: bold or coloured words become like the rest. A link goes when its words change. Underlines, and dots before a list, stay. A scan is a picture, so its words can’t be changed."
+  },
+  "helpEditing": "ފޮޅުވަތެއް ފޮހެލުމުން އެ މުޅިން ފޮހެވޭތަ؟",
+  "@helpEditing": {
+    "source_text": "Is a line that I delete gone for good?",
+    "description": "Question"
+  },
+  "helpEditingText": "އެ ޞަފްޙާއިން ފޮހެވޭނެއެވެ. އެއިން ބައެއް ބާކީވެއްޖެނަމަ، އެކަން އެންގޭނެއެވެ. އެކަމަކު އެ ލިޔުން ފައިލުގެ ނަމުގައި، ފައިލުގެ ސުރުޚީގައި ނުވަތަ އެހެން ޞަފްޙާއެއްގައި ވެސް އޮވެދާނެއެވެ. އެހެންކަމުން ސިއްރު އެއްޗެއް ފޮނުއްވުމުގެ ކުރިން އަލުން އެއްފަހަރު ބައްލަވާށެވެ.",
+  "@helpEditingText": {
+    "source_text": "It is gone from that page. If some of it stays, the app says so. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret."
+  },
   "helpSize": "ފައިލެއްގެ ސައިޒު ކުޑަ ނުވަނީ ކީއްވެ؟",
   "@helpSize": {
     "source_text": "Why did my file not get smaller?",
@@ -4120,9 +4180,9 @@
     "source_text": "Copy text, and save pages as pictures or text",
     "description": "In the list of uses"
   },
-  "useChange": "ޞަފްޙާގައި ހުރި އެއްޗެހި އެޑިޓުކޮށް، ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
+  "useChange": "ޞަފްޙާގެ ކައިރިތައް ކަނޑައި، ފައިލުގެ ސައިޒު ކުޑަކުރޭ",
   "@useChange": {
-    "source_text": "Edit what is on the pages, crop them, and make the file smaller",
+    "source_text": "Crop pages, and make the file smaller",
     "description": "In the list of uses"
   },
   "whoHasPassword": "މި ފައިލް ފޮނުއްވި ފަރާތުގެ އަތުގައި ވެސް އެ ޕާސްވޯޑް އޮވެދާނެއެވެ.",

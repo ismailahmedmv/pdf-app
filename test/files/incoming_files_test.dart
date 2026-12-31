@@ -126,6 +126,44 @@ void main() {
       expect([for (final arrival in got) (arrival.pdfs.length, arrival.wasChosen)], [(2, true), (2, false)]);
     });
 
+    test('tells while a file is on its way, until it is there or cannot be read', () async {
+      final incoming = IncomingFiles();
+      final got = listen(incoming);
+      await settle();
+      expect(incoming.isComing.value, isFalse);
+      for (final (index, entry) in [
+        {'name': 'a.pdf', 'path': write('a.pdf'), 'temporary': true},
+        {'name': 'b.pdf', 'problem': 'unreadable'},
+      ].indexed) {
+        waiting.add({'coming': true});
+        await announce();
+        await settle();
+        expect(incoming.isComing.value, isTrue);
+        expect(got.arrivals, hasLength(index));
+
+        var wasThere = false;
+        void look() => wasThere = got.arrivals.length == index + 1;
+        incoming.isComing.addListener(look);
+        waiting.add(entry);
+        await announce();
+        await settle();
+        incoming.isComing.removeListener(look);
+        expect((incoming.isComing.value, wasThere), (false, true));
+      }
+      expect((got.files.single.name, got.refused.single.name), ('a.pdf', 'b.pdf'));
+    });
+
+    test('hears at its start that the file that started it is on its way', () async {
+      final incoming = IncomingFiles();
+      waiting.add({'coming': true});
+      final got = listen(incoming);
+      await settle();
+      expect(incoming.isComing.value, isTrue);
+      expect(got.arrivals, isEmpty);
+      await got.subscription.cancel();
+      expect(incoming.isComing.value, isFalse);
+    });
+
     test('files are kept while nobody listens', () async {
       final incoming = IncomingFiles();
       await listen(incoming).subscription.cancel();

@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/change_document.dart';
 import '../core/close_page.dart';
 import '../core/open_document.dart';
+import '../core/pdf_file.dart';
+import '../core/picture_room.dart';
 import '../core/theme.dart';
 import '../files/file_service.dart';
 import '../words/words.dart';
@@ -161,11 +163,16 @@ class _SignaturePageState extends State<SignaturePage> {
   }
 
   Future<void> _choosePicture() async {
+    PdfFile? file;
     try {
-      final files = await fileService.pickPictures();
-      if (files.isEmpty) return;
-      final picture = await PictureSignature.decode(files.first.bytes);
+      file = (await fileService.pickPictures()).firstOrNull;
+      if (file == null) return;
+      final picture = await PictureSignature.decode(file.bytes);
       if (mounted) setState(() => _picture = picture);
+    } on PictureTooLarge {
+      if (!mounted) return;
+      final words = context.words;
+      showMessage(context, words.picturesTooLarge(1, words.apart(file!.name)));
     } on Object {
       if (mounted) showMessage(context, context.words.pictureNotOpened);
     }

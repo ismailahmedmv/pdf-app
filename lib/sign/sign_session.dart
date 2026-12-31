@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
 
@@ -61,6 +62,7 @@ class SignSession extends ChangeNotifier {
         if (!field.isReadOnly) field,
     ];
     _areFieldsRead = true;
+    endReading();
     _content = _withKnownFields(_content);
     for (final steps in [_undo, _redo]) {
       steps.setAll(0, [for (final step in steps) _withKnownFields(step)]);
@@ -70,6 +72,13 @@ class SignSession extends ChangeNotifier {
 
   bool get areFieldsRead => _areFieldsRead;
   bool _areFieldsRead = false;
+
+  /// Nothing more comes from the file, also when its fields could not be read.
+  void endReading() {
+    if (!_reading.isCompleted) _reading.complete();
+  }
+
+  final _reading = Completer<void>();
   Map<String, PdfField> _fieldsById = const {};
 
   /// The fields that can be filled in, in the order to step through them.
@@ -128,11 +137,22 @@ class SignSession extends ChangeNotifier {
   // Unfinished work
 
   /// See [ToolWork.draft].
-  ToolDraft? get draft => hasChanges ? writeSignDraft(_content) : null;
+  ToolDraft? get draft =>
+      hasChanges ? writeSignDraft(_content, fields: _fieldsById.keys, valueOf: _valueInFile) : null;
+
+  String _valueInFile(String id) => _fieldsById[id]?.value ?? '';
 
   /// See [ToolWork.goOnWith].
   Future<void> goOnWith(ToolDraft draft) async {
-    final (:items, :texts, :checks) = await readSignDraft(draft, newId: () => _nextId++, pageSize: pageSize);
+    if (needsFieldsInFile(draft.content)) await _reading.future;
+    if (_isClosed) return;
+    final (:items, :texts, :checks) = await readSignDraft(
+      draft,
+      newId: () => _nextId++,
+      pageSize: pageSize,
+      valueOf: _valueInFile,
+    );
+    if (_isClosed) return;
     _change(
       _withKnownFields(
         SignContent(
@@ -142,6 +162,15 @@ class SignSession extends ChangeNotifier {
         ),
       ),
     );
+  }
+
+  bool _isClosed = false;
+
+  @override
+  void dispose() {
+    _isClosed = true;
+    endReading();
+    super.dispose();
   }
 
   /// Without the answers from a draft that no field can take. All of them stay until the fields are read.
@@ -265,6 +294,10 @@ class SignSession extends ChangeNotifier {
   String? _activeFieldId;
   PdfField? get activeField => _fieldsById[_activeFieldId];
 
+  /// Whether the field or text in use has not had the keyboard yet. It gets that only once: when its page is scrolled
+  /// away and comes back, the pages must not move below the finger.
+  bool wantsKeyboard = false;
+
   void activateField(PdfField? field) {
     if (field?.isReadOnly ?? false) return;
     if (field?.id == _activeFieldId && _selectedId == null && _tool == null) return;
@@ -272,6 +305,7 @@ class SignSession extends ChangeNotifier {
       _finishEditing();
       _selectedId = null;
       _tool = null;
+      if (field.id != _activeFieldId) wantsKeyboard = true;
     }
     _mergeKey = null;
     _activeFieldId = field?.id;
@@ -490,7 +524,10 @@ class SignSession extends ChangeNotifier {
   }
 
   void _put(PlacedItem item, {required bool isSelected}) {
-    if (_tool == SignTool.text) _editingId = item.id;
+    if (_tool == SignTool.text) {
+      _editingId = item.id;
+      wantsKeyboard = true;
+    }
     if (isSelected) {
       _tool = null;
       _selectedId = item.id;
@@ -690,6 +727,7 @@ class SignSession extends ChangeNotifier {
     if (itemById(id) is! TextItem) return;
     select(id);
     _editingId = id;
+    wantsKeyboard = true;
     notifyListeners();
   }
 

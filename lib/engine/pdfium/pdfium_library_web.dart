@@ -475,4 +475,19 @@ class WebPdfiumLibrary extends PdfiumLibrary {
 
   @override
   int fontFlags(int font) => _call('FPDFFont_GetFlags', [font]);
+
+  @override
+  int pathDrawMode(int path, int fill, int stroke) => _call('FPDFPath_GetDrawMode', [path, fill, stroke]);
+
+  @override
+  int segmentCount(int path) => _call('FPDFPath_CountSegments', [path]);
+
+  @override
+  int segmentAt(int path, int index) => _call('FPDFPath_GetPathSegment', [path, index]);
+
+  @override
+  int segmentType(int segment) => _call('FPDFPathSegment_GetType', [segment]);
+
+  @override
+  int segmentPoint(int segment, int x, int y) => _call('FPDFPathSegment_GetPoint', [segment, x, y]);
 }

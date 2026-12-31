@@ -392,6 +392,7 @@
 "The line is full, so its letters get smaller" = "ފޮޅުވަތް ފުރިފައިވާތީ އަކުރުތައް ކުޑަވަނީއެވެ";
 "The file doesn't say which letters these are. Type the line again, or delete it." = "މިއީ ކޮން އަކުރުތަކެއްކަމެއް ފައިލަކު ނެތެވެ. މި ފޮޅުވަތް އަލުން ލިޔުއްވާ، ނުވަތަ ފޮހެލައްވާށެވެ.";
 "This line or picture can't be changed. The rest of the page would move." = "މި ފޮޅުވަތަކަށް ނުވަތަ ފޮޓޯއަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ. އޭރުން ޞަފްޙާގެ އެހެން ތަންތަން ޖެހިގެންދާނެއެވެ.";
+"That text is too long for this line, so it was not added." = "މި ލިޔުން މި ފޮޅުވަތަށްވުރެ ދިގުކަމުން އިތުރެއް ނުކުރެވުނެވެ.";
 "The words in this PDF can't be edited. The file is built in a way that the app doesn't know." = "މި ޕީޑީއެފްގެ ލިޔުން އެޑިޓެއް ނުކުރެވޭނެއެވެ. ފައިލް ހަދާފައިވަނީ މި އެޕަށް ނޭނގޭ ގޮތަކަށެވެ.";
 "This file is signed" = "މިއީ ސޮއިކޮށްފައިވާ ފައިލެކެވެ";
 "Someone signed it with a certificate. If you edit it, the signature is no longer valid in your copy. The original stays as it is." = "މި ފައިލުގައި ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައިވެއެވެ. އެޑިޓްކޮށްފިނަމަ، ތިޔަ ކޮޕީގައި އެ ސޮއި ސައްޙައެއް ނުވާނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.";

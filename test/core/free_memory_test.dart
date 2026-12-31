@@ -20,16 +20,33 @@ void main() {
     expect(freeMemory(), inInclusiveRange(1 << 20, 1 << 46));
   }, testOn: 'linux');
 
+  test('what is free is enough for as much, and nobody knows counts as enough', () {
+    setFree(100);
+    expect([hasFreeMemory(100), hasFreeMemory(101)], [true, false]);
+    setFree(null);
+    expect(hasFreeMemory(1 << 40), isTrue);
+  });
+
   test(
-    'a change takes five times the size of the file, or six for its pages, of two thirds of what is free',
+    'a change takes five times the size of the file, or seven for its pages, of two thirds of what is free',
     () {
       setFree(1500);
       expect([mayLackMemory(200), mayLackMemory(201)], [false, true]);
-      expect([mayLackMemory(166, arranges: true), mayLackMemory(167, arranges: true)], [false, true]);
+      expect([mayLackMemory(142, arranges: true), mayLackMemory(143, arranges: true)], [false, true]);
       setFree(null);
       expect(mayLackMemory(1 << 40), isFalse);
     },
   );
+
+  test('changing text takes six times the size of the file, and a locked file two more for each change', () {
+    setFree(1500);
+    expect([mayLackMemory(166, edits: true), mayLackMemory(167, edits: true)], [false, true]);
+    expect([mayLackMemory(142, isLocked: true), mayLackMemory(143, isLocked: true)], [false, true]);
+    bool lacks(int size, {bool edits = false}) =>
+        mayLackMemory(size, edits: edits, arranges: !edits, isLocked: true);
+    expect([lacks(125, edits: true), lacks(126, edits: true)], [false, true]);
+    expect([lacks(111), lacks(112)], [false, true]);
+  });
 
   testWidgets('asks before a tool opens that may need more memory than is free', (tester) async {
     setFree(1000);
@@ -152,7 +169,7 @@ void main() {
       await app.press('Add PDF files');
       await app.until(() => app.controller.work?.hasChanges ?? false);
       // Enough for the open file alone.
-      setFree(added.bytes.length * 6);
+      setFree(added.bytes.length * 7);
       expect(mayLackMemory(app.controller.file.file.bytes.length, arranges: true), isFalse);
       app.controller.finishTool().ignore();
       await app.until(() => question.evaluate().isNotEmpty);

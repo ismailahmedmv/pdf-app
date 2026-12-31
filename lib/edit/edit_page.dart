@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../core/open_document.dart';
+import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/page_places.dart';
 import '../tools/document_tools.dart';
@@ -48,7 +49,7 @@ class _EditPageState extends State<EditPage> {
 
   /// What was last brought into view, to notice when that must be done again.
   Object? _shown;
-  bool _wasTyping = false;
+  PageLine? _typedIn;
 
   int get _page => _pages.page.value - 1;
 
@@ -76,24 +77,26 @@ class _EditPageState extends State<EditPage> {
   void _follow() {
     final editing = _session.editing;
     // The keys work in the pages again after typing.
-    if (_wasTyping && editing == null) _pagesFocus.requestFocus();
-    _wasTyping = editing != null;
+    if (_typedIn != null && editing == null) _pagesFocus.requestFocus();
+    final opens = editing != null && editing.line != _typedIn;
+    _typedIn = editing?.line;
     final shown = editing == null
         ? _session.selected
         : (editing.line, editing.text, editing.shownSize, _session.cursor);
     if (shown == _shown) return;
     _shown = shown;
-    _revealSoon();
+    _revealSoon(opens: opens);
   }
 
-  /// After the bars and the keyboard have taken their place.
-  void _revealSoon() => WidgetsBinding.instance.addPostFrameCallback((_) {
+  /// After the bars and the keyboard have taken their place. Small letters get larger only when a line [opens], because the
+  /// person may want to see more of the page meanwhile.
+  void _revealSoon({bool opens = false}) => WidgetsBinding.instance.addPostFrameCallback((_) {
     if (!mounted) return;
     if (_session.editing case final editing?) {
       _places.show(
         editing.page,
         editing.textBox,
-        fontSize: editing.shownSize,
+        fontSize: opens ? editing.shownSize : null,
         end: editing.cursorAt(_session.cursor),
       );
     } else if (_session.selected case final selected?) {
@@ -191,7 +194,27 @@ class _EditPageState extends State<EditPage> {
     pages: _pages,
     focusNode: _pagesFocus,
     onTapOutside: () => _session.select(null),
-    onViewSizeChanged: _revealSoon,
+    onLessRoom: (before) {
+      final isInSight = switch ((_session.editing, _session.selected)) {
+        (final editing?, _) => _places.wasInSight(editing.page, editing.textBox, before),
+        (_, final selected?) => _places.wasInSight(selected.page, _boxOf(selected) ?? Rect.zero, before),
+        _ => false,
+      };
+      if (isInSight) _revealSoon();
+    },
+    chosenZoom: () => _places.chosenZoom,
+    roomBelow: (context) =>
+        ScreenKind.of(context) == ScreenKind.computer ? 0 : EditNoticeBox.highestOn(context),
+    over: (context, size) => [
+      // A computer has it in the panel.
+      if (ScreenKind.of(context) != ScreenKind.computer)
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: _following((_) => EditNoticeBox(session: _session, page: _page, viewHeight: size.height)),
+        ),
+    ],
     layer: (context, page, scale) =>
         EditLayer(key: ValueKey(page), session: _session, page: page, scale: scale),
   );

@@ -16,6 +16,7 @@ import '../core/question_buttons.dart';
 import '../core/theme.dart';
 import '../drafts/draft.dart';
 import '../drafts/draft_keeper.dart';
+import '../edit/edit_session.dart';
 import '../engine/editor_provider.dart';
 import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
@@ -268,6 +269,7 @@ class _FileViewState extends State<FileView> implements FileController {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final work = this.work;
+    var isWhole = false;
     try {
       await _during((words) => words.bringingBack, () async {
         final files = [
@@ -275,6 +277,7 @@ class _FileViewState extends State<FileView> implements FileController {
         ];
         await work?.goOnWith((content: draftWork.content, files: files));
       });
+      isWhole = true;
     } on Object {
       // The tool has less than before, or nothing. See below.
     }
@@ -283,7 +286,11 @@ class _FileViewState extends State<FileView> implements FileController {
       showMessage(context, context.words.workNotReadAtHome);
       return widget.workspace.giveBack(widget.tab);
     }
-    if (!(work?.hasChanges ?? false)) _tell((words) => words.toolWorkNotRead);
+    if (!(work?.hasChanges ?? false)) {
+      _tell((words) => words.toolWorkNotRead);
+    } else if (!isWhole) {
+      _tell((words) => words.toolWorkPartlyRead);
+    }
     _keeper
       ..isPaused = false
       ..changed();
@@ -364,7 +371,8 @@ class _FileViewState extends State<FileView> implements FileController {
       file,
       isAllowed: allowsTool(facts, tool) && !isForbidden,
       arranges: tool == arrangeTool,
-      liftLimits: () => _liftLimits(problem: context.words.changeNotAllowed),
+      edits: tool == editTool,
+      liftLimits: () => _liftLimits(problem: limitOn(context.words, facts, tool)),
     );
   }
 
@@ -446,7 +454,14 @@ class _FileViewState extends State<FileView> implements FileController {
   /// would then be lost, and is null when it would not.
   Future<bool> _takesRisk(ToolWork work, Wording? unkept) async {
     final added = work.draft?.files.fold(0, (size, file) => size + file.bytes.length) ?? 0;
-    if (!await mayTakeMemory(_context, file, added: added, arranges: work is PageWork) || !mounted) {
+    if (!await mayTakeMemory(
+          _context,
+          file,
+          added: added,
+          arranges: work is PageWork,
+          edits: work is EditSession,
+        ) ||
+        !mounted) {
       return false;
     }
     if (unkept == null) {

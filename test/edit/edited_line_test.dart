@@ -8,11 +8,18 @@ import 'package:pdf_app/edit/edited_line.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 
-PageLine _line(String text, {double width = 100, double size = 10, bool isRightToLeft = false}) => PageLine(
-  ids: const {0},
+PageLine _line(
+  String text, {
+  int id = 0,
+  Offset at = const Offset(20, 20),
+  double width = 100,
+  double size = 10,
+  bool isRightToLeft = false,
+}) => PageLine(
+  ids: {id},
   text: text,
-  box: Rect.fromLTWH(20, 20, width, size),
-  baseline: 28,
+  box: at & Size(width, size),
+  baseline: at.dy + 8,
   size: size,
   color: 0xFF000000,
   isRightToLeft: isRightToLeft,
@@ -42,13 +49,15 @@ void main() {
   final realEditor = pdfEditor;
   tearDown(() => pdfEditor = realEditor);
 
-  Future<EditSession> start(PageLine line) async {
-    pdfEditor = _Editor(PageItems(lines: [line], pictures: const [], canEdit: true, isScan: false));
+  Future<EditSession> start(PageLine line, {List<PageLine> others = const []}) async {
+    pdfEditor = _Editor(
+      PageItems(lines: [line, ...others], pictures: const [], canEdit: true, isScan: false),
+    );
     final session = EditSession(
       file: PdfFile(name: 'a.pdf', bytes: Uint8List(1)),
       pageSizes: const [Size(600, 800)],
       onProblem: (problem) => fail('$problem'),
-    )..want(0);
+    )..enter(0);
     addTearDown(session.dispose);
     await pumpEventQueue();
     return session;
@@ -96,6 +105,31 @@ void main() {
       ..edit(0, line)
       ..delete();
     expect((session.hasChanges, session.changedLines(0).single.isDeleted), (true, true));
+  });
+
+  test('a line ends where the next one at its height begins, on the side to which it goes', () async {
+    const text = 'މިއަދު މާލެއަށް ދާން';
+    final others = [
+      _line('left', id: 1, at: const Offset(20, 21), width: 60),
+      _line('right', id: 2, at: const Offset(400, 19), width: 60),
+      _line('above', id: 3, at: const Offset(150, 11)),
+      _line('below', id: 4, at: const Offset(150, 29)),
+    ];
+    for (final (isRightToLeft, from, end) in [(true, 88.0, 300.0), (false, 200.0, 392.0)]) {
+      final line = _line(text, at: const Offset(200, 20), isRightToLeft: isRightToLeft);
+      final session = await start(line, others: others);
+      session
+        ..edit(0, line)
+        ..type(text * 6, 0);
+      final long = session.editing!;
+      expect(long.isFull, isTrue);
+      expect(long.textBox.left, closeTo(from, 1));
+      expect(long.textBox.right, closeTo(end, 1));
+      // It comes back in the same way.
+      final again = await start(line, others: others);
+      await again.goOnWith(session.draft!);
+      expect(again.changedLines(0).single.textBox, long.textBox);
+    }
   });
 
   test('very large and very small letters stay as they are in unfinished work', () async {

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../core/pdf_file.dart';
+import '../core/picture_room.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 
@@ -21,7 +22,7 @@ enum PhotoPages {
   a4,
 }
 
-/// Turns the undecoded [picture] into a PDF with one page.
+/// Turns the undecoded [picture] into a PDF with one page. Throws a [PictureTooLarge] when that needs too much memory.
 Future<PdfFile> pictureAsPdf(PdfFile picture, {PhotoPages pages = PhotoPages.ownShape}) async {
   final decoded = await decodePicture(picture.bytes);
   final size = pictureToPageSize(decoded.width, decoded.height);
@@ -37,31 +38,15 @@ Future<PdfFile> pictureAsPdf(PdfFile picture, {PhotoPages pages = PhotoPages.own
   return PdfFile(name: picture.name, bytes: bytes);
 }
 
-/// Decodes upright, because Flutter applies the orientation stored in photos,
-/// and no larger than [maxPictureSide].
+/// Decodes no larger than [maxPictureSide]. See [unpackPicture].
 Future<RgbaPicture> decodePicture(Uint8List bytes) async {
-  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-  final codec = await ui.instantiateImageCodecWithSize(
-    buffer,
-    getTargetSize: (width, height) {
-      final scale = min(1.0, maxPictureSide / max(width, height));
-      return ui.TargetImageSize(
-        width: max(1, (width * scale).round()),
-        height: max(1, (height * scale).round()),
-      );
-    },
-  );
+  final image = await unpackPicture(bytes, longestSide: maxPictureSide);
   try {
-    final image = (await codec.getNextFrame()).image;
-    try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
-      if (data == null) throw const FormatException('Picture has no pixels');
-      return RgbaPicture(pixels: data.buffer.asUint8List(), width: image.width, height: image.height);
-    } finally {
-      image.dispose();
-    }
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+    if (data == null) throw const FormatException('Picture has no pixels');
+    return RgbaPicture(pixels: data.buffer.asUint8List(), width: image.width, height: image.height);
   } finally {
-    codec.dispose();
+    image.dispose();
   }
 }
 

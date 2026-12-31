@@ -5,6 +5,7 @@ import '../core/damage.dart';
 import '../core/open_document.dart';
 import '../core/owner_password.dart';
 import '../core/pdf_file.dart';
+import '../core/picture_room.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
@@ -50,15 +51,18 @@ Future<List<PdfFile>> _asPdfs(
   List<String> notes,
 ) async {
   final converted = <PdfFile>[];
-  final failed = <String>[];
+  final failed = <String>[], tooLarge = <String>[];
   for (final picture in pictures) {
     try {
       converted.add(await pictureAsPdf(picture, pages: pages));
+    } on PictureTooLarge {
+      tooLarge.add(picture.name);
     } on Object {
       failed.add(picture.name);
     }
   }
   if (failed.isNotEmpty) notes.add(words.picturesNotAdded(failed.length, listNames(words, failed)));
+  if (tooLarge.isNotEmpty) notes.add(words.picturesTooLarge(tooLarge.length, listNames(words, tooLarge)));
   return converted;
 }
 

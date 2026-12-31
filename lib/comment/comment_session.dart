@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../core/pdf_file.dart';
@@ -21,6 +23,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   List<PdfComment> _inFile = const [];
   bool _isFileRead = false;
+  final _reading = Completer<void>();
   CommentChanges _now = (added: const [], texts: const {}, removed: const {});
   final _before = <CommentChanges>[];
   final _after = <CommentChanges>[];
@@ -39,11 +42,17 @@ class CommentSession extends ChangeNotifier implements ToolWork {
   void addFromFile(List<PdfComment> comments) {
     _inFile = comments;
     _isFileRead = true;
+    endReading();
     _now = _withKnownComments(_now);
     for (final steps in [_before, _after]) {
       steps.setAll(0, [for (final step in steps) _withKnownComments(step)]);
     }
     _update();
+  }
+
+  /// Nothing more comes from the file, also when its comments could not be read.
+  void endReading() {
+    if (!_reading.isCompleted) _reading.complete();
   }
 
   // What the next one is like
@@ -408,7 +417,7 @@ class CommentSession extends ChangeNotifier implements ToolWork {
     const newId = 'new';
     return (
       content: {
-        ...writeCommentDraft(_withWords(newId)),
+        ...writeCommentDraft(_withWords(newId), inFile: _inFile),
         if (writing != null) 'writing': writing.id.isEmpty ? newId : writing.id,
       },
       files: const [],
@@ -417,8 +426,10 @@ class CommentSession extends ChangeNotifier implements ToolWork {
 
   @override
   Future<void> goOnWith(ToolDraft draft) async {
+    if (needsCommentsInFile(draft.content)) await _reading.future;
+    if (_isClosed) return;
     final (:added, :texts, :removed) = _withKnownComments(
-      readCommentDraft(draft.content, pageCount: pageCount),
+      readCommentDraft(draft.content, pageCount: pageCount, inFile: _inFile),
     );
     if (added.isEmpty && texts.isEmpty && removed.isEmpty) return;
     final ids = <Object?, String>{};
@@ -431,6 +442,15 @@ class CommentSession extends ChangeNotifier implements ToolWork {
     // Not there while the comments in the file are not read. Then the words are in it all the same.
     final writing = comments.where((comment) => comment.id == (ids[id] ?? id)).firstOrNull;
     if (writing != null) startWriting(writing);
+  }
+
+  bool _isClosed = false;
+
+  @override
+  void dispose() {
+    _isClosed = true;
+    endReading();
+    super.dispose();
   }
 
   /// Without the changes from a draft to comments that the file does not have, or that cannot be changed. All of them

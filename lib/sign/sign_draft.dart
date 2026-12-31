@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import '../core/pdf_file.dart';
+import '../drafts/old_words.dart';
 import '../workspace/tool_work.dart';
 import 'ink_color.dart';
 import 'placed_item.dart';
@@ -12,8 +13,25 @@ import 'signature_art.dart';
 final _known = Expando<Map<String, Object?>>();
 
 /// [content] to keep on disk. Every signature is in it once, however often it is on the pages, and the picture of one
-/// is a file beside it.
-ToolDraft writeSignDraft(SignContent content) {
+/// is a file beside it. [valueOf] is what one of the [fields] has in the file, and those words are not kept.
+ToolDraft writeSignDraft(
+  SignContent content, {
+  required Iterable<String> fields,
+  required String Function(String id) valueOf,
+}) {
+  final placed = KnownWords(
+    [
+      for (final item in content.items)
+        if (item is TextItem) item.text,
+    ].join('\n'),
+  );
+  // An answer that did not fit in its field was put on the page. The field can have another one by now, or its old one
+  // again, so it does not matter which fields are changed.
+  final moved = {
+    for (final id in fields)
+      if (valueOf(id) case final value when placed.areIn(value)) id: value.length,
+  };
+  final movedWords = KnownWords(_movedWords(moved.keys, valueOf));
   final arts = <Map<String, Object?>>[];
   final files = <PdfFile>[];
   final places = <SignatureArt, int>{};
@@ -41,7 +59,7 @@ ToolDraft writeSignDraft(SignContent content) {
               ...switch (item) {
                 TextItem(:final isDate, :final text, :final fontSize, :final ink, :final width) => {
                   'kind': isDate ? 'date' : 'text',
-                  'text': text,
+                  'text': movedWords.leftOutOf(text),
                   'fontSize': fontSize,
                   'ink': ink.name,
                   'width': ?width,
@@ -60,19 +78,38 @@ ToolDraft writeSignDraft(SignContent content) {
             },
       ],
       'arts': arts,
-      'texts': content.texts,
+      if (moved.isNotEmpty) 'moved': moved,
+      'texts': content.texts.map((id, text) => MapEntry(id, withoutOldWords(text, valueOf(id)))),
       'checks': content.checks,
     },
     files: files,
   );
 }
 
+String _movedWords(Iterable<String> fields, String Function(String id) valueOf) =>
+    fields.map(valueOf).join('\n');
+
+/// Whether [draft] has words that only the fields in the file can tell.
+bool needsFieldsInFile(Map<String, Object?> draft) => [
+  if (draft['texts'] case final Map<String, Object?> texts) ...texts.values,
+  for (final item in _listIn(draft['items']))
+    if (item is Map<String, Object?>) item['text'],
+].any(needsOldWords);
+
 /// The other way round. Leaves out what makes no sense, and keeps the rest.
 Future<({List<PlacedItem> items, Map<String, String> texts, Map<String, bool> checks})> readSignDraft(
   ToolDraft draft, {
   required int Function() newId,
   required Size Function(int page) pageSize,
+  required String Function(String id) valueOf,
 }) async {
+  final texts = _mapIn<Object>(draft.content['texts']);
+  // Version 0.1.0 has written whole texts.
+  String? read(Object? text, String old) => text is String ? text : withOldWords(text, old);
+  final moved = _mapIn<int>(draft.content['moved']);
+  // Other words in the file would give another text.
+  final isSame = moved.entries.every((field) => valueOf(field.key).length == field.value);
+  final movedWords = isSame ? _movedWords(moved.keys, valueOf) : '';
   final arts = <SignatureArt?>[];
   for (final json in _listIn(draft.content['arts'])) {
     try {
@@ -84,14 +121,15 @@ Future<({List<PlacedItem> items, Map<String, String> texts, Map<String, bool> ch
   final items = <PlacedItem>[];
   for (final json in _listIn(draft.content['items'])) {
     try {
-      items.add(_readItem(json! as Map<String, Object?>, arts, newId(), pageSize));
+      final item = json! as Map<String, Object?>;
+      items.add(_readItem(item, read(item['text'], movedWords), arts, newId(), pageSize));
     } on Object {
       // See above.
     }
   }
   return (
     items: items,
-    texts: _mapIn<String>(draft.content['texts']),
+    texts: {for (final MapEntry(key: id, value: text) in texts.entries) id: ?read(text, valueOf(id))},
     checks: _mapIn<bool>(draft.content['checks']),
   );
 }
@@ -113,6 +151,7 @@ Future<SignatureArt> _readArt(Map<String, Object?> json, List<PdfFile> files) =>
 
 PlacedItem _readItem(
   Map<String, Object?> json,
+  String? text,
   List<SignatureArt?> arts,
   int id,
   Size Function(int page) pageSize,
@@ -129,7 +168,7 @@ PlacedItem _readItem(
         id: id,
         page: page,
         position: position,
-        text: json['text']! as String,
+        text: text!,
         fontSize: number('fontSize').clamp(1, TextItem.maxFontSize),
         ink: ink(),
         maxWidth: limit.width,

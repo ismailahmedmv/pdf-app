@@ -1,14 +1,17 @@
 """Makes the PDFs in this folder, for the tests that take text and pictures out of pages.
 
-Needs pypdf with cryptography, and for browser.pdf a Chrome. The .json files beside them say what an app has to find.
-They come from test/engine/edit_test.dart and were read through by hand.
+Needs pypdf with cryptography. The .json files beside them say what an app has to find. They come from
+test/engine/edit_test.dart and were read through by hand. For browser.pdf it needs a Chrome, and for the two with only
+Dhivehi also LibreOffice and the fonts Noto Sans Thaana and FreeSerif. What those say is in dhivehi.txt.
 
 Usage: python3 make_fixtures.py [path of Chrome]
 """
 
 import base64
+import html
 import io
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -256,15 +259,36 @@ def browser(chrome):
 <p class=a>مرحبا بكم في الجزيرة الجميلة، الساعة 8:30</p>
 <div class=g>On a gradient</div><img width=60 src="{dots}"><p>After the picture</p>"""
     with tempfile.TemporaryDirectory() as folder:
-        source = os.path.join(folder, "page.html")
-        with open(source, "w", encoding="utf-8") as file:
-            file.write(page)
-        target = os.path.join(OUT, "browser.pdf")
+        print_page(chrome, page, folder, "browser.pdf")
+
+
+def print_page(chrome, page, folder, name):
+    source = os.path.join(folder, "page.html")
+    with open(source, "w", encoding="utf-8") as file:
+        file.write(page)
+    subprocess.run(
+        [chrome, "--headless", "--no-sandbox", "--no-pdf-header-footer", "--allow-file-access-from-files",
+         f"--print-to-pdf={os.path.join(OUT, name)}", source],
+        check=True, stderr=subprocess.DEVNULL, timeout=60,
+    )
+
+
+def right_to_left(chrome, name, fonts):
+    """The same lines from Chrome and from LibreOffice, on a page for each font. FreeSerif has narrow spaces and one shape
+    for some pairs of Arabic letters, and Chrome writes its Dhivehi vowel signs as letters of their own."""
+    with open(os.path.join(OUT, f"{name}.txt"), encoding="utf-8") as file:
+        texts = "".join(f"<p dir=rtl>{html.escape(line)}</p>" for line in file.read().split("\n") if line)
+    pages = "".join(f"<div style=\"font-family:'{font}'\">{texts}</div>" for font in fonts)
+    page = "<meta charset=utf-8><style>@page{size:400px 420px;margin:20px} body{margin:0;font-size:14px}"
+    page += "p{margin:8px 0} div{break-after:page}</style>" + pages
+    with tempfile.TemporaryDirectory() as folder:
+        print_page(chrome, page, folder, f"{name}_browser.pdf")
         subprocess.run(
-            [chrome, "--headless", "--no-sandbox", "--no-pdf-header-footer", "--allow-file-access-from-files",
-             f"--print-to-pdf={target}", source],
-            check=True, stderr=subprocess.DEVNULL, timeout=60,
+            ["soffice", f"-env:UserInstallation=file://{folder}/home", "--headless", "--convert-to",
+             "pdf:writer_web_pdf_Export", "--outdir", folder, os.path.join(folder, "page.html")],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120,
         )
+        shutil.copy(os.path.join(folder, "page.pdf"), os.path.join(OUT, f"{name}_office.pdf"))
 
 
 def png():
@@ -288,3 +312,5 @@ if __name__ == "__main__":
     locked(data)
     if len(sys.argv) > 1:
         browser(sys.argv[1])
+        right_to_left(sys.argv[1], "dhivehi", ["Noto Sans Thaana", "FreeSerif"])
+        right_to_left(sys.argv[1], "signs", ["FreeSerif"])

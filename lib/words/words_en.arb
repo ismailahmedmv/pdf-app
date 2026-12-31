@@ -172,6 +172,10 @@
     }
   },
   "fileNotRead": "That file could not be read.",
+  "fileComing": "Another file is on its way.",
+  "@fileComing": {
+    "description": "While a file is open and another app gives this one a file that takes a while"
+  },
   "sharingFailed": "Sharing did not work.",
   "@_open": {
     "description": "Opening files and passwords"
@@ -426,14 +430,30 @@
   "@editDeleteLine": {
     "description": "Button"
   },
+  "editDeleteWholePicture": "Delete the whole picture",
+  "@editDeleteWholePicture": {
+    "description": "Button, on a page that is one big picture"
+  },
   "editLineFull": "The line is full, so its letters get smaller",
   "@editLineFull": {
-    "description": "When a line reaches the edge of the page"
+    "description": "When a line reaches the edge of the page or what is beside it"
+  },
+  "editTooLong": "That text is too long for this line, so it was not added.",
+  "@editTooLong": {
+    "description": "After pasting or typing more than fits"
   },
   "editUnknownLetters": "The file does not say which letters these are. Type the line again, or delete it.",
   "editOnlyDelete": "This line is not level, so you can only delete it.",
   "@editOnlyDelete": {
     "description": "For a line of text that goes up, down or at an angle"
+  },
+  "editLeavesWords": "The old words are also in an unseen part of this page, which the app can’t change. A search can still find them. To send something secret, save the page as a picture.",
+  "@editLeavesWords": {
+    "description": "For a line or a picture that is selected, changed or deleted"
+  },
+  "editMissed": "The app can’t change anything here.",
+  "@editMissed": {
+    "description": "After a tap where there are no words and no picture, in place of editHint. As short as that"
   },
   "editScan": "This page is a scan. Its words are part of one picture, so you can’t edit them.",
   "editNotPossible": "This page is made in a way that the app can’t edit.",
@@ -445,6 +465,7 @@
   "@editAddInstead": {
     "description": "After editScan, editNotPossible or editNothing, above the button addText"
   },
+  "editNeedsCopying": "The owner of this file does not allow copying. In Edit, its words could be copied.",
   "editPicture": "Picture",
   "@editPicture": {
     "description": "For screen readers, a picture on the page"
@@ -710,6 +731,18 @@
       }
     }
   },
+  "picturesTooLarge": "{count, plural, =1{{names} is too large for the memory of this device. Make the picture smaller first.} other{{names} are too large for the memory of this device. Make the pictures smaller first.}}",
+  "@picturesTooLarge": {
+    "description": "{names} are the names of files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "names": {
+        "type": "String"
+      }
+    }
+  },
   "@_recent": {
     "description": "The list of recent files"
   },
@@ -820,9 +853,14 @@
   "@keepRecent": {
     "description": "A switch"
   },
-  "keepRecentOn": "The app keeps private copies of them, the page where you stopped, your bookmarks and, on a computer, which ones were open",
+  "keepRecentOn": "{system, select, android{The app keeps private copies of them, the page where you stopped and your bookmarks} iOS{The app keeps private copies of them, the page where you stopped and your bookmarks} other{The app keeps private copies of them, the page where you stopped, your bookmarks and which ones were open}}",
   "@keepRecentOn": {
-    "description": "Below the switch while it is on"
+    "description": "Below the switch while it is on",
+    "placeholders": {
+      "system": {
+        "type": "String"
+      }
+    }
   },
   "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
   "@keepRecentOff": {
@@ -850,7 +888,7 @@
   "privacyPolicy": "Privacy policy",
   "privacyPolicyHint": "Opens a page on GitHub in your browser",
   "contactUs": "Contact us",
-  "contactPageHint": "Opens a public page on GitHub. Do not put private details or documents there",
+  "contactPageHint": "Opens a public page on GitHub, where you need an account to write. Do not put private details or documents there",
   "contactMailHint": "Opens your mail app. The address is {address}",
   "@contactMailHint": {
     "placeholders": {
@@ -1838,6 +1876,7 @@
   "openLinkText": "It opens outside this app, usually in your browser.",
   "openMailText": "It opens in your mail app, outside this app.",
   "linkText": "This app cannot open this kind of link. Copy it to use in another app.",
+  "linkGoesOn": "This is only a part of the address, because it is very long.",
   "copyLink": "Copy link",
   "@copyLink": {
     "description": "Button"
@@ -3239,6 +3278,7 @@
   },
   "workIsElsewhere": "Another window of the app has opened this work, or thrown it away.",
   "toolWorkNotRead": "What you did in this tool could not be read. The rest is here.",
+  "toolWorkPartlyRead": "Some of what you did in this tool could not be read. The rest is here.",
   "tooBigToKeep": "This file is too big for the app to keep your unfinished work. Save a copy now and then.",
   "noRoomToKeep": "The app has no room to keep your unfinished work. Save a copy soon.",
   "workNotLocked": "This file could not be locked with its password again, so the app does not keep your unfinished work. Save a copy soon.",
@@ -3619,6 +3659,16 @@
     "description": "Question"
   },
   "helpCroppingText": "No, it only hides it. The rest stays in the file, and other people can bring it back. To send only what you see, save the pages as pictures and send those.",
+  "helpChanging": "Can I change words in a PDF?",
+  "@helpChanging": {
+    "description": "Question"
+  },
+  "helpChangingText": "Yes, with Edit, line by line. A changed line gets one look: bold or coloured words become like the rest. A link goes when its words change. Underlines, and dots before a list, stay. A scan is a picture, so its words can’t be changed.",
+  "helpEditing": "Is a line that I delete gone for good?",
+  "@helpEditing": {
+    "description": "Question"
+  },
+  "helpEditingText": "It is gone from that page. If some of it stays, the app says so. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret.",
   "helpSize": "Why did my file not get smaller?",
   "@helpSize": {
     "description": "Question"
@@ -3686,7 +3736,7 @@
   "@useCopy": {
     "description": "In the list of uses"
   },
-  "useChange": "Edit what is on the pages, crop them, and make the file smaller",
+  "useChange": "Crop pages, and make the file smaller",
   "@useChange": {
     "description": "In the list of uses"
   },
