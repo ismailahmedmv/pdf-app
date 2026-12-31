@@ -172,6 +172,10 @@
     }
   },
   "fileNotRead": "That file could not be read.",
+  "fileComing": "Another file is on its way.",
+  "@fileComing": {
+    "description": "While a file is open and another app gives this one a file that takes a while"
+  },
   "sharingFailed": "Sharing did not work.",
   "@_open": {
     "description": "Opening files and passwords"
@@ -439,7 +443,7 @@
   "@editOnlyDelete": {
     "description": "For a line of text that goes up, down or at an angle"
   },
-  "editLeavesWords": "These words are also in an unseen part of the page that this app can’t change, so a search can still find them.",
+  "editLeavesWords": "The old words are also in an unseen part of this page, which the app can’t change. A search can still find them. To send something secret, save the page as a picture.",
   "@editLeavesWords": {
     "description": "For a line or a picture that is selected, changed or deleted"
   },
@@ -3654,12 +3658,12 @@
   "@helpChanging": {
     "description": "Question"
   },
-  "helpChangingText": "Yes, with Edit, line by line. A changed line gets one look, so bold or coloured words in it become like the rest. Underlines, and dots before a list, stay where they are. A scan is a picture, so its words can’t be changed.",
+  "helpChangingText": "Yes, with Edit, line by line. A changed line gets one look: bold or coloured words become like the rest. A link goes when its words change. Underlines, and dots before a list, stay. A scan is a picture, so its words can’t be changed.",
   "helpEditing": "Is a line that I delete gone for good?",
   "@helpEditing": {
     "description": "Question"
   },
-  "helpEditingText": "It is gone from that page. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret.",
+  "helpEditingText": "It is gone from that page. If some of it stays, the app says so. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret.",
   "helpSize": "Why did my file not get smaller?",
   "@helpSize": {
     "description": "Question"

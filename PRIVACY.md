@@ -21,21 +21,23 @@ that you make of your device.
 
 ## What the Android app keeps on your device
 
-- Private copies of the last 10 PDFs that you opened, and of up to 40 with a star, unless they are over 100 MB. For up to
-  200 files it also keeps the page where you stopped and your bookmarks.
+- Private copies of the last 10 PDFs that you opened, and of up to 40 with a star, unless they are over 100 MB. The list of
+  them has the name and the size of each, and when you opened it. For up to 200 files the app also keeps the page where you
+  stopped and your bookmarks.
+- The number in that list of the PDF in sight, when Android stops the app in the background, so that the PDF opens again.
 - Your signature, if you choose to keep it.
 - Work that you did not save yet, so that it isn't lost when Android stops the app. It goes when you save, close or throw
   away the file, and after 30 days without a change. New files that were never saved stay until you decide.
 - A copy of a PDF that you share from the app, for at least an hour, because the other app may still read it.
 - Your choices, such as the language and dark pages.
 
-"What this app keeps" in the settings shows how much room all of it takes, and deletes each part. A switch there turns the
-list of files off. None of it is part of Google's backups. Deleting the app removes everything.
+"What this app keeps" in the settings shows how much room all of it takes, and deletes each part. Only your choices stay:
+those you change in the settings. A switch there turns the list of files off. None of it is part of Google's backups.
+Deleting the app removes everything.
 
 ## What the app asks for
 
 On iPhone and iPad:
-
 
 - **Camera:** only when you scan paper. The pictures become a PDF on your device.
 - **Photos:** only the pictures that you choose yourself. When you put pages in your photos as pictures, the app asks

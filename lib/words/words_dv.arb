@@ -199,6 +199,11 @@
   "@fileNotRead": {
     "source_text": "That file could not be read."
   },
+  "fileComing": "އިތުރު ފައިލެއް މި އެޕަށް އެބަ އާދެއެވެ.",
+  "@fileComing": {
+    "source_text": "Another file is on its way.",
+    "description": "While a file is open and another app gives this one a file that takes a while"
+  },
   "sharingFailed": "ޝެއަރެއް ނުކުރެވުނެވެ.",
   "@sharingFailed": {
     "source_text": "Sharing did not work."
@@ -499,9 +504,9 @@
     "source_text": "This line is not level, so you can only delete it.",
     "description": "For a line of text that goes up, down or at an angle"
   },
-  "editLeavesWords": "މި ލިޔުން މި އެޕަކަށް ބަދަލުނުކުރެވޭ، ޞަފްޙާގެ ނުފެންނަ ބައެއްގައި ވެސް އެބައޮތެވެ. އެހެންކަމުން ހޯދާއިރު އެ ލިޔުން އަދި ވެސް ފެންނާނެއެވެ.",
+  "editLeavesWords": "ކުރީގެ ލިޔުން މި އެޕަކަށް ބަދަލުނުކުރެވޭ، މި ޞަފްޙާގެ ނުފެންނަ ބައެއްގައި ވެސް އެބައޮތެވެ. ހޯދާއިރު އެ ލިޔުން އަދި ވެސް ފެންނާނެއެވެ. ސިއްރު އެއްޗެއް ފޮނުއްވާނަމަ، ޞަފްޙާ ފޮޓޯގެ ގޮތުގައި ސޭވްކުރައްވާށެވެ.",
   "@editLeavesWords": {
-    "source_text": "These words are also in an unseen part of the page that this app can’t change, so a search can still find them.",
+    "source_text": "The old words are also in an unseen part of this page, which the app can’t change. A search can still find them. To send something secret, save the page as a picture.",
     "description": "For a line or a picture that is selected, changed or deleted"
   },
   "editMissed": "މިތަނުގައި މި އެޕަކަށް ބަދަލުކުރެވޭނެ އެއްޗެއް ނެތެވެ.",
@@ -4078,18 +4083,18 @@
     "source_text": "Can I change words in a PDF?",
     "description": "Question"
   },
-  "helpChangingText": "ބަދަލުކުރެވޭނެއެވެ. އެއީ \"އެޑިޓުކުރޭ\" އިން، އެއް ފަހަރަކު އެއް ފޮޅުވަތެވެ. ބަދަލުކުރާ ފޮޅުވަތެއްގެ ހުރިހާ އަކުރެއް އެއް ގޮތަކަށް ހެދޭނެއެވެ. އެހެންކަމުން އޭގައި ހުރި، ބޯކޮށް ނުވަތަ ކުލަކޮށް ލިޔެފައިވާ ބަސްތައް ވެސް އެހެން ބަސްތަކާ އެއްގޮތްވާނެއެވެ. ދަށުން ދެމި ރޮނގުތަކާއި، ލިސްޓެއްގެ ކުރީގައި ޖަހާފައިވާ ތިކިތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ސްކޭނަކީ ފޮޓޯއަކަށްވާތީ އޭގެ ލިޔުމަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ.",
+  "helpChangingText": "ބަދަލުކުރެވޭނެއެވެ. އެއީ \"އެޑިޓުކުރޭ\" އިން، އެއް ފަހަރަކު އެއް ފޮޅުވަތެވެ. ބަދަލުކުރާ ފޮޅުވަތެއްގެ ހުރިހާ އަކުރެއް އެއް ގޮތަކަށް ހެދޭނެއެވެ. އެހެންކަމުން ބޯކޮށް ނުވަތަ ކުލަކޮށް ލިޔެފައިވާ ބަސްތައް ވެސް އެހެން ބަސްތަކާ އެއްގޮތްވާނެއެވެ. ދަށުން ދެމި ރޮނގުތަކާއި، ލިސްޓެއްގެ ކުރީގައިވާ ތިކިތައް ހުންނާނީ ހުރި ގޮތަކަށެވެ. ލިޔުން ބަދަލުކުރުމުން އޭގެ ލިންކް ފޮހެވޭނެއެވެ. ސްކޭނަކީ ފޮޓޯއަކަށްވާތީ އޭގެ ލިޔުމަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ.",
   "@helpChangingText": {
-    "source_text": "Yes, with Edit, line by line. A changed line gets one look, so bold or coloured words in it become like the rest. Underlines, and dots before a list, stay where they are. A scan is a picture, so its words can’t be changed."
+    "source_text": "Yes, with Edit, line by line. A changed line gets one look: bold or coloured words become like the rest. A link goes when its words change. Underlines, and dots before a list, stay. A scan is a picture, so its words can’t be changed."
   },
   "helpEditing": "ފޮޅުވަތެއް ފޮހެލުމުން އެ މުޅިން ފޮހެވޭތަ؟",
   "@helpEditing": {
     "source_text": "Is a line that I delete gone for good?",
     "description": "Question"
   },
-  "helpEditingText": "އެ ޞަފްޙާއިން ފޮހެވޭނެއެވެ. އެކަމަކު އެ ލިޔުން ފައިލުގެ ނަމުގައި، ފައިލުގެ ސުރުޚީގައި ނުވަތަ އެހެން ޞަފްޙާއެއްގައި ވެސް އޮވެދާނެއެވެ. އެހެންކަމުން ސިއްރު އެއްޗެއް ފޮނުއްވުމުގެ ކުރިން އަލުން އެއްފަހަރު ބައްލަވާށެވެ.",
+  "helpEditingText": "އެ ޞަފްޙާއިން ފޮހެވޭނެއެވެ. އެއިން ބައެއް ބާކީވެއްޖެނަމަ، އެކަން އެންގޭނެއެވެ. އެކަމަކު އެ ލިޔުން ފައިލުގެ ނަމުގައި، ފައިލުގެ ސުރުޚީގައި ނުވަތަ އެހެން ޞަފްޙާއެއްގައި ވެސް އޮވެދާނެއެވެ. އެހެންކަމުން ސިއްރު އެއްޗެއް ފޮނުއްވުމުގެ ކުރިން އަލުން އެއްފަހަރު ބައްލަވާށެވެ.",
   "@helpEditingText": {
-    "source_text": "It is gone from that page. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret."
+    "source_text": "It is gone from that page. If some of it stays, the app says so. The same words can also be in the file’s name, in its title or on other pages, so look once more before you send something secret."
   },
   "helpSize": "ފައިލެއްގެ ސައިޒު ކުޑަ ނުވަނީ ކީއްވެ؟",
   "@helpSize": {

@@ -5,9 +5,9 @@ import 'dart:ui' as ui;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/arrange/picture_page.dart';
-import 'package:pdf_app/arrange/picture_room.dart';
 import 'package:pdf_app/core/free_memory.dart';
 import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/core/picture_room.dart';
 import 'package:pdfrx/pdfrx.dart';
 
 import '../app_tester.dart';
@@ -20,7 +20,7 @@ Future<Uint8List> png(int width, int height, ui.Color color) async {
 }
 
 /// A PNG that says it has 14,000 by 14,000 pixels.
-final _trap = base64Decode(
+final hugePng = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAANrAAADawCAAAAACBsKq1AAAADElEQVR4nGNgoD0AAABkAAGGZDw1AAAAAElFTkSuQmCC',
 );
 
@@ -101,7 +101,7 @@ void main() {
   });
 
   test('a picture without room is not unpacked', () async {
-    await expectLater(decodePicture(_trap), throwsA(isA<PictureTooLarge>()));
+    await expectLater(decodePicture(hugePng), throwsA(isA<PictureTooLarge>()));
     // Android would unpack this one before it tells the size.
     await expectLater(decodePicture(_heic(40000, 40000)), throwsA(isA<PictureTooLarge>()));
     await expectLater(decodePicture(_heic(4000, 3000)), throwsA(isNot(isA<PictureTooLarge>())));

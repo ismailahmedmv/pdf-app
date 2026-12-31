@@ -13,9 +13,25 @@ import 'signature_art.dart';
 final _known = Expando<Map<String, Object?>>();
 
 /// [content] to keep on disk. Every signature is in it once, however often it is on the pages, and the picture of one
-/// is a file beside it. [valueOf] is what a field has in the file, and those words are not kept.
-ToolDraft writeSignDraft(SignContent content, {required String Function(String id) valueOf}) {
-  final moved = _movedWords(content.texts, valueOf);
+/// is a file beside it. [valueOf] is what one of the [fields] has in the file, and those words are not kept.
+ToolDraft writeSignDraft(
+  SignContent content, {
+  required Iterable<String> fields,
+  required String Function(String id) valueOf,
+}) {
+  final placed = KnownWords(
+    [
+      for (final item in content.items)
+        if (item is TextItem) item.text,
+    ].join('\n'),
+  );
+  // An answer that did not fit in its field was put on the page. The field can have another one by now, or its old one
+  // again, so it does not matter which fields are changed.
+  final moved = {
+    for (final id in fields)
+      if (valueOf(id) case final value when placed.areIn(value)) id: value.length,
+  };
+  final movedWords = KnownWords(_movedWords(moved.keys, valueOf));
   final arts = <Map<String, Object?>>[];
   final files = <PdfFile>[];
   final places = <SignatureArt, int>{};
@@ -43,7 +59,7 @@ ToolDraft writeSignDraft(SignContent content, {required String Function(String i
               ...switch (item) {
                 TextItem(:final isDate, :final text, :final fontSize, :final ink, :final width) => {
                   'kind': isDate ? 'date' : 'text',
-                  'text': withoutOldWords(text, moved),
+                  'text': movedWords.leftOutOf(text),
                   'fontSize': fontSize,
                   'ink': ink.name,
                   'width': ?width,
@@ -62,6 +78,7 @@ ToolDraft writeSignDraft(SignContent content, {required String Function(String i
             },
       ],
       'arts': arts,
+      if (moved.isNotEmpty) 'moved': moved,
       'texts': content.texts.map((id, text) => MapEntry(id, withoutOldWords(text, valueOf(id)))),
       'checks': content.checks,
     },
@@ -69,11 +86,8 @@ ToolDraft writeSignDraft(SignContent content, {required String Function(String i
   );
 }
 
-/// What the emptied fields have in the file. It may have gone to a text on the page, when it did not fit in the field.
-String _movedWords(Map<String, Object?> texts, String Function(String id) valueOf) => [
-  for (final MapEntry(key: id, value: text) in texts.entries)
-    if (text == '' || text is List<Object?> && text.isEmpty) valueOf(id),
-].join('\n');
+String _movedWords(Iterable<String> fields, String Function(String id) valueOf) =>
+    fields.map(valueOf).join('\n');
 
 /// Whether [draft] has words that only the fields in the file can tell.
 bool needsFieldsInFile(Map<String, Object?> draft) => [
@@ -92,7 +106,10 @@ Future<({List<PlacedItem> items, Map<String, String> texts, Map<String, bool> ch
   final texts = _mapIn<Object>(draft.content['texts']);
   // Version 0.1.0 has written whole texts.
   String? read(Object? text, String old) => text is String ? text : withOldWords(text, old);
-  final moved = _movedWords(texts, valueOf);
+  final moved = _mapIn<int>(draft.content['moved']);
+  // Other words in the file would give another text.
+  final isSame = moved.entries.every((field) => valueOf(field.key).length == field.value);
+  final movedWords = isSame ? _movedWords(moved.keys, valueOf) : '';
   final arts = <SignatureArt?>[];
   for (final json in _listIn(draft.content['arts'])) {
     try {
@@ -105,7 +122,7 @@ Future<({List<PlacedItem> items, Map<String, String> texts, Map<String, bool> ch
   for (final json in _listIn(draft.content['items'])) {
     try {
       final item = json! as Map<String, Object?>;
-      items.add(_readItem(item, read(item['text'], moved), arts, newId(), pageSize));
+      items.add(_readItem(item, read(item['text'], movedWords), arts, newId(), pageSize));
     } on Object {
       // See above.
     }

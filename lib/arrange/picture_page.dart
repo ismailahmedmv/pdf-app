@@ -3,9 +3,9 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import '../core/pdf_file.dart';
+import '../core/picture_room.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
-import 'picture_room.dart';
 
 /// Longest side of a stored picture. On A4 this is about 200 dots an inch.
 const maxPictureSide = 2400;
@@ -38,37 +38,15 @@ Future<PdfFile> pictureAsPdf(PdfFile picture, {PhotoPages pages = PhotoPages.own
   return PdfFile(name: picture.name, bytes: bytes);
 }
 
-/// Decodes upright, because Flutter applies the orientation stored in photos,
-/// and no larger than [maxPictureSide].
+/// Decodes no larger than [maxPictureSide]. See [unpackPicture].
 Future<RgbaPicture> decodePicture(Uint8List bytes) async {
-  void check(int width, int height) {
-    if (!hasRoomForPicture(bytes, width, height)) throw const PictureTooLarge();
-  }
-
-  if (sizeOfPhonePhoto(bytes) case (:final width, :final height)?) check(width, height);
-  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-  final codec = await ui.instantiateImageCodecWithSize(
-    buffer,
-    getTargetSize: (width, height) {
-      check(width, height);
-      final scale = min(1.0, maxPictureSide / max(width, height));
-      return ui.TargetImageSize(
-        width: max(1, (width * scale).round()),
-        height: max(1, (height * scale).round()),
-      );
-    },
-  );
+  final image = await unpackPicture(bytes, longestSide: maxPictureSide);
   try {
-    final image = (await codec.getNextFrame()).image;
-    try {
-      final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
-      if (data == null) throw const FormatException('Picture has no pixels');
-      return RgbaPicture(pixels: data.buffer.asUint8List(), width: image.width, height: image.height);
-    } finally {
-      image.dispose();
-    }
+    final data = await image.toByteData(format: ui.ImageByteFormat.rawStraightRgba);
+    if (data == null) throw const FormatException('Picture has no pixels');
+    return RgbaPicture(pixels: data.buffer.asUint8List(), width: image.width, height: image.height);
   } finally {
-    codec.dispose();
+    image.dispose();
   }
 }
 

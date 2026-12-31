@@ -1,12 +1,40 @@
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-import '../core/free_memory.dart';
+import 'free_memory.dart';
 
 /// A picture needs more memory than this device can give.
 class PictureTooLarge implements Exception {
   const PictureTooLarge();
+}
+
+/// Unpacks a picture file no larger than [longestSide], and upright, because Flutter applies the orientation stored in
+/// photos. Throws a [PictureTooLarge] when that needs too much memory, and something else when it is no picture.
+Future<ui.Image> unpackPicture(Uint8List bytes, {required int longestSide}) async {
+  void check(int width, int height) {
+    if (!hasRoomForPicture(bytes, width, height)) throw const PictureTooLarge();
+  }
+
+  if (sizeOfPhonePhoto(bytes) case (:final width, :final height)?) check(width, height);
+  final buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+  final codec = await ui.instantiateImageCodecWithSize(
+    buffer,
+    getTargetSize: (width, height) {
+      check(width, height);
+      final scale = min(1.0, longestSide / max(width, height));
+      return ui.TargetImageSize(
+        width: max(1, (width * scale).round()),
+        height: max(1, (height * scale).round()),
+      );
+    },
+  );
+  try {
+    return (await codec.getNextFrame()).image;
+  } finally {
+    codec.dispose();
+  }
 }
 
 /// Whether the undecoded [picture] of [width] by [height] pixels can be unpacked. A small file can hold a picture that
