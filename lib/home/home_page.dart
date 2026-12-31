@@ -75,8 +75,8 @@ class _HomePageState extends State<HomePage> {
   bool _isByName = true;
   bool _isBusy = false;
 
-  /// Runs before the sign for a file on its way, because most are there before anybody could see it.
-  Timer? _untilSign;
+  /// Runs before the sign for a file on its way comes, and while it has to stay.
+  Timer? _signTimer;
   bool _showsComing = false;
 
   RecentFiles get _recentFiles => widget.workspace.recentFiles;
@@ -92,18 +92,28 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     widget.isFileComing.removeListener(_onComing);
-    _untilSign?.cancel();
+    _signTimer?.cancel();
     _search.dispose();
     super.dispose();
   }
 
+  /// Most files are there before anybody could see a sign. One that comes stays for a moment, or it would only blink.
   void _onComing() {
-    _untilSign?.cancel();
-    if (widget.isFileComing.value) {
-      _untilSign = Timer(const Duration(milliseconds: 300), () => setState(() => _showsComing = true));
-    } else if (_showsComing) {
-      setState(() => _showsComing = false);
+    final isComing = widget.isFileComing.value;
+    if (_showsComing) {
+      if (!isComing && !(_signTimer?.isActive ?? false)) setState(() => _showsComing = false);
+      return;
     }
+    _signTimer?.cancel();
+    if (!isComing) return;
+    _signTimer = Timer(const Duration(milliseconds: 300), () {
+      setState(() => _showsComing = true);
+      _signTimer = Timer(const Duration(milliseconds: 500), _onComing);
+      // This screen is out of sight then, but not its messages.
+      if (widget.workspace.active != null) {
+        showMessage(Navigator.of(context).context, context.words.fileComing);
+      }
+    });
   }
 
   Future<void> _loadRecent() async {
@@ -445,8 +455,9 @@ class _HomePageState extends State<HomePage> {
             ),
           const SizedBox(width: 4),
         ],
-        bottom: _isBusy || _showsComing
-            ? const PreferredSize(preferredSize: Size.fromHeight(4), child: LinearProgressIndicator())
+        // Along the lower edge of the bar, so that nothing moves when it comes and goes.
+        flexibleSpace: _isBusy || _showsComing
+            ? const Align(alignment: Alignment.bottomCenter, child: LinearProgressIndicator())
             : null,
       ),
       body: SafeArea(

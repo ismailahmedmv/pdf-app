@@ -220,9 +220,11 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(sign, findsNothing);
 
+      final below = find.text('Open a PDF').first, place = tester.getRect(below);
       incoming.isComing.value = true;
       await tester.pump(const Duration(milliseconds: 350));
       expect(sign, findsOneWidget);
+      expect(tester.getRect(below), place, reason: 'nothing moves');
       await app.picture('coming $what');
       // The app can be used meanwhile, because it can take minutes.
       await app.tapText('Tools');
@@ -231,6 +233,15 @@ void main() {
       incoming.isComing.value = false;
       await tester.pump();
       expect(sign, findsNothing);
+      // It never just blinks.
+      incoming.isComing.value = true;
+      await tester.pump(const Duration(milliseconds: 310));
+      incoming.isComing.value = false;
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(sign, findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(sign, findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
       // No timer is left when the app is closed in the middle.
       incoming.isComing.value = true;
       await tester.pump();
@@ -238,6 +249,20 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('with a file open, a message says that another one is on its way', (tester) async {
+    final (app, incoming) = await _start(tester);
+    await app.open('form.pdf');
+    incoming.isComing.value = true;
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Another file is on its way.'), findsNothing);
+    await app.settle();
+    expect(find.text('Another file is on its way.').hitTestable(), findsOneWidget);
+    await app.picture('another coming');
+    incoming.isComing.value = false;
+    await app.settle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('what comes while the app asks about a photo waits for the answer', (tester) async {
     final (app, incoming) = await _start(tester);

@@ -172,6 +172,10 @@
     }
   },
   "fileNotRead": "That file could not be read.",
+  "fileComing": "Another file is on its way.",
+  "@fileComing": {
+    "description": "While a file is open and another app gives this one a file that takes a while"
+  },
   "sharingFailed": "Sharing did not work.",
   "@_open": {
     "description": "Opening files and passwords"

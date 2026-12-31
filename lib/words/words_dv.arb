@@ -199,6 +199,11 @@
   "@fileNotRead": {
     "source_text": "That file could not be read."
   },
+  "fileComing": "އިތުރު ފައިލެއް މި އެޕަށް އެބަ އާދެއެވެ.",
+  "@fileComing": {
+    "source_text": "Another file is on its way.",
+    "description": "While a file is open and another app gives this one a file that takes a while"
+  },
   "sharingFailed": "ޝެއަރެއް ނުކުރެވުނެވެ.",
   "@sharingFailed": {
     "source_text": "Sharing did not work."
