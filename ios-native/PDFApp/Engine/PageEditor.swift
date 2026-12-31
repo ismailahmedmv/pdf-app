@@ -279,10 +279,7 @@ final class PageEditor: @unchecked Sendable {
         return made(text.unicodeScalars.filter { !$0.properties.isWhitespace }.count < signs ? "" : text, text.isRightToLeft)
     }
 
-    nonisolated(unsafe) static var why = ""
     private func change(_ index: Int, _ edit: PageEdit) throws -> SavedFile.Change {
-        let all = read(index)?.shown.lines ?? []
-        PageEditor.why = "source \(source != nil) gone \(edit.goneLines) starts \(edit.starts) lines " + all.map { "\($0.text.prefix(9)) \(Int($0.start.x)) \(Int($0.start.y))" }.joined(separator: "; ")
         guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
               edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains),
               edit.starts.allSatisfy({ page.shown.lines.indices.contains($0) && hypot(page.shown.lines[$0].start.x - $1.x, page.shown.lines[$0].start.y - $1.y) < 1 }) else { throw PDFProblem.cannotWrite }
