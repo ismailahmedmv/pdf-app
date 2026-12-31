@@ -201,7 +201,7 @@ void main() {
   });
 
   group('words that are also in an unseen part', () {
-    const news = 'These words are also in an unseen part of the page';
+    const news = 'The old words are also in an unseen part of this page';
     const nested = 'BT /F1 20 Tf 3 Tr 30 300 Td (Secret 4711) Tj 0 -260 Td (On the picture) Tj ET';
     PdfFile file() => page(
       'q 100 0 0 50 30 30 cm /Dot Do Q '
