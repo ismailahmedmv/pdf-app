@@ -65,8 +65,9 @@ class TextPiece {
   final FontLook look;
 
   /// How far a point is along the line, and how far below it.
-  double along(double px, double py) => px * cos(angle) + py * sin(angle);
-  double across(double px, double py) => py * cos(angle) - px * sin(angle);
+  double along(double px, double py) => px * _across + py * _down;
+  double across(double px, double py) => py * _across - px * _down;
+  late final double _across = cos(angle), _down = sin(angle);
 
   late final double baseline = across(x, y);
   late final (double, double) _ends = rangeOf(box, along) ?? (along(x, y), along(x, y));
@@ -225,9 +226,13 @@ List<TextLine>? joinLines(List<TextPiece> pieces, {List<Rule> rules = const []})
   return lines..sort((a, b) => a.pieces.first.id - b.pieces.first.id);
 }
 
-/// Room between texts, in parts of the size of the letters. Words usually have 0.2 to 0.4 between them. [_noticed] can be
-/// a justified line, but also two cells, and more than [_wide] is hardly ever the room between two words.
-const _noticed = 0.35, _wide = 0.6, _mostRoom = 1.3;
+/// Room between texts, in parts of the size of the letters. Words usually have 0.2 to 0.4 between them, and never more
+/// than [_noSpace] when it is only a space. [_noticed] can be a justified line, but also two cells, and more than [_wide]
+/// is hardly ever the room between two words.
+const _narrow = 0.12, _noticed = 0.35, _noSpace = 0.45, _wide = 0.6, _mostRoom = 1.3;
+
+/// The room between two texts: where the word before it starts and ends, and where the next one starts.
+typedef _Space = ({double word, bool isNumber, double end, double start, double room});
 
 /// All texts at one height, in the order of their places.
 class _Row {
@@ -247,17 +252,30 @@ class _Row {
     spacing = usual > 0.18 && usual < 0.8 && letters.length * 2 > all.length ? (usual - 0.1) * 2 : 0;
 
     end = pieces.first.inkEnd;
-    _starts.add(pieces.first.origin);
     _rooms.addAll(roomsIn(pieces.first));
+    var word = [pieces.first];
+    _Space after({required double start, required double room}) =>
+        (word: word.first.origin, isNumber: _isNumber(word), end: end, start: start, room: room);
+    const far = double.infinity;
+    _byStart.add((word: -far, isNumber: false, end: -far, start: pieces.first.origin, room: far));
     for (final (i, piece) in pieces.indexed.skip(1)) {
       final room = roomBetween(pieces[i - 1], piece, end);
-      if (room >= _noticed) _starts.add(piece.origin);
+      if (room < _narrow) {
+        word.add(piece);
+      } else {
+        _byStart.add(_before[piece] = after(start: piece.origin, room: room));
+        word = [piece];
+      }
       _rooms
         ..add(room)
         ..addAll(roomsIn(piece));
       end = max(end, piece.inkEnd);
     }
-    _starts.sort();
+    _byEnd
+      ..addAll(_byStart.skip(1))
+      ..add(after(start: far, room: far))
+      ..sort((a, b) => a.end.compareTo(b.end));
+    _byStart.sort((a, b) => a.start.compareTo(b.start));
     _rooms.sort();
 
     final drawn = [...pieces]..sort((a, b) => order[a]! - order[b]!);
@@ -272,14 +290,53 @@ class _Row {
   /// How much more room letters have than usual, on both sides of a space.
   late final double spacing;
 
-  /// Where a column could start.
-  final _starts = <double>[];
+  /// The places where a column could start or end, in the order of those.
+  final _byStart = <_Space>[], _byEnd = <_Space>[];
+  final _before = <TextPiece, _Space>{};
 
-  /// Whether something starts in the same place as [piece], but for how numbers are rounded.
-  bool hasStart(TextPiece piece) {
-    final next = _countBefore(_starts, (start) => start < piece.origin - piece.size * 0.02);
-    return next < _starts.length && _starts[next] <= piece.origin + piece.size * 0.02;
+  /// What is before [piece], when that could be room between two words.
+  _Space? spaceBefore(TextPiece piece) => _before[piece];
+
+  /// Whether something starts in the same place as after [space], but for how numbers are rounded. In a narrow space that
+  /// says little, unless there is more room here or both are after a number.
+  bool hasStart(_Space space, double size) => _byStart
+      .skip(_countBefore(_byStart, (other) => other.start < space.start - size * 0.02))
+      .takeWhile((other) => other.start <= space.start + size * 0.02)
+      .take(5)
+      .any((other) {
+        if (space.room >= _noSpace) return other.room >= _noticed;
+        return (other.room >= _noticed || space.isNumber && other.isNumber) &&
+            _isOtherWord(space, other, size);
+      });
+
+  /// Whether another number ends in the same place as the one before [space], as they do in a column.
+  bool hasEnd(_Space space, double size) =>
+      space.isNumber &&
+      _byEnd
+          .skip(_countBefore(_byEnd, (other) => other.end < space.end - size * 0.04))
+          .takeWhile((other) => other.end <= space.end + size * 0.04)
+          .take(5)
+          .any((other) {
+            if (space.room >= _noticed && other.room < _noticed) return false;
+            return other.isNumber && _isOtherWord(space, other, size);
+          });
+
+  /// Lines can start with the same word, such as the steps of a list. That makes no columns.
+  static bool _isOtherWord(_Space a, _Space b, double size) =>
+      (a.word - b.word).abs() > size * 0.2 || (a.end - b.end).abs() > size * 0.2;
+
+  static bool _isNumber(List<TextPiece> word) {
+    bool has(bool Function(int unicode) test) =>
+        word.any((piece) => piece.letters.any((letter) => test(letter.unicode)));
+    return has(_isDigit) && !has(_goesRight) && !has(_goesLeft);
   }
+
+  /// Whether a text stands between [from] and [to].
+  bool hasBetween(double from, double to) => pieces
+      .skip(_countBefore(pieces, (piece) => piece.inkStart < from))
+      .takeWhile((piece) => piece.inkStart < to)
+      .take(5)
+      .any((piece) => piece.inkEnd <= to);
 
   final _rooms = <double>[];
 
@@ -339,18 +396,42 @@ bool _isOtherColumn(List<_Row> rows, int index, _Open group, TextPiece piece, _R
   final row = rows[index], last = group.pieces.last, size = max(last.size, piece.size);
   final room = row.roomBetween(last, piece, group.end);
   // One word can have a colour behind it. Next to that there is only the room of a space.
-  if (rules.isBetween(piece, group.end, hasRoom: room >= 0.45)) return true;
-  if (room < _noticed) return false;
-  if (row.countDrawnBetween(last, piece) > (room >= _wide ? 0 : 5)) return true;
-  if (room < _wide && row.isUsual(room)) return false;
-  var count = 0;
+  if (rules.isBetween(piece, group.end, hasRoom: room >= _noSpace)) return true;
+  if (_isAroundOther(rows, index, group.end, piece)) return true;
+  if (room >= _noticed) {
+    if (row.countDrawnBetween(last, piece) > (room >= _wide ? 0 : 5)) return true;
+    if (room < _wide && row.isUsual(room)) return false;
+  }
+  final space = row.spaceBefore(piece);
+  if (space == null) return false;
+  var starts = 0, ends = 0, alike = 0;
   for (final step in const [-1, 1]) {
     for (var i = index + step; i >= 0 && i < rows.length && (i - index).abs() <= 3; i += step) {
       final other = rows[i];
       if ((other.first.angle - piece.angle).abs() > 0.02) break;
       if ((other.first.baseline - piece.baseline).abs() > size * 12) break;
-      // One can be there by chance.
-      if (other.hasStart(piece) && ++count == 2) return true;
+      final hasStart = other.hasStart(space, size), hasEnd = other.hasEnd(space, size);
+      if (hasStart) starts++;
+      if (hasEnd) ends++;
+      if (hasStart || hasEnd) alike++;
+      // One can be there by chance, and in a narrow space even two.
+      if (room >= _noticed ? starts == 2 || ends == 2 : alike == 3) return true;
+    }
+  }
+  return false;
+}
+
+/// Whether a raised or lowered text stands between [end] and [next], such as the 2 in H2O. It would end up in the middle
+/// of other words when the line is typed in again.
+bool _isAroundOther(List<_Row> rows, int index, double end, TextPiece next) {
+  final reach = next.size * 0.1;
+  for (final step in const [-1, 1]) {
+    // There are only few rows so close to each other.
+    for (var i = index + step; i >= 0 && i < rows.length && (i - index).abs() <= 20; i += step) {
+      final other = rows[i];
+      if ((other.first.angle - next.angle).abs() > 0.02) break;
+      if ((other.first.baseline - next.baseline).abs() > next.size * 0.6) break;
+      if (other.hasBetween(end - reach, next.inkStart + reach)) return true;
     }
   }
   return false;
@@ -365,7 +446,7 @@ List<List<TextPiece>> _splitAtWideRoom(_Row row, List<TextPiece> pieces) {
     end = max(end, piece.inkEnd);
   }
   if (rooms.every((room) => room < _wide)) return [pieces];
-  List<double> betweenWords(Iterable<double> rooms) => rooms.where((room) => room > 0.15).toList()..sort();
+  List<double> betweenWords(Iterable<double> rooms) => rooms.where((room) => room > 0.25).toList()..sort();
   final here = betweenWords(rooms), inTexts = betweenWords(pieces.expand(row.roomsIn));
   int countFrom(List<double> rooms, double room) =>
       rooms.length - _countBefore(rooms, (other) => other < room);
@@ -620,12 +701,58 @@ bool _isKnown(int unicode) =>
 (String, bool) textOf(TextLine line) {
   final (:places, :isRightToLeft, :isKnown) = _read(line);
   if (!isKnown) return ('', isRightToLeft);
+  // One shape can stand for a space and a letter.
+  bool isRoom(_Place place) => place.units.every((unit) => unit == 0x20);
+  final spaces = _spacesIn(places.where((place) => !isRoom(place)).toList(), line);
   final text = StringBuffer();
+  var hasSpace = false, count = 0;
   for (final place in places) {
-    if (place.isAfterGap) text.write(' ');
+    hasSpace = hasSpace || place.isAfterGap || isRoom(place);
+    if (isRoom(place)) continue;
+    if (count > 0) text.write(' ' * (spaces[count] ?? (hasSpace ? 1 : 0)));
     text.write(String.fromCharCodes(place.units));
+    hasSpace = false;
+    count++;
   }
-  return ('$text'.trim().replaceAll(RegExp(' {2,}'), ' '), isRightToLeft);
+  return ('$text'.trim(), isRightToLeft);
+}
+
+/// How many spaces fill the wide room before some of [letters], by their number in the order in which they are read. One
+/// text can hold a whole row of a table, and its cells would move together when it is typed in again.
+Map<int, int> _spacesIn(List<_Place> letters, TextLine line) {
+  if (letters.isEmpty) return const {};
+  final size = line.pieces.map((piece) => piece.size).reduce(max);
+  final asSeen = [...letters.indexed]..sort((a, b) => a.$2.start.compareTo(b.$2.start));
+  final rooms = <double>[0];
+  var end = asSeen.first.$2.end;
+  for (final (_, letter) in asSeen.skip(1)) {
+    rooms.add((letter.start - end) / size);
+    end = max(end, letter.end);
+  }
+  if (!rooms.any((room) => room > _mostRoom)) return const {};
+
+  // Words from left to right can be in a line from right to left. So this looks which two letters are on both sides.
+  final places = List.filled(letters.length, 0);
+  for (final (place, (number, _)) in asSeen.indexed) {
+    places[number] = place;
+  }
+  final changes = List.filled(letters.length + 1, 0), sums = List.filled(letters.length + 1, 0);
+  for (var i = 1; i < letters.length; i++) {
+    final from = min(places[i - 1], places[i]) + 1, to = max(places[i - 1], places[i]) + 1;
+    changes[from]++;
+    changes[to]--;
+    sums[from] += i;
+    sums[to] -= i;
+  }
+  final width = line.pieces.first.look.family == 'fixed' ? 0.6 : 0.25;
+  final found = <int, int>{};
+  var count = 0, sum = 0;
+  for (final (place, room) in rooms.indexed) {
+    count += changes[place];
+    sum += sums[place];
+    if (room > _mostRoom && count == 1) found[sum] = (room / width).round();
+  }
+  return found;
 }
 
 /// The letters of [line] that are known, in the order in which they are read, with the ids of the texts that draw them.
@@ -758,6 +885,18 @@ List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightTo
           ? false
           : null,
   ];
+  // Two numbers with room between them are read from right to left as well, unless they are in words from left to right.
+  final areNumbers = List.filled(letters.length, false);
+  for (var i = 0; i < ways.length && isRightToLeft; i++) {
+    var end = i;
+    while (end < ways.length && ways[end] != true) {
+      end++;
+    }
+    if (!letters.sublist(i, end).any((place) => _goesRight(place.letter.unicode))) {
+      areNumbers.fillRange(i, end, true);
+    }
+    i = end;
+  }
   // Signs such as a full stop go with the letters around them, or else with the line.
   for (var i = 0; i < ways.length; i++) {
     if (ways[i] != null) continue;
@@ -766,7 +905,8 @@ List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightTo
       end++;
     }
     final before = i > 0 ? ways[i - 1] : isRightToLeft, after = end < ways.length ? ways[end] : isRightToLeft;
-    ways.fillRange(i, end, before == after ? before : isRightToLeft);
+    final isApart = areNumbers[i] && letters.sublist(i, end).any((place) => place.isSpace);
+    ways.fillRange(i, end, before == after && !isApart ? before : isRightToLeft);
     i = end - 1;
   }
   final runs = <({List<_Place> places, bool isAfterGap})>[];
@@ -774,7 +914,7 @@ List<_Place> _inOrder(List<_Place> places, double size, {required bool isRightTo
     final isLeft = ways[i]!;
     if (isLeft) letters[i].units[0] = turned(letters[i].units[0]);
     final hasGap = i > 0 && _hasGap(letters[i - 1], letters[i], size, isMixed: true);
-    if (i == 0 || ways[i] != ways[i - 1]) {
+    if (i == 0 || ways[i] != ways[i - 1] || hasGap && !isLeft && areNumbers[i]) {
       runs.add((places: [letters[i]], isAfterGap: hasGap));
     } else {
       (isLeft ? letters[i - 1] : letters[i]).isAfterGap = hasGap;

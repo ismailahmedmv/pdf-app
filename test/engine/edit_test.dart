@@ -30,7 +30,8 @@ Object _describe(PageItems items) => {
     for (final line in items.lines)
       {
         'ids': [...line.ids],
-        'text': line.text,
+        // The Swift app reads these lists too, and has one space between words.
+        'text': line.text.replaceAll(RegExp(' {2,}'), ' '),
         'box': _numbers(line.box),
         'baseline': _short(line.baseline),
         'size': _short(line.size),
@@ -224,6 +225,9 @@ void main() {
       ('under it', 'BT /F1 20 Tf 3 Tr 30 300 Td (Secret 4711) Tj ET', '', ''),
       ('over it many times', '', 'BT /F1 20 Tf 3 Tr 30 300 Td (Secret 4711) Tj ET ' * 20, ''),
       ('a little beside it', '', 'BT /F1 18 Tf 3 Tr 33 297 Td (Secret 4711) Tj ET', ''),
+      // PDFium takes these for the same text drawn twice, and gives no letters for them.
+      ('just below it', '', 'BT /F1 20 Tf 3 Tr 30 289 Td (Secret 4711) Tj ET', ''),
+      ('a little further below it', '', 'BT /F1 20 Tf 3 Tr 30 288 Td (Secret 4711) Tj ET', ''),
       ('without a colour', '', '/None gs BT /F1 18 Tf 33 297 Td (Secret 4711) Tj ET', ''),
       ('too small to read', '', 'BT /F1 0.2 Tf 200 100 Td (Secret 4711) Tj ET', ''),
       ('outside the page', '', 'BT /F1 20 Tf 30 -300 Td (Secret 4711) Tj 0 -30 Td (Beside) Tj ET', 'Beside'),
@@ -286,7 +290,7 @@ void main() {
     );
     final turned = latin1.decode(upright.bytes).replaceFirst('/MediaBox', '/Rotate 90 /MediaBox');
     final file = result(
-      await pdfEditor.setPassword(result(latin1.encode(turned)), 'secret'),
+      await pdfEditor.setPassword(PdfFile(name: 'turned.pdf', bytes: latin1.encode(turned)), 'secret'),
       password: 'secret',
     );
     final line = (await pdfEditor.readPageItems(file, 0)).lines.single;
