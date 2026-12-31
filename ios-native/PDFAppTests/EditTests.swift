@@ -556,12 +556,12 @@ final class EditTests: XCTestCase {
 
     /// A page with these instructions. `start` and `table` can spoil the list of objects.
     private func raw(_ instructions: String, resources: String = "/Font<</F1 5 0 R>>", font: String = "/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[250 300]",
-                     table: String? = nil, page: String = "", more: String? = nil) -> Data {
+                     table: String? = nil, page: String = "", more: [String] = [], kids: String = "3 0 R") -> Data {
         let objects = [
-            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[3 0 R]>>",
+            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[\(kids)]>>",
             "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<<\(resources)>>\(page)>>",
             "<</Length \(instructions.utf8.count)>>\nstream\n\(instructions)\nendstream", "<</Type/Font\(font)>>",
-        ] + (more.map { [$0] } ?? [])
+        ] + more
         var file = "%PDF-1.4\n", places: [Int] = []
         for (number, object) in objects.enumerated() {
             places.append(file.utf8.count)
@@ -737,9 +737,15 @@ final class EditTests: XCTestCase {
 
     func testAVeryLongAddressIsShownInPart() throws {
         let long = try XCTUnwrap(URL(string: "https://example.com/" + String(repeating: "a", count: 100_000)))
-        XCTAssertEqual(PDFScreen.shown(long).count, 301)
+        XCTAssertEqual(PDFScreen.shown(long).count, 300)
         XCTAssertTrue(PDFScreen.shown(long).hasPrefix("https://example.com/a"))
         XCTAssertEqual(PDFScreen.shown(try XCTUnwrap(URL(string: "https://example.com/b"))), "https://example.com/b")
+        // Nothing in front of the real site can pass for it.
+        for link in ["https://www.bank.example-\(String(repeating: "a", count: 300))@evil.example/", "https://www.bank.example@evil.example/"] {
+            XCTAssertEqual(PDFScreen.shown(try XCTUnwrap(URL(string: link))), "https://evil.example/")
+        }
+        let deep = PDFScreen.shown(try XCTUnwrap(URL(string: "https://www.bank.example.\(String(repeating: "a.", count: 100))evil.example/")))
+        XCTAssertTrue(deep.hasPrefix("https://…") && deep.hasSuffix("evil.example/"), deep)
     }
 
 
@@ -783,6 +789,24 @@ final class EditTests: XCTestCase {
         for content in [row(2.78), row(8), "BT /F1 10 Tf 7 Tw 5 100 Td (\(whole)) Tj ET", row(2.78) + "0 g 5 98.5 190 0.5 re f", "1 1 0 rg 23 97 19 12 re f 0 g " + row(2.78)] {
             XCTAssertEqual(try found(content), [whole], content)
         }
+        // Browsers draw each space of a justified line on its own, and each letter too.
+        for room in [CGFloat(2.78), 7, 8] {
+            var x: CGFloat = 5
+            let spaced = words.map { word in
+                defer { x += width(word) + room }
+                return at(x, 100, word) + at(x + width(word), 100, " ")
+            }.joined()
+            XCTAssertEqual(try found(spaced), [whole], "\(room)")
+            var y: CGFloat = 5
+            let letters = whole.map { letter in
+                defer { y += letter == " " ? room : 5.56 }
+                return at(y, 100, String(letter))
+            }.joined()
+            XCTAssertEqual(try found(letters), [whole], "\(room)")
+        }
+        // Older programs give letters names.
+        let named = "/Font<</F1<</Type/Font/Subtype/Type1/BaseFont/ABCDEF+CMR10/FirstChar 97/Widths[500 500 500 500 500]/FontDescriptor<</Flags 4>>/Encoding<</Differences[97/comma/three/eacute/fi/period]>>>>>>"
+        XCTAssertEqual(try found(at(5, 100, "ab") + at(20, 100, "cde"), resources: named), [",3 éfi."])
         XCTAssertEqual(try found("BT /F1 10 Tf 4 Tc 5 100 Td (a bone) Tj ( and a hen) Tj ET"), ["a bone and a hen"], "Letters that are set apart")
         XCTAssertEqual(try found(at(5, 124, "on and on and bang") + at(5, 112, "a hound had a bone") + row(4.5) + at(5, 88, "an ebb and a pond"))?.contains(whole), true)
     }
@@ -810,6 +834,12 @@ final class EditTests: XCTestCase {
                 XCTAssertEqual(count("Open words", in: all), 1)
             }
         }
+        // Nobody knows how wide this font is, so where the second part stands isn't known either.
+        let vague = "/Font<</F1 5 0 R/F2<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>>>"
+        let split = raw(line + other + "BT 3 Tr /F2 10 Tf 20 100 Td (Secret ) Tj (4711) Tj ET", resources: vague, font: EditTests.even)
+        let rest = try taken(split, lines: [0]).all
+        for word in ["ecret", "4711"] { XCTAssertEqual(count(word, in: rest), 0) }
+        XCTAssertEqual(count("Open words", in: rest), 1)
         // The copy of a line that stays, even with the same words.
         let twice = raw(line + at(20, 80, "Secret 4711") + at(20, 100, "Secret 4711", "3 Tr /F1 10 Tf") + at(20, 80, "Secret 4711", "3 Tr /F1 10 Tf"), font: EditTests.even)
         XCTAssertEqual(count("Secret 4711", in: try taken(twice, lines: [0]).all), 2)
@@ -838,7 +868,7 @@ final class EditTests: XCTestCase {
             XCTAssertEqual(count("/Rect", in: all), 1, "Comments and fields stay: \(kind)")
         }
         // Something else can point to it. Then it must not keep the address either.
-        let pointed = raw(at(5, 100, "Read this", "/F1 9 Tf"), font: EditTests.even, page: "/Annots[6 0 R]/Other[6 0 R]", more: link("4 98 60 108"))
+        let pointed = raw(at(5, 100, "Read this", "/F1 9 Tf"), font: EditTests.even, page: "/Annots[6 0 R]/Other[6 0 R]", more: [link("4 98 60 108")])
         XCTAssertEqual(count("harbour", in: try taken(pointed, lines: [0]).all), 0)
         // With a changed line, it stays only on the same words or its own address.
         for (text, isKept) in [("Read www.dock.example/rules now", false), ("Read www.harbour.example/rules/2027 now", false), ("Read www.harbour.example.org now", false),
@@ -875,8 +905,35 @@ final class EditTests: XCTestCase {
             XCTAssertNil(try found("BT /F1 1 Tf \((0..<19_000).map { "1 0 0 1 \($0) 5 Tm (a) Tj" }.joined(separator: " ")) ET"))
         }
         try time(10, "Parts") {
-            _ = try found(String(repeating: "/A <</MCID 1>> BDC ", count: 190) + "BT /F1 9 Tf " + String(repeating: "/A <</MCID 1>> BDC (a) Tj EMC ", count: 4900) + "ET")
+            let found = try found(String(repeating: "/A <</MCID 1>> BDC ", count: 190) + "BT /F1 9 Tf " + String(repeating: "/A <</MCID 1>> BDC (a) Tj EMC ", count: 4900) + "ET")
+            XCTAssertEqual(found?.count, 1)
         }
+        try time(20, "Lists of letters") {
+            let type = "/Type/Font/Subtype/Type0/BaseFont/A/Encoding/Identity-H", all = String(repeating: "<0000><ffff><0041>\n", count: 20_000)
+            let letters = "<</Length \(all.utf8.count + 25)>>\nstream\n1 beginbfrange\n\(all)endbfrange\nendstream"
+            let fonts = (0..<300).map { "/F\($0)<<\(type)/ToUnicode 6 0 R/DescendantFonts[<</W[\(String(repeating: "0 65535 1 ", count: 20))]>>]>>" }.joined()
+            _ = try PageInstructions(SavedFile(raw("BT " + (0..<300).map { "/F\($0) 9 Tf <0041> Tj " }.joined() + "ET", resources: "/Font<<\(fonts)>>", more: [letters])), page: 0).lines()
+        }
+        try time(20, "Words that go") {
+            let data = raw("BT 3 Tr /F1 10 Tf \((0..<4900).map { "1 0 0 1 \(($0 % 70) * 60) \(($0 / 70) * 12) Tm (Secret) Tj " }.joined()) 0 Tr 1 0 0 1 20 100 Tm (Secret) Tj ET" + String(repeating: " ", count: 20_000_000), font: EditTests.even)
+            XCTAssertEqual(count("Secret", in: try taken(data, lines: [0]).all), 0)
+        }
+        try time(20, "Pages that share pictures") {
+            let many = 1500, page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R>>"
+            let list = "<</XObject<<" + (0..<many).map { "/P\($0) \($0 + 7) 0 R" }.joined() + ">>>>"
+            let pictures = (0..<many).map { "<</Subtype/Image/Width \($0)/Length 1>>\nstream\nx\nendstream" }
+            let kids = (0..<many).map { "\($0 + 7 + many) 0 R" }.joined(separator: " ")
+            let data = raw("q 50 0 0 50 9 9 cm /P0 Do Q", more: [list] + pictures + Array(repeating: page, count: many), kids: kids)
+            var file = try SavedFile(data)
+            for index in 0..<2 {
+                let page = try PageInstructions(file, page: index)
+                let new = try file.with([index: SavedFile.Change(instructions: page.without(words: [], pictures: page.pictures), unused: page.unused(words: [], pictures: page.pictures))])
+                file = try SavedFile(new)
+            }
+            XCTAssertEqual(file.pages.count, many)
+        }
+        let depth = 60_000, chain = (0..<depth).map { "<</Type/Pages/Kids[\($0 + 1 < depth ? $0 + 7 : 3) 0 R]>>" }
+        XCTAssertThrowsError(try SavedFile(raw("", more: chain, kids: "6 0 R")), "A deep tree")
         try time(60, "Lines, copies and links") {
             let many = (0..<4900).map { "1 0 0 1 \(($0 % 70) * 30) \(($0 / 70) * 9) Tm (a\($0)) Tj" }.joined(separator: " ")
             let data = raw("BT /F1 1 Tf 3 Tr \(many) 0 Tr \(many) ET", font: EditTests.even, page: "/Annots[\(String(repeating: link("0 0 9 9"), count: 2000))]")

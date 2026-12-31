@@ -100,10 +100,11 @@ final class EditTool: ObservableObject {
         show(page)
     }
 
-    /// Up to the next line beside it, or the edge of the page.
+    /// Up to the next line beside it, a picture, or the edge of the page.
     private func room(_ line: EditLine, _ page: Int) -> CGRect {
-        guard let room = pages[page]?.room else { return .infinite }
-        return line.room(beside: lines(page).filter { $0.id != line.id }, in: room)
+        guard let known = pages[page] else { return .infinite }
+        let gone = edits[page]?.gonePictures ?? []
+        return line.room(beside: lines(page).filter { $0.id != line.id } + known.others, known.pictures.filter { !gone.contains($0.id) }.map(\.box), in: known.room)
     }
 
     func choose(_ hit: EditPicture, page: Int) {

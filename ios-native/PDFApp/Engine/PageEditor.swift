@@ -69,7 +69,7 @@ struct EditLine: Equatable, Identifiable {
 
     /// The part of the page that this line can grow into: up to the next line at its height, so that it doesn't run over
     /// another column or cell.
-    func room(beside others: [EditLine], in page: CGRect) -> CGRect {
+    func room(beside others: [EditLine], _ pictures: [CGRect] = [], in page: CGRect) -> CGRect {
         // Letters stand on this strip. Tails and high letters can reach into the lines above and below.
         func strip(_ line: EditLine) -> CGRect {
             let end = line.end.moved(right: 0, up: line.size * 0.5, turn: line.turn)
@@ -79,7 +79,7 @@ struct EditLine: Equatable, Identifiable {
         func margin(_ free: CGFloat) -> CGFloat { min(size * 0.8, max(0, free) * 0.75) }
         let own = strip(self), slack = size * 0.2
         var (left, right, low, high) = (page.minX, page.maxX, page.minY, page.maxY)
-        for other in others.map(strip) {
+        for other in others.map(strip) + pictures {
             if turn % 180 == 0, other.minY < own.maxY, other.maxY > own.minY {
                 if other.minX > own.maxX - slack { right = min(right, other.minX - margin(other.minX - own.maxX)) }
                 if other.maxX < own.minX + slack { left = max(left, other.maxX + margin(own.minX - other.maxX)) }
@@ -119,6 +119,10 @@ struct EditablePage: Equatable {
     var isScan: Bool
     /// The part that people see.
     var room: CGRect
+    /// Lines that stay as they are. New words must not run over them.
+    var others: [EditLine] = []
+    /// False when the app can't make out what is on the page.
+    var isKnown = true
 }
 
 /// What a person changed on a page.
@@ -163,17 +167,18 @@ final class PageEditor: @unchecked Sendable {
     /// Where the corner of a page is. PDFKit moves it to zero in the copy.
     func corner(_ index: Int) -> CGPoint { document.page(at: index)?.bounds(for: .mediaBox).origin ?? .zero }
 
-    func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero) } }
+    func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero, isKnown: false) } }
 
     private func read(_ index: Int) -> Page? {
         if let page = known[index] { return page }
         guard let page = document.page(at: index), let instructions = try? PageInstructions(file, page: index) else { return nil }
         let room = page.bounds(for: .cropBox)
-        var lines: [EditLine] = [], pieces: [[PageInstructions.Words]] = []
+        var lines: [EditLine] = [], pieces: [[PageInstructions.Words]] = [], others: [EditLine] = []
         // A page with more than any page has can't be edited.
         guard let found = instructions.lines() else { return nil }
-        for line in found where line.allSatisfy(\.canGo) {
+        for line in found {
             guard let shown = shown(line, on: page, number: pieces.count), room.contains(CGPoint(x: shown.box.midX, y: shown.box.midY)) else { continue }
+            guard line.allSatisfy(\.canGo) else { others.append(shown); continue }
             lines.append(shown)
             pieces.append(line)
         }
@@ -184,7 +189,7 @@ final class PageEditor: @unchecked Sendable {
             // A picture behind the whole page would take every tap.
             if box.width * box.height > room.width * room.height * 0.7 { isScan = lines.isEmpty } else { pictures.append(EditPicture(id: number, box: box)) }
         }
-        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room))
+        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room, others: others))
         known[index] = result
         return result
     }
