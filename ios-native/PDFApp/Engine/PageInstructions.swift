@@ -225,7 +225,7 @@ struct PageInstructions {
         let shapes = line.sorted { $0.place.lowerBound < $1.place.lowerBound }.flatMap { piece in
             let away = CGPoint(x: piece.start.x - first.start.x, y: piece.start.y - first.start.y)
             let shift = [away.x, away.y, -away.x, -away.y][Int(turn) / 90]
-            return piece.shapes.map { LineText.Shape(text: $0.text, from: $0.from + shift, to: $0.to + shift) }
+            return piece.shapes.map { LineText.Shape(text: $0.text, from: $0.from + shift, to: $0.to + shift, isSure: $0.isSure) }
         }
         return LineText(shapes, size: line.map(\.size).max() ?? 1, isFixed: first.isFixed)
     }
@@ -278,24 +278,30 @@ struct PageInstructions {
     }
 
     /// The list of letters of a font has only one text for each shape, but the same shape can stand for a letter with different
-    /// vowel signs. Office programs then say it at each place. Long texts are for screen readers, and don't tell which letter
-    /// is where.
+    /// vowel signs, or for a bracket and the one that looks the other way. Office programs and browsers then say it at each
+    /// place. Everything else that such a text says is for screen readers, and can differ from what people see.
     private mutating func readActualText() {
         var start = 0
         while start < words.count {
-            let part = words[start].parts?.part
+            let parts = words[start].parts
             var end = start + 1
-            while end < words.count, end - start < 5, words[end].parts === words[start].parts { end += 1 }
+            while end < words.count, end - start < 5, words[end].parts === parts { end += 1 }
             defer { start = end }
-            guard let text = part?.text, !text.isEmpty, text.unicodeScalars.count <= 8, end == words.count || words[end].parts !== words[start].parts else { continue }
+            func isIn(_ piece: Int) -> Bool {
+                var one = words.indices.contains(piece) ? words[piece].parts : nil
+                while let now = one { if now === parts { return true }; one = now.outer }
+                return false
+            }
+            guard let text = parts?.part?.text, !text.isEmpty, text.unicodeScalars.count <= 8, LineText.isReadable(text), !isIn(start - 1), !isIn(end) else { continue }
             var shapes: [(piece: Int, shape: Int)] = []
             for piece in start..<end { shapes += words[piece].shapes.indices.map { (piece, $0) } }
-            func width(_ at: (piece: Int, shape: Int)) -> CGFloat { words[at.piece].shapes[at.shape].to - words[at.piece].shapes[at.shape].from }
-            guard shapes.count <= 5, let widest = shapes.max(by: { width($0) < width($1) }), width(widest) > 0,
-                  // Several letters side by side have their own.
-                  shapes.filter({ width($0) > 0 }).count == 1 else { continue }
-            for at in shapes { words[at.piece].shapes[at.shape].text = at == widest ? text : nil }
-            words[widest.piece].isBlank = text.allSatisfy(\.isWhitespace)
+            shapes = shapes.filter { words[$0.piece].shapes[$0.shape].to > words[$0.piece].shapes[$0.shape].from }
+            // Several letters side by side have their own.
+            guard shapes.count == 1, let at = shapes.first, LineText.isSameShape(words[at.piece].shapes[at.shape].text, text) else { continue }
+            (words[at.piece].shapes[at.shape].text, words[at.piece].shapes[at.shape].isSure) = (text, true)
+            guard words[at.piece].shapes[at.shape].isLetterWithMark else { continue }
+            // The sign is with its letter now.
+            for piece in start..<end { for shape in words[piece].shapes.indices where words[piece].shapes[shape].to == words[piece].shapes[shape].from { words[piece].shapes[shape].text = nil } }
         }
     }
 
@@ -370,7 +376,8 @@ struct PageInstructions {
                             break
                         }
                         for letter in letters {
-                            isBlank = isBlank && (letter.isSpace || letter.text?.allSatisfy(\.isWhitespace) ?? false)
+                            // Office programs number the shapes of a font, and then the number of a space can be any letter.
+                            isBlank = isBlank && letter.text.map { $0.allSatisfy(\.isWhitespace) } ?? letter.isSpace
                             let from = width!
                             width! += (letter.width * state.size + state.letterGap + (letter.isSpace ? state.wordGap : 0)) * state.stretch
                             shapes.append(LineText.Shape(text: letter.text ?? (letter.isSpace ? " " : nil), from: from * scale, to: width! * scale))

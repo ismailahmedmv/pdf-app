@@ -166,6 +166,8 @@ extension PageInstructions {
         }
         let taken = Set(gone.joined().map(\.place.lowerBound))
         let unseen = words.enumerated().filter { !written.contains($0.offset) && !$0.element.isBlank && !taken.contains($0.element.place.lowerBound) && isUnseen($0.element) }.map(\.element)
+        // No text of a page is longer than its longest line.
+        guard unseen.allSatisfy({ $0.shapes.count <= PageLines.mostInLine }) else { throw PDFReader.Damaged() }
         guard !unseen.isEmpty else { return [] }
         let places = Set(unseen.map(\.place.lowerBound))
         let stay = (lines() ?? []).filter { line in !line.contains { taken.contains($0.place.lowerBound) || places.contains($0.place.lowerBound) } }

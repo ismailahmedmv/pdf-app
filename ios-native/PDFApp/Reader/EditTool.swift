@@ -11,6 +11,8 @@ final class EditTool: ObservableObject {
         /// The line before, which is off the page while the person types.
         var old: EditLine
         var now: EditLine
+        /// The last words that had room. Letters that a keyboard still puts together can be longer for a moment.
+        var settled: String
         /// Where the finger was, from 0 to 1 along the line.
         var cursor: CGFloat
         /// Another look means nothing while nobody knows the words. The line must not go for it.
@@ -96,7 +98,7 @@ final class EditTool: ObservableObject {
         finishTyping()
         picture = nil
         let now = line.with(line.text, face: line.face, wanted: line.wanted, on: room(line, page))
-        typing = Typing(page: page, old: line, now: now, cursor: cursor ?? (line.isLeftwards ? 0 : 1))
+        typing = Typing(page: page, old: line, now: now, settled: line.text, cursor: cursor ?? (line.isLeftwards ? 0 : 1))
         show(page)
     }
 
@@ -112,17 +114,20 @@ final class EditTool: ObservableObject {
         picture = (page, hit)
     }
 
-    /// False when there is no room for so many words. The line then stays as it was.
-    @discardableResult func write(_ text: String) -> Bool {
-        if let typing, text.count > typing.now.text.count {
-            let page = room(typing.old, typing.page)
-            guard typing.old.with(text, face: typing.now.face, wanted: typing.now.wanted, on: page).hasRoom(from: typing.old, on: page) else {
-                model.toast = String(localized: "That text is too long for this line, so it was not added.")
-                return false
-            }
-        }
-        retype { $0.text = text }
-        return true
+    /// Without room for so many words, the line stays as it was. A keyboard can still be putting its letters together.
+    func write(_ text: String, isOpen: Bool = false) {
+        let fits = isOpen || hasRoom(for: text)
+        retype { $0.text = fits ? text : typing?.settled ?? text }
+        if !isOpen { typing?.settled = typing?.now.text ?? "" }
+    }
+
+    /// Whether these words can still be read on this line. If not, the person is told.
+    func hasRoom(for text: String) -> Bool {
+        guard let typing, text.count > typing.settled.count else { return true }
+        let line = typing.old.with(text, face: typing.now.face, wanted: typing.now.wanted, on: room(typing.old, typing.page))
+        guard !line.hasRoom(from: typing.old) else { return true }
+        model.toast = String(localized: "That text is too long for this line, so it was not added.")
+        return false
     }
     func set(face: TextFace) { retype { $0.face = face } }
     func set(size: CGFloat) { retype { $0.wanted = min(144, max(4, size)) } }

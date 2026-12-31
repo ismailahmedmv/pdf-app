@@ -30,6 +30,8 @@ struct EditLine: Equatable, Identifiable {
     var isLeftwards = false
 
     var length: CGFloat { hypot(end.x - start.x, end.y - start.y) }
+    /// How much smaller than asked for the first words of this line already had to be, from 0 to 1.
+    var tightness: CGFloat = 1
     var isFull: Bool { size < wanted - 0.01 }
 
     /// Around the letters, with their tails.
@@ -46,22 +48,22 @@ struct EditLine: Equatable, Identifiable {
         let leftwards = ways.isEmpty || ways.contains(isLeftwards) ? isLeftwards : !isLeftwards
         let step = CGPoint.zero.moved(right: leftwards ? -1 : 1, up: 0, turn: turn), from = leftwards ? end : start
         let room = step.x > 0 ? page.maxX - from.x : step.x < 0 ? from.x - page.minX : step.y > 0 ? page.maxY - from.y : from.y - page.minY
-        let natural = CGFloat(CTLineGetTypographicBounds(EditLine.shaped(text, face: face, size: wanted, leftwards: leftwards), nil, nil, nil))
-        let size = max(1, wanted * min(1, max(room - 2, length) / max(natural, 0.1)))
-        let width = natural * size / wanted
+        func width(_ text: String) -> CGFloat { CGFloat(CTLineGetTypographicBounds(EditLine.shaped(text, face: face, size: wanted, leftwards: leftwards), nil, nil, nil)) }
+        func share(_ natural: CGFloat) -> CGFloat { min(1, max(room - 2, length) / max(natural, 0.1)) }
+        let natural = width(text), size = max(1, wanted * share(natural))
+        let long = natural * size / wanted
         var new = self
         new.id = UUID()
         new.number = nil
+        if number != nil { new.tightness = share(width(self.text)) }
         (new.text, new.face, new.wanted, new.size, new.isLeftwards) = (text, face, wanted, size, leftwards)
-        if leftwards { new.start = end.moved(right: -width, up: 0, turn: turn) } else { new.end = start.moved(right: width, up: 0, turn: turn) }
+        if leftwards { new.start = end.moved(right: -long, up: 0, turn: turn) } else { new.end = start.moved(right: long, up: 0, turn: turn) }
         return new
     }
 
     /// Whether this line, made from `old`, still has letters like those around it that can be read. Smaller ones only come
     /// from the buttons, and from words that were as tight before.
-    func hasRoom(from old: EditLine, on page: CGRect) -> Bool {
-        size >= max(0.7 * old.with(old.text, face: face, wanted: wanted, on: page).size, min(4, old.size)) - 0.01
-    }
+    func hasRoom(from old: EditLine) -> Bool { size >= max(0.7 * wanted * tightness, min(4, old.size)) - 0.01 }
 
     var forLinks: PageLinks.NewLine {
         PageLinks.NewLine(text: text, box: box) { part in
