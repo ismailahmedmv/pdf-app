@@ -160,7 +160,8 @@ void main() {
       final again = await lastLine(file, page: page);
       expect((again.text, again.isLevel), (boat, true));
       expect(again.baseline, closeTo(line.baseline, 0.05));
-      expect(again.size, closeTo(line.size, 0.01));
+      // The letters here are a little wider than those of the file.
+      expect(again.size, closeTo(line.size, line.size * 0.03));
       expect((await texts(file))[page], contains(boat));
     }
   });

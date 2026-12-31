@@ -5,12 +5,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/edit/edit_layer.dart';
+import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/sign/sign_page.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
 import '../engine/engine_test_tools.dart';
 import 'edit_tester.dart';
+import 'frames.dart';
 
 const _picture =
     '<< /Type /XObject /Subtype /Image /Width 2 /Height 1 /BitsPerComponent 8 /ColorSpace /DeviceGray '
@@ -48,22 +50,27 @@ void main() {
   group('a line ends where the next words begin', () {
     testWidgets('in a column and in a table', (tester) async {
       await openPage(tester, columns());
-      for (final (text, beside) in [
-        ('The first column', 'The second column'),
-        ('goes on here', 'and its end'),
-        ('Rent', '300'),
-        ('300', 'monthly'),
+      for (final (text, more, beside) in [
+        ('The first column', 'and more words', 'The second column'),
+        ('goes on here', 'and even more words', 'and its end'),
+        ('Rent', 'for August', '300'),
+        ('300', 'dollars net', 'monthly'),
       ]) {
         await tapPage(line(text).box.center);
         expect(find.textContaining('The line is full'), findsNothing, reason: 'nothing is typed yet');
-        await tester.enterText(find.byType(TextField), '$text and more words');
+        await tester.enterText(find.byType(TextField), '$text $more');
         await app.settle();
         final editing = session().editing!;
-        expect(editing.isFull, isTrue);
+        expect(editing.isFull, isTrue, reason: text);
         expect(editing.textBox.right, lessThan(line(beside).box.left - 7), reason: text);
         // It uses the room that there is.
         expect(editing.textBox.right, greaterThan(line(beside).box.left - 10), reason: text);
         expect(find.textContaining('The line is full'), findsOneWidget);
+        // Not so many that nobody could read them.
+        await tester.enterText(find.byType(TextField), '$text $more, $text $more');
+        await app.settle();
+        expect(session().editing!.text, '$text $more');
+        expect(find.textContaining('too long for this line'), findsOneWidget);
         await app.tapButton('Finish typing');
       }
       await app.picture('edit columns');
@@ -112,6 +119,39 @@ void main() {
     });
   });
 
+  testWidgets('letters that are wider than those of the file get smaller, not the line longer', (
+    tester,
+  ) async {
+    // Those of the file have only four fifths of their usual width.
+    const text = 'The ferry leaves the old harbour at eight every morning';
+    await openPage(tester, page('BT /F1 12 Tf 80 Tz 30 300 Td ($text) Tj 0 -14 Td (Boats go daily) Tj ET'));
+    final old = line('The ferry'), beside = line('Boats');
+    await tapPage(old.box.center);
+    expect(session().editing!.textBox.right, closeTo(old.box.right, 0.5));
+    await tester.enterText(find.byType(TextField), '${text}s');
+    await app.settle();
+    expect(session().editing!.textBox.right, closeTo(old.box.right, 7));
+    expect(session().editing!.shownSize, 12, reason: 'it is as large as the others for the person');
+    expect(
+      (session().editing!.isFull, find.textContaining('The line is full').evaluate().length),
+      (false, 0),
+    );
+    await tapPage(beside.box.center);
+    await tester.enterText(find.byType(TextField), 'Boats go hourly');
+    await app.settle();
+    expect(session().editing!.textBox.right, closeTo(beside.box.right, 7));
+    await app.picture('edit wide letters');
+    // Not smaller again with every change.
+    final PageLine(:box, :size) = (await saved(tester)).lines.firstWhere((line) => line.text == '${text}s');
+    app.controller.open(editTool).ignore();
+    await app.until(() => find.byType(EditLayer).evaluate().isNotEmpty && session().itemsOn(0) != null);
+    await tapPage(line('The ferry').box.center);
+    await tester.enterText(find.byType(TextField), '$text!');
+    await app.settle();
+    expect(session().editing!.textBox.right, closeTo(box.right, 7));
+    expect((await saved(tester)).lines.firstWhere((line) => line.text == '$text!').size, closeTo(size, 0.01));
+  });
+
   testWidgets('a text that is too long is not taken, and the app says so', (tester) async {
     await open(tester);
     await tapPage(line('The boat').box.center);
@@ -125,6 +165,49 @@ void main() {
     await app.settle();
     expect(find.textContaining('too long for this line'), findsNothing);
   });
+
+  for (final (size, text, keyboard) in [
+    (smallPhone, 2.0, 260.0),
+    (const Size(800, 360), 2.0, 230.0),
+    (const Size(640, 360), 1.5, 210.0),
+    (const Size(360, 800), 2.0, 300.0),
+  ]) {
+    final on = '${size.width.round()} x ${size.height.round()} with letters x$text';
+    testWidgets('what the app says about a line leaves it in sight on $on', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      tester.view.viewPadding = const FakeViewPadding(top: 24);
+      await open(tester, size: size, text: text);
+      final frames = Frames(app, keyboard: keyboard);
+      await tester.tapAt(onScreen(line('The boat').box.center));
+      await frames.pass(60);
+      final height = frames.pages.height;
+      void expectInSight() {
+        final field = tester.getRect(find.byType(EditableText)), pages = frames.pages;
+        expect(field.top, greaterThanOrEqualTo(pages.top - 0.5));
+        expect(field.bottom, lessThanOrEqualTo(pages.bottom + 0.5));
+        expect(tester.takeException(), isNull);
+      }
+
+      expectInSight();
+      for (final (typed, says) in [
+        ('word ' * 13, 'The line is full, so its letters get smaller'),
+        ('word ' * 40, 'That text is too long for this line, so it was not added.'),
+      ]) {
+        await tester.enterText(find.byType(TextField), typed);
+        await frames.pass(30);
+        expect(find.text(says).hitTestable(at: Alignment.centerLeft), findsOneWidget);
+        expectInSight();
+        if (size.height < 700) expect(frames.pages.height, height);
+      }
+      await app.picture('edit message on $on');
+      // The buttons are still there, further on.
+      await tester.ensureVisible(find.text('Bold'));
+      await frames.pass(20);
+      await tester.tap(find.text('Bold'));
+      await frames.pass(5);
+      expect(session().editing!.isBold, isTrue);
+    });
+  }
 
   testWidgets('every tap on a button for the size changes the number that is shown', (tester) async {
     await open(tester, size: tablet);
@@ -176,12 +259,13 @@ void main() {
     for (final (name, size, text) in [('phone', phone, 1.0), ('small phone', smallPhone, 2.0)]) {
       testWidgets('says why its words cannot be changed, on a $name', (tester) async {
         await openPage(tester, scan(), size: size, text: text);
-        expect(find.textContaining('This page is a scan'), findsNothing);
+        final why = find.textContaining('This page is a scan. Its words are part of one picture');
+        expect(why, findsOneWidget);
         await tapPage(const Offset(100, 100));
         expect(session().selected, isNotNull);
-        expect(find.textContaining('This page is a scan. Its words are part of one picture'), findsOneWidget);
+        expect(why, findsOneWidget);
         await app.picture('edit $name scan with a line');
-        expect(find.text('Delete').hitTestable(), findsOneWidget);
+        expect(find.text('Delete the whole picture').hitTestable(), findsOneWidget);
         expect(app.cutOff, isEmpty);
         expect(tester.takeException(), isNull);
         await app.tapText('Add text');
@@ -195,6 +279,7 @@ void main() {
         await tapPage(const Offset(100, 250));
         expect(session().selected, isNotNull);
         expect(find.textContaining('This page is a scan'), findsNothing);
+        expect(find.text('Delete'), findsOneWidget);
         await app.controller.dropTool();
       }
     });

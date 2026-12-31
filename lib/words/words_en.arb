@@ -430,6 +430,10 @@
   "@editDeleteLine": {
     "description": "Button"
   },
+  "editDeleteWholePicture": "Delete the whole picture",
+  "@editDeleteWholePicture": {
+    "description": "Button, on a page that is one big picture"
+  },
   "editLineFull": "The line is full, so its letters get smaller",
   "@editLineFull": {
     "description": "When a line reaches the edge of the page or what is beside it"
@@ -3274,6 +3278,7 @@
   },
   "workIsElsewhere": "Another window of the app has opened this work, or thrown it away.",
   "toolWorkNotRead": "What you did in this tool could not be read. The rest is here.",
+  "toolWorkPartlyRead": "Some of what you did in this tool could not be read. The rest is here.",
   "tooBigToKeep": "This file is too big for the app to keep your unfinished work. Save a copy now and then.",
   "noRoomToKeep": "The app has no room to keep your unfinished work. Save a copy soon.",
   "workNotLocked": "This file could not be locked with its password again, so the app does not keep your unfinished work. Save a copy soon.",

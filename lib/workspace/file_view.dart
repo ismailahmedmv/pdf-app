@@ -269,6 +269,7 @@ class _FileViewState extends State<FileView> implements FileController {
     await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
     final work = this.work;
+    var isWhole = false;
     try {
       await _during((words) => words.bringingBack, () async {
         final files = [
@@ -276,6 +277,7 @@ class _FileViewState extends State<FileView> implements FileController {
         ];
         await work?.goOnWith((content: draftWork.content, files: files));
       });
+      isWhole = true;
     } on Object {
       // The tool has less than before, or nothing. See below.
     }
@@ -284,7 +286,11 @@ class _FileViewState extends State<FileView> implements FileController {
       showMessage(context, context.words.workNotReadAtHome);
       return widget.workspace.giveBack(widget.tab);
     }
-    if (!(work?.hasChanges ?? false)) _tell((words) => words.toolWorkNotRead);
+    if (!(work?.hasChanges ?? false)) {
+      _tell((words) => words.toolWorkNotRead);
+    } else if (!isWhole) {
+      _tell((words) => words.toolWorkPartlyRead);
+    }
     _keeper
       ..isPaused = false
       ..changed();

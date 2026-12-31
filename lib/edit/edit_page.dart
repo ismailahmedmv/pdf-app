@@ -203,6 +203,8 @@ class _EditPageState extends State<EditPage> {
       if (isInSight) _revealSoon();
     },
     chosenZoom: () => _places.chosenZoom,
+    roomBelow: (context) =>
+        ScreenKind.of(context) == ScreenKind.computer ? 0 : EditNoticeBox.highestOn(context),
     over: (context, size) => [
       // A computer has it in the panel.
       if (ScreenKind.of(context) != ScreenKind.computer)

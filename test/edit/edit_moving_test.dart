@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/edit/edit_bar.dart';
 import 'package:pdf_app/edit/edit_layer.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
@@ -179,6 +180,32 @@ void main() {
       );
     }
 
+    testWidgets('the bar at the top goes and comes without a jump', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      tester.view.viewPadding = const FakeViewPadding(top: 24);
+      final frames = await start(tester, size: const Size(800, 360), keyboard: 250);
+      var top = frames.pages.top, line5 = onScreen(line('Line 5').box.topLeft).dy;
+      final tops = <double>{};
+      void look() {
+        final (oldTop, old5) = (top, line5);
+        tops.add(top = frames.pages.top);
+        line5 = onScreen(line('Line 5').box.topLeft).dy;
+        expect((top - oldTop).abs(), lessThan(12));
+        // It moves faster when the line is brought into view.
+        expect((line5 - old5).abs(), lessThan(30));
+        // About as much as is left in the end.
+        expect(frames.pages.height, greaterThan(18));
+      }
+
+      await tester.tapAt(onScreen(line('Line 5').box.center));
+      await frames.pass(50, look);
+      expect((tops.first, tops.last), (80, 24));
+      tops.clear();
+      await tester.tap(find.byTooltip('Finish typing'));
+      await frames.pass(50, look);
+      expect((tops.first, tops.last), (24, 80));
+    });
+
     testWidgets('small letters are enlarged once, and Done goes back to the whole width', (tester) async {
       final frames = await start(tester);
       final whole = frames.viewer.currentZoom;
@@ -187,17 +214,7 @@ void main() {
       final near = frames.viewer.currentZoom;
       expect(near, greaterThan(whole * 1.5));
       // Two fingers show more of the page.
-      final middle = frames.pages.center;
-      final one = await tester.startGesture(middle - const Offset(0, 90));
-      final two = await tester.startGesture(middle + const Offset(0, 90));
-      for (var i = 0; i < 12; i++) {
-        await one.moveBy(const Offset(0, 5));
-        await two.moveBy(const Offset(0, -5));
-        await frames.pass(1);
-      }
-      await one.up();
-      await two.up();
-      await frames.pass(40);
+      await frames.pinch(-120);
       final chosen = frames.viewer.currentZoom;
       expect(chosen, lessThan(near * 0.8));
       await tester.enterText(find.byType(TextField), 'New words');
@@ -227,6 +244,22 @@ void main() {
       await frames.pass(60);
       expect(frames.viewer.currentZoom, moreOrLessEquals(whole, epsilon: 0.001));
     });
+
+    testWidgets('Done keeps the zoom that the person has chosen, also a near one', (tester) async {
+      final frames = await start(tester);
+      await tester.tapAt(onScreen(line('Line 9').box.center));
+      await frames.pass(60);
+      await tester.enterText(find.byType(TextField), 'New words');
+      await frames.pass(20);
+      final near = frames.viewer.currentZoom;
+      await frames.pinch(160);
+      final chosen = frames.viewer.currentZoom;
+      expect(chosen, greaterThan(near * 1.5));
+      await tester.tap(find.text('Done'));
+      await app.until(() => app.controller.tool == null);
+      await frames.pass(60);
+      expect(frames.viewer.currentZoom, moreOrLessEquals(chosen, epsilon: 0.01));
+    });
   });
 
   testWidgets('the old words do not come back with their page', (tester) async {
@@ -254,7 +287,63 @@ void main() {
     expect(seen, greaterThan(10));
   });
 
+  for (final (size, text) in [
+    (lowPhone, 1.0),
+    (lowPhone, 1.6),
+    (smallPhone, 1.0),
+    (smallPhone, 2.0),
+    (const Size(800, 360), 1.0),
+    (tablet, 1.0),
+  ]) {
+    testWidgets('all of the last page can be seen above what the app says about it, on ${size.width.round()} '
+        'x ${size.height.round()} with letters x$text', (tester) async {
+      final frames = await start(tester, pages: 'ts', size: size, text: text);
+      final says = find.textContaining('This page is a scan');
+      await frames.drag(size.width * 3, step: 20);
+      expect(says, findsOneWidget);
+      double end() =>
+          tester.getRect(find.byWidgetPredicate((widget) => widget is EditLayer && widget.page == 1)).bottom;
+      expect(end(), lessThanOrEqualTo(tester.getRect(find.byType(EditNoticeBox)).top + 0.5));
+      await app.picture('edit end ${size.width.round()} x$text');
+      // A finger on it moves the pages, unless there is more to read in it. A tap reaches nothing behind it.
+      if (text == 1) {
+        await frames.drag(-150);
+        final top = frames.top, middle = tester.getCenter(says);
+        final finger = await tester.startGesture(middle);
+        for (var i = 0; i < 20; i++) {
+          await finger.moveBy(const Offset(0, -5));
+          await frames.pass(1);
+        }
+        await finger.up();
+        await frames.pass(30);
+        expect(frames.top, greaterThan(top + 20));
+        await tester.tapAt(middle);
+        await frames.pass(20);
+        expect(session().selected, isNull);
+        await tester.tapAt(tester.getRect(find.byType(EditNoticeBox)).topCenter - const Offset(0, 40));
+        await frames.pass(20);
+        expect(session().selected, isNotNull);
+      }
+    });
+  }
+
   group('on a page that takes long to draw', () {
+    testWidgets('a deleted line goes at once', (tester) async {
+      final editor = SlowEditor.install()..waits = Completer();
+      final frames = await start(tester);
+      final old = line('Line 9');
+      Rect at() => Rect.fromPoints(onScreen(old.box.topLeft), onScreen(old.box.bottomRight));
+      await tester.tapAt(onScreen(old.box.center));
+      await frames.pass(40);
+      expect(await frames.ink(at()), greaterThan(20));
+      await tester.tap(find.byTooltip('Delete line'));
+      await frames.pass(1);
+      expect(await frames.ink(at()), 0);
+      editor.waits!.complete();
+      await frames.pass(40);
+      expect(await frames.ink(at()), 0);
+    });
+
     testWidgets('new letters are in sight at once, and stay', (tester) async {
       final editor = SlowEditor.install()..waits = Completer();
       final frames = await start(tester);

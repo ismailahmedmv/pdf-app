@@ -115,16 +115,28 @@ void main() {
   testWidgets('a full line gets smaller letters, down to a limit', (tester) async {
     await open(tester);
     await tapPage(line('The boat').box.center);
-    await tester.enterText(find.byType(TextField), 'word ' * 20);
+    final full = 'word ' * 13;
+    await tester.enterText(find.byType(TextField), full);
     await app.settle();
     final editing = session().editing!;
     expect(editing.isFull, isTrue);
     expect(editing.textBox.right, lessThanOrEqualTo(editing.pageWidth));
     expect(find.textContaining('The line is full'), findsOneWidget);
     await app.picture('edit phone full');
-    await tester.enterText(find.byType(TextField), 'word ' * 500);
+    // They would have less than 70 % of their size.
+    await tester.enterText(find.byType(TextField), 'word ' * 20);
+    await app.settle();
+    expect((session().editing!.text, field().text), (full, full));
+    expect(find.textContaining('too long for this line'), findsOneWidget);
+    // Who wants even smaller letters can have them, and then there is room.
+    await app.tapText('${editing.shownSize.round()}');
+    for (var i = 0; i < 4; i++) {
+      await app.tapButton('Smaller text');
+    }
+    await tester.enterText(find.byType(TextField), 'word ' * 20);
     await app.settle();
     expect(session().editing!.text, 'word ' * 20);
+    expect(find.textContaining('too long for this line'), findsNothing);
   });
 
   testWidgets('says why a scan cannot be edited, and offers new text', (tester) async {

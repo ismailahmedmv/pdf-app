@@ -458,8 +458,10 @@ class EditSession extends ChangeNotifier implements ToolWork {
   Future<void> goOnWith(ToolDraft draft) async {
     final lines = <ItemKey, EditedLine>{};
     final pictures = <ItemKey>{};
+    final oldLines = draft.content['lines'] as List<Object?>? ?? const [];
+    final oldPictures = draft.content['pictures'] as List<Object?>? ?? const [];
     bool isPage(Object? page) => page is int && page >= 0 && page < pageSizes.length;
-    for (final json in draft.content['lines'] as List<Object?>? ?? const []) {
+    for (final json in oldLines) {
       if (json case <String, Object?>{'page': final int page, 'id': final int id, 'was': final int was}
           when isPage(page)) {
         await _read(page);
@@ -469,7 +471,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
         if (edited != null && !edited.isUnchanged) lines[key] = edited;
       }
     }
-    for (final json in draft.content['pictures'] as List<Object?>? ?? const []) {
+    for (final json in oldPictures) {
       if (json case [final int page, final int id] when isPage(page)) {
         await _read(page);
         if (_items[page]?.pictures.any((picture) => picture.id == id) ?? false) {
@@ -477,9 +479,14 @@ class EditSession extends ChangeNotifier implements ToolWork {
         }
       }
     }
-    if (_isClosed || lines.isEmpty && pictures.isEmpty) return;
-    _change(lines: lines, pictures: pictures, step: Object());
-    notifyListeners();
+    if (_isClosed) return;
+    if (lines.isNotEmpty || pictures.isNotEmpty) {
+      _change(lines: lines, pictures: pictures, step: Object());
+      notifyListeners();
+    }
+    if (lines.length < oldLines.length || pictures.length < oldPictures.length) {
+      throw const FormatException('Some of it is not on the pages any more.');
+    }
   }
 
   @override

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
@@ -78,6 +80,64 @@ void main() {
     await frames.pass(60);
     expect(frames.viewer.currentZoom, lessThan(near * 0.6));
     expect(frames.viewer.visibleRect.width, moreOrLessEquals(frames.viewer.documentSize.width, epsilon: 1));
+  });
+
+  testWidgets('Done keeps the zoom that the person has chosen, also a near one', (tester) async {
+    final frames = await type(tester, const Offset(200, 260));
+    final near = frames.viewer.currentZoom;
+    await frames.pinch(160);
+    final chosen = frames.viewer.currentZoom;
+    expect(chosen, greaterThan(near * 1.5));
+    await tester.tap(find.text('Done'));
+    await app.until(() => app.controller.tool == null);
+    await frames.pass(60);
+    expect(frames.viewer.currentZoom, moreOrLessEquals(chosen, epsilon: 0.01));
+  });
+
+  testWidgets('the pages glide on when the hint for beginners comes', (tester) async {
+    final ends = <double>[];
+    for (final isSlow in [false, true]) {
+      final editor = SlowEditor.install();
+      if (isSlow) editor.waitsForFields = Completer();
+      app = await AppTester.start(tester, size: const Size(360, 800));
+      await app.openFile(a4Pages('tttttt'));
+      app.controller.open(signTool).ignore();
+      await app.until(() => find.byType(PageOverlay).evaluate().isNotEmpty);
+      await app.settle();
+      final frames = Frames(app), height = Frames(app).pages.height;
+      final hint = find.text('Choose what to add, then tap the page');
+      expect(hint, isSlow ? findsNothing : findsOneWidget);
+      await tester.flingFrom(frames.pages.center, const Offset(0, -200), 1500);
+      await frames.pass(5);
+      final top = frames.top;
+      editor.waitsForFields?.complete();
+      await frames.pass(120, () => expect(frames.pages.height, height));
+      expect(frames.top, greaterThan(top + 100));
+      expect(hint, findsOneWidget);
+      ends.add(frames.top);
+      await app.controller.dropTool();
+      await tester.pumpWidget(const SizedBox());
+    }
+    expect(ends.last, moreOrLessEquals(ends.first, epsilon: 1));
+  });
+
+  group('who zooms out to see more of the page keeps that', () {
+    for (final (what, act) in <(String, Future<void> Function(WidgetTester, Frames))>[
+      ('with a new line', (tester, _) => tester.enterText(find.byType(TextField), 'Aishath\nMalé')),
+      ('without the keyboard', (_, frames) async => frames.isKeyboardAway = true),
+      ('when the phone turns', (tester, _) async => tester.view.physicalSize = const Size(800, 360)),
+    ]) {
+      testWidgets(what, (tester) async {
+        final frames = await type(tester, const Offset(200, 260));
+        final near = frames.viewer.currentZoom;
+        await frames.pinch(-120);
+        final chosen = frames.viewer.currentZoom;
+        expect(chosen, lessThan(near * 0.8));
+        await act(tester, frames);
+        await frames.pass(60, () => expect(frames.viewer.currentZoom, lessThan(near * 0.8)));
+        expect(session().editing, isNotNull);
+      });
+    }
   });
 
   for (final (size, keyboard) in [

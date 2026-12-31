@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -17,6 +19,7 @@ class ToolPages extends StatefulWidget {
     required this.pages,
     required this.layer,
     this.over,
+    this.roomBelow,
     this.focusNode,
     this.onKey,
     this.onTapOutside,
@@ -34,6 +37,9 @@ class ToolPages extends StatefulWidget {
 
   /// Lies over the whole view and does not move with the pages.
   final List<Widget> Function(BuildContext context, Size size)? over;
+
+  /// How far the end of the last page can be moved up from the edge of the view, for something that lies [over] it.
+  final double Function(BuildContext context)? roomBelow;
 
   /// Has the focus while nothing in a layer has it.
   final FocusNode? focusNode;
@@ -102,7 +108,13 @@ class _ToolPagesState extends State<ToolPages> {
       layoutStrategy: const EvenWidthLayout(),
       backgroundColor: Theme.of(context).colorScheme.surfaceContainerHighest,
       pageDropShadow: const BoxShadow(color: Colors.black26, blurRadius: 4, offset: Offset(0, 1)),
-      boundaryMargin: const EdgeInsets.only(bottom: 24),
+      // It grows with the pages.
+      boundaryMargin: EdgeInsets.only(
+        bottom: max(
+          24,
+          (widget.roomBelow?.call(context) ?? 0) / _pages.startZoomIn(MediaQuery.sizeOf(context).width),
+        ),
+      ),
       // As in the reader.
       sizeDelegateProvider: PdfViewerSizeDelegateProviderLegacy(
         useAlternativeFitScaleAsMinScale: false,
