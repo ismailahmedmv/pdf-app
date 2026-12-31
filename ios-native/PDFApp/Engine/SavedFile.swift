@@ -20,6 +20,8 @@ indirect enum PDFItem: Hashable {
         guard case .string(let data) = self else { return nil }
         if data.starts(with: [0xFE, 0xFF]) { return String(data: data.dropFirst(2), encoding: .utf16BigEndian) }
         if data.starts(with: [0xEF, 0xBB, 0xBF]) { return String(data: data.dropFirst(3), encoding: .utf8) }
+        // The other signs of this way of writing are not worth a list here.
+        guard data.allSatisfy({ (0x20...0x7E).contains($0) || $0 > 0xA0 && $0 != 0xAD }) else { return nil }
         return String(data: data, encoding: .isoLatin1)
     }
 

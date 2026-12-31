@@ -491,13 +491,17 @@ final class EditTests: XCTestCase {
     func testMoreWordsThanFitAreNotAdded() async throws {
         let line = EditLine(text: "Short", wanted: 20, size: 20, color: [0, 0, 0], start: CGPoint(x: 100, y: 100), end: CGPoint(x: 150, y: 100), turn: 0)
         let page = CGRect(x: 0, y: 0, width: 300, height: 300)
-        func fits(_ text: String, _ old: EditLine) -> Bool { old.with(text, face: old.face, wanted: old.wanted, on: page).hasRoom(from: old, on: page) }
+        func fits(_ text: String, _ old: EditLine) -> Bool { old.with(text, face: old.face, wanted: old.wanted, on: page).hasRoom(from: old) }
         XCTAssertTrue(fits("Short and a few more", line))
         XCTAssertFalse(fits(String(repeating: "many words ", count: 6), line))
         // Letters that were small before may stay so.
         var small = line
         (small.wanted, small.size) = (3, 3)
         XCTAssertTrue(fits("Shorter", small))
+        // Taking the same line up again and again doesn't make it smaller and smaller.
+        var again = line, words = "Short"
+        while fits(words + " x", again), words.count < 500 { words += " x"; again = again.with(words, face: again.face, wanted: again.wanted, on: page) }
+        XCTAssertEqual(again.size, 14, accuracy: 1)
     }
 
     /// Takes out each line and picture alone. Then every other line must stay, and nothing outside its place may look different.
@@ -926,6 +930,40 @@ final class EditTests: XCTestCase {
         let rows = (0..<4000).map { "1 0 0 1 \(($0 % 40) * 5) \(97 + CGFloat($0 / 40) * 0.05) Tm (....) Tj" }.joined(separator: " ")
         _ = try? taken(raw("BT /F1 0.7 Tf 3 Tr 10 Tz \(hidden) 0 Tr 100 Tz \(rows) ET", font: EditTests.even), lines: [0])
         XCTAssertEqual(Date().timeIntervalSince(start) < 30, true, "\(Date().timeIntervalSince(start))")
+    }
+
+    /// A font whose shape for each of these letters has this text, and a page that says at some places what it is.
+    private static let lists = "1 beginbfrange <20> <7E> <0020> endbfrange 1 beginbfchar <31> <0780> endbfchar 1 beginbfchar <32> <078107A6> endbfchar"
+    private func said(_ text: String, _ codes: String) -> String {
+        "/Span<</ActualText<FEFF\(text.utf16.map { String(format: "%04X", $0) }.joined())>>>BDC \(codes) EMC "
+    }
+
+    func testAPageSaysWhatAShapeStandsForAtThisPlace() throws {
+        func read(_ content: String) throws -> [String]? { try named("BT /F1 10 Tf 5 100 Td \(content) ET", EditTests.lists) }
+        // Another vowel sign, and brackets that are seen turned. One alone too.
+        XCTAssertEqual(try read(said("\u{781}\u{7AC}", "(2) Tj")), ["\u{781}\u{7AC}"])
+        XCTAssertEqual(try read("(11 ) Tj " + said(")", "(\\() Tj") + "(7) Tj"), ["7) \u{780}\u{780}"])
+        XCTAssertEqual(try read("(11 3 ) Tj " + said(">", "(<) Tj") + "( 5 11) Tj"), ["\u{780}\u{780} 5 > 3 \u{780}\u{780}"])
+        // What only a screen reader should say. People see something else.
+        XCTAssertEqual(try read("(exam) Tj " + said("\u{AD}", "(-) Tj")), ["exam-"])
+        XCTAssertEqual(try read(said("Once", "(O) Tj") + "(nce upon) Tj"), ["Once upon"])
+        XCTAssertEqual(try read("(Pay ) Tj " + said("9", "(4) Tj") + "(00) Tj"), ["Pay 400"])
+        XCTAssertEqual(try read("(Pay) Tj " + said(" ", "(_) Tj") + "(now) Tj"), ["Pay_now"])
+    }
+
+    func testDatesBesideDhivehiAreReadAsTheyWereWritten() throws {
+        XCTAssertEqual(try named(at(5, 100, "36-03-4046 ??"), EditTests.lists.replacingOccurrences(of: "<31>", with: "<61>"))?.first, "36-03-4046 ??")
+        XCTAssertEqual(try named(at(5, 100, "46-03-4046 aa"), EditTests.lists.replacingOccurrences(of: "<31>", with: "<61>"))?.first, "\u{780}\u{780} 4046-03-46")
+        XCTAssertEqual(try named(at(5, 100, "44/03/4046 4,450.00 aa"), EditTests.lists.replacingOccurrences(of: "<31>", with: "<61>"))?.first, "\u{780}\u{780} 4,450.00 44/03/4046")
+    }
+
+    func testVeryManyBracketsAreReadSoon() throws {
+        let start = Date(), many = String(repeating: "\\(", count: 2400) + String(repeating: "\\]", count: 2400)
+        XCTAssertEqual(try named(at(5, 100, "111" + many, "/F1 0.5 Tf"), EditTests.lists)?.count, 1)
+        // Unseen and slanted.
+        let long = raw(at(5, 100, "Secret") + "BT 3 Tr /F1 1 Tf 1 0.2 -0.2 1 5 5 Tm (1\(String(repeating: "\\(", count: 60_000))) Tj ET", font: EditTests.even)
+        XCTAssertThrowsError(try taken(long, lines: [0]))
+        XCTAssertEqual(Date().timeIntervalSince(start) < 10, true)
     }
 
     /// Fonts of signs have a box where others have an o. Typing the line again would lose it.

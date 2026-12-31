@@ -265,12 +265,16 @@ final class EditOverlay: UIView, UITextViewDelegate {
         if tool != nil, screen.view.window != nil, screen.model.isInFront { screen.becomeFirstResponder() }
     }
 
+    private func plain(_ text: String) -> String { text.components(separatedBy: .newlines).joined(separator: " ") }
+
     func textViewDidChange(_ field: UITextView) {
-        if let tool, let typing = tool.typing, !tool.write(field.text.components(separatedBy: .newlines).joined(separator: " ")) {
-            // The cursor goes back to where it was, before the words that didn't fit.
+        let isOpen = field.markedTextRange != nil
+        tool?.write(plain(field.text), isOpen: isOpen)
+        if !isOpen, let text = tool?.typing?.now.text, text != plain(field.text) {
+            // The cursor stays in front of the same words.
             let after = field.selectedTextRange.map { field.offset(from: $0.end, to: field.endOfDocument) } ?? 0
-            field.text = typing.now.text
-            if let place = field.position(from: field.endOfDocument, offset: -after) { field.selectedTextRange = field.textRange(from: place, to: place) }
+            field.text = text
+            if let place = field.position(from: field.endOfDocument, offset: -min(after, text.utf16.count)) { field.selectedTextRange = field.textRange(from: place, to: place) }
         }
         shownKey = []
         follow()
@@ -284,10 +288,13 @@ final class EditOverlay: UIView, UITextViewDelegate {
             finish()
             return false
         }
+        // Refused here, the field can still take back what was typed before.
+        if field.markedTextRange == nil, !text.isEmpty, let tool, let place = Range(range, in: field.text),
+           !tool.hasRoom(for: plain(field.text.replacingCharacters(in: place, with: text))) { return false }
         guard text.rangeOfCharacter(from: .newlines) != nil, let start = field.position(from: field.beginningOfDocument, offset: range.location),
               let end = field.position(from: start, offset: range.length), let place = field.textRange(from: start, to: end) else { return true }
         // Pasted words come in one line.
-        field.replace(place, withText: text.components(separatedBy: .newlines).joined(separator: " "))
+        field.replace(place, withText: plain(text))
         textViewDidChange(field)
         return false
     }
