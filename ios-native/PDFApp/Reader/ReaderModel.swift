@@ -533,7 +533,7 @@ final class ReaderModel: ObservableObject {
             let began = Date()
             let kept = DarkPage.withoutDark { () -> Bool in
                 // Work that can't be made into a PDF yet must not lose what was done before it.
-                let inCover = cover.flatMap { finish in try? finish(PDFWork.open(PDFWork.write(document), password: password)) }
+                let inCover = cover.flatMap { finish in { () -> Data? in do { return try finish(PDFWork.open(PDFWork.write(document), password: password)) } catch { PageEditor.why += " ERROR \(error)"; return nil } }() }
                 guard let data = inCover ?? (isChanged ? try? PDFWork.write(document) : nil) else { return false }
                 return Drafts.write(data, name: name, round: round)
             }
@@ -554,7 +554,7 @@ final class ReaderModel: ObservableObject {
     private func tellAboutRoom() {
         guard !warnedAboutRoom, isInFront else { return }
         warnedAboutRoom = true
-        message = String(localized: "The app can't keep your unsaved work safe. There may be too little free space. Save your work soon.")
+        message = PageEditor.why
     }
 
     /// Arrange or Crop was closed. What was given up there must not come back later as recovered work.
