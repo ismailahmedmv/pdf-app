@@ -188,6 +188,8 @@ class _SignPageState extends State<SignPage> {
 
   void _showQuickTool() => _controller?.showQuickTool(_quickTool);
 
+  bool _isReading = true;
+
   /// The pages can be used meanwhile.
   Future<void> _readFields() async {
     final List<PdfField> fields;
@@ -196,9 +198,11 @@ class _SignPageState extends State<SignPage> {
     } on Object {
       _session.endReading();
       if (!mounted) return;
+      setState(() => _isReading = false);
       return showMessage(context, context.words.fieldsNotRead);
     }
     if (!mounted) return;
+    _isReading = false;
     _session.fields = fields;
     final isUntouched = _session.shownTool == null && !_session.canUndo;
     if (widget.start == QuickTool.fill && isUntouched) _startWithField();
@@ -662,15 +666,25 @@ class _SignPageState extends State<SignPage> {
 
   // Layout
 
-  /// How to begin, for somebody who has never put anything into a file. Null once that is done, or under way.
-  Wording? get _firstHint {
-    if (readingMemory.current.value.knowsSigning || !_session.areFieldsRead || _session.canUndo) return null;
-    if (_session.shownTool != null || _session.activeField != null || _session.selected != null) return null;
-    final hasFields = _session.editableFields.isNotEmpty;
-    if (_isOnlyForFields) return hasFields ? (words) => words.signHintOnlyFields : null;
-    return hasFields ? (words) => words.signHintFields : _beginWithTool;
+  /// How to begin, for somebody who has never put anything into a file. Empty once that is done, or under way.
+  ///
+  /// Which one of these is right can only be told when the fields are read. Until then there is just room for it, because
+  /// the pages stop gliding when they get less room.
+  List<Wording> get _firstHints {
+    final isBusy = _session.shownTool != null || _session.activeField != null || _session.selected != null;
+    if (readingMemory.current.value.knowsSigning || _session.canUndo || isBusy) return const [];
+    return _isOnlyForFields ? [_beginInOnlyFields] : [_beginInField, _beginWithTool];
   }
 
+  Wording? get _firstHint {
+    if (_isReading) return null;
+    final hasFields = _session.editableFields.isNotEmpty;
+    if (_isOnlyForFields) return hasFields ? _beginInOnlyFields : null;
+    return hasFields ? _beginInField : _beginWithTool;
+  }
+
+  static String _beginInOnlyFields(Words words) => words.signHintOnlyFields;
+  static String _beginInField(Words words) => words.signHintFields;
   static String _beginWithTool(Words words) => words.signHintFirst;
 
   @override
@@ -712,10 +726,11 @@ class _SignPageState extends State<SignPage> {
                     ],
                   ),
                 ),
-                if (_firstHint case final hint?)
+                if (_firstHints case final hints when hints.isNotEmpty)
                   _FirstHint(
-                    text: hint(context.words),
-                    label: hint == _beginWithTool ? context.words.signHintSpoken : null,
+                    text: _firstHint?.call(context.words),
+                    label: _firstHint == _beginWithTool ? context.words.signHintSpoken : null,
+                    all: [for (final hint in hints) hint(context.words)],
                     space: space.biggest,
                   ),
               ],
@@ -855,11 +870,16 @@ class _Hint extends StatelessWidget {
 
 /// Where to begin, below the pages. Over them it would cover the very fields that it speaks of.
 class _FirstHint extends StatelessWidget {
-  const _FirstHint({required this.text, required this.label, required this.space});
-  final String text;
+  const _FirstHint({required this.text, required this.label, required this.all, required this.space});
+
+  /// Null while it is not known.
+  final String? text;
 
   /// What a screen reader says instead.
   final String? label;
+
+  /// What [text] can be. There is room for each of them.
+  final List<String> all;
 
   /// For the pages and this. Where it would take much of that, as with large text on a small screen, the page is worth
   /// more.
@@ -871,25 +891,33 @@ class _FirstHint extends StatelessWidget {
     final style = Theme.of(context).textTheme.bodyMedium!.copyWith(color: colors.onSurfaceVariant);
     const padding = EdgeInsets.symmetric(horizontal: 16, vertical: 8);
     final painter = TextPainter(
-      text: TextSpan(text: text, style: style),
       textDirection: Directionality.of(context),
       textScaler: MediaQuery.textScalerOf(context),
-    )..layout(maxWidth: max(0, space.width - padding.horizontal));
-    final height = painter.height + padding.vertical;
+    );
+    var height = 0.0;
+    for (final text in all) {
+      painter
+        ..text = TextSpan(text: text, style: style)
+        ..layout(maxWidth: max(0, space.width - padding.horizontal));
+      height = max(height, painter.height + padding.vertical);
+    }
     painter.dispose();
     if (height > space.height * 0.4) return const SizedBox.shrink();
-    return ColoredBox(
+    return Container(
+      height: height,
       color: colors.surfaceContainer,
-      child: Padding(
-        padding: padding,
-        child: Semantics(
+      padding: padding,
+      alignment: Alignment.center,
+      child: switch (text) {
+        final text? => Semantics(
           container: true,
           liveRegion: true,
           label: label ?? text,
           excludeSemantics: true,
           child: Text(text, textAlign: TextAlign.center, style: style),
         ),
-      ),
+        _ => null,
+      },
     );
   }
 }
