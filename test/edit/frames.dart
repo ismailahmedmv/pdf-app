@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -46,7 +47,8 @@ class Frames {
 
   /// A finger moves the pages up, by [step] pixels in each frame. Down when it is negative.
   Future<void> drag(double distance, {double step = 6, void Function()? look}) async {
-    final finger = await tester.startGesture(pages.center + Offset(0, distance.clamp(-150, 150)));
+    final from = min(150, pages.height * 0.4) * distance.sign;
+    final finger = await tester.startGesture(pages.center + Offset(0, from));
     // The first part only tells a drag from a tap.
     for (var gone = -20.0; gone < distance.abs(); gone += step) {
       await finger.moveBy(Offset(0, -step * distance.sign));
@@ -106,8 +108,8 @@ class SlowEditor implements PdfEditor {
 
   final PdfEditor _real;
 
-  /// Holds up [drawWithout] until it completes.
-  Completer<void>? waits;
+  /// Holds up [drawWithout] until it completes, and [readFields] until the other one does.
+  Completer<void>? waits, waitsForFields;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError('${invocation.memberName}');
@@ -116,7 +118,10 @@ class SlowEditor implements PdfEditor {
   Future<PdfFacts> inspect(PdfFile file) => _real.inspect(file);
 
   @override
-  Future<List<PdfField>> readFields(PdfFile file) => _real.readFields(file);
+  Future<List<PdfField>> readFields(PdfFile file) async {
+    await waitsForFields?.future;
+    return _real.readFields(file);
+  }
 
   @override
   Future<List<PdfComment>> readComments(PdfFile file) => _real.readComments(file);

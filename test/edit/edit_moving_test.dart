@@ -179,6 +179,32 @@ void main() {
       );
     }
 
+    testWidgets('the bar at the top goes and comes without a jump', (tester) async {
+      tester.view.padding = const FakeViewPadding(top: 24);
+      tester.view.viewPadding = const FakeViewPadding(top: 24);
+      final frames = await start(tester, size: const Size(800, 360), keyboard: 250);
+      var top = frames.pages.top, line5 = onScreen(line('Line 5').box.topLeft).dy;
+      final tops = <double>{};
+      void look() {
+        final (oldTop, old5) = (top, line5);
+        tops.add(top = frames.pages.top);
+        line5 = onScreen(line('Line 5').box.topLeft).dy;
+        expect((top - oldTop).abs(), lessThan(12));
+        // It moves faster when the line is brought into view.
+        expect((line5 - old5).abs(), lessThan(30));
+        // About as much as is left in the end.
+        expect(frames.pages.height, greaterThan(18));
+      }
+
+      await tester.tapAt(onScreen(line('Line 5').box.center));
+      await frames.pass(50, look);
+      expect((tops.first, tops.last), (80, 24));
+      tops.clear();
+      await tester.tap(find.byTooltip('Finish typing'));
+      await frames.pass(50, look);
+      expect((tops.first, tops.last), (24, 80));
+    });
+
     testWidgets('small letters are enlarged once, and Done goes back to the whole width', (tester) async {
       final frames = await start(tester);
       final whole = frames.viewer.currentZoom;
