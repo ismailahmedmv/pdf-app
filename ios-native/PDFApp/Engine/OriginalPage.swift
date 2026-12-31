@@ -6,8 +6,25 @@ import Foundation
 /// PDFKit's copy, which is what Edit works on, has fewer facts: a shape that stands for a letter and its vowel sign is not in
 /// the list of letters any more, and neither is what a page says about single shapes. The system reads the original, and
 /// here its page is written down again in the plain form that `SavedFile` knows, with only what tells the letters.
+///
+/// `source` is the file as it was when the person opened it.
 struct OriginalPage {
+    struct Source {
+        var file: Data
+        var password: String?
+        /// For each page of now, which one it was, and the places where words have changed since then.
+        var pages: [(page: Int?, changed: [CGRect])]
+
+        /// After the pages were arranged. `origins` says for each page which one it was before.
+        func arranged(_ origins: [Int?]) -> Source {
+            var new = self
+            new.pages = origins.map { $0.flatMap { pages.indices.contains($0) ? pages[$0] : nil } ?? (nil, []) }
+            return new
+        }
+    }
+
     private var objects: [Data] = []
+    /// The number of each stream, or 0 for one that is left out.
     private var known: [CGPDFStreamRef: Int] = [:]
     /// Far more than any page has.
     private var values = 200_000, bytes = 64 << 20
@@ -67,7 +84,12 @@ struct OriginalPage {
 
     private mutating func data(of stream: CGPDFStreamRef) -> Data? {
         var format = CGPDFDataFormat.raw
-        guard let data = CGPDFStreamCopyData(stream, &format) as Data?, format == .raw, data.count <= bytes else { return nil }
+        guard let data = CGPDFStreamCopyData(stream, &format) as Data?, format == .raw else { return nil }
+        guard data.count <= bytes else {
+            // Somebody made it to fill the memory.
+            values = 0
+            return nil
+        }
         bytes -= data.count
         return data
     }
@@ -105,7 +127,8 @@ struct OriginalPage {
             return .name(OriginalPage.name(value))
         case .string:
             var value: CGPDFStringRef?
-            guard CGPDFObjectGetValue(object, .string, &value), let value, let start = CGPDFStringGetBytePtr(value) else { return nil }
+            guard CGPDFObjectGetValue(object, .string, &value), let value, let start = CGPDFStringGetBytePtr(value), CGPDFStringGetLength(value) <= bytes else { return nil }
+            bytes -= CGPDFStringGetLength(value)
             return .string(Data(bytes: start, count: CGPDFStringGetLength(value)))
         case .array:
             var value: CGPDFArrayRef?
@@ -125,7 +148,8 @@ struct OriginalPage {
         case .stream:
             var value: CGPDFStreamRef?
             guard CGPDFObjectGetValue(object, .stream, &value), let value else { return nil }
-            if let number = known[value] { return .ref(number) }
+            if let number = known[value] { return number > 0 ? .ref(number) : nil }
+            known[value] = 0
             guard let data = data(of: value) else { return nil }
             objects.append(OriginalPage.stream(data))
             known[value] = objects.count

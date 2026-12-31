@@ -155,6 +155,8 @@ final class ReaderModel: ObservableObject {
     let library: Library
     /// The file as it was opened. Used as it is when nothing was changed.
     private var savedFile: URL
+    /// The file as it was opened. Copies by PDFKit say less about the letters on the pages.
+    private(set) var source: OriginalPage.Source?
     /// The document may still be read from this one.
     private let openedFile: URL
     /// Kept in memory only, to read the changed file again after arranging.
@@ -284,6 +286,8 @@ final class ReaderModel: ObservableObject {
         self.openedFile = file
         self.password = password
         self.library = library
+        // Not read before it is needed.
+        source = (try? Data(contentsOf: file, options: .mappedIfSafe)).map { OriginalPage.Source(file: $0, password: password, pages: (0..<document.pageCount).map { ($0, []) }) }
         layout = PageLayout(rawValue: UserDefaults.standard.string(forKey: "layout") ?? "") ?? .continuous
         dark = UserDefaults.standard.bool(forKey: "darkPages")
         pencilOnly = UserDefaults.standard.bool(forKey: "pencilOnly")
@@ -377,9 +381,9 @@ final class ReaderModel: ObservableObject {
         settle {
             guard let tool = self.editTool, !tool.edits.isEmpty else { self.mode = .reading; next(); return }
             self.working {
-                let data = try await tool.finished()
+                let (data, source) = try await tool.finished()
                 // One step for all of it. The single steps belong to the document from before.
-                guard self.replace(with: data, keepsPlace: true, first: { self.undoToolWork() }) else { return }
+                guard self.replace(with: data, keepsPlace: true, source: source, first: { self.undoToolWork() }) else { return }
                 self.mode = .reading
                 next()
             }
@@ -947,7 +951,7 @@ final class ReaderModel: ObservableObject {
     /// `origins` says for each new page which old page it was, so that bookmarks and placed items can follow.
     /// `data` must come from a copy without the placed items. `first` runs just before the new version takes its place.
     @discardableResult
-    func replace(with data: Data, page: Int? = nil, origins: [Int?]? = nil, keepsPlace: Bool = false, first: () -> Void = {}) -> Bool {
+    func replace(with data: Data, page: Int? = nil, origins: [Int?]? = nil, keepsPlace: Bool = false, source: OriginalPage.Source? = nil, first: () -> Void = {}) -> Bool {
         guard let new = try? PDFWork.open(data, password: password) else { message = PDFProblem.unreadable.errorDescription; return false }
         // Before anything asks for a page, or the pages can't be shown dark or edited.
         new.delegate = helper
@@ -961,20 +965,22 @@ final class ReaderModel: ObservableObject {
         let place = page ?? pageIndex
         let oldMarks = bookmarks
         let newMarks = origins.map { origins in origins.indices.filter { place in origins[place].map(oldMarks.contains) ?? false } } ?? oldMarks
-        let show = { [weak self] (document: PDFDocument, index: Int, marks: [Int]) in
+        let oldSource = self.source, newSource = source ?? origins.map { oldSource?.arranged($0) } ?? oldSource
+        let show = { [weak self] (document: PDFDocument, index: Int, marks: [Int], source: OriginalPage.Source?) in
             guard let self else { return }
             self.speech.stop()
             self.closeSearch()
             self.library.update(self.recent.id) { $0.bookmarks = marks }
             self.document = document
+            self.source = source
             self.prepare(document)
             self.pageIndex = min(index, max(0, document.pageCount - 1))
             self.screen?.showDocument(keepsPlace: keepsPlace)
         }
         first()
         let oldPage = pageIndex
-        show(new, place, newMarks)
-        record(isLarge: true, undo: { show(old, oldPage, oldMarks) }, redo: { show(new, place, newMarks) })
+        show(new, place, newMarks, newSource)
+        record(isLarge: true, undo: { show(old, oldPage, oldMarks, oldSource) }, redo: { show(new, place, newMarks, newSource) })
         return true
     }
 
