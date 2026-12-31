@@ -496,6 +496,8 @@ final class TryOutTests: XCTestCase {
         XCTAssertTrue(app.buttons["Bold"].exists && app.buttons["Serif"].exists, "The bar is above the keyboard")
         app.typeText(", and not in very bad weather or when the sea is rough")
         shot("53-edit-full-line")
+        Thread.sleep(forTimeInterval: 12)
+        shot("53b-why")
         tap("Done typing")
         XCTAssertTrue(part("The boat leaves at 8:30 every morning. Not on").waitForExistence(timeout: 5))
         shot("54-edit-finished")
