@@ -1,7 +1,7 @@
 import Foundation
 
 /// A value in a PDF. Numbers, names, strings and words are kept as the text that is in the file.
-indirect enum PDFItem: Equatable {
+indirect enum PDFItem: Hashable {
     case word(String)
     case name(String)
     case string(Data)
@@ -236,10 +236,10 @@ struct SavedFile {
         for (index, object) in inOrder.enumerated() { ends[object.key] = index + 1 < inOrder.count ? inOrder[index + 1].value : table }
 
         var found: [Int] = [], seen = Set<Int>()
-        func look(_ number: Int) throws {
-            guard seen.insert(number).inserted, let node = try object(number).map else { throw Damaged() }
+        func look(_ number: Int, _ depth: Int = 0) throws {
+            guard depth < 200, seen.insert(number).inserted, let node = try object(number).map else { throw Damaged() }
             guard let kids = try follow(node["Kids"])?.list else { found.append(number); return }
-            for case .ref(let kid) in kids { try look(kid) }
+            for case .ref(let kid) in kids { try look(kid, depth + 1) }
         }
         guard case .ref(let first)? = try object(root).map?["Pages"] else { throw Damaged() }
         try look(first)
@@ -284,6 +284,9 @@ struct SavedFile {
         default: return []
         }
     }
+
+    /// The links, comments and fields of a page, as they stand in its list.
+    func annotations(of page: Int) throws -> [PDFItem] { try follow(object(pages[page]).map?["Annots"])?.list ?? [] }
 
     /// The instructions that draw a page.
     func instructions(of page: Int) throws -> [UInt8] {
@@ -349,6 +352,8 @@ struct SavedFile {
         var unused: [String: Set<String>] = [:]
         /// Parts of the page whose words the structure of the file must forget.
         var numbers = Set<Int>()
+        /// Links that change, by their places in the page's list. Nil for those that go.
+        var links: [Int: PDFItem?] = [:]
     }
 
     /// The whole file again, with changed pages. The old instructions are not in it any more.
@@ -364,7 +369,7 @@ struct SavedFile {
         func object(_ number: Int, _ item: PDFItem) -> Data { Data(bytesOf: "\(number) 0 obj\n\(item.written)\nendobj\n") }
 
         /// The lists of a page without what nothing needs any more.
-        func cleaned(_ resources: [String: PDFItem], _ unused: [String: Set<String>], _ gone: [String: [PDFItem]]) throws -> [String: PDFItem] {
+        func cleaned(_ resources: [String: PDFItem], _ unused: [String: Set<String>], _ gone: [String: Set<PDFItem>]) throws -> [String: PDFItem] {
             var resources = resources
             for kind in Set(unused.keys).union(gone.keys) {
                 guard let group = try follow(resources[kind])?.map else { continue }
@@ -373,19 +378,32 @@ struct SavedFile {
             return resources
         }
         var unused: [Int: [String: Set<String>]] = [:]
-        for (page, change) in changes where !change.unused.isEmpty && !drawsWithBorrowedLists(page) { unused[page] = change.unused }
+        for (page, change) in changes where !change.unused.isEmpty {
+            if let lists = try inherited("Resources", page: page)?.map, !drawsWithBorrowedLists(lists) { unused[page] = change.unused }
+        }
         let gone = only == nil ? try notNeeded(unused) : [:]
         if !gone.isEmpty {
             // Pages can share their lists, or get them from the groups that they are in.
-            var known: [Int: Int] = [:]
+            var known: [Int: Int?] = [:]
             for number in try groups().union(pages) {
-                guard var node = try self.object(number).map, let list = node["Resources"], let old = try follow(list)?.map else { continue }
+                guard var node = try self.object(number).map, let list = node["Resources"] else { continue }
+                if case .ref(let shared) = list, let clean = known[shared] {
+                    if let clean {
+                        node["Resources"] = .ref(clean)
+                        new[number] = object(number, .map(node))
+                    }
+                    continue
+                }
+                guard let old = try follow(list)?.map else { continue }
                 let clean = try cleaned(old, [:], gone)
-                guard try gone.keys.contains(where: { try follow(old[$0]) != clean[$0] }) else { continue }
+                let isSame = try !gone.keys.contains { try follow(old[$0]) != clean[$0] }
                 if case .ref(let shared) = list {
-                    if known[shared] == nil { known[shared] = add(object(next, .map(clean))) }
-                    node["Resources"] = .ref(known[shared]!)
-                } else { node["Resources"] = .map(clean) }
+                    let place = isSame ? nil : add(object(next, .map(clean)))
+                    known[shared] = .some(place)
+                    if let place { node["Resources"] = .ref(place) }
+                }
+                if isSame { continue }
+                if case .ref = list {} else { node["Resources"] = .map(clean) }
                 new[number] = object(number, .map(node))
             }
         }
@@ -402,6 +420,17 @@ struct SavedFile {
             // Programs keep a copy of the page here, and a small picture of it.
             about["PieceInfo"] = nil
             about["Thumb"] = nil
+            if !change.links.isEmpty {
+                var list = try annotations(of: page).map { Optional($0) }
+                for (index, link) in change.links where list.indices.contains(index) {
+                    // Something else can point to it, such as the structure for screen readers. Then it is empty.
+                    if case .ref(let number)? = list[index] {
+                        new[number] = object(number, link ?? .word("null"))
+                        if link == nil { list[index] = nil }
+                    } else { list[index] = link }
+                }
+                about["Annots"] = .list(list.compactMap { $0 })
+            }
             if let top = change.top {
                 // The other file's objects move behind the ones of this file.
                 let shift = next
@@ -466,8 +495,8 @@ struct SavedFile {
     }
 
     /// Old drawings inside a page can use its pictures without saying so.
-    private func drawsWithBorrowedLists(_ page: Int) -> Bool {
-        guard let resources = try? inherited("Resources", page: page)?.map, let drawings = try? follow(resources["XObject"])?.map else { return false }
+    private func drawsWithBorrowedLists(_ resources: [String: PDFItem]) -> Bool {
+        guard let drawings = try? follow(resources["XObject"])?.map else { return false }
         return drawings.values.contains { item in
             guard let about = try? follow(item)?.map else { return true }
             return about["Subtype"] == .name("Form") && about["Resources"] == nil
@@ -475,30 +504,50 @@ struct SavedFile {
     }
 
     /// Pictures and facts that no page uses, once each page does without its `unused` ones.
-    private func notNeeded(_ unused: [Int: [String: Set<String>]]) throws -> [String: [PDFItem]] {
-        var result: [String: [PDFItem]] = [:], known: [Int: [String: Set<String>]?] = [:]
-        func used(_ page: Int) -> [String: Set<String>]? {
-            if let known = known[page] { return known }
-            let used = drawsWithBorrowedLists(page) ? nil : (try? PageInstructions(self, page: page))?.used
-            known[page] = .some(used)
-            return used
-        }
+    private func notNeeded(_ unused: [Int: [String: Set<String>]]) throws -> [String: Set<PDFItem>] {
+        var asked: [String: Set<PDFItem>] = [:]
         for (page, kinds) in unused {
             guard let lists = try inherited("Resources", page: page)?.map else { continue }
             for (kind, names) in kinds {
                 guard let group = try follow(lists[kind])?.map else { continue }
-                for item in names.compactMap({ group[$0] }) where !(result[kind]?.contains(item) ?? false) {
-                    let isNeeded = try pages.indices.contains { other in
-                        let names = try follow(inherited("Resources", page: other)?.map?[kind])?.map?.filter { $0.value == item }.map(\.key) ?? []
-                        guard !names.isEmpty else { return false }
-                        guard let used = used(other)?[kind] else { return true }
-                        return !used.intersection(names).subtracting(unused[other]?[kind] ?? []).isEmpty
-                    }
-                    if !isNeeded { result[kind, default: []].append(item) }
-                }
+                asked[kind, default: []].formUnion(names.compactMap { group[$0] })
             }
         }
-        return result
+        guard asked.contains(where: { !$0.value.isEmpty }) else { return [:] }
+        /// What a page can use. Thousands of pages can share it, so it is read once.
+        final class Lists {
+            let resources: Resources, isBorrowed: Bool
+            let names: [String: [PDFItem: Set<String>]]
+            init(_ resources: Resources, isBorrowed: Bool, names: [String: [PDFItem: Set<String>]]) { (self.resources, self.isBorrowed, self.names) = (resources, isBorrowed, names) }
+        }
+        var known: [Int: Lists] = [:], groups: [Int: [String: PDFItem]] = [:]
+        func lists(_ page: Int) throws -> Lists? {
+            var node = try object(pages[page]).map, item = node?["Resources"], depth = 0
+            while item == nil, depth < 50, case .ref(let parent)? = node?["Parent"] {
+                if groups[parent] == nil { groups[parent] = try object(parent).map ?? [:] }
+                node = groups[parent]
+                item = node?["Resources"]
+                depth += 1
+            }
+            if case .ref(let number)? = item, let lists = known[number] { return lists }
+            guard let map = try follow(item)?.map else { return nil }
+            var names: [String: [PDFItem: Set<String>]] = [:]
+            for (kind, items) in asked {
+                for (name, item) in try follow(map[kind])?.map ?? [:] where items.contains(item) { names[kind, default: [:]][item, default: []].insert(name) }
+            }
+            let lists = Lists(Resources(file: self, items: map), isBorrowed: drawsWithBorrowedLists(map), names: names)
+            if case .ref(let number)? = item { known[number] = lists }
+            return lists
+        }
+        var result = asked
+        for page in pages.indices {
+            guard let lists = try lists(page), !lists.names.isEmpty else { continue }
+            let used = lists.isBorrowed ? nil : (try? PageInstructions(instructions(of: page), lists.resources))?.used
+            for (kind, items) in lists.names {
+                for (item, names) in items where used == nil || !names.intersection(used?[kind] ?? []).subtracting(unused[page]?[kind] ?? []).isEmpty { result[kind]?.remove(item) }
+            }
+        }
+        return result.filter { !$0.value.isEmpty }
     }
 
     /// The objects of the structure that change when it forgets the words of some parts. A file can repeat all its words

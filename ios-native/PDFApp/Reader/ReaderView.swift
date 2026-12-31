@@ -83,7 +83,7 @@ struct ReaderView: View {
         .alert("Open this link?", isPresented: Binding(get: { model.askToOpen != nil }, set: { if !$0 { model.askToOpen = nil } }), presenting: model.askToOpen) { link in
             Button("Open") { UIApplication.shared.open(link) }
             Button("Cancel", role: .cancel) {}
-        } message: { Text(verbatim: $0.absoluteString) }
+        } message: { Text(verbatim: PDFScreen.shown($0)) }
         .alert("This file is signed", isPresented: $model.askToBreakSignature) {
             Button("Go back", role: .cancel) {}
             Button("Go on") { model.startEditing(brokenSignature: true) }

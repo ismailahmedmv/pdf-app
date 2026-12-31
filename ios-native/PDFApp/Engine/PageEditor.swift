@@ -57,6 +57,41 @@ struct EditLine: Equatable, Identifiable {
         return new
     }
 
+    var forLinks: PageLinks.NewLine {
+        PageLinks.NewLine(text: text, box: box) { part in
+            let line = EditLine.shaped(text, face: face, size: size, leftwards: isLeftwards), place = NSRange(part, in: text)
+            let ends = [place.location, NSMaxRange(place)].map { CGFloat(CTLineGetOffsetForStringIndex(line, $0, nil)) }
+            var words = self
+            (words.start, words.end) = (start.moved(right: ends.min()!, up: 0, turn: turn), start.moved(right: ends.max()!, up: 0, turn: turn))
+            return words.box
+        }
+    }
+
+    /// The part of the page that this line can grow into: up to the next line at its height, so that it doesn't run over
+    /// another column or cell.
+    func room(beside others: [EditLine], _ pictures: [CGRect] = [], in page: CGRect) -> CGRect {
+        // Letters stand on this strip. Tails and high letters can reach into the lines above and below.
+        func strip(_ line: EditLine) -> CGRect {
+            let end = line.end.moved(right: 0, up: line.size * 0.5, turn: line.turn)
+            return CGRect(x: min(line.start.x, end.x), y: min(line.start.y, end.y), width: abs(line.start.x - end.x), height: abs(line.start.y - end.y))
+        }
+        // With less between them, two columns would be one line the next time.
+        func margin(_ free: CGFloat) -> CGFloat { min(size * 0.8, max(0, free) * 0.75) }
+        let own = strip(self), slack = size * 0.2
+        var (left, right, low, high) = (page.minX, page.maxX, page.minY, page.maxY)
+        for other in others.map(strip) + pictures {
+            if turn % 180 == 0, other.minY < own.maxY, other.maxY > own.minY {
+                if other.minX > own.maxX - slack { right = min(right, other.minX - margin(other.minX - own.maxX)) }
+                if other.maxX < own.minX + slack { left = max(left, other.maxX + margin(own.minX - other.maxX)) }
+            } else if turn % 180 != 0, other.minX < own.maxX, other.maxX > own.minX {
+                if other.minY > own.maxY - slack { high = min(high, other.minY - margin(other.minY - own.maxY)) }
+                if other.maxY < own.minY + slack { low = max(low, other.maxY + margin(own.minY - other.maxY)) }
+            }
+        }
+        // A line that stands over another one is longer than its room, and may stay so.
+        return CGRect(x: left, y: low, width: max(0, right - left), height: max(0, high - low))
+    }
+
     static func shaped(_ text: String, face: TextFace, size: CGFloat, color: [CGFloat] = [0, 0, 0], leftwards: Bool) -> CTLine {
         var way: CTWritingDirection = leftwards ? .rightToLeft : .leftToRight
         let style = withUnsafePointer(to: &way) { way in
@@ -84,6 +119,10 @@ struct EditablePage: Equatable {
     var isScan: Bool
     /// The part that people see.
     var room: CGRect
+    /// Lines that stay as they are. New words must not run over them.
+    var others: [EditLine] = []
+    /// False when the app can't make out what is on the page.
+    var isKnown = true
 }
 
 /// What a person changed on a page.
@@ -128,15 +167,18 @@ final class PageEditor: @unchecked Sendable {
     /// Where the corner of a page is. PDFKit moves it to zero in the copy.
     func corner(_ index: Int) -> CGPoint { document.page(at: index)?.bounds(for: .mediaBox).origin ?? .zero }
 
-    func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero) } }
+    func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero, isKnown: false) } }
 
     private func read(_ index: Int) -> Page? {
         if let page = known[index] { return page }
         guard let page = document.page(at: index), let instructions = try? PageInstructions(file, page: index) else { return nil }
         let room = page.bounds(for: .cropBox)
-        var lines: [EditLine] = [], pieces: [[PageInstructions.Words]] = []
-        for line in instructions.lines() where line.allSatisfy(\.canGo) {
+        var lines: [EditLine] = [], pieces: [[PageInstructions.Words]] = [], others: [EditLine] = []
+        // A page with more than any page has can't be edited.
+        guard let found = instructions.lines() else { return nil }
+        for line in found {
             guard let shown = shown(line, on: page, number: pieces.count), room.contains(CGPoint(x: shown.box.midX, y: shown.box.midY)) else { continue }
+            guard line.allSatisfy(\.canGo) else { others.append(shown); continue }
             lines.append(shown)
             pieces.append(line)
         }
@@ -147,7 +189,7 @@ final class PageEditor: @unchecked Sendable {
             // A picture behind the whole page would take every tap.
             if box.width * box.height > room.width * room.height * 0.7 { isScan = lines.isEmpty } else { pictures.append(EditPicture(id: number, box: box)) }
         }
-        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room))
+        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room, others: others))
         known[index] = result
         return result
     }
@@ -156,42 +198,49 @@ final class PageEditor: @unchecked Sendable {
         guard let first = line.first, let turn = first.turn.map({ Int($0) }), !line.allSatisfy(\.isBlank) else { return nil }
         func along(_ point: CGPoint) -> CGFloat { [point.x, point.y, -point.x, -point.y][turn / 90] }
         let main = PageInstructions.main(of: line) ?? first
-        var end = line.compactMap(\.end).max { along($0) < along($1) } ?? first.start
+        // Spaces in front of the words are not part of the line, or the new words would stand further left.
+        let left = line.compactMap { piece in piece.shapes.first { !$0.isSpace }.map { along(piece.start) + $0.from } }.min()
+        // A sign above the line can be the first piece.
+        let base = line.first { !$0.isBlank && !$0.shapes.allSatisfy(\.isMark) } ?? first
+        let start = base.start.moved(right: (left ?? along(base.start)) - along(base.start), up: 0, turn: turn)
+        let right = line.compactMap { piece in piece.shapes.last { !$0.isSpace }.map { along(piece.start) + $0.to } }.max()
+        var end = start.moved(right: (right ?? along(start)) - along(start), up: 0, turn: turn)
         let isUnsure = line.contains { $0.end == nil }
-        if isUnsure, let words = page.selectionForLine(at: first.start.moved(right: 1, up: main.size * 0.3, turn: turn))?.bounds(for: page) {
+        if isUnsure, let words = page.selectionForLine(at: start.moved(right: 1, up: main.size * 0.3, turn: turn))?.bounds(for: page) {
             let length = turn % 180 == 0 ? words.width : words.height
-            end = first.start.moved(right: length, up: 0, turn: turn)
+            end = start.moved(right: length, up: 0, turn: turn)
         }
-        let length = along(end) - along(first.start)
+        let length = along(end) - along(start)
         guard length > 0.5 else { return nil }
         func made(_ text: String, _ isLeftwards: Bool) -> EditLine {
-            EditLine(number: number, text: PageEditor.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
-                     wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: first.start, end: end, turn: turn, isLeftwards: isLeftwards)
+            EditLine(number: number, text: LineText.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
+                     wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: start, end: end, turn: turn, isLeftwards: isLeftwards)
         }
         if !isUnsure, let known = PageInstructions.text(of: line) { return known.text.isEmpty ? nil : made(known.text, known.isLeftwards) }
+        // For signs, PDFKit gives the letters that other fonts have there.
+        if line.contains(where: { $0.isSign && !$0.isBlank }) { return made("", false) }
         // PDFKit may know better. Only a strip through the middle of the letters, so that the lines above and below stay out.
-        let low = first.start.moved(right: 0.1, up: main.size * 0.15, turn: turn), high = end.moved(right: -0.1, up: main.size * 0.4, turn: turn)
+        let low = start.moved(right: 0.1, up: main.size * 0.15, turn: turn), high = end.moved(right: -0.1, up: main.size * 0.4, turn: turn)
         let strip = CGRect(x: min(low.x, high.x), y: min(low.y, high.y), width: abs(low.x - high.x), height: abs(low.y - high.y))
         let words = page.selection(for: strip)?.string
         let text = (words ?? "").components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
         if text.isEmpty, words?.isEmpty == false || length < main.size { return nil }
-        return made(text, text.isRightToLeft)
-    }
-
-    /// Some files give letters that mean nothing to anybody else.
-    static func isReadable(_ text: String) -> Bool {
-        !text.unicodeScalars.contains { $0.value == 0xFFFD || $0.value < 0x20 || (0xE000...0xF8FF).contains($0.value) }
+        // Signs that it leaves out would be lost.
+        let signs = line.reduce(0) { $0 + $1.shapes.filter { !$0.isSpace }.count }
+        return made(text.unicodeScalars.filter { !$0.properties.isWhitespace }.count < signs ? "" : text, text.isRightToLeft)
     }
 
     private func change(_ index: Int, _ edit: PageEdit) throws -> SavedFile.Change {
         guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
               edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains) else { throw PDFProblem.cannotWrite }
         let pictures = edit.gonePictures.map { page.instructions.pictures[$0] }
-        let words = edit.goneLines.flatMap { page.lines[$0] } + page.instructions.hidden(on: pictures)
+        let lines = edit.goneLines.sorted().map { page.lines[$0] }, hidden = page.instructions.hidden(on: pictures), taken = Set(hidden.map(\.place))
+        let words = try lines.flatMap { $0 } + hidden + page.instructions.copies(of: lines, in: page.shown.room).filter { !taken.contains($0.place) }
         let instructions = try page.instructions.without(words: words, pictures: pictures)
         let top = edit.added.isEmpty ? nil : try PageEditor.drawing(edit.added, box: shown.bounds(for: .mediaBox))
         return SavedFile.Change(instructions: instructions, top: top, unused: page.instructions.unused(words: words, pictures: pictures),
-                                numbers: page.instructions.numbers(of: words))
+                                numbers: page.instructions.numbers(of: words),
+                                links: try PageLinks(page.instructions, lines: lines, pictures: pictures, new: edit.added.map(\.forLinks)).changes(in: file, page: index))
     }
 
     /// The new lines as a PDF of their own. The system shapes Dhivehi and Arabic, and puts the letters in the file.
