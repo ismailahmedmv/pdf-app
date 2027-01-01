@@ -18,8 +18,9 @@ app does and how to build it. This file says how it is put together, which rules
    must be 3.50.4. The release and test scripts need `gh`, signed in.
 4. Start every change from `origin/main`, on a branch. Without a newer wish of the owner, the work comes in this order: the second
    test version of the Swift app, with the fault in typed signatures under "Known limits" repaired; then the small faults in
-   Edit, also under "Known limits", and "Approved by the owner, not built yet", for the next version of each app; then "What is left, in order". Each version needs the
-   security review, the full test and the records. What is under "Waiting for the owner" is not yours to do or to decide.
+   Edit, also under "Known limits", and "Approved by the owner, not built yet", for the next version of each app; then "What is
+   left, in order". Each version needs the security review, the full test and the records, and the next one for Android also
+   needs point 3 of "What is left" first. What is under "Waiting for the owner" is not yours to do or to decide.
 
 **What is not in this repository.** The owner keeps a private handover with the planned name, the store accounts, the exact
 words behind the rules, the open findings of the security reviews, the mockup of all screens, the store pictures and texts,
@@ -134,7 +135,8 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
   for good, whatever the app is called. Windows and Linux keep `io.github.ismailahmedmv.pdfapp`: no store has them, and
   that id only names their file links, menu entry and data folder.
 - The code is under the MIT licence, in `LICENSE`. Parts made by others keep their own licences.
-- `PRIVACY.md` names its maker, as the owner chose. It never gets a mail address.
+- `PRIVACY.md` names its maker, as the owner chose. It never gets a mail address. It also has the name of the app,
+  which `tool/set_app_name.dart` does not change, so change it there by hand.
 - The repository is public. Keep secrets, keys, email addresses and private links out of files, commits and pull requests.
 
 ## How the code is laid out
@@ -526,7 +528,8 @@ Swift app:
 
 1. Search inside all saved PDFs.
 2. Crop each page differently.
-3. Type again in a line that was changed in the shared app. It can only be deleted there today.
+3. Type again in a line that was changed in the shared app. Today the Swift app can only delete such a
+   line.
 
 Both apps:
 
@@ -537,7 +540,7 @@ Both apps:
 
 Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
 
-### Ideas that nobody has chosen
+## Ideas that nobody has chosen
 
 Do not build these before the owner picks them. Asking for a rating in the Swift app was offered and not chosen. New ideas from
 reviews go here.
