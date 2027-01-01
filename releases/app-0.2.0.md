@@ -7,8 +7,8 @@ Full test: Pass with notes
 Not checked: any real phone or tablet, camera and scanner, printing, sharing, TalkBack, and photos in the HEIC format
 Systems: Android
 
-After 30 minutes:
-After 24 hours:
+After 30 minutes: Build 0.2.0 (2), sent on 31 December 2026 at 05:20 UTC, is the tested one, and every check passed. No problem was reported here. Nobody has told us yet how it runs on a real phone.
+After 24 hours: Written on 1 January 2027 at 05:35 UTC. The scans of the tag found no leaked key and no known hole, and no problem was reported here. We found one fault ourselves: in Edit, a date or number beside Dhivehi words could turn around when another word of the line was changed. It is explained, the only tester was told, and the repair (pull request 39) comes with the next version. Not checked: the crash reports of the store, which only the owner can read, and a try on a real phone, which nobody has reported yet.
 Live after 30 minutes:
 Live after 24 hours:
 
