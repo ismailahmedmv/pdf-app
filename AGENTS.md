@@ -16,9 +16,10 @@ app does and how to build it. This file says how it is put together, which rules
    [its own guide](ios-native/AGENTS.md), and a release with [RELEASING.md](RELEASING.md).
 3. Run `flutter pub get` in each new copy or worktree. It also makes the code for the texts, which is not in Git. Flutter
    must be 3.50.4. The release and test scripts need `gh`, signed in.
-4. Start every change from `origin/main`, on a branch. Without a newer wish of the owner, the work comes in this order: repair the
-   small faults in Edit under "Known limits"; then prepare the next version of each app, with the security review, the full test and the
-   records; then "What is left, in order". What is under "Waiting for the owner" is not yours to do or to decide.
+4. Start every change from `origin/main`, on a branch. Without a newer wish of the owner, the work comes in this order: the second
+   test version of the Swift app, with the fault in typed signatures under "Known limits" repaired; then the small faults in
+   Edit, also under "Known limits", and "Approved by the owner, not built yet", for the next version of each app; then "What is left, in order". Each version needs the
+   security review, the full test and the records. What is under "Waiting for the owner" is not yours to do or to decide.
 
 **What is not in this repository.** The owner keeps a private handover with the planned name, the store accounts, the exact
 words behind the rules, the open findings of the security reviews, the mockup of all screens, the store pictures and texts,
@@ -27,7 +28,8 @@ your computer: all of them are in the GitHub environments, and only the release 
 
 ## Where things stand
 
-Last updated on 1 January 2027. Nothing is public, and nobody has reported yet how a test version runs on a real device.
+Last updated on 1 January 2027. Nothing is public. The owner has tried the basics of the Swift app on a real
+device: they work, but a typed signature looks coarse in the app. Nobody has tried Android 0.2.0 on a real phone yet.
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
@@ -65,7 +67,7 @@ oldest Android version comes from Flutter's own default, so check it after upgra
 | Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app, as does a file that was being chosen | Done. Tried on emulators by `tool/try_android.py` |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
-| Real phones and tablets, printers, screen readers | Not tried |
+| Real phones and tablets, printers, screen readers | Only the basics of the Swift app: open, note, signature, save and share |
 | Saved files opened in other PDF apps, such as Apple Preview | Not tried. PDFium, Poppler, MuPDF, qpdf and pypdf read them correctly |
 | Safari and Firefox | Not tried. Chrome works |
 | Scans for leaked keys and known holes in libraries | Run on every change. See [RELEASING.md](RELEASING.md) |
@@ -131,6 +133,8 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
   owner says that it is cleared. The id `app.candorpdf` is the owner's choice for the stores and stays
   for good, whatever the app is called. Windows and Linux keep `io.github.ismailahmedmv.pdfapp`: no store has them, and
   that id only names their file links, menu entry and data folder.
+- The code is under the MIT licence, in `LICENSE`. Parts made by others keep their own licences.
+- `PRIVACY.md` names its maker, as the owner chose. It never gets a mail address.
 - The repository is public. Keep secrets, keys, email addresses and private links out of files, commits and pull requests.
 
 ## How the code is laid out
@@ -366,7 +370,9 @@ Android, `tool/try_android.py` then hands it a photo, uses its shortcuts, saves 
 and behind the windows for choosing and saving. A newer push ends the older checks of the same branch. Merge only when
 "Everything passed" is green, and the scans too. Mark the pull request as ready and move `main` forward to the same commit, with
 `git push origin <branch>:main`, after merging `origin/main` into the branch if needed. The merge button on GitHub can write the owner's
-address into the commit. The run on `main` after a merge repeats the same checks, and can end red only because no Mac was free: that happened
+address into the commit. Since 1 January 2027 a rule protects `main`, for everybody: GitHub takes only a commit on which "Everything passed",
+`keys` and `libraries` have passed, and refuses to delete `main` or to force a push. A plain push of a branch skips `libraries`, and GitHub may
+count that as passed, so look at the run of the pull request. The run on `main` after a merge repeats the same checks, and can end red only because no Mac was free: that happened
 on 31 December to 5fa883d and 9507592, which had passed in their pull requests. The finished apps are kept for five days at the bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
@@ -407,6 +413,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 
 ## Known limits
 
+- In the Swift app, a signature that was typed in looks coarse on the screen. In the shared copy it looked fine. The cause is not
+  known yet. To repair in its next version.
 - The screens go by the limits that an author has put on a file. The engine itself only keeps pages of a limited file from
   going into another one. After the owner password is typed inside the arrange or sign tool, undo brings the limits back.
 - What the person deletes in one window, another open window may go on showing until it looks again. A file that is open
@@ -472,11 +480,14 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
    and password-protected files, Dhivehi and Arabic text, printing, sharing, reading aloud, and a screen reader.
    Scan once with a release build on Android 14 or later, where the scanner has never run without the internet permission.
 2. Open saved, filled-in, signed and commented files in other PDF apps, Apple Preview and Safari.
-3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
+3. Before the next Android version, have the secret `CONTACT_EMAIL` saved in the environment `play-testing`, and ask the owner right
+   before. It was missing for 0.2.0, so "Contact us" opens the public page for problems there. In `testflight` it is saved.
 4. Prepare the stores: "Setting up once" in [RELEASING.md](RELEASING.md), an installer package for Windows, a Snap for Linux
    (Flathub takes nothing that an AI wrote), pictures and texts. Draft pictures and English texts for Google Play exist, outside this repository.
+   They still need Edit and pictures of a tablet. The keys for the Microsoft Store are not set up.
    The owner has a private list of smaller points from the reviews that must be settled before the first store release.
-5. Have somebody who reads Dhivehi check `lib/words/words_dv.arb`. An AI wrote it.
+5. The owner reads the Dhivehi texts of both apps, which an AI wrote: `lib/words/words_dv.arb`, and `Localizable.strings` in
+   `ios-native`. Testers may have them as they are. No public release before that.
 6. Before the first release on Mac, the web, Windows or Linux, bring PDFium to the build that Android uses: on the
    Mac, on the web, and the one for printing on Windows and Linux. The places are under "Security review" in [RELEASING.md](RELEASING.md). Then do the full test and the review for those systems.
 7. Check the whole app for ease of use on each system, as somebody who opens it for the first time. The owner asked for it.
@@ -485,39 +496,48 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 
 ## Waiting for the owner
 
-Nothing here stops the faults under "Known limits" from being repaired.
+Nothing here stops the faults under "Known limits" from being repaired, or the approved work below from being built.
 
-- Try both test versions on real devices and say what feels wrong. It is best to have that before the second version for
-  iPhone and iPad goes out, but sending it needs no yes.
-  On Android, start with a real Dhivehi letter: change a line, save, and open the copy again.
-- Choose from the ideas below, or nothing until 0.2.0 has been tried.
-- Save the secret `CONTACT_EMAIL` in the environment `play-testing`. It was missing for 0.2.0, so "Contact us" opens the
-  public page for problems there. In `testflight` it is saved.
-- Find somebody who reads Dhivehi. The testers may have the AI-written texts, a store may not.
-- Have the name checked in the official trademark registers and the stores.
-- Choose a licence for this code, and a developer name for `PRIVACY.md`.
-- Look at the mockup of all screens. A Microsoft developer account is also missing.
+- Try Android 0.2.0 on a real phone, and look whether the stores show any crash reports, which only the owner can see. Start with
+  a real Dhivehi letter: change a line, save, and open the copy again. It is best to have that before the next Android version.
+- Have the name checked in the official trademark registers and the stores. Nothing goes public in a store before that.
+- Decide whether an older repository and the left-over branches of this one may be deleted. Until then, delete none of them.
 
-### Ideas that nobody has chosen yet
+## Approved by the owner, not built yet
 
-Do not build these before the owner picks them. The best come first in each list.
+The owner chose all of this on 1 January 2027, so none of it needs another yes. Phones come first. Each change still gets its
+tests, its review and its checks. Take an entry off this list when it is on `main`.
 
-Shared app, 31 December:
+Shared app:
 
 1. Keep bold words and colours when only other words of a line change.
 2. Say "Saved as …" on the home screen after saving from the question on closing.
 3. Put Edit in the bar and in the menu of a file, not only under All tools.
 4. Ask once whether the number or dot goes too when an item of a list is deleted.
+5. Leave a small white edge around photos on A4 pages, because many printers cut off the edge.
+6. Remember the last answer about the page for photos, and put it first.
+7. Go on offering the last files when the app was started by a double click on a PDF.
+8. The same shortcuts on the app's icon on Windows and Linux.
+9. US Letter beside A4.
+10. Lock the answers in form fields when saving. Placed text and signatures are fixed there already, and the Swift app can
+    already save a copy with everything fixed to the page.
 
-Shared app, 30 December:
+Swift app:
 
-1. Leave a small white edge around photos on A4 pages, because many printers cut off the edge.
-2. Remember the last answer about the page for photos, and put it first.
-3. Go on offering the last files when the app was started by a double click on a PDF.
-4. The same shortcuts on the app's icon on Windows and Linux.
-5. US Letter beside A4.
+1. Search inside all saved PDFs.
+2. Crop each page differently.
+3. Type again in a line that was changed in the shared app. It can only be deleted there today.
 
-iPhone and iPad: search inside saved PDFs, crop each page differently, and ask for a rating.
+Both apps:
 
-Both, for Edit: warn when a longer line runs into the next column, and say at once, not at Done, that a page cannot be
-changed. Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
+1. Show the search results as a list.
+2. Remember the person's name and details for the next form. Only the signature is kept today.
+3. In Edit, warn when a longer line runs into the next column.
+4. In Edit, say at once, not at Done, that a page cannot be changed.
+
+Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
+
+### Ideas that nobody has chosen
+
+Do not build these before the owner picks them. Asking for a rating in the Swift app was offered and not chosen. New ideas from
+reviews go here.

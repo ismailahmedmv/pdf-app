@@ -1,9 +1,10 @@
 # Privacy policy
 
-This policy is for the PDF app in this repository, on every system. It was last changed on 31 December 2026.
+This policy is for PDF App, the app in this repository, on every system. Ismail Ahmed makes the app. The policy was last
+changed on 1 January 2027.
 
-**The app sends us nothing.** It has no account, no server, no advertising and no tracking. Your PDFs, pictures, signature
-and words stay on your device, and we can't see them.
+**The app sends nothing to Ismail Ahmed.** It has no account, no server, no advertising and no tracking. Your PDFs, pictures,
+signature and words stay on your device, and Ismail Ahmed can't see them.
 
 ## What the iPhone and iPad app keeps on your device
 
@@ -55,16 +56,17 @@ Reading aloud happens on the device, and so does finding words in scans on iPhon
 - When you open a link, the website sees your visit as it would from any browser. The app asks first when the link is in a
   PDF. The privacy policy is on GitHub, and so is the
   contact page in versions that show no mail address.
-- If you allowed it in the settings of your device, Apple or Google sends us reports about crashes. They don't hold your
-  documents.
+- If you allowed it in the settings of your device, Apple or Google sends Ismail Ahmed reports about crashes. They
+  don't hold your documents.
 
 ## If you test the app
 
-- **TestFlight:** Apple collects reports about crashes and how you use the test version, and shares them with us. This can
-  include your name and mail address, and Apple gives no way to turn it off. Feedback that you send reaches us too.
+- **TestFlight:** Apple collects reports about crashes and how you use the test version, and shares them with Ismail
+  Ahmed. This can include your name and mail address, and Apple gives no way to turn it off. Feedback that you send reaches
+  Ismail Ahmed too.
   [Apple's page about TestFlight](https://www.apple.com/legal/privacy/data/en/test-flight/) says more.
-- **Google Play:** we get reports about crashes only from devices that share usage and diagnostics data with Google, and
-  the feedback that you send.
+- **Google Play:** Ismail Ahmed gets reports about crashes only from devices that share usage and diagnostics data with
+  Google, and the feedback that you send.
 
 ## The app on other systems
 
@@ -72,7 +74,7 @@ The [README](README.md#privacy) says what the app for Mac, Windows, Linux and th
 
 ## Questions
 
-"Contact us" in the settings of the app shows how to reach us. When you write to us, we use your address
-and your words only to answer. You can also ask on the [issues page](https://github.com/ismailahmedmv/pdf-app/issues). That
+"Contact us" in the settings of the app shows how to reach Ismail Ahmed, who uses your address and your words
+only to answer. You can also ask on the [issues page](https://github.com/ismailahmedmv/pdf-app/issues). That
 page is public, so don't put private details or documents there. If this policy changes, the new version will be on this
 page, with its earlier versions in the history.
