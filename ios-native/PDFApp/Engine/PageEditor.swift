@@ -206,6 +206,8 @@ final class PageEditor: @unchecked Sendable {
     private let source: OriginalPage.Source?
     private let lock = NSLock()
     private var known: [Int: Page] = [:]
+    /// What the file says to screen readers can be nested too deep to change.
+    private lazy var canChangeStructure = file.canChangeStructure()
 
     private struct Page {
         var instructions: PageInstructions
@@ -383,7 +385,12 @@ final class PageEditor: @unchecked Sendable {
 
     /// A PDF with only this page, as it looks after the changes.
     func preview(_ index: Int, _ edit: PageEdit) throws -> PDFDocument {
-        try lock.withLock { try PDFWork.open(file.with([index: change(index, edit)], only: index)) }
+        try lock.withLock {
+            let change = try change(index, edit)
+            // Or the person would only hear of it at Done.
+            guard change.numbers.isEmpty || canChangeStructure else { throw PDFProblem.cannotWrite }
+            return try PDFWork.open(file.with([index: change], only: index))
+        }
     }
 
     /// The whole PDF with all changes, and with the password and limits of `original`.

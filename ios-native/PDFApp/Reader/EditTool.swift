@@ -56,7 +56,7 @@ final class EditTool: ObservableObject {
             let page = editor.page(index)
             DispatchQueue.main.async { self?.pages[index] = page }
             // Before the person has typed anything that couldn't be kept.
-            guard !page.lines.isEmpty || !page.pictures.isEmpty, !editor.canChange(index) else { return }
+            guard self != nil, !page.lines.isEmpty || !page.pictures.isEmpty, !editor.canChange(index) else { return }
             DispatchQueue.main.async { self?.refuse(index) }
         }
         return nil
@@ -111,7 +111,9 @@ final class EditTool: ObservableObject {
         // Words that the person has just deleted are still in the PDF.
         guard !page.lines.contains(where: { $0.box.insetBy(dx: -8, dy: -8).contains(point) }), spot.page.annotation(at: spot.point) == nil else { return nil }
         let isOther = page.others.contains { $0.box.insetBy(dx: -4, dy: -4).contains(point) }
-        guard isOther || spot.page.selectionForWord(at: spot.point).map({ $0.string?.isEmpty == false && $0.bounds(for: spot.page).insetBy(dx: -2, dy: -2).contains(spot.point) }) == true else { return nil }
+        // The words of a picture that went are still in the PDF too.
+        let isGone = page.pictures.contains { edits[index]?.gonePictures.contains($0.id) == true && $0.box.contains(point) }
+        guard isOther || !isGone && spot.page.selectionForWord(at: spot.point).map({ $0.string?.isEmpty == false && $0.bounds(for: spot.page).insetBy(dx: -2, dy: -2).contains(spot.point) }) == true else { return nil }
         return String(localized: "These words can't be edited. They are in the file in a way that the app can't change.")
     }
 

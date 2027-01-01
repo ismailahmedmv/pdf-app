@@ -71,7 +71,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **A line that was changed in the app for the other systems is a picture here.** Its words and look are in the mark around it,
   `/EditedLine`, and the words also in unseen text with a font of its own. `WrittenLine` reads the mark, so that the line can be
   typed in again. PDFKit leaves the mark out of its copy, so it comes from the original page, like the letters of Dhivehi, and the
-  picture in the same place is the line. `EditLine.picture` is its number. When the picture goes, all of that goes. The mark is
+  picture in the same place is the line, with the unseen words that start where the mark had them. `EditLine.picture` is its number.
+  When the picture goes, all of that goes, also the font, which says which letters they were. The mark is
   written by `written_line.dart`, so change both.
 - **`PageLines` decides what a line is.** A page has only pieces of text at places. Columns, table cells and boxes to tick
   stay apart: it looks at rules and colours between them, at the room, and at what the rows above and below do. The shared
@@ -155,7 +156,8 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **PDFKit rewrites the whole file**, so a certificate signature is lost in the changed copy. The app warns about it.
 - **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
 - **Cropping hides, it doesn't remove.** The crop screen says so.
-- **Edit changes one line at a time.** The warning about the next column doesn't see words inside nested drawings. The whole line gets one look and one of the app's fonts, and nothing after it moves
+- **Edit changes one line at a time.** The warning about the next column doesn't see words inside nested drawings, or cells
+  that are only coloured in. The whole line gets one look and one of the app's fonts, and nothing after it moves
   along. Slanted lines and text inside nested drawings are left alone, also unseen words there. Signs, such as boxes to tick, can only be deleted. Deleted words
   also leave what the file says to screen readers, and a deleted picture takes its recognised words along and leaves the
   file if nothing else uses it. But old words can still be elsewhere, such as in contents or attachments, so never call
