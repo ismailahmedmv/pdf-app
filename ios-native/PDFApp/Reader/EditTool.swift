@@ -55,13 +55,23 @@ final class EditTool: ObservableObject {
         queue.async { [weak self] in
             let page = editor.page(index)
             DispatchQueue.main.async { self?.pages[index] = page }
+            // Before the person has typed anything that couldn't be kept.
+            guard !page.lines.isEmpty || !page.pictures.isEmpty, !editor.canChange(index) else { return }
+            DispatchQueue.main.async { self?.refuse(index) }
         }
         return nil
     }
 
+    private func refuse(_ index: Int) {
+        guard !isClosed, edits[index] == nil, let page = pages[index] else { return }
+        if typing?.page == index { cancelTyping() }
+        if picture?.page == index { picture = nil }
+        pages[index] = EditablePage(lines: [], pictures: [], isScan: false, room: page.room, isKnown: false)
+    }
+
     func lines(_ index: Int) -> [EditLine] {
         let edit = edits[index] ?? PageEdit()
-        let all = (page(index)?.lines ?? []).filter { !edit.goneLines.contains($0.number ?? -1) } + edit.added
+        let all = (page(index)?.lines ?? []).filter { !edit.goneLines.contains($0.number ?? -1) && !edit.gonePictures.contains($0.picture ?? -1) } + edit.added
         return all.filter { !(typing?.page == index && typing?.old.id == $0.id) }
     }
 
@@ -91,7 +101,18 @@ final class EditTool: ObservableObject {
             edit(line, page: index, cursor: min(max(abs(across) / max(line.length, 1), 0), 1))
         } else if let hit = pictures(index).last(where: { $0.box.contains(point) }) {
             picture = (index, hit)
-        }
+        } else if let reason = reason(at: point, spot, index) { model.toast = reason }
+    }
+
+    /// Why a tap there changes nothing, when the person could expect that it does. Nil where there is nothing.
+    private func reason(at point: CGPoint, _ spot: Spot, _ index: Int) -> String? {
+        guard let page = pages[index] else { return nil }
+        if let problem = page.problem { return problem }
+        // Words that the person has just deleted are still in the PDF.
+        guard !page.lines.contains(where: { $0.box.insetBy(dx: -8, dy: -8).contains(point) }), spot.page.annotation(at: spot.point) == nil else { return nil }
+        let isOther = page.others.contains { $0.box.insetBy(dx: -4, dy: -4).contains(point) }
+        guard isOther || spot.page.selectionForWord(at: spot.point).map({ $0.string?.isEmpty == false && $0.bounds(for: spot.page).insetBy(dx: -2, dy: -2).contains(spot.point) }) == true else { return nil }
+        return String(localized: "These words can't be edited. They are in the file in a way that the app can't change.")
     }
 
     func edit(_ line: EditLine, page: Int, cursor: CGFloat? = nil) {
@@ -105,8 +126,19 @@ final class EditTool: ObservableObject {
     /// Up to the next line beside it, a picture, or the edge of the page.
     private func room(_ line: EditLine, _ page: Int) -> CGRect {
         guard let known = pages[page] else { return .infinite }
-        let gone = edits[page]?.gonePictures ?? []
-        return line.room(beside: lines(page).filter { $0.id != line.id } + known.others, known.pictures.filter { !gone.contains($0.id) }.map(\.box), in: known.room)
+        let (words, pictures) = beside(line, page)
+        return line.room(beside: words, pictures, in: known.room)
+    }
+
+    private func beside(_ line: EditLine, _ page: Int) -> ([EditLine], [CGRect]) {
+        (lines(page).filter { $0.id != line.id } + (pages[page]?.others ?? []), pictures(page).map(\.box))
+    }
+
+    /// What the line in which the person types has met.
+    var meets: EditLine.Meets {
+        guard let typing, let known = pages[typing.page] else { return .nothing }
+        let (words, pictures) = beside(typing.old, typing.page)
+        return typing.now.meets(words, pictures, rules: known.rules, in: known.room, since: typing.old)
     }
 
     func choose(_ hit: EditPicture, page: Int) {
@@ -193,6 +225,9 @@ final class EditTool: ObservableObject {
         if let number = line.number {
             edit.goneLines.insert(number)
             edit.starts[number] = line.start
+        } else if let picture = line.picture {
+            edit.gonePictures.insert(picture)
+            edit.pictureStarts[picture] = line.start
         } else { edit.added.removeAll { $0.id == line.id } }
         return edit
     }
@@ -270,5 +305,14 @@ final class EditTool: ObservableObject {
             page.standIn = nil
             if model.document === document { model.screen?.redraw(page) }
         }
+    }
+}
+
+extension EditablePage {
+    /// Why nothing on this page can be edited, or nil when something can.
+    var problem: String? {
+        guard lines.isEmpty, pictures.isEmpty else { return nil }
+        if !isKnown { return String(localized: "This page can't be edited. It is built in a way that the app doesn't know.") }
+        return isScan ? String(localized: "This page is a scan. Its words are part of one picture, so you can't edit them.") : String(localized: "There is nothing on this page that the app can edit.")
     }
 }

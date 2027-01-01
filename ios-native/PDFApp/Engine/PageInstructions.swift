@@ -111,6 +111,8 @@ struct PageInstructions {
         /// What the file knows it by.
         var number: Int?
         var words: Set<Int> = [], pictures: Set<Int> = []
+        /// What its mark says about it.
+        var facts: WrittenLine.Facts?
     }
 
     let bytes: [UInt8]
@@ -123,6 +125,10 @@ struct PageInstructions {
     /// Where the page uses what is said about its parts under a name.
     private var named: [Part] = []
     private var changedLines: [ChangedLine] = []
+    /// The lines that the shared app has drawn as pictures, as far as this page says so itself.
+    private var ownWritten: [WrittenLine] = []
+    /// The same on this page or on the original, by the numbers of their pictures. PDFKit leaves their marks out of its copy.
+    private(set) var written: [Int: WrittenLine] = [:]
     private var fonts: Set<String> = []
     /// How many times the state of the page was kept and never given back, and the other way round.
     private var left = 0, missing = 0
@@ -139,8 +145,20 @@ struct PageInstructions {
         self.resources = resources
         try read()
         readActualText()
+        ownWritten = changedLines.compactMap { line in
+            guard line.whole != nil, line.pictures.count == 1, let picture = line.pictures.first, let facts = line.facts else { return nil }
+            return WrittenLine(matrix: pictures[picture].matrix, facts: facts)
+        }
+        findWritten(ownWritten + (original?.ownWritten.map { $0.moved(by: moved) } ?? []))
         if let original { takeLetters(of: original, moved) }
         if !isOriginal { findParts() }
+    }
+
+    /// Each line belongs to the picture that is in its place.
+    private mutating func findWritten(_ lines: [WrittenLine]) {
+        // More than any page has.
+        guard !lines.isEmpty, lines.count * pictures.count <= 10_000_000 else { return }
+        for line in lines { if let picture = pictures.indices.first(where: { written[$0] == nil && line.isIn(pictures[$0].matrix) }) { written[picture] = line } }
     }
 
     /// PDFKit leaves out which letters a shape stands for when it is more than one, and what the page itself says about it.
@@ -495,7 +513,7 @@ struct PageInstructions {
                 let name = items.last?.name, about = name.map { resources.facts($0) } ?? items.last?.map ?? [:]
                 let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil }, text: about["ActualText"]?.text)
                 if name != nil { named.append(part) }
-                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts?.count ?? 0, depth: kept.count, number: part.number)) }
+                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts?.count ?? 0, depth: kept.count, number: part.number, facts: WrittenLine.Facts(about))) }
                 parts = Parts(part.number == nil && !part.hasWords ? nil : part, in: parts)
             case "EMC":
                 parts = parts?.outer
@@ -631,7 +649,7 @@ struct PageInstructions {
         }
     }
 
-    private static func turn(_ matrix: CGAffineTransform) -> CGFloat? {
+    static func turn(_ matrix: CGAffineTransform) -> CGFloat? {
         guard matrix.a * matrix.d - matrix.b * matrix.c > 0 else { return nil }
         let quarters = atan2(matrix.b, matrix.a) * 2 / .pi
         guard abs(quarters - quarters.rounded()) < 0.01 else { return nil }

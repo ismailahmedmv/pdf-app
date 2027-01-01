@@ -56,6 +56,21 @@ struct OriginalPage {
             var list: CGPDFDictionaryRef?
             if let lists, CGPDFDictionaryGetDictionary(lists, kind, &list), let list { resources[kind] = map(list, depth: 0) }
         }
+        // Of pictures and nested drawings only what they are, because they are most of a file.
+        var drawn: CGPDFDictionaryRef?, kinds: [String: PDFItem] = [:]
+        if let lists, CGPDFDictionaryGetDictionary(lists, "XObject", &drawn), let drawn {
+            var left = values
+            CGPDFDictionaryApplyBlock(drawn, { key, value, _ in
+                left -= 1
+                var stream: CGPDFStreamRef?, kind: UnsafePointer<CChar>?
+                if CGPDFObjectGetValue(value, .stream, &stream), let stream, let about = CGPDFStreamGetDictionary(stream), CGPDFDictionaryGetName(about, "Subtype", &kind), let kind {
+                    kinds[OriginalPage.name(key)] = .map(["Subtype": .name(OriginalPage.name(kind))])
+                }
+                return left > 0
+            }, nil)
+            values = left
+        }
+        resources["XObject"] = .map(kinds)
         guard values > 0 else { return nil }
         objects[0] = Data("<</Type/Catalog/Pages 2 0 R>>".utf8)
         objects[1] = Data("<</Type/Pages/Count 1/Kids[3 0 R]>>".utf8)

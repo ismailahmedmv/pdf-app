@@ -13,6 +13,8 @@ struct EditLine: Equatable, Identifiable {
     var id = UUID()
     /// Which line of the original page it is. Nil for words that were typed.
     var number: Int?
+    /// Which picture of the page it is, for a line that the app for the other systems has drawn as one.
+    var picture: Int?
     /// Empty when the file doesn't say which letters it shows.
     var text: String
     var face = TextFace()
@@ -54,8 +56,8 @@ struct EditLine: Equatable, Identifiable {
         let long = natural * size / wanted
         var new = self
         new.id = UUID()
-        new.number = nil
-        if number != nil { new.tightness = share(width(self.text)) }
+        (new.number, new.picture) = (nil, nil)
+        if number != nil || picture != nil { new.tightness = share(width(self.text)) }
         (new.text, new.face, new.wanted, new.size, new.isLeftwards) = (text, face, wanted, size, leftwards)
         if leftwards { new.start = end.moved(right: -long, up: 0, turn: turn) } else { new.end = start.moved(right: long, up: 0, turn: turn) }
         return new
@@ -72,6 +74,34 @@ struct EditLine: Equatable, Identifiable {
             var words = self
             (words.start, words.end) = (start.moved(right: ends.min()!, up: 0, turn: turn), start.moved(right: ends.max()!, up: 0, turn: turn))
             return words.box
+        }
+    }
+
+    /// What a longer line meets on its way.
+    enum Meets { case nothing, nextColumn, edgeOfColumn }
+
+    /// `others` are the lines beside this one, and `old` is the line before the person typed. Where words stand in the next
+    /// column, the letters of this line get smaller. An empty one only has a line in front of it, and nothing stops the words there.
+    func meets(_ others: [EditLine], _ pictures: [CGRect] = [], rules: [PageRule], in page: CGRect, since old: EditLine) -> Meets {
+        if crosses(rules, since: old) { return .edgeOfColumn }
+        guard isFull else { return .nothing }
+        func end(_ room: CGRect) -> CGFloat {
+            let way = CGPoint.zero.moved(right: isLeftwards ? -1 : 1, up: 0, turn: turn)
+            return way.x > 0 ? room.maxX : way.x < 0 ? -room.minX : way.y > 0 ? room.maxY : -room.minY
+        }
+        let whole = end(page), words = end(old.room(beside: others, in: page)), all = end(old.room(beside: others, pictures, in: page))
+        return words < whole - 0.01 && words <= all + 0.01 ? .nextColumn : .nothing
+    }
+
+    /// Whether the new part of the line runs over a line that is drawn across it, such as the side of a table cell.
+    private func crosses(_ rules: [PageRule], since old: EditLine) -> Bool {
+        let way = CGFloat(turn), from = PageLines.along(start, way), to = PageLines.along(end, way), base = PageLines.across(start, way)
+        // Words that were typed before this may have run over it already.
+        let isTyped = old.number == nil && old.picture == nil, oldFrom = PageLines.along(old.start, way), oldTo = PageLines.along(old.end, way)
+        return rules.contains { rule in
+            let at = PageLines.along(rule.from, way), ends = [PageLines.across(rule.from, way), PageLines.across(rule.to, way)]
+            guard rule.isLine, abs(at - PageLines.along(rule.to, way)) < 1, at > from + 1, at < to - 1, isTyped || at < oldFrom || at > oldTo else { return false }
+            return ends.max()! >= base + size * 0.5 && ends.min()! <= base + size * 0.15
         }
     }
 
@@ -113,6 +143,18 @@ struct EditLine: Equatable, Identifiable {
     }
 }
 
+extension WrittenLine {
+    /// The line that stands there, or nil when it is slanted, mirrored or too small to read.
+    func line(picture: Int) -> EditLine? {
+        guard let turn = PageInstructions.turn(matrix).map({ Int($0) }) else { return nil }
+        let size = facts.size * hypot(matrix.c, matrix.d)
+        let start = CGPoint(x: facts.left, y: 1 - facts.baseline).applying(matrix), end = CGPoint(x: facts.left + facts.width, y: 1 - facts.baseline).applying(matrix)
+        guard (0.5..<2000).contains(size), hypot(end.x - start.x, end.y - start.y) > 0.5 else { return nil }
+        return EditLine(picture: picture, text: facts.text, face: TextFace(isSerif: facts.isSerif, isBold: facts.isBold), wanted: size, size: size,
+                        color: facts.color, start: start, end: end, turn: turn, isLeftwards: facts.isLeftwards)
+    }
+}
+
 struct EditPicture: Equatable, Identifiable {
     /// Which picture of the page it is.
     var id: Int
@@ -129,6 +171,8 @@ struct EditablePage: Equatable {
     var room: CGRect
     /// Lines that stay as they are. New words must not run over them.
     var others: [EditLine] = []
+    /// The lines that are drawn on the page, such as those of a table.
+    var rules: [PageRule] = []
     /// False when the app can't make out what is on the page.
     var isKnown = true
 }
@@ -139,6 +183,8 @@ struct PageEdit: Equatable {
     /// Where those lines start, to be sure that another copy of the PDF has the same ones.
     var starts: [Int: CGPoint] = [:]
     var gonePictures = Set<Int>()
+    /// The same for lines that are pictures.
+    var pictureStarts: [Int: CGPoint] = [:]
     var added: [EditLine] = []
     var isEmpty: Bool { goneLines.isEmpty && gonePictures.isEmpty && added.isEmpty }
 }
@@ -185,6 +231,17 @@ final class PageEditor: @unchecked Sendable {
 
     func page(_ index: Int) -> EditablePage { lock.withLock { read(index)?.shown ?? EditablePage(lines: [], pictures: [], isScan: false, room: .zero, isKnown: false) } }
 
+    /// Whether anything on the page can be changed at all. Some pages can be read, but not written again. `page` must have
+    /// something on it.
+    func canChange(_ index: Int) -> Bool {
+        let page = page(index)
+        let parts = page.lines.map { line in
+            line.number.map { PageEdit(goneLines: [$0]) } ?? PageEdit(gonePictures: Set([line.picture].compactMap { $0 }))
+        } + page.pictures.map { PageEdit(gonePictures: [$0.id]) }
+        // One of them can have a reason of its own, so some others are tried then.
+        return Set([0, parts.count / 2, parts.count - 1]).sorted().contains { parts.indices.contains($0) && (try? preview(index, parts[$0])) != nil }
+    }
+
     private func instructions(_ index: Int) throws -> PageInstructions {
         let (number, changed) = source?.pages[index] ?? (index, [])
         guard let number, let first = original.page(at: number)?.pageRef, var letters = OriginalPage.letters(of: first) else { return try PageInstructions(file, page: index) }
@@ -230,14 +287,19 @@ final class PageEditor: @unchecked Sendable {
             lines.append(shown)
             pieces.append(line)
         }
+        // After the others, whose numbers are their places in this list.
+        let written = instructions.written.sorted { $0.key < $1.key }.compactMap { $1.line(picture: $0) }.filter { room.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
+        lines += written
+        let drawn = Set(written.compactMap(\.picture))
         var pictures: [EditPicture] = [], isScan = false
-        for (number, picture) in instructions.pictures.enumerated() {
+        for (number, picture) in instructions.pictures.enumerated() where !drawn.contains(number) {
             let box = CGRect(x: 0, y: 0, width: 1, height: 1).applying(picture.matrix).intersection(room)
             guard !box.isNull, box.width >= 6, box.height >= 6 else { continue }
             // A picture behind the whole page would take every tap.
             if box.width * box.height > room.width * room.height * 0.7 { isScan = lines.isEmpty } else { pictures.append(EditPicture(id: number, box: box)) }
         }
-        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room, others: others))
+        let result = Page(instructions: instructions, lines: pieces, shown: EditablePage(lines: lines, pictures: pictures, isScan: isScan, room: room, others: others,
+                                                                                          rules: instructions.rules.filter(\.isLine)))
         known[index] = result
         return result
     }
@@ -281,6 +343,7 @@ final class PageEditor: @unchecked Sendable {
 
     private func change(_ index: Int, _ edit: PageEdit) throws -> SavedFile.Change {
         guard let page = read(index), let shown = document.page(at: index), edit.goneLines.allSatisfy(page.lines.indices.contains),
+              edit.pictureStarts.allSatisfy({ number, start in page.shown.lines.contains { $0.picture == number && hypot($0.start.x - start.x, $0.start.y - start.y) < 1 } }),
               edit.gonePictures.allSatisfy(page.instructions.pictures.indices.contains),
               edit.starts.allSatisfy({ page.shown.lines.indices.contains($0) && hypot(page.shown.lines[$0].start.x - $1.x, page.shown.lines[$0].start.y - $1.y) < 1 }) else { throw PDFProblem.cannotWrite }
         let pictures = edit.gonePictures.map { page.instructions.pictures[$0] }
@@ -288,9 +351,11 @@ final class PageEditor: @unchecked Sendable {
         let words = try lines.flatMap { $0 } + hidden + page.instructions.copies(of: lines, in: page.shown.room).filter { !taken.contains($0.place) }
         let instructions = try page.instructions.without(words: words, pictures: pictures)
         let top = edit.added.isEmpty ? nil : try PageEditor.drawing(edit.added, box: shown.bounds(for: .mediaBox))
+        // The unseen words of a line that is a picture say what its link is on.
+        let inPictures = page.shown.lines.compactMap(\.picture).filter(edit.gonePictures.contains).map { page.instructions.hidden(on: [page.instructions.pictures[$0]]) }.filter { !$0.isEmpty }
         return SavedFile.Change(instructions: instructions, top: top, unused: page.instructions.unused(words: words, pictures: pictures),
                                 numbers: page.instructions.numbers(of: words),
-                                links: try PageLinks(page.instructions, lines: lines, pictures: pictures, new: edit.added.map(\.forLinks)).changes(in: file, page: index))
+                                links: try PageLinks(page.instructions, lines: lines + inPictures, pictures: pictures, new: edit.added.map(\.forLinks)).changes(in: file, page: index))
     }
 
     /// The new lines as a PDF of their own. The system shapes Dhivehi and Arabic, and puts the letters in the file.

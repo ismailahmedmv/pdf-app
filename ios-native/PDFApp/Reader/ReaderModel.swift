@@ -222,7 +222,7 @@ final class ReaderModel: ObservableObject {
     @Published var fontSize: CGFloat = 14
     @Published var fillTool = FillTool.text
     @Published var selected: PlacedItem?
-    @Published private(set) var signature: UIImage?
+    @Published private(set) var signature: Signature?
     /// Set while words and pictures of the pages are edited.
     @Published private(set) var editTool: EditTool?
     private var editWatch: AnyCancellable?
@@ -684,7 +684,7 @@ final class ReaderModel: ObservableObject {
         var size: CGSize
         switch content {
         case .text(let text): size = PlacedItem.size(of: text, fontSize: fontSize, within: spot.page.room(from: spot.point, leftwards: text.isRightToLeft))
-        case .picture(let picture):
+        case .signature(let picture):
             let width = min(160, spot.page.shownSize.width * 0.4)
             size = CGSize(width: width, height: width * picture.size.height / max(picture.size.width, 1))
             if size.height > 80 { size = CGSize(width: size.width * 80 / size.height, height: 80) }
@@ -711,7 +711,7 @@ final class ReaderModel: ObservableObject {
         case .dot: place(.dot, at: spot)
         case .date: place(.text(Date().formatted(date: .numeric, time: .omitted)), at: spot)
         case .signature:
-            if let signature { place(.picture(signature), at: spot) } else { sheet = .signature(spot) }
+            if let signature { place(.signature(signature), at: spot) } else { sheet = .signature(spot) }
         }
     }
 
@@ -794,15 +794,15 @@ final class ReaderModel: ObservableObject {
 
     private func recolorSelected() {
         guard let item = selected, item.ink != ink else { return }
-        if case .picture = item.content { return }
+        if case .signature = item.content { return }
         let old = item.ink, new = ink
         change(item, { item.ink = new }, undo: { item.ink = old })
     }
 
-    func keep(signature picture: UIImage, remember: Bool) {
-        signature = picture
+    func keep(signature new: Signature, remember: Bool) {
+        signature = new
         guard remember else { return }
-        do { try SignatureStore.save(picture) } catch { message = String(localized: "The signature works now, but it couldn't be kept for next time.") }
+        do { try SignatureStore.save(new) } catch { message = String(localized: "The signature works now, but it couldn't be kept for next time.") }
     }
 
     func forgetSignature() {

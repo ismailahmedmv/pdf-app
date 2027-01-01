@@ -24,8 +24,11 @@ struct PageLinks {
         (goneLines, newLines) = (lines, new)
         let gone = Set(lines.joined().map(\.place.lowerBound)), written = page.writtenWords, goneNumbers = Set(pictures.map(\.place.lowerBound))
         for (index, piece) in page.words.enumerated() where piece.isSeen && !written.contains(index) {
-            if gone.contains(piece.place.lowerBound) { goneLetters += PageLinks.boxes(piece) } else { stayingLetters += PageLinks.boxes(piece) }
+            if gone.contains(piece.place.lowerBound) { continue }
+            stayingLetters += PageLinks.boxes(piece)
         }
+        // Also those of a line that is a picture, where nobody sees them.
+        for piece in lines.joined() { goneLetters += PageLinks.boxes(piece) }
         for picture in page.pictures {
             let box = CGRect(x: 0, y: 0, width: 1, height: 1).applying(picture.matrix)
             if goneNumbers.contains(picture.place.lowerBound) { gonePictures.append(box) } else { stayingPictures.append(box) }

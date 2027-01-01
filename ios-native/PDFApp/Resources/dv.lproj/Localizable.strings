@@ -389,6 +389,10 @@
 "Done typing" = "ލިޔެ ނިމިއްޖެ";
 "Size of the letters" = "އަކުރުގެ ސައިޒް";
 "Tap beside the line when you are done" = "ނިމުމުން ފޮޅުވަތުގެ އެއް ފަރާތަކަށް ފިއްތަވާ";
+"The line has reached the next column, so its letters get smaller" = "ފޮޅުވަތް ޖެހިގެން އޮތް ކޮލަމާ ހަމައަށް ދެވިއްޖެއެވެ. އެހެންކަމުން އަކުރުތައް ކުޑަވަނީއެވެ";
+"This line runs into the next column or out of its box" = "މި ފޮޅުވަތް ޖެހިގެން އޮތް ކޮލަމަށް ނުވަތަ ގޮޅިން ބޭރަށް ނުކުމެއްޖެއެވެ";
+"This page can't be edited. It is built in a way that the app doesn't know." = "މި ޞަފްޙާއެއް އެޑިޓެއް ނުކުރެވޭނެއެވެ. އެ ހަދާފައިވަނީ މި އެޕަށް ނޭނގޭ ގޮތަކަށެވެ.";
+"These words can't be edited. They are in the file in a way that the app can't change." = "މި ލިޔުން އެޑިޓެއް ނުކުރެވޭނެއެވެ. ފައިލުގައި އެ ހުރީ މި އެޕަށް ބަދަލުނުކުރެވޭ ގޮތަކަށެވެ.";
 "The line is full, so its letters get smaller" = "ފޮޅުވަތް ފުރިފައިވާތީ އަކުރުތައް ކުޑަވަނީއެވެ";
 "The file doesn't say which letters these are. Type the line again, or delete it." = "މިއީ ކޮން އަކުރުތަކެއްކަމެއް ފައިލަކު ނެތެވެ. މި ފޮޅުވަތް އަލުން ލިޔުއްވާ، ނުވަތަ ފޮހެލައްވާށެވެ.";
 "This line or picture can't be changed. The rest of the page would move." = "މި ފޮޅުވަތަކަށް ނުވަތަ ފޮޓޯއަކަށް ބަދަލެއް ނުގެނެވޭނެއެވެ. އޭރުން ޞަފްޙާގެ އެހެން ތަންތަން ޖެހިގެންދާނެއެވެ.";
