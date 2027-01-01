@@ -3700,7 +3700,7 @@
   "@helpChanging": {
     "description": "Question"
   },
-  "helpChangingText": "Yes, with Edit, line by line. A changed line gets one look: bold or coloured words become like the rest. A link goes when its words change. Underlines, and dots before a list, stay. A scan is a picture, so its words can’t be changed.",
+  "helpChangingText": "Yes, with Edit, line by line. Bold and coloured words stay that way when you change the words around them. A link goes when its words change. Underlines stay. A scan is a picture, so its words can’t be changed.",
   "helpEditing": "Is a line that I delete gone for good?",
   "@helpEditing": {
     "description": "Question"

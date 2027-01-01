@@ -63,8 +63,8 @@ in a PDF opens outside the app, and only after the app has shown where it leads 
 - Bookmarks are for you alone. They follow their pages into the copies you save on this device, and do not go with a file
   that you share.
 - Highlights, drawings and notes are ordinary PDF comments, so other apps show them too.
-- A line that you edit gets the closest letters of your device, and one look: bold or coloured words in it become like
-  the rest. Underlines, and dots before a list, stay where they are. Its words stay in the file as text, so search and
+- A line that you edit gets the closest letters of your device. Bold and coloured words stay that way when you change
+  the words around them. Underlines stay where they are. Its words stay in the file as text, so search and
   other apps can read them. Scanned pages are pictures, so their words cannot be edited.
 - A line that you delete or change is gone from that page. If some of it stays, the app says so. The same words can also be
   in the name of the file, in its title, in a bookmark or on other pages, so look once more before you send something
