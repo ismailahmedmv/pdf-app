@@ -191,44 +191,49 @@ void main() {
       expect(after.items.map(_describe), before.items.map(_describe));
       // Never the words of something else.
       final other = session([field(0, 'Something else in the form'), ...fields.skip(1)]);
-      await other.goOnWith(draft);
+      // So that the person is told that they are missing.
+      await expectLater(other.goOnWith(draft), throwsFormatException);
       expect(other.items, isEmpty);
+      expect(other.hasChanges, isTrue);
     });
   });
 
   test('what is damaged does not cost the rest', () async {
     final after = session(const []);
     final good = {'kind': 'tick', 'page': 1, 'x': 10, 'y': 20, 'width': 14, 'ink': 'blue'};
-    await after.goOnWith(
-      _onDisk((
-        content: {
-          'items': [
-            null,
-            'x',
-            {...good, 'page': 9},
-            {...good, 'page': -1},
-            {...good, 'ink': 'gold'},
-            {...good, 'kind': 'star'},
-            {...good, 'x': null},
-            {...good, 'kind': 'text'},
-            {...good, 'kind': 'signature', 'art': 0},
-            {...good, 'kind': 'signature', 'art': 1},
-            {...good, 'kind': 'signature', 'art': 2},
-            {...good, 'kind': 'signature', 'art': 7},
-            // Outside its page.
-            {...good, 'x': 9000, 'width': 9000},
-            good,
-          ],
-          'arts': [
-            {'kind': 'picture', 'file': 3},
-            {'kind': 'drawn', 'ink': 'blue', 'width': 10, 'height': 10, 'strokes': <Object>[]},
-            {'kind': 'typed', 'ink': 'blue', 'text': 'Ali'},
-          ],
-          'texts': 'x',
-          'checks': {'a': 'yes'},
-        },
-        files: const [],
-      )),
+    await expectLater(
+      after.goOnWith(
+        _onDisk((
+          content: {
+            'items': [
+              null,
+              'x',
+              {...good, 'page': 9},
+              {...good, 'page': -1},
+              {...good, 'ink': 'gold'},
+              {...good, 'kind': 'star'},
+              {...good, 'x': null},
+              {...good, 'kind': 'text'},
+              {...good, 'kind': 'signature', 'art': 0},
+              {...good, 'kind': 'signature', 'art': 1},
+              {...good, 'kind': 'signature', 'art': 2},
+              {...good, 'kind': 'signature', 'art': 7},
+              // Outside its page.
+              {...good, 'x': 9000, 'width': 9000},
+              good,
+            ],
+            'arts': [
+              {'kind': 'picture', 'file': 3},
+              {'kind': 'drawn', 'ink': 'blue', 'width': 10, 'height': 10, 'strokes': <Object>[]},
+              {'kind': 'typed', 'ink': 'blue', 'text': 'Ali'},
+            ],
+            'texts': 'x',
+            'checks': {'a': 'yes'},
+          },
+          files: const [],
+        )),
+      ),
+      throwsFormatException,
     );
     expect([for (final item in after.items) item.label(englishWords)], ['Signature', 'Tick', 'Tick']);
     for (final item in after.items) {

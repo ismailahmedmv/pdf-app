@@ -123,9 +123,10 @@ bool _canChange(
 ) => using(OpenPdf.open(pdfium, source), (pdf) {
   final (plain, numbers) = plainCopyOf(pdf, source);
   final number = numbers[index];
-  // Whoever waits for a page that is hard to read should not wait for this as well.
   final watch = Stopwatch()..start();
   for (final i in {0, tries.length ~/ 2, tries.length - 1}) {
+    // Whoever waits for a page that is hard to read should not wait for all of them.
+    if (i > 0 && watch.elapsedMilliseconds > 2000) return true;
     final (:ids, :box) = tries[i];
     try {
       final drawing = _read(plain, number);
@@ -145,7 +146,6 @@ bool _canChange(
     } on EngineFailure catch (failure) {
       if (failure.reason != PdfEditReason.pageUnchangeable) return true;
     }
-    if (watch.elapsedMilliseconds > 1000) return true;
   }
   // When even the page as it is looks different there, this has told nothing.
   try {
