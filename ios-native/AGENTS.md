@@ -45,7 +45,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   on the new pages. That is what keeps them editable.
 - **A signature is a shape, not a picture.** `SignatureInk` holds the outline of what was drawn or typed, so it is sharp in every
   size, on the page and in the file. Only photos, names with small pictures in them and signatures kept by version 0.1.0 are made
-  of dots. Draw those with `interpolationQuality = .high`: a picture with a fixed number of dots looked pixelated on the page.
+  of dots. PDFKit draws a placed item with all dots of the screen, so a picture with a fixed number of them gets coarse when
+  somebody zooms in, and a shape doesn't.
 - **Unsaved work is written down by itself.** `ReaderModel.draftSoon` does it a few seconds after every change, and
   `leftTheScreen` when the app goes out of sight. Arrange and Crop take part through `coverDraft`. `Drafts` holds one file
   for each start of the app, which a save or a decision to leave removes. What an earlier start left behind is moved to

@@ -645,7 +645,7 @@ final class PDFWorkTests: XCTestCase {
 
     private func ink(_ bytes: [UInt8]) -> Double { bytes.reduce(0) { $0 + 1 - Double($1) / 255 } / Double(bytes.count) }
 
-    /// PDFKit asks for the quick way, which leaves out dots. That made signatures look like stairs.
+    /// Whatever quality it is asked for.
     func testAPhotoOfASignatureUsesAllItsDots() {
         let picture = dots("Aishath"), width = 150, height = Int(150 * picture.size.height / picture.size.width), room = CGRect(x: 0, y: 0, width: width, height: height)
         func drawn(_ quality: CGInterpolationQuality, _ draw: @escaping (CGContext) -> Void) -> [UInt8] {
@@ -720,7 +720,7 @@ final class PDFWorkTests: XCTestCase {
         }
     }
 
-    /// On the screen of the device, close up. The pictures are kept with the files, old and new.
+    /// On the screen of the device, as wide as the app places it, and close up. The pictures are kept with the files, old and new.
     @MainActor func testASignatureIsSharpOnTheScreen() async throws {
         let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first)
         let typed = try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black))
@@ -736,13 +736,15 @@ final class PDFWorkTests: XCTestCase {
                 view.minScaleFactor = 0.1
                 view.maxScaleFactor = 10
                 view.scaleFactor = zoom
-                let place = CGRect(x: 100, y: 100, width: 60, height: 60 * signature.size.height / signature.size.width)
+                let place = CGRect(x: 100, y: 100, width: 160, height: 160 * signature.size.height / signature.size.width)
+                // Close up, only this much of it fits.
+                let part = place.insetBy(dx: 50, dy: 0)
                 page.addAnnotation(PlacedItem(.signature(signature), ink: .black, bounds: place))
                 Witness.forget()
                 page.addAnnotation(Witness(bounds: place, forType: .stamp, withProperties: nil))
-                view.go(to: place, on: page)
+                view.go(to: part, on: page)
                 try await Task.sleep(for: .seconds(2))
-                let shown = view.convert(place, from: page), format = UIGraphicsImageRendererFormat()
+                let shown = view.convert(part, from: page), format = UIGraphicsImageRendererFormat()
                 format.scale = window.screen.scale
                 let picture = UIGraphicsImageRenderer(size: shown.size, format: format).image { _ in
                     view.drawHierarchy(in: view.bounds.offsetBy(dx: -shown.minX, dy: -shown.minY), afterScreenUpdates: true)

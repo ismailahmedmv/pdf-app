@@ -1342,9 +1342,13 @@ final class EditTests: XCTestCase {
             XCTAssertEqual(result.string?.contains("one bee"), true)
             return result.annotations.filter { $0.type == "Link" }.count
         }
+        let bee = try XCTUnwrap(page.lines.first { $0.text == "one bee" }?.number)
+        XCTAssertEqual(try PDFWork.open(editor.finished([0: PageEdit(goneLines: [bee])], like: document)).page(at: 0)!.annotations.filter { $0.type == "Link" }.count, 1, "Or this test sees nothing")
         XCTAssertEqual(try links(nil), 0)
         XCTAssertEqual(try links("Other words"), 0)
-        XCTAssertEqual(try links("Now ask example.com"), 1, "The address is still there")
+        XCTAssertEqual(try links("Now ask example.com"), 1, "The same words are still there")
+        XCTAssertEqual(try links("Look at example.com"), 1, "The address is still there")
+        XCTAssertEqual(try links("Look at example.community"), 0, "Another address")
         XCTAssertThrowsError(try editor.finished([0: PageEdit(gonePictures: [picture], pictureStarts: [picture: .zero])], like: document), "Another copy with other pictures")
     }
 

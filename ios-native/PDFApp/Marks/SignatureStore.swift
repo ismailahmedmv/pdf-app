@@ -27,7 +27,7 @@ enum Signature: Equatable {
             context.setFillColor(ink.color.cgColor)
             context.fillPath()
         case .picture(let picture):
-            // The pages on the screen are drawn in the quick way, which leaves out dots when a picture gets smaller.
+            // Uses all dots when the picture gets smaller, and makes smooth edges when it gets larger.
             context.interpolationQuality = .high
             picture.draw(in: room)
         }

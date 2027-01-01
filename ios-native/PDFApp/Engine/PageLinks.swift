@@ -9,7 +9,7 @@ import Foundation
 struct PageLinks {
     typealias Words = PageInstructions.Words
 
-    /// A line that takes the place of others.
+    /// A line with known words, for one that takes the place of others and for one that was a picture.
     struct NewLine {
         var text: String
         var box: CGRect
@@ -19,16 +19,20 @@ struct PageLinks {
 
     private var goneLetters: [CGRect] = [], stayingLetters: [CGRect] = [], gonePictures: [CGRect] = [], stayingPictures: [CGRect] = []
     private let goneLines: [[Words]], newLines: [NewLine]
+    /// The words of lines that were pictures, with their places.
+    private let drawnWords: [(text: String, box: CGRect)]
 
-    init(_ page: PageInstructions, lines: [[Words]], pictures: [PageInstructions.Picture], new: [NewLine]) {
+    /// `drawn` are the lines among the pictures that go.
+    init(_ page: PageInstructions, lines: [[Words]], pictures: [PageInstructions.Picture], drawn: [NewLine] = [], new: [NewLine]) {
         (goneLines, newLines) = (lines, new)
+        drawnWords = drawn.flatMap { line in line.text.split(whereSeparator: \.isWhitespace).map { (String($0), line.place($0.startIndex..<$0.endIndex)) } }
         let gone = Set(lines.joined().map(\.place.lowerBound)), written = page.writtenWords, goneNumbers = Set(pictures.map(\.place.lowerBound))
         for (index, piece) in page.words.enumerated() where piece.isSeen && !written.contains(index) {
             if gone.contains(piece.place.lowerBound) { continue }
             stayingLetters += PageLinks.boxes(piece)
         }
-        // Also those of a line that is a picture, where nobody sees them.
         for piece in lines.joined() { goneLetters += PageLinks.boxes(piece) }
+        for word in drawnWords { goneLetters += Array(repeating: word.box, count: word.text.count) }
         for picture in page.pictures {
             let box = CGRect(x: 0, y: 0, width: 1, height: 1).applying(picture.matrix)
             if goneNumbers.contains(picture.place.lowerBound) { gonePictures.append(box) } else { stayingPictures.append(box) }
@@ -98,20 +102,21 @@ struct PageLinks {
         guard gone > 0 else { return [] }
 
         let lines = goneLines.filter { $0.contains { PageLinks.boxes($0).contains(where: holds) } }
-        let places = lines.joined().flatMap { PageLinks.boxes($0) }
+        let drawn = drawnWords.filter { holds($0.box) }
+        let places = lines.joined().flatMap { PageLinks.boxes($0) } + drawn.map(\.box)
         guard !places.isEmpty else { return [] }
         let old = PageLinks.around(places)
         guard let line = newLines.filter({ PageLinks.area($0.box, old) > 0 }).max(by: { PageLinks.area($0.box, old) < PageLinks.area($1.box, old) }) else { return [] }
         let action = try file.follow(link["A"])?.map
         // It leads to another place in this file, and that is still there.
         if action?["S"] == .name("GoTo") || action == nil && link["Dest"] != nil { return nil }
-        var wanted = [lines.map { line in
+        var wanted = [(lines.map { line in
             PageInstructions.text(of: line.map { piece in
                 var piece = piece
                 piece.shapes = piece.shapes.filter { PageLinks.box($0, of: piece).map(holds) ?? false }
                 return piece
             })?.text ?? ""
-        }.joined(separator: " ")]
+        } + drawn.map(\.text)).joined(separator: " ")]
         if case .string(let address)? = try file.follow(action?["URI"]) { wanted.append(PageLinks.plain(String(decoding: address, as: UTF8.self))) }
         for words in wanted { if let box = PageLinks.place(of: words, in: line) { return [Quad(box: box)] } }
         return []

@@ -68,9 +68,13 @@ struct EditLine: Equatable, Identifiable {
     func hasRoom(from old: EditLine) -> Bool { size >= max(0.7 * wanted * tightness, min(4, old.size)) - 0.01 }
 
     var forLinks: PageLinks.NewLine {
-        PageLinks.NewLine(text: text, box: box) { part in
-            let line = EditLine.shaped(text, face: face, size: size, leftwards: isLeftwards), place = NSRange(part, in: text)
-            let ends = [place.location, NSMaxRange(place)].map { CGFloat(CTLineGetOffsetForStringIndex(line, $0, nil)) }
+        // Once, and not for each word of a long line.
+        let line = EditLine.shaped(text, face: face, size: size, leftwards: isLeftwards)
+        // The letters of a line from the other app are not as wide as these.
+        let natural = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil)), stretch = natural > 0 ? length / natural : 1
+        return PageLinks.NewLine(text: text, box: box) { part in
+            let place = NSRange(part, in: text)
+            let ends = [place.location, NSMaxRange(place)].map { CGFloat(CTLineGetOffsetForStringIndex(line, $0, nil)) * stretch }
             var words = self
             (words.start, words.end) = (start.moved(right: ends.min()!, up: 0, turn: turn), start.moved(right: ends.max()!, up: 0, turn: turn))
             return words.box
@@ -351,11 +355,10 @@ final class PageEditor: @unchecked Sendable {
         let words = try lines.flatMap { $0 } + hidden + page.instructions.copies(of: lines, in: page.shown.room).filter { !taken.contains($0.place) }
         let instructions = try page.instructions.without(words: words, pictures: pictures)
         let top = edit.added.isEmpty ? nil : try PageEditor.drawing(edit.added, box: shown.bounds(for: .mediaBox))
-        // The unseen words of a line that is a picture say what its link is on.
-        let inPictures = page.shown.lines.compactMap(\.picture).filter(edit.gonePictures.contains).map { page.instructions.hidden(on: [page.instructions.pictures[$0]]) }.filter { !$0.isEmpty }
+        let drawn = page.shown.lines.filter { $0.picture.map(edit.gonePictures.contains) ?? false }
         return SavedFile.Change(instructions: instructions, top: top, unused: page.instructions.unused(words: words, pictures: pictures),
                                 numbers: page.instructions.numbers(of: words),
-                                links: try PageLinks(page.instructions, lines: lines + inPictures, pictures: pictures, new: edit.added.map(\.forLinks)).changes(in: file, page: index))
+                                links: try PageLinks(page.instructions, lines: lines, pictures: pictures, drawn: drawn.map(\.forLinks), new: edit.added.map(\.forLinks)).changes(in: file, page: index))
     }
 
     /// The new lines as a PDF of their own. The system shapes Dhivehi and Arabic, and puts the letters in the file.
