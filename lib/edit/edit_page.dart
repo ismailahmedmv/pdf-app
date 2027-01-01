@@ -127,7 +127,7 @@ class _EditPageState extends State<EditPage> {
       final answer = await askWhich(
         context,
         title: words.editMarkerTitle,
-        text: words.editMarkerText,
+        text: marker.isSure ? words.editMarkerText : words.editMarkerNumberText,
         no: words.editMarkerKeep,
         yes: words.editMarkerDelete,
         deletes: true,

@@ -438,6 +438,10 @@
   "@editMarkerText": {
     "description": "Under editMarkerTitle"
   },
+  "editMarkerNumberText": "There is a number in front of this line. It could also be an amount.",
+  "@editMarkerNumberText": {
+    "description": "Under editMarkerTitle, when the number could also be a price in a table. Then the app asks each time"
+  },
   "editMarkerKeep": "Only the line",
   "@editMarkerKeep": {
     "description": "Answer to editMarkerTitle"

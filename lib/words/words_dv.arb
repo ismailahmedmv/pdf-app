@@ -495,6 +495,11 @@
     "source_text": "There is a number or a dot in front of this line. Your answer also counts for the next lines that you delete, until you close this tool.",
     "description": "Under editMarkerTitle"
   },
+  "editMarkerNumberText": "މި ފޮޅުވަތުގެ ކުރިމަތީގައި ނަންބަރެއް އެބައޮތެވެ. އެއީ އަދަދަކަށް ވެސް ވެދާނެއެވެ.",
+  "@editMarkerNumberText": {
+    "source_text": "There is a number in front of this line. It could also be an amount.",
+    "description": "Under editMarkerTitle, when the number could also be a price in a table. Then the app asks each time"
+  },
   "editMarkerKeep": "ހަމައެކަނި ފޮޅުވަތް",
   "@editMarkerKeep": {
     "source_text": "Only the line",

@@ -226,6 +226,7 @@ void main() {
       expect(deleted(), ['nobody']);
       await delete('one dog');
       await app.picture('edit asks about the number');
+      expect(find.textContaining('Your answer also counts'), findsOneWidget);
       await app.tapText('Delete both');
       expect(deleted(), ['nobody', 'one dog', '1.']);
       await delete('a hen');
@@ -301,6 +302,9 @@ void main() {
       for (final text in ['bed', 'pan', 'hen']) {
         await delete(text);
         expect(find.text(question), findsOneWidget, reason: text);
+        // No promise that the answer counts for the next lines.
+        expect(find.textContaining('could also be an amount'), findsOneWidget);
+        expect(find.textContaining('Your answer also counts'), findsNothing);
         await app.tapText(text == 'pan' ? 'Delete both' : 'Only the line');
       }
       expect(deleted(), ['one dog', '1.', 'bed', 'pan', '9.99', 'hen']);
