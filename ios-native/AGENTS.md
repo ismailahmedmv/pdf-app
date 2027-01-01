@@ -147,6 +147,8 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
   also leave what the file says to screen readers, and a deleted picture takes its recognised words along and leaves the
   file if nothing else uses it. But old words can still be elsewhere, such as in contents or attachments, so never call
   this a way to black something out. `test/fixtures/edit` holds the sample files that both apps are tested with.
+- **After the app has saved a file from an office program, the Dhivehi in it can no longer be edited,** because PDFKit drops the
+  letters. A few lines that mix Dhivehi and English still read in the wrong order.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
 - **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a release.
@@ -160,6 +162,9 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
    None of this can be tested in a simulator or was tried yet.
 2. Open saved files in other PDF apps on other systems.
 3. Try the oldest system it supports, iOS 16.4. GitHub's Macs only have newer ones.
-4. App Store: a developer account, signing, screenshots, texts and a privacy page. All need the owner.
+4. The second test version. Everything after 72c4d2b needs a security review and a full test first. Sending it needs no yes,
+   but the owner was asked for first impressions of the first version, so that they can go in.
+5. App Store: screenshots, texts and the answers that the store asks for. The account, the signing and TestFlight work.
 
-Changes to what the app does need the owner's yes first. So do merging, releases and anything that costs money.
+What the owner has to choose, what needs no question, and the ideas that are not chosen yet are in
+[the main guide](../AGENTS.md), under "The owner's rules" and "Waiting for the owner".

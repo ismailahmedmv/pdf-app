@@ -69,7 +69,7 @@ An urgent fix need not wait 24 hours. Write why in the line, such as "Stopped af
 | Android | Google Play, internal testing | Google Play, updates to 10% first |
 | Windows, Linux, web | Downloads at the bottom of the run, for 30 days, for people with a GitHub account | Not made yet: there is no package for the Microsoft Store or the Snap Store, and no place for the web version |
 
-**State on 31 December 2026:** 0.1.0 (1) is on TestFlight for iPhone and iPad since 29 December. Android 0.2.0 (2) followed
+**State on 1 January 2027:** 0.1.0 (1) is on TestFlight for iPhone and iPad since 29 December. Android 0.2.0 (2) followed
 0.1.0 (1) into Google Play's internal testing. Google took all bundles from the script. Sending the Mac app, and everything
 in `stores.yml`, have only been tested against a stand-in for Google and Apple. Watch the first real run of each closely.
 

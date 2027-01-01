@@ -5,11 +5,38 @@ app does and how to build it. This file says how it is put together, which rules
 
 **Keep this file true.** When a piece of work ends, or stops halfway, update it in the same pull request.
 
+## Start here
+
+1. **Before the first commit, set the address of this copy.** The repository is public, and the address of a computer's own
+   Git settings would be readable by everybody for good:
+   `git config user.name "Claude" && git config user.email "noreply@anthropic.com"`. Check with `git log -1 --format='%ae %ce'`.
+2. Read "The owner's rules" below, then the part of the code you need. Work on `ios-native` starts with
+   [its own guide](ios-native/AGENTS.md), and a release with [RELEASING.md](RELEASING.md).
+3. Run `flutter pub get` in each new copy or worktree. It also makes the code for the texts, which is not in Git. Flutter
+   must be 3.50.4. The release and test scripts need `gh`, signed in.
+4. Take new work from "What is left" or "Waiting for the owner". Start every change from `origin/main`, on a branch.
+
+**What is not in this repository.** The owner keeps a private handover with the planned name, the store accounts, the exact
+words behind the rules, the open findings of the security reviews, the mockup of all screens, the store pictures and texts,
+and the word list for a Dhivehi reader. Ask the owner for the part you need, and do not copy it into this repository. No key is needed on
+your computer: all of them are in the GitHub environments, and only the release workflows can use them.
+
 ## Where things stand
 
-Testers have version 0.2.0 on Android, and 0.1.0 on iPhone and iPad. Nothing is public. Last updated on 31 December 2026. The
-app is made for Android 7, iOS 15, macOS 12 and Windows 10, and later versions of each. The oldest Android version comes from
-Flutter's own default, so check it after upgrading Flutter.
+Last updated on 1 January 2027. Nothing is public, and nobody has reported yet how a test version runs on a real device.
+
+| App | With testers | On `main` since then |
+| --- | --- | --- |
+| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39) |
+| Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
+| Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
+
+No pull request is open, and no finished work waits outside `main`. Finished changes collect there for one bigger next version
+of each app. That version needs a security review and a full test of everything after the commits above. The checks after the last
+releases are done and written down.
+
+The shared app is made for Android 7, macOS 12 and Windows 10, and the Swift app for iOS 16.4, and later versions of each. The
+oldest Android version comes from Flutter's own default, so check it after upgrading Flutter.
 
 | Part | State |
 | --- | --- |
@@ -17,7 +44,7 @@ Flutter's own default, so check it after upgrading Flutter.
 | Comment: highlight, underline, strike through, draw, notes | Done |
 | Arrange: move, turn, delete, extract, combine, add pictures | Done |
 | Crop, make smaller, passwords, pages as pictures or text | Done |
-| Edit: type in a line that is on the page already, delete lines and pictures | Done in the shared app. Moving, resizing and replacing pictures is not started |
+| Edit: type in a line that is on the page already, delete lines and pictures | Done in both apps. Moving, resizing and replacing pictures is not started |
 | Fill in and sign: form fields, text, ticks, dates, signatures | Done |
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
@@ -40,6 +67,51 @@ Flutter's own default, so check it after upgrading Flutter.
 | Scans for leaked keys and known holes in libraries | Run on every change. See [RELEASING.md](RELEASING.md) |
 | Release from one command | `tool/release.py`. Used for the first versions in TestFlight and Google Play's internal testing. The Mac app and the public stores have not been tried yet. See [RELEASING.md](RELEASING.md) |
 | Packages for the Microsoft Store and the Snap Store, store pages | Not started |
+
+## The owner's rules
+
+In force on 1 January 2027. Several replace older ones. When the owner says something newer, follow that and correct this list.
+
+**Without asking**
+
+- Merge a pull request once "Everything passed" and the scans are green on its newest commit, then tell the owner in a few lines.
+- Send a version to the testers in TestFlight and Google Play's internal testing, once its records, review and full test are done.
+- Fix bugs and clear faults, with a test. Look for your own way around an obstacle first. Ask only when every other way is used
+  up, and put everything that needs the owner in one message.
+
+**Only after the owner's yes**
+
+- Anything public: a store release, a store page, a new public place. Also deleting, spending money, registering a name, and
+  changing live settings, such as those of this repository or of a store.
+- A new function that the owner has not picked, or a visible change of the design.
+- Passwords and codes, declarations, terms, signatures and payments are steps that the owner takes, not an agent.
+
+**How to work**
+
+- Free to run, little upkeep, and working for years. In the end free on Google Play, the App Store and the Microsoft Store.
+- iPhone, iPad and Android come first, then Mac, Windows, Linux and the web. That is an order: no check is dropped.
+- Fewer and bigger versions, with short build numbers: see [RELEASING.md](RELEASING.md).
+- Claude Opus writes the code and does the checks, reviews and suggestions. Keep the costliest mode for security, server code
+  and other hard parts. One full review for each change, by a separate helper: see "Before a change is merged".
+- Test as fully as [RELEASING.md](RELEASING.md) says before each release. If a test shows a big problem or a possible improvement,
+  tell the owner at once and go on testing. Turn tests that were done by hand into scripts that end in a few lines.
+- Use made-up documents only, never somebody's real papers.
+- Keep this guide current whenever a piece of work finishes or stops.
+
+**Computers and phones of the owner**
+
+- Builds, simulators and the try-outs run on GitHub's free machines, not on the owner's Mac, also when you work there. Small things such as
+  `flutter analyze` or the tests of one file are fine.
+- Ask before you use the Mac's simulators. It is shared: one project at a time, and delete nothing that belongs to another.
+- Ask before you install anything on a phone of the owner.
+
+**Apple's sites and the stores**
+
+- Never sign in to any Apple site on a cloud computer or in an agent's built-in browser.
+- Use Apple's official App Store Connect API for uploads and status. Open App Store Connect only in Chrome on the owner's Mac, and only
+  for a job that the owner asked for and the API cannot do. Take one tab and one step at a time, and nothing in bulk.
+  If it is signed out, leave it and ask the owner to sign in. Do nothing that could get the account flagged or banned.
+- Look for notices of the stores about the app and repair what they name, within these limits. Forms and terms stay with the owner.
 
 ## What the app must stay
 
@@ -283,7 +355,10 @@ On GitHub, `checks.yml` runs on every pull request and on `main`. The phones go 
 `build.yml` checks and builds the shared app, with its tests in four parts at once, and `try-out.yml` uses the real app. On
 Android, `tool/try_android.py` then hands it a photo, uses its shortcuts, saves under another name and stops it in the background
 and behind the windows for choosing and saving. A newer push ends the older checks of the same branch. Merge only when
-"Everything passed" is green, and the scans too. The finished apps are kept for five days at the bottom of each Checks run.
+"Everything passed" is green, and the scans too. Mark the pull request as ready and move `main` forward to the same commit, with
+`git push origin <branch>:main`, after merging `origin/main` into the branch if needed. The merge button on GitHub can write the owner's
+address into the commit. The run on `main` after a merge repeats the same checks, and can end red only because no Mac was free: that happened
+on 31 December to 5fa883d and 9507592, which had passed in their pull requests. The finished apps are kept for five days at the bottom of each Checks run.
 
 Three failures there are not faults in the app. "The job was not acquired by Runner" means that GitHub had no free Mac, and
 "429 Too Many Requests" means that a download server was busy. Run those jobs again later. The
@@ -363,7 +438,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - Small faults in Edit, to repair in the next version: a number that is changed in a right-aligned column keeps its left edge
   (`lib/edit/edited_line.dart`). In rare files a single `<` or `>` beside a number turns around in a line from right to left, and
   so can brackets with only a number in them after a Dhivehi word in an English line. A Dhivehi line with more English
-  letters than Dhivehi ones is taken for an English line. After "Delete the whole picture" the
+  letters than Dhivehi ones is taken for an English line. In an English line with a Hebrew word in brackets, the signs of two
+  amounts after it can change places; `LineText.swift` has a repair to copy. After "Delete the whole picture" the
   empty page still says that it is a scan. `releases/app-0.2.0.md` has the others under "Still broken".
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
@@ -388,10 +464,52 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
    Scan once with a release build on Android 14 or later, where the scanner has never run without the internet permission.
 2. Open saved, filled-in, signed and commented files in other PDF apps, Apple Preview and Safari.
 3. Ask the owner which name and which licence to use. Without a licence, others may look at this code but not reuse it.
-4. Prepare the stores: "Setting up once" in [RELEASING.md](RELEASING.md), an installer package for Windows, a Snap for Linux,
-   a privacy policy, pictures and texts.
+4. Prepare the stores: "Setting up once" in [RELEASING.md](RELEASING.md), an installer package for Windows, a Snap for Linux
+   (Flathub takes nothing that an AI wrote), pictures and texts. Draft pictures and English texts for Google Play exist, outside this repository.
+   The owner has a private list of smaller points from the reviews that must be settled before the first store release.
 5. Have somebody who reads Dhivehi check `lib/words/words_dv.arb`. An AI wrote it.
-6. Try the switch for File Explorer on a real Windows 10 and Windows 11, and the page of default apps that it opens.
+6. Before the first release on Mac, the web, Windows or Linux, bring PDFium there to the build that Android uses. The
+   places are under "Security review" in [RELEASING.md](RELEASING.md). Then do the full test and the review for those systems.
+7. Check the whole app for ease of use on each system, as somebody who opens it for the first time. The owner asked for it.
+   The review of 0.2.0 did this for Android only.
+8. Try the switch for File Explorer on a real Windows 10 and Windows 11, and the page of default apps that it opens.
 
-New functions and visible changes of the design need the owner's choice first. So do releases and anything that costs
-money.
+## Waiting for the owner
+
+Nothing here stops the faults under "Known limits" from being repaired.
+
+- Try both test versions on real devices and say what feels wrong. It is best to have that before the second version for
+  iPhone and iPad goes out, but sending it needs no yes.
+  On Android, start with a real Dhivehi letter: change a line, save, and open the copy again.
+- Choose from the ideas below, or nothing until 0.2.0 has been tried.
+- Save the secret `CONTACT_EMAIL` in the environment `play-testing`. It was missing for 0.2.0, so "Contact us" opens the
+  public page for problems there. In `testflight` it is saved.
+- Find somebody who reads Dhivehi. The testers may have the AI-written texts, a store may not.
+- Have the name checked in the official trademark registers and the stores.
+- Choose a licence for this code, and a developer name for `PRIVACY.md`.
+- Look at the mockup of all screens. A Microsoft developer account is also missing.
+- Say whether `main` should be protected on GitHub, so that nothing gets in without the checks.
+
+### Ideas that nobody has chosen yet
+
+Do not build these before the owner picks them. The best come first in each list.
+
+Shared app, 31 December:
+
+1. Keep bold words and colours when only other words of a line change.
+2. Say "Saved as …" on the home screen after saving from the question on closing.
+3. Put Edit in the bar and in the menu of a file, not only under All tools.
+4. Ask once whether the number or dot goes too when an item of a list is deleted.
+
+Shared app, 30 December:
+
+1. Leave a small white edge around photos on A4 pages, because many printers cut off the edge.
+2. Remember the last answer about the page for photos, and put it first.
+3. Go on offering the last files when the app was started by a double click on a PDF.
+4. The same shortcuts on the app's icon on Windows and Linux.
+5. US Letter beside A4.
+
+iPhone and iPad: search inside saved PDFs, crop each page differently, and ask for a rating.
+
+Both, for Edit: warn when a longer line runs into the next column, and say at once, not at Done, that a page cannot be
+changed. Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
