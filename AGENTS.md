@@ -464,6 +464,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - Small faults in Edit: brackets with only a number in them after a Dhivehi word in an English line can turn around in rare
   files. Chrome writes none of those. A Dhivehi line with more English letters than Dhivehi ones is taken for an English
   line when the lines around it do not show where it begins. `releases/app-0.2.0.md` has an older list under "Still broken".
+- Whole numbers that are all as wide as each other, such as 100 above 200, do not show on which side they are aligned. A changed
+  one keeps its left edge. Amounts such as 12.50 keep the right one.
 - A file can show a short flash when it opens again. On a phone that lies on its side, the line that was tapped can be out of sight
   for about half a second, until the keyboard is there.
 - Bold words and colours stay with what is typed in one place at a time. A text that is pasted over several looks gets the

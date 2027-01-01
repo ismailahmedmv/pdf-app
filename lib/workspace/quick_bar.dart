@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
@@ -27,9 +29,9 @@ class QuickBar extends StatelessWidget {
         onPressed: controller.toggleAllTools,
       ),
     ];
-    // Large letters need two rows.
-    final isOneRow =
-        MediaQuery.sizeOf(context).width >= 45.0 * buttons.length * MediaQuery.textScalerOf(context).scale(1);
+    // Large letters need two rows, and so do fingers on a small phone.
+    final perButton = max(48.0, 45 * MediaQuery.textScalerOf(context).scale(1));
+    final isOneRow = MediaQuery.sizeOf(context).width >= perButton * buttons.length;
     final perRow = isOneRow ? buttons.length : (buttons.length / 2).ceil();
     return Material(
       color: Theme.of(context).colorScheme.surfaceContainer,

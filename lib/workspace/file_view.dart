@@ -791,6 +791,8 @@ class _FileViewState extends State<FileView> implements FileController {
   bool _hasUnsavedWork() => file.isChanged || (work?.hasChanges ?? false);
 
   Future<bool> _askToClose() async {
+    // From a question before, after which another file stayed open.
+    widget.tab.savedAs = null;
     if (!_hasUnsavedWork()) return true;
     // So that the person sees which file the question is about.
     widget.workspace.show(widget.tab);

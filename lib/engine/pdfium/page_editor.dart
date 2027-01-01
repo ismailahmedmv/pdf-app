@@ -88,18 +88,19 @@ Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> cha
 Map<String, Object?> readEditableItems(PdfiumLibrary pdfium, PdfSource source, int index) {
   final items = readPageItems(pdfium, source, index);
   final lines = [for (final line in items['lines']! as List) line! as Map];
-  final tries = [
+  final level = [
     for (final line in lines)
       if (line['isLevel']! as bool) (ids: {...line['ids']! as List<int>}, box: line['box']! as List<double>),
   ];
   // What else there is can only be deleted.
-  if (tries.isEmpty) {
-    tries.addAll([
-      for (final line in lines) (ids: {...line['ids']! as List<int>}, box: const []),
-      for (final picture in items['pictures']! as List)
-        (ids: {(picture! as Map)['id']! as int}, box: const []),
-    ]);
-  }
+  final pictures = items['pictures']! as List;
+  final slanted = lines.where((line) => !(line['isLevel']! as bool)).firstOrNull;
+  final tries = [
+    if (level.isNotEmpty)
+      for (final i in {0, level.length ~/ 2, level.length - 1}) level[i],
+    if (slanted != null) (ids: {...slanted['ids']! as List<int>}, box: const <double>[]),
+    if (pictures.isNotEmpty) (ids: {(pictures.first! as Map)['id']! as int}, box: const <double>[]),
+  ];
   if (tries.isEmpty || _canChange(pdfium, source, index, tries)) return items;
   return {
     ...items,
@@ -110,8 +111,7 @@ Map<String, Object?> readEditableItems(PdfiumLibrary pdfium, PdfSource source, i
   };
 }
 
-/// Whether a page can be changed, tried out with a few of [tries]. The one that works ends it, and that is nearly always the
-/// first one.
+/// Whether one of [tries] works on a page. The one that does ends it, and that is nearly always the first one.
 ///
 /// The changed page goes into a small file of its own, which nobody gets. So a large file takes no longer than a small
 /// one. What is elsewhere in the file is not looked at.
@@ -124,10 +124,9 @@ bool _canChange(
   final (plain, numbers) = plainCopyOf(pdf, source);
   final number = numbers[index];
   final watch = Stopwatch()..start();
-  for (final i in {0, tries.length ~/ 2, tries.length - 1}) {
+  for (final (i, (:ids, :box)) in tries.indexed) {
     // Whoever waits for a page that is hard to read should not wait for all of them.
     if (i > 0 && watch.elapsedMilliseconds > 2000) return true;
-    final (:ids, :box) = tries[i];
     try {
       final drawing = _read(plain, number);
       final work = _NewObjects();

@@ -121,7 +121,7 @@ class _EditPageState extends State<EditPage> {
   /// Asks once what goes with a line of a list.
   Future<void> _delete() async {
     final marker = _session.markerToDelete, before = (_session.editing?.line, _session.selected);
-    if (marker != null && _session.deletesMarkers == null) {
+    if (marker != null && !_session.deletesMarkers.containsKey(marker.isNumber)) {
       final words = context.words;
       final answer = await askWhich(
         context,
@@ -132,9 +132,10 @@ class _EditPageState extends State<EditPage> {
         deletes: true,
       );
       if (answer == null || !mounted || before != (_session.editing?.line, _session.selected)) return;
-      _session.deletesMarkers = answer;
+      _session.deletesMarkers[marker.isNumber] = answer;
     }
-    _session.delete(marker: _session.deletesMarkers ?? false ? marker : null);
+    final goesToo = _session.deletesMarkers[marker?.isNumber] ?? false;
+    _session.delete(marker: goesToo ? marker?.line : null);
   }
 
   void _addText() => _controller!.open(signTool, start: QuickTool.text).ignore();

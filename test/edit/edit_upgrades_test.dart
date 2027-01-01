@@ -251,6 +251,56 @@ void main() {
       expect(deleted(), ['one dog', 'a hen', '3.']);
     });
 
+    testWidgets('is no row of a table, whatever was answered before', (tester) async {
+      await openPage(
+        tester,
+        page(
+          [
+            write(20, 300, '1.') + write(50, 300, 'one dog'),
+            for (final (i, (name, amount, state)) in const [
+              ('bone', '12.50', 'open'),
+              ('hen', '12.51', 'agu'),
+              ('bag', '-', 'none'),
+            ].indexed)
+              write(20, 250 - i * 20, name) +
+                  write(60, 250 - i * 20, amount) +
+                  write(100, 250 - i * 20, state),
+            for (final (i, (amount, name)) in const [('12.50', 'bed'), ('8.25', 'pan')].indexed)
+              write(20, 150 - i * 20, amount) + write(60, 150 - i * 20, name),
+          ].join(),
+        ),
+      );
+      await delete('one dog');
+      await app.tapText('Delete both');
+      for (final text in ['open', 'agu', 'none', 'bed', 'pan']) {
+        await delete(text);
+        expect(find.text(question), findsNothing, reason: text);
+      }
+      expect(deleted(), ['one dog', '1.', 'open', 'agu', 'none', 'bed', 'pan']);
+    });
+
+    testWidgets('can be counted in steps, and a dot is another question than a number', (tester) async {
+      await openPage(
+        tester,
+        page(
+          [
+            for (final (i, (marker, text)) in const [
+              ('1.1', 'one dog'),
+              ('1.2', 'a hen'),
+              ('-', 'a bone'),
+            ].indexed)
+              write(20, 300 - i * 20, marker) + write(50, 300 - i * 20, text),
+          ].join(),
+        ),
+      );
+      await delete('a hen');
+      await app.tapText('Delete both');
+      await delete('a bone');
+      expect(find.text(question), findsOneWidget);
+      await app.tapText('Only the line');
+      expect(deleted(), ['a hen', '1.2', 'a bone']);
+    });
+
     testWidgets('asks with the keyboard too', variant: onComputer, (tester) async {
       await openPage(tester, file(), size: computer);
       session().select(line('one dog').keyOn(0));

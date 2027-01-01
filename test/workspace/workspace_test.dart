@@ -112,6 +112,32 @@ void main() {
     }
   });
 
+  testWidgets('a name from a question before is not told after work was thrown away', variant: onComputer, (
+    tester,
+  ) async {
+    final app = await AppTester.start(tester, size: computer);
+    Future<void> answer(String text) =>
+        app.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text(text)));
+    for (final name in ['beta.pdf', 'form.pdf']) {
+      await app.open(name);
+      await app.change();
+    }
+    // The window is to be closed, and then not.
+    app.workspace.mayClose(app.workspace.tabs).ignore();
+    await app.settle();
+    await answer('Save a copy');
+    await answer('Cancel');
+    final first = app.workspace.tabs.first;
+    app.workspace.show(first);
+    await app.settle();
+    await app.change();
+    app.workspace.close(first).ignore();
+    await app.settle();
+    await answer('Throw away');
+    await app.until(() => app.workspace.tabs.length == 1);
+    expect(find.textContaining('Saved as'), findsNothing);
+  });
+
   testWidgets('it says so over the next file on a computer', variant: onComputer, (tester) async {
     final app = await AppTester.start(tester, size: computer);
     await app.open('beta.pdf');

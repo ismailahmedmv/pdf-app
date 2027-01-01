@@ -166,6 +166,16 @@ class TextLine {
   late final bool isNumber =
       !hasWords && pieces.any((piece) => piece.letters.any((letter) => _isDigit(letter.unicode)));
 
+  /// Whether it is a number such as 1,250.00 or 12,50 and no date.
+  late final bool isAmount = () {
+    if (!isNumber) return false;
+    final letters = [for (final piece in pieces) ...piece.letters]
+      ..sort((a, b) => a.box[0].compareTo(b.box[0]));
+    return _amount.hasMatch(String.fromCharCodes([for (final letter in letters) letter.unicode]));
+  }();
+
+  static final _amount = RegExp(r'^\D*(\d{1,3}([, ]?\d{3})*\.\d\d|\d{1,3}([. ]?\d{3})*,\d\d)\D*$');
+
   /// The one with the most letters, which says how the line lies.
   late final TextPiece main = pieces.reduce((a, b) => b.letters.length > a.letters.length ? b : a);
 
@@ -302,11 +312,11 @@ Iterable<TextLine> _near(List<TextLine> lines, int index) sync* {
 }
 
 /// Whether the number at [index] ends where others do that start elsewhere. Where more of them only start in the same
-/// place, they are in a column from the left.
+/// place, they are in a column from the left. When all are as wide as each other, only amounts of money are taken to end there.
 bool _endsInColumn(List<TextLine> numbers, int index) {
   final line = numbers[index], size = line.main.size;
   final (left, right) = line.ends!;
-  var ends = 0, starts = 0;
+  var ends = 0, starts = 0, both = 0;
   for (final other in _near(numbers, index)) {
     if ((other.main.size - size).abs() > size * 0.2) continue;
     final (otherLeft, otherRight) = other.ends!;
@@ -315,8 +325,9 @@ bool _endsInColumn(List<TextLine> numbers, int index) {
     final hasEnd = (otherRight - right).abs() < size * 0.12;
     if (hasEnd && !hasStart) ends++;
     if (hasStart && !hasEnd) starts++;
+    if (hasStart && hasEnd && other.isAmount) both++;
   }
-  return ends > starts;
+  return ends > starts || ends == starts && both > 0 && line.isAmount;
 }
 
 /// Whether the line at [index], which has words of both kinds, begins at the right as the lines near it do. One of those must

@@ -75,6 +75,23 @@ void main() {
       }
     });
 
+    test(
+      'of money grows to the left also when all are as wide as each other, but no other number does',
+      () async {
+        for (final (numbers, isMoney) in [
+          (['12.50', '45.00', '30.25'], true),
+          (['1,250.00', '4,500.00'], true),
+          (['100', '200', '300'], false),
+          (['12.03.26', '13.04.26'], false),
+        ]) {
+          final lines = await linesOf(
+            page([for (final (i, number) in numbers.indexed) write(100, 300 - i * 14, number)].join()),
+          );
+          expect(lines.map((line) => line.isRightAligned).toSet(), {isMoney}, reason: '$numbers');
+        }
+      },
+    );
+
     test('is not told by words that end there', () async {
       final lines = await linesOf(page(column(['one dog', 'a hen', '100'])));
       expect(lines.any((line) => line.isRightAligned), isFalse);
@@ -128,6 +145,16 @@ void main() {
     test('says so when it is read', () async {
       final items = await pdfEditor.readPageItems(page('BT /F1 10 Tf 30 200 Td (....) Tj ET $unseen'), 0);
       expect((items.canEdit, items.isScan, items.lines.length, items.pictures.length), (false, false, 0, 0));
+    });
+
+    test('is not one where a picture can go', () async {
+      final items = await pdfEditor.readPageItems(
+        page(
+          'BT /F1 10 Tf 30 200 Td (....) Tj ET $unseen q 50 0 0 50 200 320 cm BI /W 1 /H 1 /BPC 8 /CS /G ID a EI Q',
+        ),
+        0,
+      );
+      expect((items.canEdit, items.pictures.length), (true, 1));
     });
 
     test('is not one where the middle line can be changed', () async {

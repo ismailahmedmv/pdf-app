@@ -403,33 +403,56 @@ class EditSession extends ChangeNotifier implements ToolWork {
     _step = null;
   }
 
-  /// What [markerToDelete] found goes too, or stays, for as long as Edit is open. Null before the person was asked.
-  bool? deletesMarkers;
+  /// Whether what [markerToDelete] found goes too, for as long as Edit is open. By whether it is a number, because a person who
+  /// was asked about one has said nothing of the other. Empty before they were asked.
+  final deletesMarkers = <bool, bool>{};
 
-  static final _marker = RegExp(
-    r'^([•◦‣⁃▪▫●○■□◆◇►➢✓✔*·–—-]|[(\[]?(\d{1,3}(\.\d{1,3}){0,3}|\p{L}|[ivxIVX]{1,5})[.)\]]|\d{1,3}(\.\d{1,3}){1,3})$',
+  static final _sign = RegExp(r'^[•◦‣⁃▪▫●○■□◆◇►➢✓✔*·–—-]$');
+  static final _number = RegExp(
+    r'^[(\[]?(\d{1,3}(\.\d{1,3}){0,3}|\p{L}|[ivxIVX]{1,5})[.)\]]$',
     unicode: true,
   );
 
-  /// The number or the dot in front of the line that [delete] would take out, when the file has it as a line of its own.
-  PageLine? get markerToDelete {
+  /// Such as 1.2, but also a price.
+  static final _steps = RegExp(r'^((?:\d{1,3}\.){1,3})(\d{1,3})$');
+
+  /// Whether another line has the number before or after [text], such as 1.1 or 1.3 for 1.2.
+  bool _isCounted(int page, PageLine line) {
+    final own = _steps.firstMatch(line.text.trim());
+    if (own == null) return false;
+    return _items[page]!.lines.any((other) {
+      final found = _steps.firstMatch(other.text.trim());
+      return found != null &&
+          found[1] == own[1] &&
+          (int.parse(found[2]!) - int.parse(own[2]!)).abs() == 1 &&
+          (other.box.left - line.box.left).abs() < line.size;
+    });
+  }
+
+  /// The number or the dot in front of the line that [delete] would take out, when the file has it as a line of its own. What
+  /// could also be a cell of a table, such as a dash or 1.2, is one only when nothing else is in front of it.
+  ({PageLine line, bool isNumber})? get markerToDelete {
     final key = _editing?.line.keyOn(_editing!.page) ?? _selected;
     final line = key == null ? null : lineOf(key);
-    if (key == null || line == null || !line.isLevel || _marker.hasMatch(line.text.trim())) return null;
-    PageLine? nearest;
-    var least = line.size * 5;
-    for (final other in _items[key.page]!.lines) {
-      // Dots from a font of signs do not say what they are.
-      final isMarker =
-          _marker.hasMatch(other.text.trim()) || other.text.isEmpty && other.box.width < line.size * 1.2;
-      if (!isMarker || !other.isLevel || (other.baseline - line.baseline).abs() > line.size * 0.5) continue;
-      if (changedLine(other.keyOn(key.page)) != null) continue;
-      final room = line.isRightToLeft ? other.box.left - line.box.right : line.box.left - other.box.right;
-      if (room < -line.size * 0.2 || room >= least) continue;
-      least = room;
-      nearest = other;
-    }
-    return nearest;
+    if (key == null || line == null || !line.isLevel) return null;
+    final inFront = <({PageLine line, double room})>[
+      for (final other in _items[key.page]!.lines)
+        if (other != line && (other.baseline - line.baseline).abs() <= line.size * 0.5)
+          if (line.isRightToLeft ? other.box.left - line.box.right : line.box.left - other.box.right
+              case final room when room > -line.size * 0.2)
+            (line: other, room: room),
+    ];
+    if (inFront.isEmpty) return null;
+    final (line: marker, :room) = inFront.reduce((a, b) => b.room < a.room ? b : a);
+    if (!marker.isLevel || room >= line.size * 5 || changedLine(marker.keyOn(key.page)) != null) return null;
+    final text = marker.text.trim();
+    if (_number.hasMatch(text)) return (line: marker, isNumber: true);
+    if (text == '•') return (line: marker, isNumber: false);
+    if (inFront.length > 1) return null;
+    if (_isCounted(key.page, marker)) return (line: marker, isNumber: true);
+    // Dots from a font of signs do not say what they are.
+    final isSign = _sign.hasMatch(text) || text.isEmpty && marker.box.width < line.size * 1.2;
+    return isSign ? (line: marker, isNumber: false) : null;
   }
 
   /// Takes out the line that is being typed in, or what is selected, and [marker] in the same step.

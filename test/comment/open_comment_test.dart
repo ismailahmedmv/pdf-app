@@ -76,7 +76,7 @@ void main() {
     final app = await start(tester);
     await tapComment(app, const Offset(210, 190));
     expect(find.text('Plain'), findsOneWidget);
-    await app.tapText('Edit');
+    await app.tap(find.text('Edit').last);
     await tester.enterText(find.byType(TextField), 'Words of my own');
     await tester.pump();
     await app.picture('open_comment_phone_edit');
@@ -97,11 +97,11 @@ void main() {
   testWidgets('nothing is changed by looking, by Cancel or by the same words', (tester) async {
     final app = await start(tester);
     await tapComment(app, const Offset(210, 190));
-    await app.tapText('Edit');
+    await app.tap(find.text('Edit').last);
     await tester.enterText(find.byType(TextField), 'Not this');
     await app.tapText('Cancel');
     expect(find.text('Plain'), findsOneWidget);
-    await app.tapText('Edit');
+    await app.tap(find.text('Edit').last);
     await app.tapText('Change note');
     expect((find.text('Plain').evaluate().length, app.controller.file.isChanged), (0, false));
   });
@@ -109,7 +109,7 @@ void main() {
   testWidgets('a touch beside the sheet keeps the words', (tester) async {
     final app = await start(tester);
     await tapComment(app, const Offset(210, 190));
-    await app.tapText('Edit');
+    await app.tap(find.text('Edit').last);
     await tester.enterText(find.byType(TextField), 'Half a thought');
     await tester.pump();
     await tester.tapAt(const Offset(200, 60));
@@ -157,7 +157,7 @@ void main() {
       await tapComment(app, const Offset(60, 55));
       expect(find.text('I agree'), findsOneWidget);
       await app.picture('open_comment_$name');
-      await app.tapText('Edit');
+      await app.tap(find.text('Edit').last);
       await app.picture('open_comment_${name}_edit');
       await app.tapText('Cancel');
       await app.tapButton('Close');

@@ -490,7 +490,7 @@
     "source_text": "Delete the number or dot too?",
     "description": "Question when a line of a list is deleted, and the file has its number or dot apart from it"
   },
-  "editMarkerText": "މި ފޮޅުވަތުގެ ކުރިމަތީގައި ނަންބަރެއް ނުވަތަ ތިއްޔެއް އެބައޮތެވެ. މި ޓޫލް ބަންދުކުރައްވަންދެން، ތިޔަ ޖަވާބު މީގެ ފަހުން ފޮހެލައްވާ ފޮޅުވަތްތަކަށް ވެސް ހިނގާނެއެވެ.",
+  "editMarkerText": "މި ފޮޅުވަތުގެ ކުރިމަތީގައި ނަންބަރެއް ނުވަތަ ތިއްކެއް އެބައޮތެވެ. މި ޓޫލް ބަންދުކުރައްވަންދެން، ތިޔަ ޖަވާބު މީގެ ފަހުން ފޮހެލައްވާ ފޮޅުވަތްތަކަށް ވެސް ހިނގާނެއެވެ.",
   "@editMarkerText": {
     "source_text": "There is a number or a dot in front of this line. Your answer also counts for the next lines that you delete, until you close this tool.",
     "description": "Under editMarkerTitle"
