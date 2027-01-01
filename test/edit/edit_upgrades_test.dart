@@ -261,22 +261,49 @@ void main() {
               ('bone', '12.50', 'open'),
               ('hen', '12.51', 'agu'),
               ('bag', '-', 'none'),
+              ('pig', '(120)', 'paid'),
+              ('cow', '[3]', 'sold'),
             ].indexed)
               write(20, 250 - i * 20, name) +
                   write(60, 250 - i * 20, amount) +
                   write(100, 250 - i * 20, state),
             for (final (i, (amount, name)) in const [('12.50', 'bed'), ('8.25', 'pan')].indexed)
-              write(20, 150 - i * 20, amount) + write(60, 150 - i * 20, name),
+              write(20, 130 - i * 20, amount) + write(60, 130 - i * 20, name),
           ].join(),
         ),
       );
       await delete('one dog');
       await app.tapText('Delete both');
-      for (final text in ['open', 'agu', 'none', 'bed', 'pan']) {
+      for (final text in ['open', 'agu', 'none', 'paid', 'sold', 'bed', 'pan']) {
         await delete(text);
         expect(find.text(question), findsNothing, reason: text);
       }
-      expect(deleted(), ['one dog', '1.', 'open', 'agu', 'none', 'bed', 'pan']);
+      expect(deleted(), ['one dog', '1.', 'open', 'agu', 'none', 'paid', 'sold', 'bed', 'pan']);
+    });
+
+    testWidgets('asks each time when its number could be a price', (tester) async {
+      await openPage(
+        tester,
+        page(
+          [
+            for (final (i, (marker, text)) in const [
+              ('1.', 'one dog'),
+              ('9.98', 'bed'),
+              ('9.99', 'pan'),
+              ('(120)', 'hen'),
+            ].indexed)
+              write(20, 300 - i * 20, marker) + write(60, 300 - i * 20, text),
+          ].join(),
+        ),
+      );
+      await delete('one dog');
+      await app.tapText('Delete both');
+      for (final text in ['bed', 'pan', 'hen']) {
+        await delete(text);
+        expect(find.text(question), findsOneWidget, reason: text);
+        await app.tapText(text == 'pan' ? 'Delete both' : 'Only the line');
+      }
+      expect(deleted(), ['one dog', '1.', 'bed', 'pan', '9.99', 'hen']);
     });
 
     testWidgets('can be counted in steps, and a dot is another question than a number', (tester) async {

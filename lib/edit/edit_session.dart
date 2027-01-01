@@ -430,8 +430,9 @@ class EditSession extends ChangeNotifier implements ToolWork {
   }
 
   /// The number or the dot in front of the line that [delete] would take out, when the file has it as a line of its own. What
-  /// could also be a cell of a table, such as a dash or 1.2, is one only when nothing else is in front of it.
-  ({PageLine line, bool isNumber})? get markerToDelete {
+  /// could also be a cell of a table, such as a dash, (120) or 1.2, is one only when nothing else is in front of it. Of such a
+  /// number the person decides each time, [isSure] is false then: an answer about a list must not take out a price.
+  ({PageLine line, bool isNumber, bool isSure})? get markerToDelete {
     final key = _editing?.line.keyOn(_editing!.page) ?? _selected;
     final line = key == null ? null : lineOf(key);
     if (key == null || line == null || !line.isLevel) return null;
@@ -446,13 +447,14 @@ class EditSession extends ChangeNotifier implements ToolWork {
     final (line: marker, :room) = inFront.reduce((a, b) => b.room < a.room ? b : a);
     if (!marker.isLevel || room >= line.size * 5 || changedLine(marker.keyOn(key.page)) != null) return null;
     final text = marker.text.trim();
-    if (_number.hasMatch(text)) return (line: marker, isNumber: true);
-    if (text == '•') return (line: marker, isNumber: false);
+    final isNumber = _number.hasMatch(text), isInBrackets = text.startsWith(RegExp(r'[(\[]'));
+    if (isNumber && !isInBrackets) return (line: marker, isNumber: true, isSure: true);
+    if (text == '•') return (line: marker, isNumber: false, isSure: true);
     if (inFront.length > 1) return null;
-    if (_isCounted(key.page, marker)) return (line: marker, isNumber: true);
+    if (isNumber || _isCounted(key.page, marker)) return (line: marker, isNumber: true, isSure: false);
     // Dots from a font of signs do not say what they are.
     final isSign = _sign.hasMatch(text) || text.isEmpty && marker.box.width < line.size * 1.2;
-    return isSign ? (line: marker, isNumber: false) : null;
+    return isSign ? (line: marker, isNumber: false, isSure: true) : null;
   }
 
   /// Takes out the line that is being typed in, or what is selected, and [marker] in the same step.
