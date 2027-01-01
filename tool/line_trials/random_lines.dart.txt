@@ -1,0 +1,86 @@
+import 'dart:math';
+import 'new_lines.dart' as n;
+import 'old_lines.dart' as o;
+
+typedef Spec = ({List<int> units, double x, double w, bool sp}); // one place, several units joined
+const look = (isBold: false, isItalic: false, family: 'serif');
+
+(String, bool) runN(List<Spec> s) {
+  var i = 0;
+  final pieces = <n.TextPiece>[];
+  for (final (id, p) in s.indexed) {
+    final box = [p.x, 0.0, p.w, 10.0];
+    pieces.add(n.TextPiece(id: id, x: p.x, y: 10, angle: 0, isMirrored: false, size: 10, box: box, color: 0, look: look,
+      letters: [for (final u in p.units) n.Letter(unicode: u, index: i++, x: p.x, y: 10, box: box, isAfterSpace: p.sp)]));
+  }
+  return n.textOf(n.TextLine(pieces));
+}
+(String, bool) runO(List<Spec> s) {
+  var i = 0;
+  final pieces = <o.TextPiece>[];
+  for (final (id, p) in s.indexed) {
+    final box = [p.x, 0.0, p.w, 10.0];
+    pieces.add(o.TextPiece(id: id, x: p.x, y: 10, angle: 0, isMirrored: false, size: 10, box: box, color: 0, look: look,
+      letters: [for (final u in p.units) o.Letter(unicode: u, index: i++, x: p.x, y: 10, box: box, isAfterSpace: p.sp)]));
+  }
+  return o.textOf(o.TextLine(pieces));
+}
+
+void main() {
+  final r = Random(3);
+  const pool = [0x28,0x29,0x5b,0x5d,0x7b,0x7d,0x3c,0x3e,0xab,0xbb,0x31,0x32,0x661,0x24,0x25,0x2d,0x2f,0x2c,0x2e,0x41,0x62,0x787,0x78b,0x7a6,0x5d0,0x627,0x644,0x20,0x20,0x3a,0x66b,0x1f600,0xe000,0xfb01];
+  final errN = <String,int>{}, errO = <String,int>{};
+  final shown = <String>{};
+  for (var t = 0; t < 400000; t++) {
+    final k = 1 + r.nextInt(12);
+    var x = 0.0;
+    final spec = <Spec>[];
+    for (var i = 0; i < k; i++) {
+      final m = r.nextInt(8) == 0 ? 2 + r.nextInt(2) : 1;
+      final w = r.nextInt(6) == 0 ? 0.0 : 5.0;
+      spec.add((units: [for (var j = 0; j < m; j++) pool[r.nextInt(pool.length)]], x: x, w: w, sp: r.nextInt(4) == 0));
+      x += r.nextInt(5) == 0 ? 8 : r.nextInt(9) == 0 ? 0 : 5;
+    }
+    String us() => spec.map((p) => p.units.map((u) => u.toRadixString(16)).join('+')).join(' ');
+    try { runN(spec); } catch (e, st) {
+      final key = '$e'.split('\n').first + ' @ ' + st.toString().split('\n').where((l) => l.contains('_lines.dart')).take(2).map((l) => l.replaceAll(RegExp(r'\s+'), ' ')).join(' < ');
+      errN[key] = (errN[key] ?? 0) + 1;
+      if (shown.add(key)) print('NEW $key\n   ${us()}');
+    }
+    try { runO(spec); } catch (e, st) {
+      final key = '$e'.split('\n').first;
+      errO[key] = (errO[key] ?? 0) + 1;
+      if (shown.add('o$key')) print('OLD $key\n   ${us()}');
+    }
+  }
+  print('new throws $errN\nold throws $errO');
+
+  Spec at(int i, int u) => (units: [u], x: i * 5.0, w: 5.0, sp: false);
+  final cases = <String, int Function(int, int)>{
+    'all dv': (i, c) => 0x787,
+    'dv + (': (i, c) => i == 0 ? 0x787 : 0x28,
+    'dv + )': (i, c) => i == 0 ? 0x787 : 0x29,
+    'dv + (( ))': (i, c) => i == 0 ? 0x787 : i < c / 2 ? 0x28 : 0x29,
+    'dv + ()()': (i, c) => i == 0 ? 0x787 : i.isOdd ? 0x28 : 0x29,
+    'dv + digits': (i, c) => i == 0 ? 0x787 : 0x31,
+    'dv + \$': (i, c) => i == 0 ? 0x787 : 0x24,
+    'dv + 1-1-': (i, c) => i == 0 ? 0x787 : i.isOdd ? 0x31 : 0x2d,
+    'digits + dv': (i, c) => i == c - 1 ? 0x787 : 0x31,
+    'aaa dv then ( ': (i, c) => i < 5 ? 0x61 : i == 5 ? 0x787 : 0x28,
+    'aaa dv then ((..))': (i, c) => i < 5 ? 0x61 : i == 5 ? 0x787 : i < c / 2 ? 0x28 : 0x29,
+    'aaa dv then ()()': (i, c) => i < 5 ? 0x61 : i == 5 ? 0x787 : i.isOdd ? 0x28 : 0x29,
+    'aaa 62( then )( ': (i, c) => i < 5 ? 0x61 : i == 5 ? 0x787 : i < 67 ? 0x28 : i.isOdd ? 0x28 : 0x29,
+    'aaa 62( then )*': (i, c) => i < 5 ? 0x61 : i == 5 ? 0x787 : i < 67 ? 0x5b : 0x29,
+    'a dv alternating': (i, c) => i % 3 == 0 ? 0x787 : 0x61,
+    'a dv ( alternating': (i, c) => const [0x61, 0x28, 0x787, 0x29, 0x61, 0x31][i % 6],
+    'spaces': (i, c) => i == 0 ? 0x787 : 0x20,
+  };
+  for (final c in [5000, 20000]) {
+    for (final e in cases.entries) {
+      final s = [for (var i = 0; i < c; i++) at(i, e.value(i, c))];
+      final a = Stopwatch()..start(); runN(s); a.stop();
+      final b = Stopwatch()..start(); runO(s); b.stop();
+      if (a.elapsedMilliseconds > 60 || c == 20000) print('$c ${e.key}: new ${a.elapsedMilliseconds} ms, old ${b.elapsedMilliseconds} ms');
+    }
+  }
+}

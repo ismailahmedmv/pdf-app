@@ -1,0 +1,26 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/engine/editor_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+void main() {
+  setUpAll(pdfrxInitialize);
+  for (final name in ['browser.pdf', 'office/page.pdf']) {
+    test(name, () async {
+      final dir = Platform.environment['TRIAL']!;
+      final lines = const LineSplitter().convert(File('$dir/lines.txt').readAsStringSync());
+      final file = PdfFile(name: 'a.pdf', bytes: File('$dir/$name').readAsBytesSync());
+      final found = <String>[];
+      final pages = int.parse(Platform.environment['P_${name[0]}']!);
+      for (var page = 0; page < pages; page++) {
+        final items = await pdfEditor.readPageItems(file, page);
+        final inOrder = [...items.lines]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
+        found.addAll([for (final line in inOrder) line.text]);
+      }
+      File('$dir/${name[0]}.found').writeAsStringSync(found.join('\n'));
+      print('$name lines ${lines.length} found ${found.length} wrong ?');
+    }, timeout: const Timeout(Duration(minutes: 5)));
+  }
+}

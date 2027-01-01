@@ -1,0 +1,24 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/core/pdf_file.dart';
+import 'package:pdf_app/engine/editor_provider.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+void main() {
+  setUpAll(pdfrxInitialize);
+  for (final name in ['browser.pdf', 'office/page.pdf']) {
+    test(name, () async {
+      final dir = Platform.environment['TRIAL']!;
+      final file = PdfFile(name: 'a.pdf', bytes: File('$dir/$name').readAsBytesSync());
+      final doc = await PdfDocument.openData(file.bytes);
+      final found = <Object>[];
+      for (var page = 0; page < doc.pages.length; page++) {
+        final items = await pdfEditor.readPageItems(file, page);
+        final inOrder = [...items.lines]..sort((a, b) => a.box.center.dy.compareTo(b.box.center.dy));
+        found.addAll([for (final l in inOrder) {'t': l.text, 'r': l.isRightToLeft, 'a': l.isRightAligned, 'p': page, 'y': l.box.center.dy, 'x': l.box.left, 'x2': l.box.right}]);
+      }
+      File('$dir/${name[0]}.${Platform.environment['VER']}.json').writeAsStringSync(jsonEncode(found));
+    }, timeout: const Timeout(Duration(minutes: 5)));
+  }
+}
