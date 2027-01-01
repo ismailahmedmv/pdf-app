@@ -124,7 +124,12 @@ void main() {
     // Already when the page is read, and also for whoever asks for the change all the same.
     expect((await within(8, () => read(file))).canEdit, isFalse);
     await expectLater(
-      within(8, () => pdfEditor.editPages(file, [const PageEdit(page: 0, removed: {0})])),
+      within(
+        8,
+        () => pdfEditor.editPages(file, [
+          const PageEdit(page: 0, removed: {0}),
+        ]),
+      ),
       throwsA(isA<PdfEditException>().having((it) => it.reason, 'reason', PdfEditReason.pageUnchangeable)),
     );
   });
@@ -149,7 +154,9 @@ void main() {
     test('the line stays, and that is said soon', () async {
       final file = page('$seen$unseen');
       expect((await within(12, () => read(file))).canEdit, isFalse);
-      const removed = [PageEdit(page: 0, removed: {0})];
+      const removed = [
+        PageEdit(page: 0, removed: {0}),
+      ];
       await within(
         12,
         () => expectLater(pdfEditor.editPages(file, removed), throwsA(isA<PdfEditException>())),

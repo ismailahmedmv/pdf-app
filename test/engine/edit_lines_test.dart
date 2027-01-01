@@ -253,6 +253,16 @@ void main() {
       }
     });
 
+    test('less than and more than stay beside their number in a line from right to left', () async {
+      for (final (seenText, text) in [
+        ('89> 21', '\u05d0\u05d1 >89'),
+        ('89< 21', '\u05d0\u05d1 <89'),
+        ('21 89> 21', '\u05d0\u05d1 >89 \u05d0\u05d1'),
+      ]) {
+        expect(await linesOf(seen(seenText, [alef, bet])), [text]);
+      }
+    });
+
     test('amounts after a Hebrew word in brackets stay in their order, with their signs', () async {
       for (final (seenText, text) in [
         (r'for \(21\) $50 $70', 'for (\u05d0\u05d1) \$70 \$50'),

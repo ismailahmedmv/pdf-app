@@ -319,21 +319,25 @@ bool _endsInColumn(List<TextLine> numbers, int index) {
   return ends > starts;
 }
 
-/// Whether the line at [index], which has words of both kinds, ends at the right where lines from right to left begin, and
-/// no English line begins where it does.
+/// Whether the line at [index], which has words of both kinds, begins at the right as the lines near it do. One of those must
+/// have mostly words from right to left. Where as many begin at the left, no English line may be among them.
 bool _isAmongLeftward(List<TextLine> words, int index) {
   final line = words[index], size = line.main.size;
   final (left, right) = line.ends!;
-  var isAmong = false;
+  var atRight = 0, atLeft = 0;
+  var hasLeftward = false, hasEnglish = false;
   for (final other in _near(words, index)) {
     final (otherLeft, otherRight) = other.ends!;
-    if (other.isMostlyLeftward ?? false) {
-      isAmong = isAmong || (otherRight - right).abs() < size * 0.2;
-    } else if (other.isMostlyLeftward == null && (otherLeft - left).abs() < size * 0.2) {
-      return false;
+    if ((otherRight - right).abs() < size * 0.2) {
+      atRight++;
+      hasLeftward = hasLeftward || (other.isMostlyLeftward ?? false);
+    }
+    if ((otherLeft - left).abs() < size * 0.2) {
+      atLeft++;
+      hasEnglish = hasEnglish || other.isMostlyLeftward == null;
     }
   }
-  return isAmong;
+  return hasLeftward && (atRight > atLeft || atRight == atLeft && !hasEnglish);
 }
 
 /// More than any page has. A small file could otherwise keep the app busy for hours.
@@ -1446,9 +1450,11 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
 
   // Some files have the other bracket: those that say what each looks like, and those with a line from right to left that
   // has more letters from left to right. One alone says too little.
+  // "<" is more often "less than" than a bracket.
+  bool isAngle(int i) => const [0x3C, 0x3E].contains(letters[i].units.first);
   final telling = [
     for (final i in brackets)
-      if ([-1, 1].any((step) => beside(i, step) == 2 && ways[i + step]!)) i,
+      if (!isAngle(i) && [-1, 1].any((step) => beside(i, step) == 2 && ways[i + step]!)) i,
   ];
   if (isRightToLeft && telling.every(looksAway) && telling.any(opens) && !telling.every(opens)) {
     for (final i in brackets) {
@@ -1487,6 +1493,14 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
   if (isRightToLeft) {
     final ends = <int, bool>{};
     for (final i in brackets) {
+      // "<" and ">" beside a number go with the line, by the rules of Unicode.
+      if (isAngle(i) &&
+          [
+            i - 1,
+            i + 1,
+          ].any((at) => at >= 0 && at < letters.length && _isDigit(letters[at].letter.unicode))) {
+        continue;
+      }
       final isBefore = beside(i, 1) == 2 && !ways[i + 1]!, isAfter = beside(i, -1) == 2 && !ways[i - 1]!;
       if (isBefore || isAfter) ends[i] = !(opens(i) ? isBefore : isAfter);
     }

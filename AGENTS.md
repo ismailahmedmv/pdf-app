@@ -29,12 +29,12 @@ your computer: all of them are in the GitHub environments, and only the release 
 
 ## Where things stand
 
-Last updated on 1 January 2027. Nothing is public. The owner has tried the basics of the Swift app on a real
+Last updated on 2 January 2027. Nothing is public. The owner has tried the basics of the Swift app on a real
 device: they work, but a typed signature looks coarse in the app. Nobody has tried Android 0.2.0 on a real phone yet.
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
-| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39) |
+| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45) |
 | Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
@@ -225,6 +225,13 @@ never mirrored.
   (UAX #9). After Arabic and Dhivehi words 2026-03-12 is seen as 12-03-2026, but not after Hebrew ones. To try a change,
   let Chrome and LibreOffice write some hundred made-up lines with numbers and brackets, and compare how each line and what
   was read would look.
+- **What the app writes down about a changed line is read by three programs:** this version, older ones and the Swift app.
+  In `written_line.dart`, add a new entry for something new, as `/Runs` for bold words and colours, and never change what
+  `/Look` and the others hold.
+- **A page is tried out when it is read.** `readEditableItems` in `page_editor.dart` changes a line in a small file of its own,
+  so that a page that cannot be changed says so before the work. A new reason for refusing a page belongs in that try too.
+- **Which way a line goes, and on which side a number stays, also depends on its neighbours:** `waysOf` in `page_lines.dart`. It
+  counts how many begin or end at the same place. Try a change there with lines of both directions.
 - **Never write to the bytes of an open file.** Edit sends a file to the engine once and then only its number, which it
   knows from the bytes object (`pdfium_editor.dart`). `kept_file.dart` on the other side lets go of the file after 20
   seconds, and when another tool needs the memory. Then it is sent again.
@@ -447,19 +454,20 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 - Making a file smaller leaves some pictures as they are: black-and-white ones, those with a list of colours or with
   colours for printing (CMYK), and those that are also in a note or a pattern.
 - Edit cannot reach words and pictures inside a drawing that the page only refers to (a form XObject). Lines that are
-  not level can only be deleted. A changed line gets one look for all its words, with the closest letters of the
+  not level can only be deleted. A changed line has the closest letters of the
   device, and is a picture with unseen words over it. Search can miss a phrase in a changed line that goes from
   left-to-right to right-to-left words or back, because PDFium puts such parts in its own order. It finds the words on
   either side. Words that a file keeps somewhere else, such as in its title, bookmarks or attachments, stay there. A
   page with more than 32 MB of instructions cannot be edited. Cells of a table with no more room between them than words
   have, and nothing drawn there, are still one line. A screen reader hears the words of a page twice, once
   from the viewer of `pdfrx`.
-- Small faults in Edit, to repair in the next version: a number that is changed in a right-aligned column keeps its left edge
-  (`lib/edit/edited_line.dart`). In rare files a single `<` or `>` beside a number turns around in a line from right to left, and
-  so can brackets with only a number in them after a Dhivehi word in an English line. A Dhivehi line with more English
-  letters than Dhivehi ones is taken for an English line. In an English line with a Hebrew word in brackets, the signs of two
-  amounts after it can change places; `LineText.swift` has a repair to copy. After "Delete the whole picture" the
-  empty page still says that it is a scan. `releases/app-0.2.0.md` has the others under "Still broken".
+- Small faults in Edit: brackets with only a number in them after a Dhivehi word in an English line can turn around in rare
+  files. Chrome writes none of those. A Dhivehi line with more English letters than Dhivehi ones is taken for an English
+  line when the lines around it do not show where it begins. `releases/app-0.2.0.md` has an older list under "Still broken".
+- A file can show a short flash when it opens again. On a phone that lies on its side, the line that was tapped can be out of sight
+  for about half a second, until the keyboard is there.
+- Bold words and colours stay with what is typed in one place at a time. A text that is pasted over several looks gets the
+  usual one.
 - Cropping hides the rest of a page. It is still in the file.
 - Comments, drawings and highlights need a tap or a click. The corners for cropping take keys, but no actions of a screen
   reader.
@@ -512,16 +520,12 @@ tests, its review and its checks. Take an entry off this list when it is on `mai
 
 Shared app:
 
-1. Keep bold words and colours when only other words of a line change.
-2. Say "Saved as …" on the home screen after saving from the question on closing.
-3. Put Edit in the bar and in the menu of a file, not only under All tools.
-4. Ask once whether the number or dot goes too when an item of a list is deleted.
-5. Leave a small white edge around photos on A4 pages, because many printers cut off the edge.
-6. Remember the last answer about the page for photos, and put it first.
-7. Go on offering the last files when the app was started by a double click on a PDF.
-8. The same shortcuts on the app's icon on Windows and Linux.
-9. US Letter beside A4.
-10. Lock the answers in form fields when saving. Placed text and signatures are fixed there already, and the Swift app can
+1. Leave a small white edge around photos on A4 pages, because many printers cut off the edge.
+2. Remember the last answer about the page for photos, and put it first.
+3. Go on offering the last files when the app was started by a double click on a PDF.
+4. The same shortcuts on the app's icon on Windows and Linux.
+5. US Letter beside A4.
+6. Lock the answers in form fields when saving. Placed text and signatures are fixed there already, and the Swift app can
     already save a copy with everything fixed to the page.
 
 Swift app:
@@ -535,8 +539,11 @@ Both apps:
 
 1. Show the search results as a list.
 2. Remember the person's name and details for the next form. Only the signature is kept today.
-3. In Edit, warn when a longer line runs into the next column.
-4. In Edit, say at once, not at Done, that a page cannot be changed.
+
+The Swift app only, because the shared app has them on `main`:
+
+1. In Edit, warn when a longer line runs into the next column.
+2. In Edit, say at once, not at Done, that a page cannot be changed.
 
 Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
 
