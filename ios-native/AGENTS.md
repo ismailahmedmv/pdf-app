@@ -43,6 +43,9 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   opening again it is an ordinary stamp that can be deleted but not edited. Arrange, Crop and Recognise words make their
   file from a copy without placed items (`workingCopy(placedItems: false)`), and `ReaderModel.replace` puts twins of them
   on the new pages. That is what keeps them editable.
+- **A signature is a shape, not a picture.** `SignatureInk` holds the outline of what was drawn or typed, so it is sharp in every
+  size, on the page and in the file. Only photos, names with small pictures in them and signatures kept by version 0.1.0 are made
+  of dots. Draw those with `interpolationQuality = .high`: a picture with a fixed number of dots looked pixelated on the page.
 - **Unsaved work is written down by itself.** `ReaderModel.draftSoon` does it a few seconds after every change, and
   `leftTheScreen` when the app goes out of sight. Arrange and Crop take part through `coverDraft`. `Drafts` holds one file
   for each start of the app, which a save or a decision to leave removes. What an earlier start left behind is moved to
@@ -64,8 +67,11 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   again. `SavedFile` reads only the plain form that PDFKit writes: never give it somebody's file.
   PDFKit can't take a password off without losing a form, so a file that has both can't be edited. These files,
   `PageLines`, `UnseenCopies`, `PageLinks` and `LetterNames`, and nothing else in the app, read raw PDF. They need no Apple parts besides `Packing`, so they can be tried on Linux.
-- **A line that was changed in the app for the other systems is a picture here.** Its words are also in the name of a marked
-  part, `/EditedLine`, and in unseen text with a font of its own. When the picture goes, all of that goes.
+- **A line that was changed in the app for the other systems is a picture here.** Its words and look are in the mark around it,
+  `/EditedLine`, and the words also in unseen text with a font of its own. `WrittenLine` reads the mark, so that the line can be
+  typed in again. PDFKit leaves the mark out of its copy, so it comes from the original page, like the letters of Dhivehi, and the
+  picture in the same place is the line. `EditLine.picture` is its number. When the picture goes, all of that goes. The mark is
+  written by `written_line.dart`, so change both.
 - **`PageLines` decides what a line is.** A page has only pieces of text at places. Columns, table cells and boxes to tick
   stay apart: it looks at rules and colours between them, at the room, and at what the rows above and below do. The shared
   app has the same rules in `page_lines.dart`, so change both. Lines come in the order in which the page draws them.
@@ -84,6 +90,10 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   gets the same source: with another one the lines can have other numbers. `PageEdit.starts` holds where each changed line
   began, and a copy where a line begins elsewhere is refused.
 - **A line that grows gets smaller letters, down to 70%.** What doesn't fit then is not added (`EditLine.hasRoom`).
+  `EditLine.meets` says what it has met, for the warning above the keyboard: words in the next column, or a drawn line such as the
+  side of a cell, which doesn't stop it.
+- **Edit says at once what it can't do.** `PageEditor.canChange` tries a change on each page that comes in sight, and
+  `EditablePage.problem` has the reason for the bar and for a tap.
 - **A line takes its unseen copies and its links along** (`UnseenCopies`, `PageLinks`). A link stays only on words or an
   address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
 - **A small file can be made to hang the app.** Everything that compares many things with many others in these files has a
@@ -144,13 +154,13 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **PDFKit rewrites the whole file**, so a certificate signature is lost in the changed copy. The app warns about it.
 - **The strength of a password is PDFKit's choice** and may differ between versions of iOS. There is no setting for it.
 - **Cropping hides, it doesn't remove.** The crop screen says so.
-- **Edit changes one line at a time.** The whole line gets one look and one of the app's fonts, and nothing after it moves
+- **Edit changes one line at a time.** The warning about the next column doesn't see words inside nested drawings. The whole line gets one look and one of the app's fonts, and nothing after it moves
   along. Slanted lines and text inside nested drawings are left alone, also unseen words there. Signs, such as boxes to tick, can only be deleted. Deleted words
   also leave what the file says to screen readers, and a deleted picture takes its recognised words along and leaves the
   file if nothing else uses it. But old words can still be elsewhere, such as in contents or attachments, so never call
   this a way to black something out. `test/fixtures/edit` holds the sample files that both apps are tested with.
 - **After the app has saved a file from an office program, the Dhivehi in it can no longer be edited,** because PDFKit drops the
-  letters. A few lines that mix Dhivehi and English still read in the wrong order.
+  letters. In the same way, a line that was changed in the other app can then only be deleted. Until the file is closed, both still work. A few lines that mix Dhivehi and English still read in the wrong order.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
 - **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a store release.
