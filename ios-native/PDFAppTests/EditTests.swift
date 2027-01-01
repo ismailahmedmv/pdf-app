@@ -1414,9 +1414,9 @@ final class EditTests: XCTestCase {
             let done = try file.with([0: SavedFile.Change(instructions: page.without(words: words, pictures: gone), unused: page.unused(words: words, pictures: gone))])
             let all = try everything(in: SavedFile(done), done)
             XCTAssertEqual(all.contains("Type3"), stays)
-            XCTAssertEqual(all.contains("3 Tr"), stays)
+            XCTAssertEqual(all.contains("<0102"), stays, "The numbers of its letters")
         }
-        // The same with the copy that PDFKit makes here.
+        // The same with the copy that PDFKit makes here. In iOS 26.2 it has neither these words nor their font any more.
         let data = changedElsewhere(), document = try PDFWork.open(data)
         keep(try PDFWork.plain(PDFWork.open(data)), "elsewhere")
         let editor = try PageEditor(PDFWork.open(data), source: OriginalPage.Source(file: data, password: nil, pages: [(0, [])]))

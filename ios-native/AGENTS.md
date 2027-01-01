@@ -163,7 +163,8 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
   file if nothing else uses it. But old words can still be elsewhere, such as in contents or attachments, so never call
   this a way to black something out. `test/fixtures/edit` holds the sample files that both apps are tested with.
 - **After the app has saved a file from an office program, the Dhivehi in it can no longer be edited,** because PDFKit drops the
-  letters. In the same way, a line that was changed in the other app can then only be deleted. Until the file is closed, both still work. A few lines that mix Dhivehi and English still read in the wrong order.
+  letters. In the same way, a line that was changed in the other app can then only be deleted, and search doesn't
+  find it any more, because PDFKit drops its unseen words with every save. Until the file is closed, both still work. A few lines that mix Dhivehi and English still read in the wrong order.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
 - **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a store release.

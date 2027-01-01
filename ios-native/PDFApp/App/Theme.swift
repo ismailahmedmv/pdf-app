@@ -222,7 +222,8 @@ extension View {
 /// Room and time to read a whole message, also with large letters on a small phone.
 enum Toast {
     static let lines = 6
-    static func seconds(_ text: String) -> Double { min(8, max(3, Double(text.count) / 15)) }
+    /// Counts the vowel signs of Dhivehi too, which are one with their letter otherwise.
+    static func seconds(_ text: String) -> Double { min(8, max(3, Double(text.unicodeScalars.count) / 15)) }
 }
 
 private struct Glides<Value: Equatable>: ViewModifier {
