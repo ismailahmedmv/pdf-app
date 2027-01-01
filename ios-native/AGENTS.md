@@ -116,6 +116,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 
 ## Checking a change
 
+On the owner's Mac, leave this to GitHub and open a draft pull request: see "The owner's rules" in [the main guide](../AGENTS.md).
+
 ```sh
 xcodebuild test -project PDFApp.xcodeproj -scheme PDFApp -destination 'platform=iOS Simulator,name=iPhone 17'
 ```
@@ -151,7 +153,7 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
   letters. A few lines that mix Dhivehi and English still read in the wrong order.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
-- **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a release.
+- **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a store release.
 - **Dark pages turn photos into negatives.**
 - **There is no Dhivehi voice in iOS as far as we know**, so Read aloud skips those pages and says so.
 - **On an iPad the top of the page can slide a little under the bar** when a panel or the keyboard opens.

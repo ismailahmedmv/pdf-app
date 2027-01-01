@@ -171,8 +171,7 @@ When the scans were set up on 27 December 2026, neither had anything to put on s
 
 ## Security review
 
-The reviewer has not written any of the code. An AI reviewer starts in a new session, preferably with another model than
-the writer. The reviewer changes nothing. Give the reviewer this text:
+The reviewer has not written any of the code. An AI reviewer is a separate helper in a new session, with Claude Opus. The reviewer changes nothing. Give the reviewer this text:
 
 > Review the security of this app at commit COMMIT. Look at everything that changed since the tag of its last release, or at
 > the whole app if there is none. Start with AGENTS.md. Do not change anything.
@@ -249,7 +248,8 @@ therefore proves little, and our own try is what counts then.
 
 **After 24 hours**
 
-- Read crashes and hangs in Google Play Console, App Store Connect and Partner Center, and compare with the version before.
+- Crashes and hangs are in Google Play Console, App Store Connect and Partner Center. Ask the owner what they show, and compare
+  with the version before. If nobody looked, write that in the record.
 - Read every new review, message and issue.
 - Run the scans on the tag again: Actions, Safety, Run workflow.
 - Only then let more people get it. Write in the record what was found.

@@ -9,12 +9,16 @@ app does and how to build it. This file says how it is put together, which rules
 
 1. **Before the first commit, set the address of this copy.** The repository is public, and the address of a computer's own
    Git settings would be readable by everybody for good:
-   `git config user.name "Claude" && git config user.email "noreply@anthropic.com"`. Check with `git log -1 --format='%ae %ce'`.
+   `git config user.name "Claude" && git config user.email "noreply@anthropic.com"`. Check
+   with `git var GIT_AUTHOR_IDENT` and `git var GIT_COMMITTER_IDENT` before you commit, and with
+   `git log origin/main..HEAD --format='%ae %ce'` before you push.
 2. Read "The owner's rules" below, then the part of the code you need. Work on `ios-native` starts with
    [its own guide](ios-native/AGENTS.md), and a release with [RELEASING.md](RELEASING.md).
 3. Run `flutter pub get` in each new copy or worktree. It also makes the code for the texts, which is not in Git. Flutter
    must be 3.50.4. The release and test scripts need `gh`, signed in.
-4. Take new work from "What is left" or "Waiting for the owner". Start every change from `origin/main`, on a branch.
+4. Start every change from `origin/main`, on a branch. Without a newer wish of the owner, the work comes in this order: repair the
+   small faults in Edit under "Known limits"; then prepare the next version of each app, with the security review, the full test and the
+   records; then "What is left, in order". What is under "Waiting for the owner" is not yours to do or to decide.
 
 **What is not in this repository.** The owner keeps a private handover with the planned name, the store accounts, the exact
 words behind the rules, the open findings of the security reviews, the mockup of all screens, the store pictures and texts,
@@ -101,14 +105,17 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
 **Computers and phones of the owner**
 
 - Builds, simulators and the try-outs run on GitHub's free machines, not on the owner's Mac, also when you work there. Small things such as
-  `flutter analyze` or the tests of one file are fine.
+  `flutter analyze` or the tests of one file are fine. For the rest, push the branch and open a draft pull request.
+- `tool/full_test.py`, which a release of the shared app needs, has no workflow on GitHub. It ran on a Linux cloud computer so far. Ask the
+  owner before you run it on the Mac.
 - Ask before you use the Mac's simulators. It is shared: one project at a time, and delete nothing that belongs to another.
 - Ask before you install anything on a phone of the owner.
 
 **Apple's sites and the stores**
 
 - Never sign in to any Apple site on a cloud computer or in an agent's built-in browser.
-- Use Apple's official App Store Connect API for uploads and status. Open App Store Connect only in Chrome on the owner's Mac, and only
+- Use Apple's official App Store Connect API for uploads and status, through the workflows here ("Try the keys", "Release to testers").
+  Never ask for a key. Open App Store Connect only in Chrome on the owner's Mac, and only
   for a job that the owner asked for and the API cannot do. Take one tab and one step at a time, and nothing in bulk.
   If it is signed out, leave it and ask the owner to sign in. Do nothing that could get the account flagged or banned.
 - Look for notices of the stores about the app and repair what they name, within these limits. Forms and terms stay with the owner.
@@ -326,6 +333,8 @@ The colours that people choose for highlights, notes and pens are their own, and
 
 ## Checking a change
 
+On the owner's Mac, leave whole suites, builds and simulators to GitHub: see "The owner's rules".
+
 ```sh
 dart format lib test integration_test tool
 flutter analyze
@@ -468,8 +477,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
    (Flathub takes nothing that an AI wrote), pictures and texts. Draft pictures and English texts for Google Play exist, outside this repository.
    The owner has a private list of smaller points from the reviews that must be settled before the first store release.
 5. Have somebody who reads Dhivehi check `lib/words/words_dv.arb`. An AI wrote it.
-6. Before the first release on Mac, the web, Windows or Linux, bring PDFium there to the build that Android uses. The
-   places are under "Security review" in [RELEASING.md](RELEASING.md). Then do the full test and the review for those systems.
+6. Before the first release on Mac, the web, Windows or Linux, bring PDFium to the build that Android uses: on the
+   Mac, on the web, and the one for printing on Windows and Linux. The places are under "Security review" in [RELEASING.md](RELEASING.md). Then do the full test and the review for those systems.
 7. Check the whole app for ease of use on each system, as somebody who opens it for the first time. The owner asked for it.
    The review of 0.2.0 did this for Android only.
 8. Try the switch for File Explorer on a real Windows 10 and Windows 11, and the page of default apps that it opens.
@@ -488,7 +497,6 @@ Nothing here stops the faults under "Known limits" from being repaired.
 - Have the name checked in the official trademark registers and the stores.
 - Choose a licence for this code, and a developer name for `PRIVACY.md`.
 - Look at the mockup of all screens. A Microsoft developer account is also missing.
-- Say whether `main` should be protected on GitHub, so that nothing gets in without the checks.
 
 ### Ideas that nobody has chosen yet
 
