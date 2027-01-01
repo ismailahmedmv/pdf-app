@@ -20,6 +20,12 @@ Map<String, Object?> writeLineDraft(EditedLine line, {required int was}) => {
     'isBold': line.isBold,
     'size': line.size,
     'next': ?line.next,
+    if (line.runs.isNotEmpty || line.line.runs.isNotEmpty)
+      'runs': [
+        for (final (:start, :end, :look) in line.runs) [start, end, look.color, look.isBold, look.isItalic],
+      ],
+    // For a number, which has changed sides in a later version of the app. See [hasOtherSide].
+    if (line.line.isRightAligned != line.line.isRightToLeft) 'isRightAligned': line.line.isRightAligned,
   },
 };
 
@@ -40,14 +46,36 @@ EditedLine? readLineDraft(
   if (json['isRemoved'] == true) return old.copyWith(isRemoved: true);
   final text = withOldWords(json['text'], line.text), size = json['size'];
   if (text == null || size is! num) return null;
+  // Work from before the looks were kept has none. Then they go as if the words were typed now.
+  final runs = _readRuns(json['runs'], text.length) ?? old.typed(text, cursor: text.length).runs;
   return old.copyWith(
     text: text,
+    runs: runs,
     family: LetterFamily.values.asNameMap()[json['family']],
     isBold: json['isBold'] == true,
     size: size == line.size
         ? line.size
         : size.toDouble().clamp(EditedLine.smallestSize, EditedLine.largestSize),
   );
+}
+
+/// Whether [line] gets longer on another side than when [json] was written. What was kept as next to it is then on the
+/// wrong side.
+bool hasOtherSide(Map<String, Object?> json, PageLine line) =>
+    (json['isRightAligned'] as bool? ?? line.isRightToLeft) != line.isRightAligned;
+
+List<LookRun>? _readRuns(Object? json, int length) {
+  if (json is! List) return null;
+  final runs = <LookRun>[];
+  for (final run in json) {
+    if (run case [final int start, final int end, final int color, final bool isBold, final bool isItalic]
+        when start >= (runs.lastOrNull?.end ?? 0) && end > start && end <= length) {
+      runs.add((start: start, end: end, look: (color: color, isBold: isBold, isItalic: isItalic)));
+    } else {
+      return null;
+    }
+  }
+  return runs;
 }
 
 /// Tells whether the words of a page are still read as they were when the draft was written.

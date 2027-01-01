@@ -515,11 +515,13 @@ class _LineField extends StatefulWidget {
 }
 
 class _LineFieldState extends State<_LineField> {
-  late final _controller = TextEditingController.fromValue(
+  late final _controller = _LooksController(
     TextEditingValue(
       text: widget.line.text,
       selection: TextSelection.collapsed(offset: widget.session.cursor),
     ),
+    line: () => widget.session.editing ?? widget.line,
+    isVisible: () => widget.isVisible,
   )..addListener(_follow);
   final _focus = FocusNode(debugLabel: 'Line');
 
@@ -605,7 +607,9 @@ class _LineFieldState extends State<_LineField> {
                       // Lines that are pasted become one, with room between their words.
                       TextInputFormatter.withFunction((_, next) => _inOneLine(next)),
                       TextInputFormatter.withFunction((old, next) {
-                        if (widget.session.hasRoomFor(next.text)) return next;
+                        if (widget.session.hasRoomFor(next.text, cursor: next.selection.extentOffset)) {
+                          return next;
+                        }
                         widget.session.refuse();
                         return old;
                       }),
@@ -619,6 +623,25 @@ class _LineFieldState extends State<_LineField> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Shows each letter in its own look.
+class _LooksController extends TextEditingController {
+  _LooksController(super.value, {required this.line, required this.isVisible}) : super.fromValue();
+  final EditedLine Function() line;
+  final bool Function() isVisible;
+
+  @override
+  TextSpan buildTextSpan({required BuildContext context, TextStyle? style, required bool withComposing}) {
+    final now = line();
+    return EditedLine.spanOf(
+      text,
+      style ?? now.style,
+      now.text == text ? now.runs : const [],
+      underlined: withComposing && value.isComposingRangeValid ? value.composing : TextRange.empty,
+      isVisible: isVisible(),
     );
   }
 }

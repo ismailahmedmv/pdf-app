@@ -162,6 +162,10 @@ class SignSession extends ChangeNotifier {
         ),
       ),
     );
+    // Such as a text that shares words with a field, when the fields cannot be read.
+    if (items.length + texts.length < countWritten(draft.content)) {
+      throw const FormatException('Some of it could not be read.');
+    }
   }
 
   bool _isClosed = false;

@@ -188,16 +188,19 @@ class EditSession extends ChangeNotifier implements ToolWork {
   }
 
   /// See [EditedLine.next]. A column or a cell of a table ends where the next one begins.
-  double? _nextTo(int page, PageLine line) {
+  double? _nextTo(int page, PageLine line) => _besideOf(page, line)?.edge;
+
+  ({double edge, bool isLine})? _besideOf(int page, PageLine line) {
     final items = _items[page], box = line.box;
     if (items == null) return null;
-    double? next;
+    ({double edge, bool isLine})? next;
     var nearest = double.infinity;
-    for (final other in [
+    for (final (other, isLine) in [
       for (final other in items.lines)
-        if (other != line) ?boxOf(page, other),
+        if (other != line)
+          if (boxOf(page, other) case final box?) (box, true),
       for (final picture in items.pictures)
-        if (!isPictureDeleted((page: page, id: picture.id))) picture.box,
+        if (!isPictureDeleted((page: page, id: picture.id))) (picture.box, false),
     ]) {
       // The lines above and below reach a little into the height of this one.
       final shared = min(other.bottom, box.bottom) - max(other.top, box.top);
@@ -206,9 +209,50 @@ class EditSession extends ChangeNotifier implements ToolWork {
       // What lies over or below the line itself, such as a picture behind it, is not beside it.
       if (distance < -line.size * 0.2 || distance >= nearest) continue;
       nearest = distance;
-      next = line.isRightAligned ? other.right : other.left;
+      next = (edge: line.isRightAligned ? other.right : other.left, isLine: isLine);
     }
     return next;
+  }
+
+  /// Where the column beside [line] begins, when nothing of it is at the height of the line itself. At least two rows near by
+  /// must have something in both columns. Null when it does not look like that.
+  double? _columnBeside(int page, PageLine line) {
+    final box = line.box, size = line.size;
+    double startOf(Rect box) => line.isRightAligned ? box.right : box.left;
+    bool isBeyond(Rect other) => line.isRightAligned ? other.right < box.left : other.left > box.right;
+    final own = <Rect>[], others = <Rect>[];
+    for (final other in _items[page]?.lines ?? const <PageLine>[]) {
+      if (other == line || (other.baseline - line.baseline).abs() > size * 12) continue;
+      final place = boxOf(page, other);
+      if (place == null) continue;
+      if ((startOf(place) - startOf(box)).abs() < size * 0.3) own.add(place);
+      if (isBeyond(place)) others.add(place);
+    }
+    // No column has more rows than this so near.
+    if (own.length > 100 || others.length > 300) return null;
+    bool isInRow(Rect other) => own.any((place) {
+      final shared = min(other.bottom, place.bottom) - max(other.top, place.top);
+      return shared > min(other.height, place.height) / 2;
+    });
+    final starts = [for (final other in others.where(isInRow)) startOf(other)]
+      ..sort((a, b) => line.isRightAligned ? b.compareTo(a) : a.compareTo(b));
+    for (final (i, start) in starts.indexed) {
+      if (i + 1 < starts.length && (starts[i + 1] - start).abs() < size * 0.3) return start;
+    }
+    return null;
+  }
+
+  bool _isBesideLine = false;
+  double? _column;
+
+  /// Whether the letters get smaller because the line being typed in has reached the next column.
+  bool get hasReachedColumn => _isBesideLine && _editing!.isFull && _editing!.isHeldByNext;
+
+  /// Whether the line being typed in goes on into a column that has nothing at its height.
+  bool get runsIntoColumn {
+    final editing = _editing, column = _column;
+    if (editing == null || column == null) return false;
+    return editing.line.isRightAligned ? editing.textBox.left < column : editing.textBox.right > column;
   }
 
   /// Starts typing in a line, with the cursor at [point] on the page, or at the end.
@@ -221,7 +265,10 @@ class EditSession extends ChangeNotifier implements ToolWork {
     _selected = null;
     final before = _now.lines[key] ?? EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
     // What was beside it can have changed since.
-    final edited = before.copyWith(next: () => _nextTo(page, line));
+    final beside = _besideOf(page, line);
+    final edited = before.copyWith(next: () => beside?.edge, toType: () => null);
+    _isBesideLine = beside?.isLine ?? false;
+    _column = _columnBeside(page, line);
     _editing = edited;
     wantsKeyboard = true;
     _typing = Object();
@@ -281,13 +328,27 @@ class EditSession extends ChangeNotifier implements ToolWork {
   bool get isScanSelected {
     final key = _selected, items = _items[key?.page];
     if (key == null || items == null || items.lines.length > 3) return false;
-    final page = Offset.zero & pageSizes[key.page];
-    return items.pictures.any((picture) {
-      final seen = picture.box.intersect(page);
-      return picture.id == key.id &&
-          !seen.isEmpty &&
-          seen.width * seen.height > page.width * page.height * 0.8;
-    });
+    return items.pictures.any((picture) => picture.id == key.id && _isWholePage(key.page, picture));
+  }
+
+  bool _isWholePage(int number, PictureOnPage picture) {
+    final page = Offset.zero & pageSizes[number], seen = picture.box.intersect(page);
+    return !seen.isEmpty && seen.width * seen.height > page.width * page.height * 0.8;
+  }
+
+  /// Whether [page] is a scan. It is none any more when its picture was deleted.
+  bool isScan(int page) {
+    final items = _items[page];
+    if (items == null || !items.isScan) return false;
+    final scans = items.pictures.where((picture) => _isWholePage(page, picture));
+    return scans.isEmpty || scans.any((picture) => !isPictureDeleted((page: page, id: picture.id)));
+  }
+
+  /// Whether nothing is left on [page] that could be changed.
+  bool isEmpty(int page) {
+    final items = _items[page]!;
+    return items.lines.every((line) => boxOf(page, line) == null) &&
+        items.pictures.every((picture) => isPictureDeleted((page: page, id: picture.id)));
   }
 
   /// News that is in sight has been read when the person goes on.
@@ -303,18 +364,18 @@ class EditSession extends ChangeNotifier implements ToolWork {
   void type(String text, int cursor) {
     _cursor = cursor;
     if (text == _editing?.text) return;
-    _put(_editing!.copyWith(text: text), _typing);
+    _put(_editing!.typed(text, cursor: cursor), _typing);
   }
 
   /// Whether [text] can be read on this line.
-  bool hasRoomFor(String text) {
+  bool hasRoomFor(String text, {int? cursor}) {
     final editing = _editing;
     if (editing == null || text.length <= editing.text.length) return true;
-    return editing.copyWith(text: text).hasRoom;
+    return editing.typed(text, cursor: cursor ?? text.length).hasRoom;
   }
 
   void setFamily(LetterFamily family) => _put(_editing!.copyWith(family: family), Object());
-  void setBold({required bool isBold}) => _put(_editing!.copyWith(isBold: isBold), Object());
+  void setBold({required bool isBold}) => _put(_editing!.inBold(isBold: isBold), Object());
   void setSize(double size) =>
       _put(_editing!.copyWith(size: size.clamp(EditedLine.smallestSize, EditedLine.largestSize)), _typing);
 
@@ -342,26 +403,62 @@ class EditSession extends ChangeNotifier implements ToolWork {
     _step = null;
   }
 
-  /// Takes out the line that is being typed in, or what is selected.
-  void delete() {
+  /// What [markerToDelete] found goes too, or stays, for as long as Edit is open. Null before the person was asked.
+  bool? deletesMarkers;
+
+  static final _marker = RegExp(
+    r'^([•◦‣⁃▪▫●○■□◆◇►➢✓✔*·–—-]|[(\[]?(\d{1,3}(\.\d{1,3}){0,3}|\p{L}|[ivxIVX]{1,5})[.)\]]|\d{1,3}(\.\d{1,3}){1,3})$',
+    unicode: true,
+  );
+
+  /// The number or the dot in front of the line that [delete] would take out, when the file has it as a line of its own.
+  PageLine? get markerToDelete {
+    final key = _editing?.line.keyOn(_editing!.page) ?? _selected;
+    final line = key == null ? null : lineOf(key);
+    if (key == null || line == null || !line.isLevel || _marker.hasMatch(line.text.trim())) return null;
+    PageLine? nearest;
+    var least = line.size * 5;
+    for (final other in _items[key.page]!.lines) {
+      // Dots from a font of signs do not say what they are.
+      final isMarker =
+          _marker.hasMatch(other.text.trim()) || other.text.isEmpty && other.box.width < line.size * 1.2;
+      if (!isMarker || !other.isLevel || (other.baseline - line.baseline).abs() > line.size * 0.5) continue;
+      if (changedLine(other.keyOn(key.page)) != null) continue;
+      final room = line.isRightToLeft ? other.box.left - line.box.right : line.box.left - other.box.right;
+      if (room < -line.size * 0.2 || room >= least) continue;
+      least = room;
+      nearest = other;
+    }
+    return nearest;
+  }
+
+  /// Takes out the line that is being typed in, or what is selected, and [marker] in the same step.
+  void delete({PageLine? marker}) {
     final editing = _editing;
     if (editing != null) {
       _endTyping();
-      return _deleteLine(editing.page, editing.line);
+      return _deleteLines(editing.page, [editing.line, ?marker]);
     }
     final key = _selected;
     if (key == null) return;
     if (selectionLeavesWords) _leftWordsOn = key.page;
     _selected = null;
-    if (lineOf(key) case final line?) return _deleteLine(key.page, line);
+    if (lineOf(key) case final line?) return _deleteLines(key.page, [line, ?marker]);
     _change(pictures: {..._now.pictures, key}, step: Object());
     notifyListeners();
   }
 
-  void _deleteLine(int page, PageLine line) {
-    final old = EditedLine.of(line, page: page, pageWidth: pageSizes[page].width);
-    if (line.leavesWords) _leftWordsOn = page;
-    _change(lines: {..._now.lines, line.keyOn(page): old.copyWith(isRemoved: true)}, step: Object());
+  void _deleteLines(int page, List<PageLine> lines) {
+    if (lines.any((line) => line.leavesWords)) _leftWordsOn = page;
+    final width = pageSizes[page].width;
+    _change(
+      lines: {
+        ..._now.lines,
+        for (final line in lines)
+          line.keyOn(page): EditedLine.of(line, page: page, pageWidth: width).copyWith(isRemoved: true),
+      },
+      step: Object(),
+    );
     notifyListeners();
   }
 
@@ -458,6 +555,7 @@ class EditSession extends ChangeNotifier implements ToolWork {
   Future<void> goOnWith(ToolDraft draft) async {
     final lines = <ItemKey, EditedLine>{};
     final pictures = <ItemKey>{};
+    final turned = <ItemKey>[];
     final oldLines = draft.content['lines'] as List<Object?>? ?? const [];
     final oldPictures = draft.content['pictures'] as List<Object?>? ?? const [];
     bool isPage(Object? page) => page is int && page >= 0 && page < pageSizes.length;
@@ -468,7 +566,10 @@ class EditSession extends ChangeNotifier implements ToolWork {
         final key = (page: page, id: id), line = lineOf(key);
         if (line == null || _checksum(page) != was) continue;
         final edited = readLineDraft(json, line, page: page, pageWidth: pageSizes[page].width);
-        if (edited != null && !edited.isUnchanged) lines[key] = edited;
+        if (edited != null && !edited.isUnchanged) {
+          lines[key] = edited;
+          if (!edited.isRemoved && hasOtherSide(json, line)) turned.add(key);
+        }
       }
     }
     for (final json in oldPictures) {
@@ -482,6 +583,10 @@ class EditSession extends ChangeNotifier implements ToolWork {
     if (_isClosed) return;
     if (lines.isNotEmpty || pictures.isNotEmpty) {
       _change(lines: lines, pictures: pictures, step: Object());
+      // Only now it is known what stands beside them.
+      for (final key in turned) {
+        lines[key] = lines[key]!.copyWith(next: () => _nextTo(key.page, lines[key]!.line));
+      }
       notifyListeners();
     }
     if (lines.length < oldLines.length || pictures.length < oldPictures.length) {

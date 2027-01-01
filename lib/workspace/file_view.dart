@@ -644,9 +644,9 @@ class _FileViewState extends State<FileView> implements FileController {
   // Saving
 
   @override
-  Future<bool> saveCopy([PdfFile? copy]) async => await _alone(() => _saveCopy(copy)) ?? false;
+  Future<bool> saveCopy([PdfFile? copy]) async => await _alone(() => _saveCopy(copy: copy)) ?? false;
 
-  Future<bool> _saveCopy([PdfFile? copy]) async {
+  Future<bool> _saveCopy({PdfFile? copy, bool isClosing = false}) async {
     if (copy == null && (_refusesToSave() || !await _finishTool())) return false;
     final offered = copy ?? file.copy;
     final name = await _save(offered);
@@ -654,6 +654,7 @@ class _FileViewState extends State<FileView> implements FileController {
     // The person may have given it another name. The open file and the list of recent files have that one from now on.
     final saved = offered.copyWith(name: name);
     if (!mounted) return true;
+    if (isClosing) widget.tab.savedAs = name;
     final isNew = file.isNew;
     // The list has a new file as the app made it. The person changed it before they saved it.
     final older = isNew ? file.made : null;
@@ -821,7 +822,7 @@ class _FileViewState extends State<FileView> implements FileController {
     return switch (answer) {
       null => false,
       _Leave.drop => true,
-      _Leave.save => await _saveCopy(),
+      _Leave.save => await _saveCopy(isClosing: true),
     };
   }
 

@@ -149,6 +149,7 @@ enum QuickTool {
   highlight(Icons.border_color_outlined),
   draw(Icons.gesture),
   text(Icons.text_fields),
+  edit(Icons.edit_document),
   fill(Icons.draw_outlined);
 
   const QuickTool(this.icon);
@@ -159,14 +160,20 @@ enum QuickTool {
     highlight => words.quickHighlight,
     draw => words.quickDraw,
     text => words.quickText,
+    edit => words.toolEdit,
     fill => words.toolSign,
   };
 
   /// Where there is little room.
-  String shortLabel(Words words) => this == fill ? words.quickFill : label(words);
+  String shortLabel(Words words) => switch (this) {
+    edit => words.quickEdit,
+    fill => words.quickFill,
+    _ => label(words),
+  };
 
   DocumentTool get tool => switch (this) {
     note || highlight || draw => commentTool,
     text || fill => signTool,
+    edit => editTool,
   };
 }

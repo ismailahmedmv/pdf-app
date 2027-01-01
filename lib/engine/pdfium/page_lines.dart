@@ -153,8 +153,34 @@ class TextLine {
 
   final List<TextPiece> pieces;
 
-  /// Null when it says far more than any line does, or shows nothing.
-  Map<String, Object?>? toAnswer() {
+  /// How much of it goes from right to left: nothing (null), less than goes from left to right (false), or more (true).
+  late final bool? isMostlyLeftward = () {
+    final units = pieces.expand((piece) => piece.letters).map((letter) => letter.unicode);
+    final left = units.where(_goesLeft).length;
+    return left == 0 ? null : left > units.where(_goesRight).length;
+  }();
+
+  late final bool hasWords = pieces.any((piece) => piece.letters.any((letter) => _isLetter(letter.unicode)));
+
+  /// Whether it is a number, with no words.
+  late final bool isNumber =
+      !hasWords && pieces.any((piece) => piece.letters.any((letter) => _isDigit(letter.unicode)));
+
+  /// The one with the most letters, which says how the line lies.
+  late final TextPiece main = pieces.reduce((a, b) => b.letters.length > a.letters.length ? b : a);
+
+  bool get isLevel => !main.isMirrored && main.angle.abs() < 0.01;
+
+  /// The left and the right end of what there is to see, on the page.
+  late final (double, double)? ends = () {
+    final boxes = [for (final piece in pieces) ?piece.box];
+    return boxes.isEmpty
+        ? null
+        : (boxes.map((box) => box[0]).reduce(min), boxes.map((box) => box[0] + box[2]).reduce(max));
+  }();
+
+  /// Null when it says far more than any line does, or shows nothing. See [wayOf] for [way].
+  Map<String, Object?>? toAnswer([LineWay? way]) {
     final counts = <(int, FontLook), int>{};
     for (final piece in pieces) {
       counts.update(
@@ -166,8 +192,7 @@ class TextLine {
       );
     }
     final (color, look) = counts.entries.reduce((a, b) => b.value > a.value ? b : a).key;
-    final main = pieces.reduce((a, b) => b.letters.length > a.letters.length ? b : a);
-    final (text, isRightToLeft) = textOf(this);
+    final (:text, :isRightToLeft, :ids) = _written(this, isLeftward: way == LineWay.leftward);
     if (text.length > _mostInText) return null;
     final boxes = [for (final piece in pieces) ?piece.box];
     // Letters without a shape are in no place that a person could tap.
@@ -177,6 +202,8 @@ class TextLine {
       'ids': [for (final piece in pieces) piece.id],
       'text': text,
       'isRightToLeft': isRightToLeft,
+      // Any other line keeps the side on which it starts.
+      if (way == LineWay.endsInColumn) 'isRightAligned': true,
       'box': [
         left,
         top,
@@ -184,14 +211,129 @@ class TextLine {
         boxes.map((box) => box[1] + box[3]).reduce(max) - top,
       ],
       'baseline': main.y,
-      'isLevel': !main.isMirrored && main.angle.abs() < 0.01,
+      'isLevel': isLevel,
       'size': main.size,
       'color': color,
       'isBold': look.isBold,
       'isItalic': look.isItalic,
       'family': look.family,
+      if (_runsOf(ids, color, look) case final runs when runs.isNotEmpty) 'runs': runs,
     };
   }
+
+  /// A line with more words in another look than this is no ordinary one, and gets one look for all of them.
+  static const _mostRuns = 200;
+
+  /// The parts of the text that do not look like most of it: where each starts and ends, its colour, and whether it is bold
+  /// and slanted. [ids] has the text that draws each letter, and null for room.
+  List<List<Object>> _runsOf(List<int?> ids, int color, FontLook look) {
+    final usual = (color, look.isBold, look.isItalic);
+    final looks = {
+      for (final piece in pieces) piece.id: (piece.color, piece.look.isBold, piece.look.isItalic),
+    };
+    if (looks.values.every((other) => other == usual)) return const [];
+    final all = [for (final id in ids) id == null ? null : looks[id]];
+    final runs = <List<Object>>[];
+    (int, bool, bool)? before;
+    for (var i = 0; i < all.length;) {
+      var end = i + 1;
+      while (end < all.length && all[end] == all[i]) {
+        end++;
+      }
+      // Room belongs to the words around it when both look the same.
+      final next = end < all.length ? all[end] : null;
+      final here = all[i] ?? (before == next ? before : null) ?? usual;
+      if (here != usual) {
+        if (runs.isNotEmpty && runs.last[1] == i && here == before) {
+          runs.last[1] = end;
+        } else {
+          runs.add([i, end, here.$1, here.$2, here.$3]);
+        }
+      }
+      before = here;
+      i = end;
+    }
+    return runs.length > _mostRuns ? const [] : runs;
+  }
+}
+
+/// What the lines around a line tell about it.
+enum LineWay {
+  /// It goes from right to left, although most of its letters do not.
+  leftward,
+
+  /// It is a number in a column in which all end at the same place.
+  endsInColumn,
+}
+
+/// What the lines around each of [lines] tell about it, for those about which they tell something.
+Map<TextLine, LineWay> waysOf(List<TextLine> lines) {
+  final level = [
+    for (final line in lines)
+      if (line.isLevel && line.ends != null) line,
+  ]..sort((a, b) => a.main.baseline.compareTo(b.main.baseline));
+  final numbers = [
+    for (final line in level)
+      if (line.isNumber) line,
+  ];
+  final words = [
+    for (final line in level)
+      if (line.hasWords) line,
+  ];
+  return {
+    for (final (i, line) in numbers.indexed)
+      if (_endsInColumn(numbers, i)) line: LineWay.endsInColumn,
+    for (final (i, line) in words.indexed)
+      if (line.isMostlyLeftward == false && _isAmongLeftward(words, i)) line: LineWay.leftward,
+  };
+}
+
+/// The lines near the one at [index] in [lines], which are in the order of their heights, but not those at its own height.
+Iterable<TextLine> _near(List<TextLine> lines, int index) sync* {
+  final TextPiece(:baseline, :size) = lines[index].main;
+  for (final step in const [-1, 1]) {
+    // A small file could put thousands in one place.
+    for (var i = index + step; i >= 0 && i < lines.length && (i - index).abs() <= 100; i += step) {
+      final away = (lines[i].main.baseline - baseline).abs();
+      if (away > size * 12) break;
+      if (away > size * 0.5) yield lines[i];
+    }
+  }
+}
+
+/// Whether the number at [index] ends where others do that start elsewhere. Where more of them only start in the same
+/// place, they are in a column from the left.
+bool _endsInColumn(List<TextLine> numbers, int index) {
+  final line = numbers[index], size = line.main.size;
+  final (left, right) = line.ends!;
+  var ends = 0, starts = 0;
+  for (final other in _near(numbers, index)) {
+    if ((other.main.size - size).abs() > size * 0.2) continue;
+    final (otherLeft, otherRight) = other.ends!;
+    // The last figures do not all reach as far.
+    final hasStart = (otherLeft - left).abs() < size * 0.12;
+    final hasEnd = (otherRight - right).abs() < size * 0.12;
+    if (hasEnd && !hasStart) ends++;
+    if (hasStart && !hasEnd) starts++;
+  }
+  return ends > starts;
+}
+
+/// Whether the line at [index], which has words of both kinds, ends at the right where lines from right to left begin, and
+/// no English line begins where it does.
+bool _isAmongLeftward(List<TextLine> words, int index) {
+  final line = words[index], size = line.main.size;
+  final (left, right) = line.ends!;
+  var isAmong = false;
+  for (final other in _near(words, index)) {
+    final (otherLeft, otherRight) = other.ends!;
+    if (other.isMostlyLeftward ?? false) {
+      isAmong = isAmong || (otherRight - right).abs() < size * 0.2;
+    } else if (other.isMostlyLeftward == null && (otherLeft - left).abs() < size * 0.2) {
+      return false;
+    }
+  }
+  return isAmong;
 }
 
 /// More than any page has. A small file could otherwise keep the app busy for hours.
@@ -819,22 +961,37 @@ bool _isKnown(int unicode) =>
 /// The text of [line] in the order in which it is read, and whether that is from right to left. The text is empty when the
 /// file does not say what all of the letters are.
 (String, bool) textOf(TextLine line) {
-  final (:places, :isRightToLeft, :isKnown) = _read(line);
-  if (!isKnown) return ('', isRightToLeft);
+  final (:text, :isRightToLeft, ids: _) = _written(line, isLeftward: false);
+  return (text, isRightToLeft);
+}
+
+/// See [textOf]. `ids` has the text that draws each letter, and null for room. [isLeftward] is for a line that goes from right
+/// to left although its own words do not say so.
+({String text, bool isRightToLeft, List<int?> ids}) _written(TextLine line, {required bool isLeftward}) {
+  final (:places, :isRightToLeft, :isKnown) = _read(line, isLeftward: isLeftward);
+  if (!isKnown) return (text: '', isRightToLeft: isRightToLeft, ids: const []);
   // One shape can stand for a space and a letter.
   bool isRoom(_Place place) => place.units.every((unit) => unit == 0x20);
   final spaces = _spacesIn(places.where((place) => !isRoom(place)).toList(), line);
-  final text = StringBuffer();
+  final text = StringBuffer(), ids = <int?>[];
   var hasSpace = false, count = 0;
   for (final place in places) {
     hasSpace = hasSpace || place.isAfterGap || isRoom(place);
     if (isRoom(place)) continue;
     if (count > 0) text.write(' ' * (spaces[count] ?? (hasSpace ? 1 : 0)));
+    ids.addAll(List.filled(text.length - ids.length, null));
     text.write(String.fromCharCodes(place.units));
+    ids.addAll(List.filled(text.length - ids.length, place.ids.first));
     hasSpace = false;
     count++;
   }
-  return ('$text'.trim(), isRightToLeft);
+  // There are other kinds of room than a space.
+  final whole = '$text', start = whole.length - whole.trimLeft().length, trimmed = whole.trim();
+  return (
+    text: trimmed,
+    isRightToLeft: isRightToLeft,
+    ids: trimmed.isEmpty ? const [] : ids.sublist(start, start + trimmed.length),
+  );
 }
 
 /// How many spaces fill the wide room before some of [letters], by their number in the order in which they are read. One
@@ -891,7 +1048,7 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
 
 /// Files keep letters in any order, so this goes by their places. The line is not known when one of them is not, because
 /// that one would be lost when the line is typed in again.
-({List<_Place> places, bool isRightToLeft, bool isKnown}) _read(TextLine line) {
+({List<_Place> places, bool isRightToLeft, bool isKnown}) _read(TextLine line, {bool isLeftward = false}) {
   final pieces = [...line.pieces]..sort((a, b) => a.start.compareTo(b.start));
   final units = [
     for (final piece in pieces)
@@ -927,7 +1084,8 @@ Iterable<({String text, bool isAfterGap, List<double> box, List<int> ids})> lett
   }
   final size = line.pieces.map((piece) => piece.size).reduce(max);
   final turnedPair = _turnedPair(places, size);
-  final isRightToLeft = left > right || left > 0 && (_startsWithNumber(places) || turnedPair.isNotEmpty);
+  final isRightToLeft =
+      left > right || left > 0 && (isLeftward || _startsWithNumber(places) || turnedPair.isNotEmpty);
   final known = [
     for (final place in places)
       if (place.units.every(_isKnown)) place,
@@ -1343,6 +1501,24 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
   final isLeftward = List.filled(letters.length, isRightToLeft);
   final isApartFromLine = isRightToLeft ? const <int, bool>{} : _waysOfPairs(letters, pairs, before);
   isApartFromLine.forEach((i, isLeft) => ways[i] = isLeft);
+  // The numbers, with the signs that touch them, such as "$". After Arabic and Dhivehi words those do not go with them.
+  final areOfNumber = [for (final place in letters) _isDigit(place.letter.unicode)];
+  for (final step in const [1, -1]) {
+    var isJoined = false;
+    for (var i = step > 0 ? 0 : letters.length - 1; i >= 0 && i < letters.length; i += step) {
+      if (_isDigit(letters[i].letter.unicode)) {
+        isJoined = true;
+        continue;
+      }
+      final last = i - step;
+      isJoined =
+          isJoined &&
+          !(before[i] != null && _isOfArabicKind(before[i]!)) &&
+          _isSignOfNumber(letters[i].units.first) &&
+          !(step > 0 ? isGap(letters[last], letters[i]) : isGap(letters[i], letters[last]));
+      if (isJoined) areOfNumber[i] = true;
+    }
+  }
   for (var i = 0, last = -1, isAfterPair = false; i < letters.length && !isRightToLeft; i++) {
     final unicode = letters[i].letter.unicode;
     if (_goesRight(unicode) || isApartFromLine[i] == false) {
@@ -1350,7 +1526,7 @@ List<_Place> _inOrder(List<_Place> places, List<double> spaces, double size, {re
       // Numbers in or after such brackets still go with the Dhivehi word before them.
       isAfterPair = !_goesRight(unicode) && before[i] != null && _goesLeft(before[i]!);
     }
-    if (ways[i] != true && !(isAfterPair && _isDigit(unicode))) continue;
+    if (ways[i] != true && !(isAfterPair && areOfNumber[i])) continue;
     if (last >= 0) isLeftward.fillRange(last, i, true);
     isLeftward[last = i] = true;
   }

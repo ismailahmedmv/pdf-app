@@ -23,9 +23,9 @@ enum EditNotice {
     if (session.isUnreadable(page)) return notEditable;
     final items = session.itemsOn(page);
     if (items == null) return null;
-    if (items.isScan) return scan;
+    if (session.isScan(page)) return scan;
     if (!items.canEdit) return notEditable;
-    return items.lines.isEmpty && items.pictures.isEmpty ? nothing : null;
+    return session.isEmpty(page) ? nothing : null;
   }
 
   /// With what the person can do instead.
@@ -41,11 +41,18 @@ enum EditNotice {
 
 /// The bar at the bottom of a phone and a tablet.
 class EditBar extends StatefulWidget {
-  const EditBar({super.key, required this.session, required this.page, required this.onAddText});
+  const EditBar({
+    super.key,
+    required this.session,
+    required this.page,
+    required this.onDelete,
+    required this.onAddText,
+  });
   final EditSession session;
 
   /// The page in view, counted from 0.
   final int page;
+  final VoidCallback onDelete;
   final VoidCallback onAddText;
 
   @override
@@ -77,7 +84,7 @@ class _EditBarState extends State<EditBar> {
 
   @override
   Widget build(BuildContext context) {
-    final EditBar(:session, :page, :onAddText) = widget;
+    final EditBar(:session, :page, :onDelete, :onAddText) = widget;
     final words = context.words;
     final editing = session.editing;
     if (editing == null) _showsSize = false;
@@ -101,24 +108,28 @@ class _EditBarState extends State<EditBar> {
               Row(
                 children: [
                   Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      padding: const EdgeInsets.all(8),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          if (news != null && isBeside && !_showsSize) _News(news),
-                          ..._buttons(words, editing),
-                          // Who has just chosen the size needs its buttons first.
-                          if (news != null && isBeside && _showsSize) _News(news),
-                        ],
+                    child: LayoutBuilder(
+                      builder: (context, room) => SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.all(8),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            if (news != null && isBeside && !_showsSize)
+                              _NewsToFit(news, width: room.maxWidth - 56),
+                            ..._buttons(words, editing),
+                            // Who has just chosen the size needs its buttons first.
+                            if (news != null && isBeside && _showsSize)
+                              _NewsToFit(news, width: room.maxWidth - 56),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                   IconButton(
                     tooltip: words.editDeleteLine,
                     icon: const Icon(Icons.delete_outline),
-                    onPressed: session.delete,
+                    onPressed: onDelete,
                   ),
                   IconButton(
                     tooltip: words.finishTyping,
@@ -140,7 +151,7 @@ class _EditBarState extends State<EditBar> {
                   spacing: 16,
                   children: [
                     TextButton.icon(
-                      onPressed: session.delete,
+                      onPressed: onDelete,
                       icon: const Icon(Icons.delete_outline),
                       label: Text(session.isScanSelected ? words.editDeleteWholePicture : words.delete),
                     ),
@@ -273,9 +284,16 @@ class _AddText extends StatelessWidget {
 
 /// The panel at the left of a computer.
 class EditPanel extends StatelessWidget {
-  const EditPanel({super.key, required this.session, required this.page, required this.onAddText});
+  const EditPanel({
+    super.key,
+    required this.session,
+    required this.page,
+    required this.onDelete,
+    required this.onAddText,
+  });
   final EditSession session;
   final int page;
+  final VoidCallback onDelete;
   final VoidCallback onAddText;
 
   @override
@@ -288,7 +306,7 @@ class EditPanel extends StatelessWidget {
       child: OutlinedButton(onPressed: onAddText, child: Text(words.addText)),
     );
     final delete = OutlinedButton.icon(
-      onPressed: session.delete,
+      onPressed: onDelete,
       icon: const Icon(Icons.delete_outline),
       label: Text(
         editing != null
@@ -347,7 +365,10 @@ String? _newsFor(BuildContext context, EditSession session, EditedLine line) {
   final words = context.words;
   if (session.isTooLong) return words.editTooLong;
   // Letters that are a little wider than those of the file do not matter before anything is typed.
-  if (line.isFull && !line.isUnchanged) return words.editLineFull;
+  if (line.isFull && !line.isUnchanged) {
+    return session.hasReachedColumn ? words.editColumnReached : words.editLineFull;
+  }
+  if (session.runsIntoColumn && !line.isUnchanged) return words.editIntoColumn;
   if (line.line.text.isEmpty && line.text.isEmpty) return words.editUnknownLetters;
   // It is long, and on a small phone the line itself matters more. [_noteFor] says it after the typing.
   return line.line.leavesWords && _roomFor(context) >= 360 ? words.editLeavesWords : null;
@@ -374,8 +395,9 @@ String _hintFor(Words words, EditSession session, int page) => session.isReading
 
 /// Read out when it appears.
 class _News extends StatelessWidget {
-  const _News(this.text);
+  const _News(this.text, {this.scaler});
   final String text;
+  final TextScaler? scaler;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -383,9 +405,40 @@ class _News extends StatelessWidget {
     child: Text(
       text,
       textAlign: TextAlign.center,
+      textScaler: scaler,
       style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
   );
+}
+
+/// As high as the buttons beside it and not wider than [width], in several lines. Large letters get smaller for that, because
+/// one that is cut says nothing. The next button still shows a little, so that people push the row to get to it.
+class _NewsToFit extends StatelessWidget {
+  const _NewsToFit(this.text, {required this.width});
+  final String text;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    const height = 48.0, smallest = 10.0;
+    final style = DefaultTextStyle.of(context).style, size = style.fontSize ?? 14;
+    final painter = TextPainter(
+      text: TextSpan(text: text, style: style),
+      textDirection: Directionality.of(context),
+    );
+    var scaled = MediaQuery.textScalerOf(context).scale(size);
+    for (; scaled > smallest; scaled = max(smallest, scaled - 1)) {
+      painter
+        ..textScaler = TextScaler.linear(scaled / size)
+        ..layout(maxWidth: width);
+      if (painter.height <= height && painter.width <= width) break;
+    }
+    painter.dispose();
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width),
+      child: _News(text, scaler: TextScaler.linear(scaled / size)),
+    );
+  }
 }
 
 List<Widget> _styleButtons(Words words, EditSession session, EditedLine line) => [
@@ -404,7 +457,7 @@ List<Widget> _styleButtons(Words words, EditSession session, EditedLine line) =>
   FilterChip(
     label: Text(words.editBold),
     showCheckmark: false,
-    selected: line.isBold,
+    selected: line.isAllBold,
     onSelected: (isBold) => session.setBold(isBold: isBold),
   ),
 ];

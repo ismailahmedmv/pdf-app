@@ -485,6 +485,26 @@
     "source_text": "Delete line",
     "description": "Button"
   },
+  "editMarkerTitle": "ނަންބަރު ނުވަތަ ތިކި ވެސް ފޮހެލަންވީތަ؟",
+  "@editMarkerTitle": {
+    "source_text": "Delete the number or dot too?",
+    "description": "Question when a line of a list is deleted, and the file has its number or dot apart from it"
+  },
+  "editMarkerText": "މި ފޮޅުވަތުގެ ކުރިމަތީގައި ނަންބަރެއް ނުވަތަ ތިއްޔެއް އެބައޮތެވެ. މި ޓޫލް ބަންދުކުރައްވަންދެން، ތިޔަ ޖަވާބު މީގެ ފަހުން ފޮހެލައްވާ ފޮޅުވަތްތަކަށް ވެސް ހިނގާނެއެވެ.",
+  "@editMarkerText": {
+    "source_text": "There is a number or a dot in front of this line. Your answer also counts for the next lines that you delete, until you close this tool.",
+    "description": "Under editMarkerTitle"
+  },
+  "editMarkerKeep": "ހަމައެކަނި ފޮޅުވަތް",
+  "@editMarkerKeep": {
+    "source_text": "Only the line",
+    "description": "Answer to editMarkerTitle"
+  },
+  "editMarkerDelete": "ދޭތި ވެސް ފޮހެލާ",
+  "@editMarkerDelete": {
+    "source_text": "Delete both",
+    "description": "Answer to editMarkerTitle"
+  },
   "editDeleteWholePicture": "މުޅި ފޮޓޯ ފޮހެލާ",
   "@editDeleteWholePicture": {
     "source_text": "Delete the whole picture",
@@ -494,6 +514,16 @@
   "@editLineFull": {
     "source_text": "The line is full, so its letters get smaller",
     "description": "When a line reaches the edge of the page or what is beside it"
+  },
+  "editColumnReached": "ފޮޅުވަތް ޖެހިގެން އޮތް ކޮލަމާ ހަމައަށް ދެވިއްޖެއެވެ. އެހެންކަމުން އަކުރުތައް ކުޑަވަނީއެވެ",
+  "@editColumnReached": {
+    "source_text": "The line has reached the next column, so its letters get smaller",
+    "description": "When a line reaches the words beside it"
+  },
+  "editIntoColumn": "މި ފޮޅުވަތް ޖެހިގެން އޮތް ކޮލަމަށް ވަދެއްޖެއެވެ",
+  "@editIntoColumn": {
+    "source_text": "This line runs into the next column",
+    "description": "When a line gets so long that it stands where the next column is, which is empty at its height"
   },
   "editTooLong": "މި ލިޔުން މި ފޮޅުވަތަށްވުރެ ދިގުކަމުން އިތުރެއް ނުކުރެވުނެވެ.",
   "@editTooLong": {
@@ -656,6 +686,11 @@
   "@quickFill": {
     "source_text": "Fill in",
     "description": "Button. Fills in a form"
+  },
+  "quickEdit": "އެޑިޓް",
+  "@quickEdit": {
+    "source_text": "Edit",
+    "description": "Short label of a button in the bar at the bottom of a phone: changes the words and pictures of a page"
   },
   "@_home": {
     "description": "The first screen"
@@ -1581,6 +1616,11 @@
   "savedName": "{name} ސޭވްކުރެވިއްޖެއެވެ.",
   "@savedName": {
     "source_text": "Saved {name}."
+  },
+  "savedAs": "{name} ގެ ނަމުގައި ސޭވްކުރެވިއްޖެއެވެ.",
+  "@savedAs": {
+    "source_text": "Saved as {name}.",
+    "description": "On the home screen, after a file was saved while it was being closed"
   },
   "picturesSaved": "{count} ފޮޓޯ ސޭވްކުރެވިއްޖެއެވެ.",
   "@picturesSaved": {
