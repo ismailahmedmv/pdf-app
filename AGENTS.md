@@ -36,9 +36,9 @@ device: they work, but a typed signature looks coarse in the app. Nobody has tri
 | Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
-Pull request 48 has the work on the Swift app that is going on. Finished changes collect there for one bigger next version
-of each app. That version needs a security review and a full test of everything after the commits above. The checks after the last
-releases are done and written down.
+Pull request 48 has the work on the Swift app that is going on. Finished changes collect on `main` for one bigger next
+version of each app. That version needs a security review and a full test of everything after the commits above. The checks
+after the last releases are done and written down.
 
 The shared app is made for Android 7, macOS 12 and Windows 10, and the Swift app for iOS 16.4, and later versions of each. The
 oldest Android version comes from Flutter's own default, so check it after upgrading Flutter.
