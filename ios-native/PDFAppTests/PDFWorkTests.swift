@@ -184,7 +184,7 @@ final class PDFWorkTests: XCTestCase {
             }
             put(.text("Upright \(turn) ދިވެހި"), down: 0, PlacedItem.size(of: "Upright \(turn) ދިވެހި", fontSize: 24))
             put(.tick, down: 50, CGSize(width: 40, height: 40))
-            put(.picture(try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black))), down: 110, CGSize(width: 160, height: 60))
+            put(.signature(try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black))), down: 110, CGSize(width: 160, height: 60))
             let before = PDFWork.picture(of: page, longestSide: 500)
             let data = try PDFWork.write(document)
             keep(data, "placed-\(turn)")
@@ -588,6 +588,178 @@ final class PDFWorkTests: XCTestCase {
         let dhivehi = try XCTUnwrap(app.path(forResource: "dv", ofType: "lproj").flatMap(Bundle.init(path:)))
         for text in ["Home", "Save a copy", "Page %lld of %lld", "Recognise words"] {
             XCTAssertNotEqual(dhivehi.localizedString(forKey: text, value: "missing", table: nil), "missing", text)
+        }
+    }
+
+    // MARK: Sharp signatures
+
+    /// The signature as version 0.1.0 made it: a picture with a fixed number of dots.
+    private func dots(_ name: String) -> UIImage {
+        let text = NSAttributedString(string: name, attributes: [.font: Fonts.signature(64), .foregroundColor: UIColor.black]), size = text.size()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = false
+        return UIGraphicsImageRenderer(size: CGSize(width: ceil(size.width) + 32, height: ceil(size.height) + 16), format: format).image { _ in text.draw(at: CGPoint(x: 16, y: 8)) }
+    }
+
+    /// How much of the ink is neither black nor white. Sharp edges have hardly any.
+    private func blur(_ bytes: [UInt8]) -> Double {
+        let dark = bytes.filter { $0 < 30 }.count
+        return dark == 0 ? .infinity : Double(bytes.filter { (30...225).contains($0) }.count) / Double(dark)
+    }
+
+    private func gray(_ width: Int, _ height: Int, _ draw: (CGContext) -> Void) -> [UInt8] {
+        var bytes = [UInt8](repeating: 255, count: width * height)
+        bytes.withUnsafeMutableBytes { buffer in
+            let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                                    space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            draw(context)
+        }
+        return bytes
+    }
+
+    private func painted(_ signature: Signature, width: Int) -> [UInt8] {
+        let height = Int(CGFloat(width) * signature.size.height / signature.size.width)
+        return gray(width, height) { PlacedItem.paint(.signature(signature), ink: .black, fontSize: 14, size: CGSize(width: width, height: height), in: $0) }
+    }
+
+    private let strokes = [[CGPoint(x: 20, y: 90), CGPoint(x: 60, y: 20), CGPoint(x: 90, y: 100), CGPoint(x: 140, y: 40), CGPoint(x: 200, y: 90)], [CGPoint(x: 150, y: 15)]]
+
+    func testTypedAndDrawnSignaturesAreSharpInEverySize() throws {
+        let typed = try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black)), drawn = try XCTUnwrap(SignatureMaker.drawn(strokes, ink: .black))
+        for (name, signature) in [("typed", typed), ("drawn", drawn), ("dhivehi", try XCTUnwrap(SignatureMaker.typed("އައިޝަތު", ink: .black)))] {
+            guard case .ink(let ink) = signature else { XCTFail("\(name) is made of dots"); continue }
+            XCTAssertTrue(CGRect(origin: .zero, size: ink.size).contains(ink.path.boundingBoxOfPath), "\(name) is cut off")
+            XCTAssertLessThan(blur(painted(signature, width: 3000)), 0.08, name)
+        }
+        XCTAssertGreaterThan(blur(painted(.picture(dots("Aishath")), width: 3000)), blur(painted(typed, width: 3000)) * 2, "Or this test sees nothing")
+        // The same name in the same place as before.
+        XCTAssertEqual(typed.size.width / typed.size.height, dots("Aishath").size.width / dots("Aishath").size.height, accuracy: 0.3)
+        XCTAssertEqual(ink(painted(typed, width: 600)), ink(painted(.picture(dots("Aishath")), width: 600)), accuracy: 0.03)
+        XCTAssertNil(SignatureMaker.typed("  ", ink: .black))
+        XCTAssertNil(SignatureMaker.drawn([[CGPoint(x: 1, y: 1)]], ink: .black))
+        if case .ink? = SignatureMaker.typed("Aishath 😀", ink: .black) { XCTFail("A small picture has no shape and would be lost") }
+    }
+
+    private func ink(_ bytes: [UInt8]) -> Double { bytes.reduce(0) { $0 + 1 - Double($1) / 255 } / Double(bytes.count) }
+
+    /// Whatever quality it is asked for.
+    func testAPhotoOfASignatureUsesAllItsDots() {
+        let picture = dots("Aishath"), width = 150, height = Int(150 * picture.size.height / picture.size.width), room = CGRect(x: 0, y: 0, width: width, height: height)
+        func drawn(_ quality: CGInterpolationQuality, _ draw: @escaping (CGContext) -> Void) -> [UInt8] {
+            gray(width, height) { context in
+                context.interpolationQuality = quality
+                UIGraphicsPushContext(context)
+                draw(context)
+                UIGraphicsPopContext()
+            }
+        }
+        let best = drawn(.high) { _ in picture.draw(in: room) }, quick = drawn(.none) { _ in picture.draw(in: room) }
+        XCTAssertNotEqual(best, quick, "Or this test sees nothing")
+        XCTAssertEqual(drawn(.none) { Signature.picture(picture).draw(in: room, of: $0) }, best)
+    }
+
+    func testASavedSignatureIsSharpToo() throws {
+        for signature in [try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black)), try XCTUnwrap(SignatureMaker.drawn(strokes, ink: .black))] {
+            let document = try sample("beta"), page = document.page(at: 0)!, place = CGRect(x: 100, y: 100, width: 160, height: 160 * signature.size.height / signature.size.width)
+            page.addAnnotation(PlacedItem(.signature(signature), ink: .black, bounds: place))
+            for data in [try PDFWork.write(document), try PDFWork.flattened(document)] {
+                XCTAssertNil(data.range(of: Data("/Image".utf8)), "It is a shape in the file")
+                let saved = try PDFWork.open(data).page(at: 0)!, scale: CGFloat = 12
+                let bytes = gray(Int(place.width * scale), Int(place.height * scale)) { context in
+                    context.translateBy(x: 0, y: place.height * scale)
+                    context.scaleBy(x: scale, y: -scale)
+                    context.translateBy(x: -place.minX, y: -place.minY)
+                    context.setFillColor(gray: 1, alpha: 1)
+                    context.fill(place)
+                    saved.draw(with: .mediaBox, to: context)
+                }
+                XCTAssertLessThan(blur(bytes), 0.1)
+            }
+        }
+    }
+
+    func testTheSignatureIsKeptAsItWasMade() throws {
+        let before = SignatureStore.load()
+        defer {
+            SignatureStore.remove()
+            if let before { try? SignatureStore.save(before) }
+        }
+        SignatureStore.remove()
+        XCTAssertNil(SignatureStore.load())
+        // As version 0.1.0 left it.
+        try XCTUnwrap(dots("Old").pngData()).write(to: AppFolders.support.appendingPathComponent("signature.png"))
+        guard case .picture? = SignatureStore.load() else { return XCTFail("The signature from before an update is lost") }
+        for signature in [try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .blue)), try XCTUnwrap(SignatureMaker.drawn(strokes, ink: .black))] {
+            try SignatureStore.save(signature)
+            let kept = try XCTUnwrap(SignatureStore.load())
+            guard case .ink(let one) = signature, case .ink(let other) = kept else { return XCTFail("It was made of dots") }
+            XCTAssertEqual(one.size.width, other.size.width, accuracy: 0.001)
+            XCTAssertEqual(painted(signature, width: 300), painted(kept, width: 300))
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: AppFolders.support.appendingPathComponent("signature.png").path), "The older one is gone")
+        try SignatureStore.save(.picture(dots("Photo")))
+        guard case .picture? = SignatureStore.load() else { return XCTFail("The older one came back") }
+        SignatureStore.remove()
+        XCTAssertNil(SignatureStore.load())
+        try Data(#"{"steps":"ML","numbers":[1,2],"color":[0,0,0,1],"size":[1,1]}"#.utf8).write(to: AppFolders.support.appendingPathComponent("signature.json"))
+        XCTAssertNil(SignatureStore.load(), "A damaged file does no harm")
+    }
+
+    /// Notes how PDFKit draws what is on a page.
+    private final class Witness: PDFAnnotation {
+        private static let lock = NSLock()
+        private static var seen: [(scale: CGFloat, quality: CGInterpolationQuality)] = []
+        static var all: [(scale: CGFloat, quality: CGInterpolationQuality)] { lock.withLock { seen } }
+        static func forget() { lock.withLock { seen = [] } }
+        override func draw(with box: PDFDisplayBox, in context: CGContext) {
+            let all = context.userSpaceToDeviceSpaceTransform
+            Witness.lock.withLock { Witness.seen.append((hypot(all.a, all.b), context.interpolationQuality)) }
+        }
+    }
+
+    /// On the screen of the device, as wide as the app places it, and close up. The pictures are kept with the files, old and new.
+    @MainActor func testASignatureIsSharpOnTheScreen() async throws {
+        let window = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first)
+        let typed = try XCTUnwrap(SignatureMaker.typed("Aishath", ink: .black))
+        for zoom in [CGFloat(0.7), 4] {
+            var found: [String: Double] = [:]
+            for (name, signature) in [("dots", Signature.picture(dots("Aishath"))), ("shape", typed)] {
+                let document = try sample("beta"), page = document.page(at: 0)!
+                let view = PDFView(frame: CGRect(x: 0, y: 0, width: 300, height: 450))
+                view.displayMode = .singlePage
+                window.addSubview(view)
+                defer { view.removeFromSuperview() }
+                view.document = document
+                view.minScaleFactor = 0.1
+                view.maxScaleFactor = 10
+                view.scaleFactor = zoom
+                let place = CGRect(x: 100, y: 100, width: 160, height: 160 * signature.size.height / signature.size.width)
+                // Close up, only this much of it fits.
+                let part = place.insetBy(dx: 50, dy: 0)
+                page.addAnnotation(PlacedItem(.signature(signature), ink: .black, bounds: place))
+                Witness.forget()
+                page.addAnnotation(Witness(bounds: place, forType: .stamp, withProperties: nil))
+                view.go(to: part, on: page)
+                try await Task.sleep(for: .seconds(2))
+                let shown = view.convert(part, from: page), format = UIGraphicsImageRendererFormat()
+                format.scale = window.screen.scale
+                let picture = UIGraphicsImageRenderer(size: shown.size, format: format).image { _ in
+                    view.drawHierarchy(in: view.bounds.offsetBy(dx: -shown.minX, dy: -shown.minY), afterScreenUpdates: true)
+                }
+                let folder = URL(fileURLWithPath: "/tmp/made")
+                try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+                try? picture.pngData()?.write(to: folder.appendingPathComponent("signature-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")-\(name)-\(zoom).png"))
+                let drawn = Witness.all, wanted = zoom * window.screen.scale
+                let image = try XCTUnwrap(picture.cgImage)
+                let bytes = gray(image.width, image.height) { $0.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height)) }
+                found[name] = blur(bytes)
+                print("EDIT signature", name, zoom, "wanted", wanted, "drawn", Set(drawn.map { "\($0.scale) \($0.quality.rawValue)" }).sorted(), "blur", found[name] ?? 0)
+                XCTAssertGreaterThan(drawn.map(\.scale).max() ?? 0, wanted * 0.95, "PDFKit draws with all dots of the screen")
+            }
+            if zoom > 1 { XCTAssertLessThan(try XCTUnwrap(found["shape"]), try XCTUnwrap(found["dots"]) * 0.75) }
         }
     }
 

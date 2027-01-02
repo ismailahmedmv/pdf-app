@@ -25,7 +25,7 @@ struct SignatureView: View {
     @State private var strokes: [[CGPoint]] = []
     @State private var name = ""
     @State private var photo: PhotosPickerItem?
-    @State private var fromPhoto: UIImage?
+    @State private var fromPhoto: Signature?
     @State private var photoFailed = false
     @State private var ink = Palette.black
     @State private var remember = true
@@ -71,9 +71,9 @@ struct SignatureView: View {
 
     private var showsSaved: Bool { model.signature != nil && !changing }
 
-    private func savedSignature(_ picture: UIImage) -> some View {
+    private func savedSignature(_ picture: Signature) -> some View {
         VStack(spacing: 16) {
-            Image(uiImage: picture).resizable().scaledToFit().padding(16).frame(height: 180).frame(maxWidth: .infinity)
+            Image(uiImage: picture.preview).resizable().scaledToFit().padding(16).frame(height: 180).frame(maxWidth: .infinity)
                 .background(.white, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(.primary.opacity(0.2)))
                 .accessibilityLabel("Your saved signature")
@@ -104,7 +104,7 @@ struct SignatureView: View {
                         .padding(20)
                         .accessibilityIdentifier("typed-signature")
                 case .photo:
-                    if let fromPhoto { Image(uiImage: fromPhoto).resizable().scaledToFit().padding(20) } else {
+                    if let fromPhoto { Image(uiImage: fromPhoto.preview).resizable().scaledToFit().padding(20) } else {
                         PhotosPicker(selection: $photo, matching: .images) {
                             Label(photoFailed ? "Try another photo" : "Choose a photo", systemImage: "photo")
                         }
@@ -150,7 +150,7 @@ struct SignatureView: View {
         }
     }
 
-    private var made: UIImage? {
+    private var made: Signature? {
         switch way {
         case .draw: return SignatureMaker.drawn(strokes, ink: ink.color)
         case .type: return SignatureMaker.typed(name, ink: ink.color)
@@ -169,11 +169,11 @@ struct SignatureView: View {
         }
     }
 
-    private func use(_ picture: UIImage, remember: Bool? = nil) {
+    private func use(_ picture: Signature, remember: Bool? = nil) {
         if let remember { model.keep(signature: picture, remember: remember) }
         model.fillTool = .signature
         dismiss()
-        if let spot { model.place(.picture(picture), at: spot) } else { model.toast = String(localized: "Tap the page where you want to sign") }
+        if let spot { model.place(.signature(picture), at: spot) } else { model.toast = String(localized: "Tap the page where you want to sign") }
     }
 }
 

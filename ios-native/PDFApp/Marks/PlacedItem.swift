@@ -6,7 +6,7 @@ import UIKit
 enum PlacedContent: Equatable {
     case text(String)
     case tick, cross, dot
-    case picture(UIImage)
+    case signature(Signature)
 
     var isText: Bool { if case .text = self { return true } else { return false } }
 
@@ -16,7 +16,7 @@ enum PlacedContent: Equatable {
         case .tick: return String(localized: "Tick")
         case .cross: return String(localized: "Cross")
         case .dot: return String(localized: "Dot")
-        case .picture: return String(localized: "Signature")
+        case .signature: return String(localized: "Signature")
         }
     }
 }
@@ -120,8 +120,8 @@ final class PlacedItem: PDFAnnotation {
         case .text(let text):
             NSAttributedString(string: text, attributes: textAttributes(size: fontSize, ink: ink))
                 .draw(with: room.insetBy(dx: 2, dy: 1), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-        case .picture(let picture):
-            picture.draw(in: room)
+        case .signature(let signature):
+            signature.draw(in: room, of: context)
         case .dot:
             ink.setFill()
             UIBezierPath(ovalIn: room.insetBy(dx: size.width * 0.2, dy: size.height * 0.2)).fill()

@@ -647,9 +647,9 @@ final class EditTests: XCTestCase {
 
     /// A page with these instructions. `start` and `table` can spoil the list of objects.
     private func raw(_ instructions: String, resources: String = "/Font<</F1 5 0 R>>", font: String = "/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[250 300]",
-                     table: String? = nil, page: String = "", more: [String] = [], kids: String = "3 0 R") -> Data {
+                     table: String? = nil, page: String = "", more: [String] = [], kids: String = "3 0 R", root: String = "") -> Data {
         let objects = [
-            "<</Type/Catalog/Pages 2 0 R>>", "<</Type/Pages/Count 1/Kids[\(kids)]>>",
+            "<</Type/Catalog/Pages 2 0 R\(root)>>", "<</Type/Pages/Count 1/Kids[\(kids)]>>",
             "<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]/Contents 4 0 R/Resources<<\(resources)>>\(page)>>",
             "<</Length \(instructions.utf8.count)>>\nstream\n\(instructions)\nendstream", "<</Type/Font\(font)>>",
         ] + more
@@ -1159,6 +1159,14 @@ final class EditTests: XCTestCase {
             let data = raw("BT 3 Tr /F1 10 Tf \((0..<4900).map { "1 0 0 1 \(($0 % 70) * 60) \(($0 / 70) * 12) Tm (Secret) Tj " }.joined()) 0 Tr 1 0 0 1 20 100 Tm (Secret) Tj ET" + String(repeating: " ", count: 20_000_000), font: EditTests.even)
             XCTAssertEqual(count("Secret", in: try taken(data, lines: [0]).all), 0)
         }
+        try time(20, "Marks of the other app that share long lists") {
+            let long = String(repeating: "65 ", count: 150_000), letters = String(repeating: "65 ", count: 5000), rest = "/Baseline 0.7/Size 0.6/Color 0"
+            for (about, count) in [("/Text[\(letters)]/Box[0 0 1 1]/Look[0 0 0 0 0]", 9000), ("/Text[65]/Box[\(long)]/Look[\(long)]", 9000), ("/ActualText(\(String(repeating: "a", count: 1 << 20)))", 9000)] {
+                let content = String(repeating: "/EditedLine /P BDC q 9 0 0 9 9 9 cm /I Do Q EMC ", count: count) + String(repeating: "/EditedLine /P BDC EMC ", count: 50_000)
+                let data = raw(content, resources: "/Properties<</P 6 0 R>>/XObject<</I 7 0 R>>", more: ["<<\(about)\(rest)>>", "<</Subtype/Image/Length 1>>\nstream\nx\nendstream"])
+                XCTAssertEqual(try PageInstructions(SavedFile(data), page: 0).pictures.count, count)
+            }
+        }
         try time(20, "Pages that share pictures") {
             let many = 1500, page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R>>"
             let list = "<</XObject<<" + (0..<many).map { "/P\($0) \($0 + 7) 0 R" }.joined() + ">>>>"
@@ -1181,6 +1189,274 @@ final class EditTests: XCTestCase {
             XCTAssertEqual(try PageInstructions(SavedFile(data), page: 0).lines()?.count, 4900)
             _ = try taken(data, lines: Array(0..<20))
         }
+    }
+
+    // MARK: What a longer line meets
+
+    func testALongerLineSaysWhatItMeets() throws {
+        func meets(_ words: String, _ content: String, line name: String = "one bee", resources: String = "/Font<</F1 5 0 R>>") throws -> EditLine.Meets {
+            let page = try PageEditor(PDFWork.open(raw(content, resources: resources, font: EditTests.even))).page(0)
+            let line = try XCTUnwrap(page.lines.first { $0.text == name }, "\(page.lines.map(\.text))"), others = page.lines.filter { $0.id != line.id }
+            let new = line.with(words, face: line.face, wanted: line.wanted, on: line.room(beside: others, page.pictures.map(\.box), in: page.room))
+            return new.meets(others, page.pictures.map(\.box), rules: page.rules, in: page.room, since: line)
+        }
+        let beside = at(20, 100, "one bee") + at(90, 100, "a hound"), long = "one bee and a good many others"
+        XCTAssertEqual(try meets("one bees", beside), .nothing)
+        XCTAssertEqual(try meets(long, beside), .nextColumn)
+        XCTAssertEqual(try meets(long + long + long, at(20, 100, "one bee")), .nothing, "That is the edge of the page")
+        // A table with an empty cell beside this one. Nothing stops the words there.
+        let table = at(20, 100, "one bee") + "0.5 w 15 95 60 14 re 75 95 60 14 re S "
+        XCTAssertEqual(try meets("one bees", table), .nothing)
+        XCTAssertEqual(try meets(long, table), .edgeOfColumn)
+        XCTAssertEqual(try meets(long, at(20, 100, "one bee") + "0.5 w 15 95 m 190 95 l S 75 20 m 75 60 l S "), .nothing, "Lines below and under the words don't count")
+        // From right to left, it meets what is at the left.
+        let old = EditLine(text: "ކ", wanted: 10, size: 10, color: [0, 0, 0], start: CGPoint(x: 150, y: 100), end: CGPoint(x: 160, y: 100), turn: 0, isLeftwards: true)
+        let side = EditLine(text: "x", wanted: 10, size: 10, color: [0, 0, 0], start: CGPoint(x: 20, y: 100), end: CGPoint(x: 100, y: 100), turn: 0)
+        let page = CGRect(x: 0, y: 0, width: 200, height: 200), new = old.with(String(repeating: "ކަނޑު ", count: 8), face: old.face, wanted: 10, on: old.room(beside: [side], in: page))
+        XCTAssertEqual(new.meets([side], rules: [], in: page, since: old), .nextColumn)
+        XCTAssertEqual(new.meets([], rules: [PageRule(from: CGPoint(x: 130, y: 90), to: CGPoint(x: 130, y: 120), isLine: true)], in: page, since: old), .edgeOfColumn)
+        XCTAssertEqual(Set([EditBar.warning(.nothing, isFull: true), EditBar.warning(.nextColumn, isFull: true), EditBar.warning(.edgeOfColumn, isFull: false)]).count, 3)
+        XCTAssertNil(EditBar.warning(.nothing, isFull: false))
+    }
+
+    func testTheToolWarnsWhileThePersonTypes() async throws {
+        let model = try open(raw(at(20, 100, "one bee") + "0.5 w 15 95 60 14 re 75 95 60 14 re S ", font: EditTests.even), "table"), tool = try await edit(model)
+        tool.edit(try XCTUnwrap(tool.lines(0).first), page: 0)
+        XCTAssertEqual(tool.meets, .nothing)
+        tool.write("one bee and a good many")
+        XCTAssertEqual(tool.meets, .edgeOfColumn)
+        XCTAssertEqual(tool.typing?.now.text, "one bee and a good many", "It is a warning, and the person decides")
+        tool.write("one bee")
+        XCTAssertEqual(tool.meets, .nothing)
+    }
+
+    // MARK: Pages that can't be edited
+
+    func testAPageThatCantBeWrittenAgainSaysSoAtOnce() async throws {
+        // Unseen words that are longer than any line. The page can be read, but nothing may go from it.
+        let hidden = "BT 3 Tr /F1 1 Tf 10 150 Td (\(String(repeating: "a", count: 6000))) Tj ET "
+        let data = raw(at(20, 100, "one bee") + hidden, font: EditTests.even), editor = try PageEditor(PDFWork.open(data))
+        XCTAssertEqual(editor.page(0).lines.count, 1)
+        XCTAssertFalse(editor.canChange(0))
+        let model = try open(data, "stuck"), tool = try await edit(model)
+        try await wait("answer") { tool.page(0)?.isKnown == false }
+        XCTAssertEqual(tool.lines(0), [])
+        XCTAssertNotNil(tool.page(0)?.problem)
+        tool.tap(Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 30, y: 103)))
+        XCTAssertEqual(model.toast, tool.page(0)?.problem)
+        XCTAssertNil(tool.typing)
+        XCTAssertNil(model.message, "No window in the way")
+    }
+
+    /// Done also changes what the file says to screen readers.
+    func testWhatOnlyDoneWouldRefuseIsSaidAtOnce() throws {
+        for (depth, isFine) in [(10, true), (120, false)] {
+            // Each one holds the next, and the last one holds the words.
+            let chain = (0..<depth).map { "<</Type/StructElem/S/Div/P \($0 + 6) 0 R/Pg 3 0 R/K \($0 + 1 < depth ? "[\($0 + 8) 0 R]" : "0")>>" }
+            let data = raw("/P <</MCID 0>> BDC " + at(20, 100, "one bee") + "EMC", font: EditTests.even, more: ["<</Type/StructTreeRoot/K 7 0 R>>"] + chain, root: "/MarkInfo<</Marked true>>/StructTreeRoot 6 0 R")
+            XCTAssertEqual(try SavedFile(data).canChangeStructure(), isFine, "\(depth)")
+            let document = try PDFWork.open(data), editor = try PageEditor(PDFWork.open(data))
+            let isDone = (try? editor.finished([0: PageEdit(goneLines: [0])], like: document)) != nil
+            XCTAssertEqual(editor.canChange(0), isDone, "\(depth)")
+        }
+    }
+
+    func testThePlaceOfADeletedPictureSaysNothing() async throws {
+        let scan = "q 60 0 0 40 100 20 cm /New1 Do Q BT 3 Tr /F1 10 Tf 110 30 Td (hound) Tj 0 Tr ET "
+        let data = raw(at(20, 100, "one bee") + scan, resources: "/Font<</F1 5 0 R>>/XObject<</New1 6 0 R>>", font: EditTests.even,
+                       more: ["<</Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Length 1>>\nstream\n!\nendstream"])
+        let model = try open(data, "partial"), tool = try await edit(model), spot = Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 120, y: 33))
+        tool.tap(spot)
+        XCTAssertNotNil(tool.picture)
+        tool.deletePicture()
+        XCTAssertEqual(tool.pictures(0), [])
+        tool.tap(spot)
+        XCTAssertNil(model.toast)
+        XCTAssertNil(tool.picture)
+    }
+
+    /// On the narrowest screen, with the largest of the ordinary letters, in both languages.
+    func testReasonsFitInAMessage() throws {
+        let texts = ["These words can't be edited. They are in the file in a way that the app can't change.", "This page can't be edited. It is built in a way that the app doesn't know.",
+                     "This page is a scan. Its words are part of one picture, so you can't edit them."]
+        let dhivehi = try XCTUnwrap(Bundle.main.path(forResource: "dv", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let font = UIFont.preferredFont(forTextStyle: .subheadline, compatibleWith: UITraitCollection(preferredContentSizeCategory: .extraExtraExtraLarge))
+        for text in texts + texts.map({ dhivehi.localizedString(forKey: $0, value: "missing", table: nil) }) {
+            XCTAssertNotEqual(text, "missing")
+            let high = (text as NSString).boundingRect(with: CGSize(width: 240, height: 9999), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil).height
+            XCTAssertLessThanOrEqual((high / font.lineHeight).rounded(), CGFloat(Toast.lines), text)
+            XCTAssertGreaterThan(Toast.seconds(text), 4, text)
+        }
+        XCTAssertEqual(Toast.seconds("Saved"), 3)
+    }
+
+    func testATapOnWhatCantBeEditedSaysWhy() async throws {
+        let scan = try open(made("scan.pdf"), "scan"), tool = try await edit(scan)
+        XCTAssertNotNil(tool.page(0)?.problem)
+        tool.tap(Spot(page: scan.document.page(at: 0)!, point: CGPoint(x: 100, y: 100)))
+        XCTAssertEqual(scan.toast, tool.page(0)?.problem)
+
+        // Slanted words beside a line that can be edited.
+        let slanted = try open(raw(at(20, 100, "one bee") + "BT /F1 20 Tf 0.9 0.43 -0.43 0.9 60 20 Tm (hound) Tj ET ", font: EditTests.even), "slanted"), other = try await edit(slanted)
+        let page = slanted.document.page(at: 0)!, line = try XCTUnwrap(other.lines(0).first)
+        XCTAssertNil(other.page(0)?.problem)
+        other.tap(Spot(page: page, point: CGPoint(x: 180, y: 180)))
+        XCTAssertNil(slanted.toast, "Nothing is there")
+        let word = try XCTUnwrap(slanted.document.findString("hound", withOptions: []).first).bounds(for: page)
+        other.tap(Spot(page: page, point: CGPoint(x: word.midX, y: word.midY)))
+        XCTAssertNotNil(slanted.toast)
+        slanted.toast = nil
+        other.tap(Spot(page: page, point: CGPoint(x: line.box.midX, y: line.box.midY)))
+        XCTAssertNil(slanted.toast)
+        XCTAssertNotNil(other.typing)
+        other.deleteLine()
+        other.tap(Spot(page: page, point: CGPoint(x: line.box.midX, y: line.box.midY)))
+        XCTAssertNil(slanted.toast, "These words are gone for the person")
+    }
+
+    func testEveryOrdinaryPageCanBeChanged() throws {
+        for name in ["browser", "instructions", "layout", "turned", "shared", "spoken", "pictures", "tagged", "dhivehi_office"] {
+            let editor = try PageEditor(PDFWork.open(made(name + ".pdf")))
+            for index in 0..<(try PDFWork.open(made(name + ".pdf")).pageCount) where editor.page(index).problem == nil { XCTAssertTrue(editor.canChange(index), "\(name) \(index)") }
+        }
+    }
+
+    // MARK: Lines that were changed in the other app
+
+    /// A page as `written_line.dart` in the shared app leaves it: a picture, the facts in its mark, and unseen words in a font
+    /// that draws nothing. The line starts at 34 and ends at 106, 96 above the bottom, and is 12 high.
+    private func changedElsewhere(_ text: String = "Ask example.com", look: String = "1 1 0 0 0", page: String = "", before: String = "", isMarked: Bool = true) -> Data {
+        let codes = Array(text.utf16), wide = 72.0 / Double(codes.count)
+        let facts = "/Text [\(codes.map(String.init).joined(separator: " "))] /Box [0.050000 0.100000 0.900000 0.800000] /Baseline 0.700000 /Size 0.600000 /Color 4278190335 /Look [\(look)]"
+        let shown = codes.indices.map { String(format: "%02x", $0 + 1) }.joined()
+        let content = at(20, 150, "one bee") + before + (isMarked ? "/EditedLine <<\(facts)>> BDC\n" : "") + "q 80.0 0.0 0.0 20.0 30.0 90.0 cm /New1 Do Q\n"
+            + "q BT 3 Tr /NewText0 12.0000 Tf 1.0000 0.0000 0.0000 1.0000 34.0000 96.0000 Tm <\(shown)> Tj ET Q\n" + (isMarked ? "EMC\n" : "")
+        let names = "/CIDInit /ProcSet findresource begin\n12 dict begin\nbegincmap\n/CMapName /EditedLine def\n/CMapType 2 def\n1 begincodespacerange\n<00> <FF>\nendcodespacerange\n"
+            + "\(codes.count) beginbfchar\n" + codes.enumerated().map { String(format: "<%02X> <%04X>\n", $0 + 1, Int($1)) }.joined() + "endbfchar\nendcmap\nCMapName currentdict /CMap defineresource pop\nend\nend\n"
+        let width = String(format: "%.1f", wide / 12 * 1000), shape = "\(width) 0 0 -200 \(width) 800 d1"
+        return raw(content, resources: "/Font<</F1 5 0 R/NewText0 7 0 R>>/XObject<</New1 6 0 R>>", font: EditTests.even, page: page, more: [
+            "<</Type/XObject/Subtype/Image/Width 1/Height 1/ColorSpace/DeviceGray/BitsPerComponent 8/Length 1>>\nstream\n!\nendstream",
+            "<</Type/Font/Subtype/Type3/FontBBox[0 -200 \(width) 800]/FontMatrix[0.001 0 0 0.001 0 0]/Resources<<>>/Encoding<</Type/Encoding/Differences[1 \(codes.indices.map { "/u\($0 + 1)" }.joined())]>>"
+                + "/FirstChar 1/LastChar \(codes.count)/Widths[\(codes.map { _ in width }.joined(separator: " "))]/CharProcs<<\(codes.indices.map { "/u\($0 + 1) 9 0 R" }.joined())>>/ToUnicode 8 0 R>>",
+            "<</Length \(names.utf8.count)>>\nstream\n\(names)\nendstream", "<</Length \(shape.utf8.count)>>\nstream\n\(shape)\nendstream",
+        ])
+    }
+
+    func testALineChangedInTheOtherAppCanBeTypedInAgain() async throws {
+        let model = try open(changedElsewhere(), "elsewhere")
+        var tool = try await edit(model)
+        XCTAssertEqual(Set(tool.lines(0).map(\.text)), ["one bee", "Ask example.com"])
+        XCTAssertEqual(tool.pictures(0), [], "It is a line, and no picture to delete")
+        let line = try XCTUnwrap(tool.lines(0).first { $0.text == "Ask example.com" })
+        XCTAssertEqual(line.face, TextFace(isSerif: true, isBold: true))
+        XCTAssertEqual(line.color, [0, 0, 1])
+        XCTAssertEqual(line.size, 12, accuracy: 0.01)
+        XCTAssertEqual(hypot(line.start.x - 34, line.start.y - 96) + hypot(line.end.x - 106, line.end.y - 96), 0, accuracy: 0.1)
+        // Looking is not changing.
+        tool.tap(Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 70, y: 99)))
+        XCTAssertEqual(tool.typing?.old, line)
+        tool.finishTyping()
+        XCTAssertFalse(model.toolHasWork)
+
+        tool.edit(line, page: 0)
+        tool.write("Ask us at ten")
+        let page = try XCTUnwrap(model.document.page(at: 0) as? DarkPage)
+        try await wait("preview") { page.standIn != nil }
+        let draft = try DarkPage.withoutDark { try PDFWork.open(XCTUnwrap(model.coverDraft)(PDFWork.open(PDFWork.write(model.document)))) }
+        XCTAssertTrue((draft.page(at: 0)!.string ?? "").contains("Ask us at ten"), "Unfinished work has it too")
+        tool.finishTyping()
+        XCTAssertEqual(Set(tool.lines(0).map(\.text)), ["one bee", "Ask us at ten"])
+        model.undo()
+        XCTAssertEqual(Set(tool.lines(0).map(\.text)), ["one bee", "Ask example.com"])
+        model.redo()
+        model.finishTool()
+        try await wait("done \(model.message ?? "")") { model.mode == .reading && !model.busy }
+        let data = try PDFWork.write(model.document), words = model.document.page(at: 0)!.string ?? ""
+        XCTAssertTrue(words.contains("Ask us at ten"), words)
+        XCTAssertFalse(words.contains("example"), "The unseen words went too: \(words)")
+        XCTAssertNil(data.range(of: Data("/Image".utf8)), "And the picture")
+        tool = try await edit(model)
+        XCTAssertEqual(Set(tool.lines(0).map(\.text)), ["one bee", "Ask us at ten"])
+        XCTAssertEqual(tool.pictures(0), [])
+    }
+
+    func testDeletingALineOfTheOtherAppAndItsLink() throws {
+        let link = "/Annots[<</Type/Annot/Subtype/Link/Rect[34 92 106 108]/Border[0 0 0]/A<</S/URI/URI(https://example.com)>>>>]"
+        let data = changedElsewhere(page: link), document = try PDFWork.open(data)
+        let editor = try PageEditor(PDFWork.open(data), source: OriginalPage.Source(file: data, password: nil, pages: [(0, [])]))
+        let page = editor.page(0), line = try XCTUnwrap(page.lines.first { $0.picture != nil }), picture = try XCTUnwrap(line.picture)
+        func links(_ words: String?) throws -> Int {
+            let new = words.map { [line.with($0, face: line.face, wanted: line.wanted, on: page.room)] } ?? []
+            let result = try PDFWork.open(editor.finished([0: PageEdit(gonePictures: [picture], pictureStarts: [picture: line.start], added: new)], like: document)).page(at: 0)!
+            XCTAssertEqual(result.string?.contains("Ask example.com"), false)
+            XCTAssertEqual(result.string?.contains("one bee"), true)
+            return result.annotations.filter { $0.type == "Link" }.count
+        }
+        let bee = try XCTUnwrap(page.lines.first { $0.text == "one bee" }?.number)
+        XCTAssertEqual(try PDFWork.open(editor.finished([0: PageEdit(goneLines: [bee])], like: document)).page(at: 0)!.annotations.filter { $0.type == "Link" }.count, 1, "Or this test sees nothing")
+        XCTAssertEqual(try links(nil), 0)
+        XCTAssertEqual(try links("Other words"), 0)
+        XCTAssertEqual(try links("Now ask example.com"), 1, "The same words are still there")
+        XCTAssertEqual(try links("Look at example.com"), 1, "The address is still there")
+        XCTAssertEqual(try links("Look at example.community"), 0, "Another address")
+        XCTAssertThrowsError(try editor.finished([0: PageEdit(gonePictures: [picture], pictureStarts: [picture: .zero])], like: document), "Another copy with other pictures")
+    }
+
+    /// The font of the unseen words says which letters they were.
+    func testTheOldWordsGoWithTheirPictureOnly() throws {
+        // PDFKit leaves the mark out of its copy, so only the original says what belongs together.
+        let behind = "q 120 0 0 40 20 80 cm /New1 Do Q\n", file = try SavedFile(changedElsewhere(before: behind, isMarked: false))
+        let original = try XCTUnwrap(PDFDocument(data: changedElsewhere(before: behind))?.page(at: 0)?.pageRef.flatMap(OriginalPage.letters))
+        let page = try PageInstructions(file, page: 0, original: original)
+        XCTAssertEqual(Array(page.written.keys), [1])
+        for (picture, stays) in [(0, true), (1, false)] {
+            let gone = [page.pictures[picture]], words = page.hidden(on: gone)
+            let done = try file.with([0: SavedFile.Change(instructions: page.without(words: words, pictures: gone), unused: page.unused(words: words, pictures: gone))])
+            let all = try everything(in: SavedFile(done), done)
+            XCTAssertEqual(all.contains("Type3"), stays)
+            XCTAssertEqual(all.contains("<0102"), stays, "The numbers of its letters")
+        }
+        // The same with the copy that PDFKit makes here. In iOS 26.2 it has neither these words nor their font any more.
+        let data = changedElsewhere(), document = try PDFWork.open(data)
+        keep(try PDFWork.plain(PDFWork.open(data)), "elsewhere")
+        let editor = try PageEditor(PDFWork.open(data), source: OriginalPage.Source(file: data, password: nil, pages: [(0, [])]))
+        let line = try XCTUnwrap(editor.page(0).lines.first { $0.picture != nil }), picture = try XCTUnwrap(line.picture)
+        for added in [[], [line.with("Ask us", face: line.face, wanted: line.wanted, on: editor.page(0).room)]] {
+            let done = try editor.finished([0: PageEdit(gonePictures: [picture], pictureStarts: [picture: line.start], added: added)], like: document)
+            XCTAssertFalse(try everything(in: SavedFile(done), done).contains("Type3"))
+        }
+    }
+
+    func testOnlyAWholeMarkMakesALine() throws {
+        func lines(_ data: Data) throws -> [EditLine] { try PageEditor(PDFWork.open(data), source: OriginalPage.Source(file: data, password: nil, pages: [(0, [])])).page(0).lines.filter { $0.picture != nil } }
+        func changed(_ from: String, _ to: String) throws -> Int {
+            let text = String(decoding: changedElsewhere(), as: UTF8.self)
+            XCTAssertTrue(text.contains(from), from)
+            // As long as before, so that the places in the file stay right.
+            return try lines(Data(text.replacingOccurrences(of: from, with: to.padding(toLength: from.count, withPad: " ", startingAt: 0)).utf8)).count
+        }
+        XCTAssertEqual(try changed("/Look", "/Look"), 1)
+        for (from, to) in [("/Look [1", "/Look [7"), ("/Size 0.600000", "/Size 0"), ("/Baseline 0.700000", "/Baseline 9"), ("/Box [0.050000", "/Box ["), ("/Color 4278190335", "/Color -1"),
+                           ("/Text [65", "/Text [ 7"), ("/Text [65", "/Text [-1"), ("/EditedLine <<", "/OtherLine <<")] { XCTAssertEqual(try changed(from, to), 0, to) }
+        // The other app also says which words of the line look different. Here the line has one look.
+        let plain = try XCTUnwrap(lines(changedElsewhere()).first), mixed = try XCTUnwrap(lines(changedElsewhere(look: "1 1 0 0 0] /Runs [0 3 4294901760 0 0")).first)
+        XCTAssertEqual([mixed.text, "\(mixed.face)", "\(mixed.color)"], [plain.text, "\(plain.face)", "\(plain.color)"])
+        let dhivehi = try XCTUnwrap(lines(changedElsewhere("ބޯޓު 2026-03-12", look: "0 0 0 1 1")).first)
+        XCTAssertEqual(dhivehi.text, "ބޯޓު 2026-03-12")
+        XCTAssertTrue(dhivehi.isLeftwards)
+        XCTAssertEqual(dhivehi.with("ބޯޓު", face: dhivehi.face, wanted: dhivehi.wanted, on: .infinite).end, dhivehi.end, "It stays at the right")
+        // On pages that are turned, the picture is too.
+        let facts = try XCTUnwrap(WrittenLine.Facts(["Text": .list([.word("65")]), "Box": .list(["0.1", "0.1", "0.8", "0.8"].map { .word($0) }), "Baseline": .word("0.75"), "Size": .word("0.5"),
+                                                     "Color": .word("4278190080"), "Look": .list(Array(repeating: .word("0"), count: 5))]))
+        for (turn, matrix, start, end) in [(90, CGAffineTransform(a: 0, b: 100, c: -20, d: 0, tx: 50, ty: 10), CGPoint(x: 45, y: 20), CGPoint(x: 45, y: 100)),
+                                           (180, CGAffineTransform(a: -100, b: 0, c: 0, d: -20, tx: 150, ty: 50), CGPoint(x: 140, y: 45), CGPoint(x: 60, y: 45)),
+                                           (270, CGAffineTransform(a: 0, b: -100, c: 20, d: 0, tx: 50, ty: 150), CGPoint(x: 55, y: 140), CGPoint(x: 55, y: 60))] {
+            let line = try XCTUnwrap(WrittenLine(matrix: matrix, facts: facts).line(picture: 0))
+            XCTAssertEqual(line.turn, turn)
+            XCTAssertEqual(line.size, 10, accuracy: 0.001)
+            XCTAssertEqual(hypot(line.start.x - start.x, line.start.y - start.y) + hypot(line.end.x - end.x, line.end.y - end.y), 0, accuracy: 0.001, "\(turn)")
+        }
+        XCTAssertNil(WrittenLine(matrix: CGAffineTransform(a: 80, b: 30, c: -6, d: 18, tx: 0, ty: 0), facts: facts).line(picture: 0), "Slanted")
     }
 
     func testADeletedPictureLeavesTheFile() throws {

@@ -111,6 +111,8 @@ struct PageInstructions {
         /// What the file knows it by.
         var number: Int?
         var words: Set<Int> = [], pictures: Set<Int> = []
+        /// What its mark says about it, or the name of the list that does.
+        var name: String?, about: [String: PDFItem] = [:]
     }
 
     let bytes: [UInt8]
@@ -123,6 +125,12 @@ struct PageInstructions {
     /// Where the page uses what is said about its parts under a name.
     private var named: [Part] = []
     private var changedLines: [ChangedLine] = []
+    /// The lines that the shared app has drawn as pictures, as far as this page says so itself.
+    private var ownWritten: [WrittenLine] = []
+    /// The same on this page or on the original, by the numbers of their pictures. PDFKit leaves their marks out of its copy.
+    private(set) var written: [Int: WrittenLine] = [:]
+    /// The unseen words that belong to them.
+    private var writtenParts: [Int: Set<Int>] = [:]
     private var fonts: Set<String> = []
     /// How many times the state of the page was kept and never given back, and the other way round.
     private var left = 0, missing = 0
@@ -139,8 +147,28 @@ struct PageInstructions {
         self.resources = resources
         try read()
         readActualText()
+        ownWritten = changedLines.compactMap { line in
+            // Only now, because a small file can have very many marks.
+            guard line.whole != nil, line.pictures.count == 1, let picture = line.pictures.first,
+                  let facts = line.name.map(resources.written) ?? WrittenLine.Facts(line.about) else { return nil }
+            return WrittenLine(matrix: pictures[picture].matrix, facts: facts, words: line.words.map { words[$0].start })
+        }
+        findWritten(ownWritten + (original?.ownWritten.map { $0.moved(by: moved) } ?? []))
         if let original { takeLetters(of: original, moved) }
         if !isOriginal { findParts() }
+    }
+
+    /// Each line belongs to the picture that is in its place.
+    private mutating func findWritten(_ lines: [WrittenLine]) {
+        // More than any page has.
+        guard !lines.isEmpty, lines.count * pictures.count <= 10_000_000 else { return }
+        for line in lines { if let picture = pictures.indices.first(where: { written[$0] == nil && line.isIn(pictures[$0].matrix) }) { written[picture] = line } }
+        // Without its mark, nothing else says that these words and their font belong to the picture.
+        let unseen = words.indices.filter { words[$0].isHidden }, count = written.values.reduce(0) { $0 + $1.words.count }
+        guard count * unseen.count <= 10_000_000 else { return }
+        for (picture, line) in written {
+            writtenParts[picture] = Set(unseen.filter { index in line.words.contains { hypot($0.x - words[index].start.x, $0.y - words[index].start.y) < 0.2 } })
+        }
     }
 
     /// PDFKit leaves out which letters a shape stands for when it is more than one, and what the page itself says about it.
@@ -257,14 +285,21 @@ struct PageInstructions {
     }
 
     /// The words that the shared app has put over the pictures of its changed lines.
-    var writtenWords: Set<Int> { changedLines.filter { $0.isClosed && !$0.pictures.isEmpty }.reduce(into: []) { $0.formUnion($1.words) } }
+    var writtenWords: Set<Int> {
+        writtenParts.values.reduce(into: changedLines.filter { $0.isClosed && !$0.pictures.isEmpty }.reduce(into: []) { $0.formUnion($1.words) }) { $0.formUnion($1) }
+    }
+
+    /// Those that go with these pictures.
+    private func writtenWords(on gone: [Picture]) -> Set<Int> {
+        let marked = changed(gone).filter(\.isClosed).reduce(into: Set<Int>()) { $0.formUnion($1.words) }
+        return writtenParts.filter { gone.contains(pictures[$0.key]) }.values.reduce(into: marked) { $0.formUnion($1) }
+    }
 
     /// Recognised words that lie on these pictures. They mean nothing without them.
     func hidden(on gone: [Picture]) -> [Words] {
         let boxes = gone.map { CGRect(x: 0, y: 0, width: 1, height: 1).applying($0.matrix) }
         // The words of a changed line go with its own picture, and stay when only one behind it goes.
-        let all = writtenWords
-        let changed = changed(gone).filter(\.isClosed).reduce(into: Set<Int>()) { $0.formUnion($1.words) }
+        let all = writtenWords, changed = writtenWords(on: gone)
         return words.enumerated().filter { number, piece in
             guard piece.isHidden else { return false }
             if all.contains(number) { return changed.contains(number) }
@@ -300,7 +335,7 @@ struct PageInstructions {
     func unused(words gone: [Words], pictures gonePictures: [Picture]) -> [String: Set<String>] {
         let spoken = PageInstructions.spoken(gone), places = Set(spoken.map(\.place)), wordPlaces = Set(gone.map(\.place))
         // Such a font is made for one line and says which letters it has. Other fonts can stay.
-        let own = changed(gonePictures).flatMap(\.words).map { words[$0] }.filter { wordPlaces.contains($0.place) }.map(\.font)
+        let own = writtenWords(on: gonePictures).union(changed(gonePictures).flatMap(\.words)).map { words[$0] }.filter { wordPlaces.contains($0.place) }.map(\.font)
         return ["Font": Set(own).subtracting(words.filter { !wordPlaces.contains($0.place) }.map(\.font)),
                 "XObject": Set(gonePictures.map(\.name)).subtracting(pictures.filter { !gonePictures.contains($0) }.map(\.name)),
                 "Properties": Set(spoken.compactMap(\.name)).subtracting(named.filter { !places.contains($0.place) }.compactMap(\.name))].filter { !$0.value.isEmpty }
@@ -493,9 +528,9 @@ struct PageInstructions {
             case "BMC": parts = Parts(nil, in: parts)
             case "BDC":
                 let name = items.last?.name, about = name.map { resources.facts($0) } ?? items.last?.map ?? [:]
-                let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil }, text: about["ActualText"]?.text)
+                let part = Part(place: place, number: about["MCID"]?.int, name: name, hasWords: PDFItem.words.contains { about[$0] != nil }, text: about["ActualText"]?.shortText)
                 if name != nil { named.append(part) }
-                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts?.count ?? 0, depth: kept.count, number: part.number)) }
+                if items.first?.name == "EditedLine" { open.append(ChangedLine(mark: place, level: parts?.count ?? 0, depth: kept.count, number: part.number, name: name, about: name == nil ? about : [:])) }
                 parts = Parts(part.number == nil && !part.hasWords ? nil : part, in: parts)
             case "EMC":
                 parts = parts?.outer
@@ -631,7 +666,7 @@ struct PageInstructions {
         }
     }
 
-    private static func turn(_ matrix: CGAffineTransform) -> CGFloat? {
+    static func turn(_ matrix: CGAffineTransform) -> CGFloat? {
         guard matrix.a * matrix.d - matrix.b * matrix.c > 0 else { return nil }
         let quarters = atan2(matrix.b, matrix.a) * 2 / .pi
         guard abs(quarters - quarters.rounded()) < 0.01 else { return nil }
@@ -664,6 +699,7 @@ final class Resources {
     private var fonts: [String: PageFont?] = [:]
     private let lists = FontLists()
     private var groups: [String: [String: PDFItem]] = [:], maps: [String: [String: PDFItem]] = [:]
+    private var lines: [String: WrittenLine.Facts?] = [:]
 
     init(file: SavedFile, items: [String: PDFItem]) {
         self.file = file
@@ -677,9 +713,12 @@ final class Resources {
     }
 
     private func map(_ kind: String, _ name: String) -> [String: PDFItem] {
-        let key = kind + "/" + name
+        let item = item(kind, name)
+        // Many names can stand for one long list.
+        var key = kind + "/" + name
+        if case .ref(let number)? = item { key = "\(number)" }
         if let known = maps[key] { return known }
-        let map = (try? file.follow(item(kind, name))?.map) ?? [:]
+        let map = (try? file.follow(item)?.map) ?? [:]
         maps[key] = map
         return map
     }
@@ -698,6 +737,14 @@ final class Resources {
 
     /// What the file says about a part of the page.
     func facts(_ name: String) -> [String: PDFItem] { map("Properties", name) }
+
+    /// The same for a line of the other app. Many marks can share one long list.
+    func written(_ name: String) -> WrittenLine.Facts? {
+        if let known = lines[name] { return known }
+        let line = WrittenLine.Facts(facts(name))
+        lines[name] = .some(line)
+        return line
+    }
 
     fileprivate func font(_ name: String) -> PageFont? {
         if let known = fonts[name] { return known }

@@ -142,7 +142,7 @@ struct ToolChoices: View {
     private var chosenItem: some View {
         HStack(spacing: 4) {
             if let item = model.selected {
-                if case .picture = item.content {} else if model.mode == .fill {
+                if case .signature = item.content {} else if model.mode == .fill {
                     ColorDots(choices: Palette.inks, chosen: model.ink) { model.ink = $0.color }
                 }
                 if model.mode == .fill { sizeButtons }

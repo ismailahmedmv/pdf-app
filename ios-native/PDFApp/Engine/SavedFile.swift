@@ -25,6 +25,9 @@ indirect enum PDFItem: Hashable {
         return String(data: data, encoding: .isoLatin1)
     }
 
+    /// The same for a few letters. Longer ones stay unread, because many places can share one that is very long.
+    var shortText: String? { if case .string(let data) = self, data.count <= 64 { return text } else { return nil } }
+
     /// Where a file keeps words for screen readers.
     static let words = ["ActualText", "Alt", "E", "T"]
 
@@ -559,6 +562,9 @@ struct SavedFile {
         }
         return result.filter { !$0.value.isEmpty }
     }
+
+    /// Whether it can be changed at all. `with` doesn't look at it for a file with only one page.
+    func canChangeStructure() -> Bool { (try? structure(without: [0: []])) != nil }
 
     /// The objects of the structure that change when it forgets the words of some parts. A file can repeat all its words
     /// there for screen readers: for the part itself, and for everything that it is in.

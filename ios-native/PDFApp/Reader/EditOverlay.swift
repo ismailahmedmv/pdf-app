@@ -12,19 +12,20 @@ struct EditChoices: View {
                 BarButton(name: String(localized: "Delete"), symbol: "trash") { tool.deletePicture() }.frame(maxWidth: 120)
                 BarButton(name: String(localized: "Cancel"), symbol: "xmark") { tool.unchoose() }.frame(maxWidth: 120)
             }
-        } else if let page = tool.pages[model.pageIndex], page.lines.isEmpty, page.pictures.isEmpty {
+        } else if let page = tool.pages[model.pageIndex], let problem = page.problem {
             HStack(spacing: 12) {
                 Image(systemName: page.isScan ? "photo" : "info.circle").foregroundStyle(.secondary).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(!page.isKnown ? "The words in this PDF can't be edited. The file is built in a way that the app doesn't know."
-                        : page.isScan ? "This page is a scan. Its words are part of one picture, so you can't edit them." : "There is nothing on this page that the app can edit.")
-                        .font(.subheadline)
+                    Text(problem).font(.subheadline)
                     Text("You can still put new text on top.").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 Button("Add text") { model.finishTool { model.start(ReaderMode.text) } }.buttonStyle(.bordered).frame(minHeight: 44)
             }
             .padding(8)
+            // The page looks like any other, so it is said as soon as it is known.
+            .onAppear { UIAccessibility.post(notification: .announcement, argument: problem) }
+            .id(model.pageIndex)
         } else {
             Text("Tap words to change them, or a picture to delete it").font(.subheadline).foregroundStyle(.secondary).frame(minHeight: 44)
         }
@@ -194,7 +195,7 @@ final class EditOverlay: UIView, UITextViewDelegate {
             }
         }
         layOut(typing, page)
-        bar.show(typing)
+        bar.show(typing, meets: tool.meets)
         guard isNew else { return }
         // It has to be in its place before the keyboard comes.
         field.inputAccessoryView = bar
@@ -334,13 +335,13 @@ private final class EditPart: UIAccessibilityElement {
 }
 
 /// The choices above the keyboard. Made with UIKit, because that is what the keyboard carries along.
-private final class EditBar: UIInputView {
+final class EditBar: UIInputView {
     private unowned let overlay: EditOverlay
     private let hint = UILabel()
     private let plain = UIButton(type: .system), serif = UIButton(type: .system), bold = UIButton(type: .system), size = UIButton(type: .system)
     private var face = TextFace()
     private var shownSize = -1
-    private var wasFull = false
+    private var lastWarning: String?
 
     init(overlay: EditOverlay) {
         self.overlay = overlay
@@ -403,23 +404,40 @@ private final class EditBar: UIInputView {
         return button
     }
 
+    static func warning(_ meets: EditLine.Meets, isFull: Bool) -> String? {
+        switch meets {
+        case .edgeOfColumn: return String(localized: "This line runs into the next column or out of its box")
+        case .nextColumn: return String(localized: "The line has reached the next column, so its letters get smaller")
+        case .nothing: return isFull ? String(localized: "The line is full, so its letters get smaller") : nil
+        }
+    }
+
     private func change(_ work: (inout TextFace) -> Void) {
         var new = face
         work(&new)
         overlay.set(face: new)
     }
 
-    func show(_ typing: EditTool.Typing) {
+    func show(_ typing: EditTool.Typing, meets: EditLine.Meets) {
         face = typing.now.face
         for (button, name, isOn) in [(plain, String(localized: "Plain"), !face.isSerif), (serif, String(localized: "Serif"), face.isSerif), (bold, String(localized: "Bold"), face.isBold)] {
             button.configuration = look(name, isOn: isOn)
             button.accessibilityTraits = isOn ? [.button, .selected] : .button
         }
-        let isFull = typing.now.isFull
-        hint.text = isFull ? String(localized: "The line is full, so its letters get smaller") : typing.old.text.isEmpty
-            ? String(localized: "The file doesn't say which letters these are. Type the line again, or delete it.") : String(localized: "Tap beside the line when you are done")
-        if isFull, !wasFull { UIAccessibility.post(notification: .announcement, argument: hint.text) }
-        wasFull = isFull
+        let warning = EditBar.warning(meets, isFull: typing.now.isFull)
+        hint.attributedText = warning.map { text in
+            let sign = NSTextAttachment()
+            sign.image = meets == .nothing ? nil : UIImage(systemName: "exclamationmark.triangle", withConfiguration: UIImage.SymbolConfiguration(font: hint.font))?
+                .withTintColor(UIColor(named: "WarningColor") ?? .label)
+            let all = sign.image == nil ? NSMutableAttributedString() : NSMutableAttributedString(attachment: sign)
+            all.append(NSAttributedString(string: (sign.image == nil ? "" : " ") + text))
+            return all
+        } ?? NSAttributedString(string: typing.old.text.isEmpty
+            ? String(localized: "The file doesn't say which letters these are. Type the line again, or delete it.") : String(localized: "Tap beside the line when you are done"))
+        hint.textColor = warning == nil || meets == .nothing ? .secondaryLabel : .label
+        hint.accessibilityLabel = warning ?? hint.text
+        if let warning, warning != lastWarning { UIAccessibility.post(notification: .announcement, argument: warning) }
+        lastWarning = warning
         let points = Int(typing.now.size.rounded())
         guard points != shownSize else { return }
         shownSize = points

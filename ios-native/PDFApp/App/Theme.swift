@@ -199,7 +199,7 @@ extension View {
             if let text = message.wrappedValue {
                 Text(text)
                     .font(.subheadline)
-                    .lineLimit(2)
+                    .lineLimit(Toast.lines)
                     .truncationMode(.middle)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 16)
@@ -210,13 +210,20 @@ extension View {
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: text) {
                         UIAccessibility.post(notification: .announcement, argument: text)
-                        try? await Task.sleep(for: .seconds(3))
+                        try? await Task.sleep(for: .seconds(Toast.seconds(text)))
                         if !Task.isCancelled { message.wrappedValue = nil }
                     }
             }
         }
         .glides(message.wrappedValue)
     }
+}
+
+/// Room and time to read a whole message, also with large letters on a small phone.
+enum Toast {
+    static let lines = 6
+    /// Counts the vowel signs of Dhivehi too, which are one with their letter otherwise.
+    static func seconds(_ text: String) -> Double { min(8, max(3, Double(text.unicodeScalars.count) / 15)) }
 }
 
 private struct Glides<Value: Equatable>: ViewModifier {
