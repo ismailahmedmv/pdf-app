@@ -89,6 +89,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   /// Whether the matches are in a list beside the pages, on a wide screen.
   bool _listsMatches = false;
 
+  /// The list whose place the matches have taken. It comes back after them.
+  SideList? _listBefore;
+
   /// Off while a phone or a tablet shows nothing but the pages.
   bool _showsBars = true;
 
@@ -117,6 +120,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   void didChangeDependencies() {
     super.didChangeDependencies();
     pages.fitOn(ScreenKind.of(context));
+    // Somebody who opens another list wants to see that one.
+    if (_listsMatches && FileController.of(context).sideList != null) _listsMatches = false;
     if (_controller != null) return;
     _controller = FileController.of(context)
       ..reader = this
@@ -133,6 +138,12 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
     _controller?.backHandlers.remove(_goBack);
     // Another one may have taken its place.
     if (_controller?.reader == this) _controller!.reader = null;
+    if ((_controller, _listBefore) case (final controller?, final list?) when _listsMatches) {
+      // A tool takes the place of the pages. The list comes back with them.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (controller.mounted && controller.sideList == null) controller.showSideList(list);
+      });
+    }
     _searcher.dispose();
     _viewer.removeListener(_noteView);
     _lightPages.dispose();
@@ -335,12 +346,25 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   void _closeSearch() {
     if (!_searching) return;
     _searcher.resetTextSearch();
-    setState(() => _searching = _listsMatches = false);
+    setState(() => _searching = false);
+    _hideMatches();
     takeFocus();
   }
 
+  void _hideMatches() {
+    if (!_listsMatches) return;
+    setState(() => _listsMatches = false);
+    if (_listBefore case final list?) _controller!.showSideList(list);
+  }
+
   void _listMatches() {
-    if (ScreenKind.of(context) != ScreenKind.phone) return setState(() => _listsMatches = !_listsMatches);
+    if (ScreenKind.of(context) != ScreenKind.phone) {
+      if (_listsMatches) return _hideMatches();
+      setState(() => _listsMatches = true);
+      _listBefore = _controller!.sideList;
+      if (_listBefore != null) _controller!.showSideList(null);
+      return;
+    }
     // The keyboard would come back with the pages.
     _searchFocus.unfocus();
     showSearchResults(context, _searcher, _document).ignore();
@@ -665,10 +689,11 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                 pages: pages,
                 left: widget.left,
                 lightPages: lightPages,
-                results: _searching && _listsMatches
+                // A phone has them in a sheet. The window can become as narrow as one while they are here.
+                results: !isPhone && _searching && _listsMatches
                     ? SidePanel(
                         title: context.words.searchResults,
-                        onClose: _listMatches,
+                        onClose: _hideMatches,
                         child: SearchResults(
                           searcher: _searcher,
                           document: _document,

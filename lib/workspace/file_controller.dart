@@ -90,6 +90,9 @@ abstract class FileController {
   bool get showsAllTools;
   void toggleAllTools();
 
+  /// False once the file is no longer on the screen.
+  bool get mounted;
+
   /// The list beside the pages on a wide screen.
   SideList? get sideList;
   void showSideList(SideList? list);

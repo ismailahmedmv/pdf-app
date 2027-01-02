@@ -416,8 +416,9 @@ void main() {
     expect(scanner.folder.listSync(), isEmpty);
     scanner.late = 1;
     scanner.call().ignore();
+    // A busy computer takes long to make a PDF of them.
+    await app.until(() => find.text('Go on').evaluate().length == 2);
     await device.rest();
-    expect(find.text('Go on'), findsNWidgets(2));
     app = await device.stopAndStart();
     await app.tap(find.text('Go on').last);
     await device.rest();

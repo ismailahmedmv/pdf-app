@@ -17,9 +17,11 @@ import 'package:pdf_app/reader/reader_menu.dart';
 import 'package:pdf_app/reader/reader_view.dart';
 import 'package:pdf_app/reader/search_results.dart';
 import 'package:pdf_app/sign/sign_page.dart';
+import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdf_app/workspace/pages_handle.dart';
 import 'package:pdf_app/workspace/quick_bar.dart';
+import 'package:pdf_app/workspace/side_lists.dart';
 import 'package:pdf_app/workspace/side_strip.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -217,6 +219,69 @@ void main() {
     );
     await app.tapButton('Close search');
     expect(find.byType(SearchResults), findsNothing);
+  });
+
+  for (final (name, size, system, contents) in [
+    ('tablet', tablet, onAndroid, 'Contents, pages and bookmarks'),
+    ('computer', computer, onComputer, 'Contents'),
+  ]) {
+    testWidgets('the matches give way to another list on a $name', variant: system, (tester) async {
+      final app = await AppTester.start(tester, size: size);
+      await app.openGuide();
+      await app.search('Guide,');
+      await app.until(() => find.byType(LinearProgressIndicator).evaluate().isEmpty);
+      expect(find.byIcon(SideList.contents.icon), findsOneWidget, reason: 'the matches have another sign');
+      for (final (button, list) in [('Comments', SideList.comments), (contents, SideList.contents)]) {
+        await app.tapButton('Search results');
+        expect(find.byType(SearchResults), findsOneWidget);
+        expect(app.controller.sideList, isNull);
+        await app.tapButton(button);
+        expect(find.byType(SearchResults), findsNothing);
+        expect(app.controller.sideList, list);
+        expect(find.byType(SideListView), findsWidgets);
+        // The matches can take its place again, and give it back.
+        await app.tapButton('Search results');
+        expect(find.byType(SearchResults), findsOneWidget);
+        expect(find.byType(SideListView), findsNothing);
+        await app.tapButton(app.words.closeNamed('Search results'));
+        expect(find.byType(SearchResults), findsNothing);
+        expect(app.controller.sideList, list);
+      }
+      await app.tapButton('Search results');
+      await app.tapButton('Close search');
+      expect(app.controller.sideList, SideList.contents);
+      // It is also there again after a tool that took the place of all this.
+      await app.search('Guide,');
+      await app.tapButton('Search results');
+      expect(app.controller.sideList, isNull);
+      app.controller.open(arrangeTool).ignore();
+      await app.until(() => app.controller.tool == arrangeTool);
+      app.controller.finishTool().ignore();
+      await app.until(() => app.controller.tool == null);
+      expect(app.controller.sideList, SideList.contents);
+    });
+  }
+
+  testWidgets('the matches are not beside the pages when a tablet gets as narrow as a phone', (tester) async {
+    final app = await AppTester.start(tester, size: tablet);
+    await app.openGuide();
+    await app.search('Guide,');
+    await app.until(() => find.byType(LinearProgressIndicator).evaluate().isEmpty);
+    await app.tapButton('Search results');
+    expect(find.byType(SearchResults), findsOneWidget);
+    tester.view.physicalSize = phone;
+    await app.settle();
+    expect(find.byType(SearchResults), findsNothing);
+    await app.tapButton('Search results');
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await app.tapButton('Close');
+    expect(find.byType(SearchResults), findsNothing);
+    tester.view.physicalSize = tablet;
+    await app.settle();
+    await app.tapButton(app.words.closeNamed('Search results'));
+    expect(find.byType(SearchResults), findsNothing);
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 
   test('the words around a match are whole, and in one line', () {

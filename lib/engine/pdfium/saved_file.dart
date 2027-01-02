@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'page_stream.dart' show UnknownStream;
+
 /// Points to another object in the file.
 class Ref {
   const Ref(this.number);
@@ -51,14 +53,14 @@ class SavedFile {
   /// What [value] points to, or [value] itself when it is there directly.
   Object? follow(Object? value) => value is Ref ? this[value.number] : value;
 
+  /// Throws [UnknownStream] when it has none. In a damaged file, something can take an ordinary object for a stream.
   Uint8List streamOf(int number) {
     final reader = _readerOf(number)..value();
-    reader.word();
-    return Uint8List.sublistView(
-      bytes,
-      reader.at + '\r\n'.length,
-      _ends[number]! - '\r\nendstream\r\nendobj\r\n'.length,
-    );
+    final isStream = reader.word() == 'stream';
+    final start = reader.at + '\r\n'.length;
+    final end = _ends[number]! - '\r\nendstream\r\nendobj\r\n'.length;
+    if (!isStream || end < start) throw const UnknownStream('This is not a stream.');
+    return Uint8List.sublistView(bytes, start, end);
   }
 
   /// The object exactly as it is in the file.

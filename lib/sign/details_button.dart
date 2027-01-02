@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/open_document.dart';
 import '../core/theme.dart';
+import '../tools/menu_above_keyboard.dart';
 import '../words/name_text.dart';
 import '../words/words.dart';
 import 'details_store.dart';
@@ -31,39 +32,41 @@ class DetailsButton extends StatelessWidget {
     return line.characters.length <= 40 ? line : '${line.characters.take(39)}…';
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (!detailsStore.isAvailable) return const SizedBox.shrink();
-    return PopupMenuButton<VoidCallback>(
-      tooltip: context.words.yourDetails,
-      icon: const Icon(Icons.badge_outlined),
-      // On a phone the keyboard stays. With real keys, they have to reach the menu.
-      requestFocus: ScreenKind.hasWindows,
-      constraints: const BoxConstraints(minWidth: 200, maxWidth: 320),
-      onSelected: (action) => action(),
-      itemBuilder: (menu) {
-        final words = context.words;
-        final typed = session.typedText ?? '';
-        final texts = detailsStore.texts.value;
-        return [
-          for (final text in texts)
-            PopupMenuItem(value: () => _use(context, text), child: NameText(text, maxLines: 2)),
-          if (texts.isNotEmpty && detailsStore.takes(typed)) const PopupMenuDivider(),
-          if (detailsStore.takes(typed))
-            PopupMenuItem(
-              value: () => _remember(context, typed),
-              child: Row(
-                spacing: 12,
-                children: [
-                  const Icon(Icons.add),
-                  Expanded(child: Text(words.rememberDetail(words.apart(_short(typed))))),
-                ],
-              ),
-            )
-          else if (texts.isEmpty)
-            PopupMenuItem(enabled: false, child: Text(words.detailsHint)),
-        ];
-      },
-    );
+  Future<void> _open(BuildContext context) async {
+    final action = await showMenuAboveKeyboard(context, _items(context), takeFocus: ScreenKind.hasWindows);
+    if (context.mounted) action?.call();
   }
+
+  List<PopupMenuEntry<VoidCallback>> _items(BuildContext context) {
+    final words = context.words;
+    final typed = session.typedText ?? '';
+    final texts = detailsStore.texts.value;
+    return [
+      for (final text in texts)
+        PopupMenuItem(value: () => _use(context, text), child: NameText(text, maxLines: 2)),
+      if (texts.isNotEmpty && detailsStore.takes(typed)) const PopupMenuDivider(),
+      if (detailsStore.takes(typed))
+        PopupMenuItem(
+          value: () => _remember(context, typed),
+          child: Row(
+            spacing: 12,
+            children: [
+              const Icon(Icons.add),
+              Expanded(child: Text(words.rememberDetail(words.apart(_short(typed))))),
+            ],
+          ),
+        )
+      else if (texts.isEmpty)
+        PopupMenuItem(enabled: false, child: Text(words.detailsHint)),
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) => detailsStore.isAvailable
+      ? IconButton(
+          tooltip: context.words.yourDetails,
+          icon: const Icon(Icons.badge_outlined),
+          onPressed: () => _open(context),
+        )
+      : const SizedBox.shrink();
 }

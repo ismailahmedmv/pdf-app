@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
+import '../tools/menu_above_keyboard.dart';
 import '../words/words.dart';
 import 'details_button.dart';
 import 'details_store.dart';
@@ -759,25 +760,28 @@ class _InkMenu extends StatelessWidget {
   final SignSession session;
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<InkColor>(
+  Widget build(BuildContext context) => IconButton(
     tooltip: context.words.inkColour,
     padding: EdgeInsets.zero,
     icon: InkDot(ink: session.ink),
-    // Keeps the keyboard up while typing.
-    requestFocus: false,
-    onSelected: session.setInk,
-    itemBuilder: (context) => [
-      for (final ink in InkColor.values)
-        PopupMenuItem(
-          value: ink,
-          child: Row(
-            children: [
-              InkDot(ink: ink, isChosen: ink == session.ink),
-              const SizedBox(width: 12),
-              Text(context.words.colourName(ink.name)),
-            ],
-          ),
-        ),
-    ],
+    onPressed: () async {
+      // Keeps the keyboard up while typing.
+      final ink = await showMenuAboveKeyboard(context, _items(context), takeFocus: false);
+      if (ink != null) session.setInk(ink);
+    },
   );
+
+  List<PopupMenuEntry<InkColor>> _items(BuildContext context) => [
+    for (final ink in InkColor.values)
+      PopupMenuItem(
+        value: ink,
+        child: Row(
+          children: [
+            InkDot(ink: ink, isChosen: ink == session.ink),
+            const SizedBox(width: 12),
+            Text(context.words.colourName(ink.name)),
+          ],
+        ),
+      ),
+  ];
 }

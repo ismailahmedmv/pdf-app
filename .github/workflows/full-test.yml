@@ -72,8 +72,8 @@ jobs:
         env:
           BEFORE: ${{ inputs.before }}
           PART: ${{ matrix.part }}
-          # To ask whether the checks of this commit passed.
-          GH_TOKEN: ${{ github.token }}
+          # To ask whether the checks of this commit passed. The other parts ask GitHub nothing.
+          GH_TOKEN: ${{ matrix.part == 'code' && github.token || '' }}
         run: |
           mkdir -p build/full-test
           BEFORE="${BEFORE:-$(git tag --list 'app-v*' --sort=-version:refname | sed -n 1p)}"

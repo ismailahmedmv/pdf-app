@@ -121,11 +121,16 @@ class DraftTester {
 
   /// Another app comes in front of this one, such as a call.
   Future<void> hide() async {
+    hideOnly();
+    // Nothing is drawn meanwhile.
+    await _rest(60, tester.idle);
+  }
+
+  /// The same without waiting for what the app does then.
+  void hideOnly() {
     for (final state in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
       tester.binding.handleAppLifecycleStateChanged(state);
     }
-    // Nothing is drawn meanwhile.
-    await _rest(60, tester.idle);
   }
 
   void show() {

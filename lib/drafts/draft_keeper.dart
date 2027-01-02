@@ -63,8 +63,12 @@ class DraftKeeper {
   Future<void>? _newest;
   Set<Contents> _wanted = const {};
 
-  /// The files of the open tool, so that none is written twice.
-  List<({Uint8List bytes, Contents contents})> _toolFiles = const [];
+  /// The files of the open tool, so that none is written twice. Those with a seal are locked with it.
+  List<({DraftSeal? seal, Uint8List bytes, Contents contents})> _toolFiles = const [];
+
+  /// Files of the open tool that are being locked, or were for an attempt that a newer one has overtaken. The newer one
+  /// takes them over, because locking a large file again would take as long and as much memory again.
+  final _locking = <({DraftSeal seal, Uint8List bytes, Future<Contents> contents})>[];
 
   /// The work of the open tool as it was locked last, and what it was before that. It stays the same while nothing
   /// changes, so that it is not written again.
@@ -136,9 +140,10 @@ class DraftKeeper {
         _locked = null;
         _sealed = null;
         _toolFiles = const [];
+        _locking.clear();
         await folder.deleteIndex();
       } else {
-        if (draft.size > maxSize) return _fail((words) => words.tooBigToKeep, isSilent: isSilent);
+        if (draft.size > maxSize) throw const _TooBig();
         for (final contents in draft.contents) {
           await folder.put(contents);
           if (!isLast()) return;
@@ -160,14 +165,34 @@ class DraftKeeper {
     } on MissingPluginException {
       // The app has no folder of its own here.
     } on Object catch (error) {
-      if (!isLast() || folder.isClosed) return;
+      if (!isLast()) return;
+      _keepWritten();
+      if (folder.isClosed) return;
       _fail(reason(error), isSilent: isSilent);
+      await folder.keepOnly(() => {..._wanted, ..._file.contents});
+    }
+  }
+
+  /// After an attempt that failed. What is on the disk already need not be made and written again, which matters when that
+  /// is nearly full. The rest can be large, and nobody knows when the next attempt comes.
+  void _keepWritten() {
+    _sealed = null;
+    _locking.clear();
+    _toolFiles = [
+      for (final file in _toolFiles)
+        if (file.contents.fileName != null) file,
+    ];
+    if (_locked?.locked.fileName == null) _locked = null;
+    _wanted = {for (final file in _toolFiles) file.contents, ?_locked?.locked};
+    for (final contents in _wanted) {
+      contents.release();
     }
   }
 
   /// Why the work could not be kept, in words for the person.
   @visibleForTesting
   static Wording reason(Object error) => switch (error) {
+    _TooBig() => (words) => words.tooBigToKeep,
     PdfEditException() => (words) => words.workNotLocked,
     FileSystemException(:final osError?) when _noRoom.contains(osError.errorCode) => (
       words,
@@ -189,20 +214,28 @@ class DraftKeeper {
     final name = draftTools.keys.where((name) => draftTools[name] == tool).firstOrNull;
     final toolDraft = name != null && (work?.hasChanges ?? false) ? work!.draft : null;
     if (toolDraft == null && !_file.isChanged) return null;
+    // Before the work of locking it all. Locked files are a little larger.
+    final added = Set<Uint8List>.identity()..addAll([...?toolDraft?.files.map((file) => file.bytes)]);
+    if (added.fold(state.now.contents.size, (sum, bytes) => sum + bytes.length) > maxSize) {
+      throw const _TooBig();
+    }
     // Another isolate makes it, for the passwords of this moment.
     final seal = toolDraft == null ? null : await _file.findSeal();
+    if (!isLast()) return null;
     final sealed = toolDraft == null || seal == null ? null : await _seal(toolDraft, seal, isLast);
     if (!isLast()) return null;
-    // What was locked before the password went cannot be read without it.
-    if (sealed == null && _sealed != null) _toolFiles = const [];
     final files = [
       if (sealed == null)
         for (final file in toolDraft?.files ?? const <PdfFile>[])
-          (name: file.name, contents: _known(file.bytes) ?? Contents(file.bytes)),
+          (name: file.name, bytes: file.bytes, contents: _known(file.bytes, null) ?? Contents(file.bytes)),
     ];
     if (sealed == null) {
       _sealed = null;
-      _toolFiles = [for (final (name: _, :contents) in files) (bytes: contents.bytes!, contents: contents)];
+      _locking.clear();
+      _toolFiles = [
+        for (final (name: _, :bytes, :contents) in files)
+          (seal: null, bytes: contents.bytes ?? bytes, contents: contents),
+      ];
     }
 
     if (password == null) {
@@ -216,31 +249,51 @@ class DraftKeeper {
       locked: _locked?.locked,
       tool: name,
       start: quickTool?.name,
-      work: toolDraft == null || sealed != null ? null : (content: toolDraft.content, files: files),
+      work: toolDraft == null || sealed != null
+          ? null
+          : (
+              content: toolDraft.content,
+              files: [for (final (:name, bytes: _, :contents) in files) (name: name, contents: contents)],
+            ),
       sealed: sealed,
     );
   }
 
-  /// What was made of the same [bytes] the last time, unless its file went meanwhile.
-  Contents? _known(Uint8List bytes) => _toolFiles
+  /// What was made of the same [bytes] the last time, unless its file went meanwhile. What was locked with another [seal]
+  /// cannot be read, and what was not locked at all must not stay.
+  Contents? _known(Uint8List bytes, DraftSeal? seal) => _toolFiles
+      .where((known) => identical(known.seal, seal))
       .where((known) => known.contents.isInMemory || known.contents.fileName != null)
-      .where((known) => known.bytes.length == bytes.length && listEquals(known.bytes, bytes))
+      .where((known) => _areSame(known.bytes, bytes))
       .firstOrNull
       ?.contents;
 
-  /// Another isolate does the slow parts.
-  Future<SealedWork> _seal(ToolDraft draft, DraftSeal seal, bool Function() isLast) async {
+  static bool _areSame(Uint8List a, Uint8List b) => a.length == b.length && listEquals(a, b);
+
+  /// [bytes] locked with [seal], by this attempt or by one before it.
+  Future<Contents> _lockOnce(Uint8List bytes, DraftSeal seal) {
+    final known = _locking.where((file) => _areSame(file.bytes, bytes)).firstOrNull;
+    if (known != null) return known.contents;
+    final contents = lockFile(bytes, seal.key).then((locked) => Contents(locked, ending: 'locked'));
+    _locking.add((seal: seal, bytes: bytes, contents: contents));
+    // The next attempt tries again.
+    contents.then<void>(
+      (_) {},
+      onError: (_) => _locking.removeWhere((file) => identical(file.contents, contents)),
+    );
+    return contents;
+  }
+
+  /// Another isolate does the slow parts. Null when a newer attempt has come meanwhile.
+  Future<SealedWork?> _seal(ToolDraft draft, DraftSeal seal, bool Function() isLast) async {
     final key = seal.key, locks = seal.locks;
-    // What is known from before the file had a password is not locked.
-    if (!identical(_sealed?.seal, seal)) _toolFiles = const [];
-    final files = <({Uint8List bytes, Contents contents})>[];
+    _locking.removeWhere(
+      (old) => !identical(old.seal, seal) || !draft.files.any((file) => _areSame(file.bytes, old.bytes)),
+    );
+    final files = <({DraftSeal seal, Uint8List bytes, Contents contents})>[];
     for (final PdfFile(:bytes) in draft.files) {
-      final known =
-          files.where((file) => identical(file.bytes, bytes)).firstOrNull?.contents ?? _known(bytes);
-      files.add((
-        bytes: bytes,
-        contents: known ?? Contents(await compute(_lock, (bytes, key)), ending: 'locked'),
-      ));
+      files.add((seal: seal, bytes: bytes, contents: _known(bytes, seal) ?? await _lockOnce(bytes, seal)));
+      if (!isLast()) return null;
     }
     final names = [for (final file in draft.files) file.name];
     final plain = await compute(_textOf, (draft.content, names));
@@ -248,12 +301,19 @@ class DraftKeeper {
     final text = last != null && identical(last.seal, seal) && last.plain == plain
         ? last.text
         : await compute(_lock, (utf8.encode(plain), key));
-    if (isLast()) {
-      _sealed = (seal: seal, plain: plain, text: text);
-      _toolFiles = files;
-    }
+    if (!isLast()) return null;
+    _sealed = (seal: seal, plain: plain, text: text);
+    _toolFiles = files;
+    _locking.clear();
     return SealedWork(text, locks, [for (final file in files) file.contents]);
   }
+
+  /// Locks a file of a tool. Tests count how often.
+  @visibleForTesting
+  static Future<Uint8List> Function(Uint8List bytes, Uint8List key) lockFile = lockInIsolate;
+
+  @visibleForTesting
+  static Future<Uint8List> lockInIsolate(Uint8List bytes, Uint8List key) => compute(_lock, (bytes, key));
 
   static Uint8List _lock((Uint8List, Uint8List) task) => DraftSeal.lock(task.$1, task.$2);
   static String _textOf((Map<String, Object?>, List<String>) work) => SealedWork.textOf(work.$1, work.$2);
@@ -267,4 +327,9 @@ class DraftKeeper {
     _hasTold = true;
     _tell(problem);
   }
+}
+
+/// There is more work than [DraftKeeper.maxSize].
+class _TooBig implements Exception {
+  const _TooBig();
 }

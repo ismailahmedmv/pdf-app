@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/crop/crop_work.dart';
+import 'package:pdf_app/drafts/draft_keeper.dart';
 import 'package:pdf_app/drafts/draft_seal.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
@@ -21,6 +24,7 @@ import '../arrange/arrange_tools.dart';
 import '../comment/comment_tester.dart';
 import '../sign/drawing_test.dart' show pngOf;
 import 'draft_tester.dart';
+import 'letter_tool.dart';
 
 const _password = 'Correct-Horse-7';
 
@@ -456,6 +460,148 @@ void main() {
     await app.until(() => tile(2, 'beta').evaluate().isNotEmpty);
   });
 
+  testWidgets('files of a tool are locked once, however often the work changes meanwhile', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    final file = app.controller.file;
+    final files = [
+      for (final name in ['beta', 'form']) AppTester.read('test/fixtures/$name.pdf'),
+    ];
+    final letter = Letter(file.file)
+      ..text.text = 'Dear neighbour'
+      ..others = files;
+    final told = <String>[];
+    final keeper = DraftKeeper(
+      file,
+      toolState: () => (tool: signTool, quickTool: null, work: letter),
+      tell: (message) => told.add(message(englishWords)),
+    );
+    addTearDown(keeper.dispose);
+    final sizes = <int>[];
+    var gate = Completer<void>();
+    addTearDown(() => DraftKeeper.lockFile = DraftKeeper.lockInIsolate);
+    DraftKeeper.lockFile = (bytes, key) async {
+      sizes.add(bytes.length);
+      await gate.future;
+      return DraftKeeper.lockInIsolate(bytes, key);
+    };
+
+    final attempts = <Object?>[];
+    void keep() => keeper.keepNow().then(attempts.add).ignore();
+    keep();
+    await app.until(() => sizes.isNotEmpty);
+    for (final text in ['Dear neighbours', 'Dear all']) {
+      letter.text.text = text;
+      keep();
+      await app.settle();
+    }
+    expect(sizes, [files.first.bytes.length], reason: 'the others wait for the first one');
+    gate.complete();
+    await app.until(() => attempts.length == 3);
+    expect(attempts, [null, null, null]);
+    final once = [for (final file in files) file.bytes.length];
+    expect(sizes, once);
+    await expectSafe(device, pdfs: 1, sealed: 2, words: ['neighbour', 'Dear all']);
+
+    // Nothing is locked only to find out that there is too much of it.
+    final usual = DraftKeeper.maxSize;
+    addTearDown(() => DraftKeeper.maxSize = usual);
+    DraftKeeper.maxSize = file.file.bytes.length + 10;
+    gate = Completer()..complete();
+    keep();
+    await app.until(() => attempts.length == 4);
+    expect(sizes, once);
+    expect(told, [englishWords.tooBigToKeep]);
+    // What is on the disk is still good after that.
+    DraftKeeper.maxSize = usual;
+    keep();
+    await app.until(() => attempts.length == 5);
+    expect(attempts.last, isNull);
+    expect(sizes, once);
+    await expectSafe(device, pdfs: 1, sealed: 2);
+  });
+
+  testWidgets('an attempt that fails leaves no more on the disk each time', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    final file = app.controller.file;
+    final files = [
+      for (final name in ['beta', 'form']) AppTester.read('test/fixtures/$name.pdf'),
+    ];
+    final letter = Letter(file.file)
+      ..text.text = 'Dear neighbour'
+      ..others = files;
+    final keeper = DraftKeeper(
+      file,
+      toolState: () => (tool: signTool, quickTool: null, work: letter),
+      tell: (_) {},
+    );
+    addTearDown(keeper.dispose);
+    final [small, large] = [for (final file in files) file.bytes.length];
+    final sizes = <int>[];
+    final disk = _FullDisk();
+    addTearDown(() => DraftKeeper.lockFile = DraftKeeper.lockInIsolate);
+    DraftKeeper.lockFile = (bytes, key) async {
+      sizes.add(bytes.length);
+      return DraftKeeper.lockInIsolate(bytes, key);
+    };
+    Future<bool> isKept() async {
+      bool? isKept;
+      IOOverrides.runWithIOOverrides(
+        () => keeper.keepNow().then((problem) => isKept = problem == null),
+        disk,
+      ).ignore();
+      await app.until(() => isKept != null);
+      return isKept!;
+    }
+
+    for (var i = 0; i < 3; i++) {
+      expect(await isKept(), isFalse);
+      // The first file stays there for the next attempt.
+      expect(device.files.where((file) => file.path.endsWith('.locked')), hasLength(1));
+      expect(sizes, [small, for (var j = 0; j <= i; j++) large]);
+    }
+    disk.hasRoom = true;
+    expect(await isKept(), isTrue);
+    expect(sizes, [small, large, large, large, large]);
+    await expectSafe(device, pdfs: 1, sealed: 2, words: ['neighbour']);
+  });
+
+  testWidgets('the locked copy is still there after another attempt has failed meanwhile', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    app.controller.keep(AppTester.read('test/fixtures/form.pdf'), 'unlocked').ignore();
+    for (var i = 0; i < 500 && app.controller.file.file.password != null; i++) {
+      await app.settle(1);
+    }
+    final usual = DraftKeeper.maxSize;
+    addTearDown(() => DraftKeeper.maxSize = usual);
+    // The second attempt comes as soon as the first one has written both versions, before their list.
+    device.hideOnly();
+    for (var i = 0; i < 5000 && device.files.where((file) => file.path.endsWith('.pdf')).length < 2; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+    }
+    DraftKeeper.maxSize = 10;
+    device
+      ..show()
+      ..hideOnly();
+    DraftKeeper.maxSize = usual;
+    await device.rest();
+    device.show();
+    await device.hide();
+    device.show();
+    expect(device.drafts, 1);
+    await expectSafe(device, pdfs: 2);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await device.rest();
+    expect(app.controller.file.file.password, isNull);
+  });
+
   testWidgets('a password that was changed does not open later work', (tester) async {
     final device = DraftTester(tester);
     final app = await device.start();
@@ -731,4 +877,14 @@ void main() {
       await expectSafe(device, pdfs: 1, words: ['Owner-of-it-9']);
     }
   });
+}
+
+/// Takes one locked file, and others only when it [hasRoom].
+final class _FullDisk extends IOOverrides {
+  bool hasRoom = false;
+  int _taken = 0;
+
+  @override
+  File createFile(String path) =>
+      super.createFile(path.endsWith('.locked.new') && !hasRoom && _taken++ > 0 ? '$path/no room' : path);
 }

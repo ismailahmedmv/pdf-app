@@ -27,7 +27,18 @@ sys.dont_write_bytecode = True
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "build" / "full-test"
-PICTURE_TESTS = ("test/screens", "test/workspace/layout_test.dart")
+PICTURE_TESTS = (
+    "test/screens",
+    "test/workspace/layout_test.dart",
+    # Questions, lists and menus that only come up on the way.
+    "test/edit/edit_answers_test.dart",
+    "test/edit/edit_upgrades_test.dart",
+    "test/home/kept_view_test.dart",
+    "test/reader/reader_view_test.dart",
+    "test/sign/details_test.dart",
+    "test/workspace/arrivals_test.dart",
+    "test/workspace/lock_question_test.dart",
+)
 # Slower than this, and by more than the second number in ms, is worth a look. One computer differs that much by itself.
 SLOWER, MARGIN = 1.5, 300
 MORE_MEMORY = 1.2
@@ -136,7 +147,8 @@ def files(options):
 
 def other_version(options):
     """A folder with the version to compare with, which stays for the next run."""
-    commit = git("rev-parse", "--verify", f"{options.before}^{{commit}}")
+    # Git would take a name with a dash in front for an option.
+    commit = "" if options.before.startswith("-") else git("rev-parse", "--verify", f"{options.before}^{{commit}}")
     if not commit:
         sys.exit(f"There is no version {options.before}")
     folder = OUT / f"version-{commit[:12]}"

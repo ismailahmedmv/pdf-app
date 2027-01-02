@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../core/close_page.dart';
 import '../core/open_document.dart';
 import '../core/question_buttons.dart';
 import '../sign/details_store.dart';
@@ -17,7 +18,7 @@ class _DetailsDialog extends StatelessWidget {
     try {
       await detailsStore.remove(text);
       // The last one.
-      if (context.mounted && detailsStore.texts.value.isEmpty) Navigator.pop(context);
+      if (context.mounted && detailsStore.texts.value.isEmpty) closePage(context);
     } on Object {
       if (context.mounted) showMessage(context, context.words.partsNotDeleted(context.words.yourDetails));
     }
