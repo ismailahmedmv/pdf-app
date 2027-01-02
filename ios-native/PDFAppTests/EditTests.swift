@@ -1438,6 +1438,9 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(try changed("/Look", "/Look"), 1)
         for (from, to) in [("/Look [1", "/Look [7"), ("/Size 0.600000", "/Size 0"), ("/Baseline 0.700000", "/Baseline 9"), ("/Box [0.050000", "/Box ["), ("/Color 4278190335", "/Color -1"),
                            ("/Text [65", "/Text [ 7"), ("/Text [65", "/Text [-1"), ("/EditedLine <<", "/OtherLine <<")] { XCTAssertEqual(try changed(from, to), 0, to) }
+        // The other app also says which words of the line look different. Here the line has one look.
+        let plain = try XCTUnwrap(lines(changedElsewhere()).first), mixed = try XCTUnwrap(lines(changedElsewhere(look: "1 1 0 0 0] /Runs [0 3 4294901760 0 0")).first)
+        XCTAssertEqual([mixed.text, "\(mixed.face)", "\(mixed.color)"], [plain.text, "\(plain.face)", "\(plain.color)"])
         let dhivehi = try XCTUnwrap(lines(changedElsewhere("ބޯޓު 2026-03-12", look: "0 0 0 1 1")).first)
         XCTAssertEqual(dhivehi.text, "ބޯޓު 2026-03-12")
         XCTAssertTrue(dhivehi.isLeftwards)
