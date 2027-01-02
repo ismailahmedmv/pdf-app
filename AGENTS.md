@@ -33,7 +33,7 @@ real device yet. Nobody has tried Android 0.2.0 on a real phone yet.
 | App | With testers | On `main` since then |
 | --- | --- | --- |
 | Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults (47). `main` has the number 0.3.0 for the next version, whose record is still empty. A picture that is deleted in Edit stays in an old file when letters elsewhere are drawn with it (49) |
-| Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40). Signatures that are sharp in every size, and in Edit a warning before the next column, a word at once about pages that can't be changed, and typing again in lines of the shared app (44). Search results as a list, a search inside all saved PDFs, details for the next form, and a crop for each page (48). What two security audits of all this found is repaired: limits for the memory that a made file can take, and stronger protection for the details. `main` has the number 0.2.0, whose record is still empty |
+| Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40). Signatures that are sharp in every size, and in Edit a warning before the next column, a word at once about pages that can't be changed, and typing again in lines of the shared app (44). Search results as a list, a search inside all saved PDFs, details for the next form, and a crop for each page (48). What two security audits of all this found is repaired: limits for the memory and time that a made file can take, and stronger protection for the details (51). `main` has the number 0.2.0, whose record is still empty |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
 Finished changes collect on `main` for one bigger next
@@ -530,7 +530,7 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 
 ## Waiting for the owner
 
-Nothing here stops the faults under "Known limits" from being repaired, or the approved work below from being built.
+Nothing here stops the faults under "Known limits" from being repaired.
 
 - Try Android 0.2.0 on a real phone, and look whether the stores show any crash reports, which only the owner can see. Start with
   a real Dhivehi letter: change a line, save, and open the copy again. It is best to have that before the next Android version.

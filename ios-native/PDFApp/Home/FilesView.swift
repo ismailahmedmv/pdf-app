@@ -226,7 +226,7 @@ struct SearchView: View {
                 Text("Searching inside your saved PDFs").foregroundStyle(.secondary)
             }
         } else if inside.closed > 0 {
-            Text("Files with a password and damaged files were not searched: \(inside.closed)").font(.footnote).foregroundStyle(.secondary)
+            Text("Files with a password, damaged files and very long files were not searched: \(inside.closed)").font(.footnote).foregroundStyle(.secondary)
         }
     }
 }

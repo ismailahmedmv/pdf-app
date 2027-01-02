@@ -262,7 +262,15 @@ struct SavedFile {
 
     /// The object with this number. For a stream, its dictionary.
     func object(_ number: Int) throws -> PDFItem {
+        var most = Int.max
+        return try object(number, most: &most)
+    }
+
+    /// `most`: how many values it may have, and afterwards how many are left.
+    func object(_ number: Int, most: inout Int) throws -> PDFItem {
         var reader = try self.reader(of: number)
+        reader.most = most
+        defer { most = reader.most }
         return try reader.value()
     }
 

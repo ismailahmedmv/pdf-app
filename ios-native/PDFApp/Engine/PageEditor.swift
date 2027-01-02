@@ -254,6 +254,8 @@ final class PageEditor: @unchecked Sendable {
     }
 
     private func instructions(_ index: Int) throws -> PageInstructions {
+        // The instructions of the copy come first, because reading them stops halfway when they are made to fill the memory.
+        _ = try file.instructions(of: index)
         let (number, changed) = source?.pages[index] ?? (index, [])
         guard let number, let first = original.page(at: number)?.pageRef, var letters = OriginalPage.letters(of: first) else { return try PageInstructions(file, page: index) }
         letters.forget(changed)

@@ -843,6 +843,33 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(page.drawings, [CGRect(x: 0, y: 0, width: 50, height: 40)])
     }
 
+    /// The same for what the fonts themselves lead to.
+    func testWhatManyFontsShareIsReadOnce() throws {
+        let many = 2000, long = "[\(String(repeating: "0 ", count: 100_000))]"
+        let fonts = (0..<many).map { "/F1x\($0)<</Type/Font/Subtype/Type1/BaseFont/A/FirstChar 32/Widths[600]/FontDescriptor 6 0 R>>" }.joined()
+        let used = (0..<many).map { "/F1x\($0) 9 Tf (  ) Tj" }.joined(separator: " ")
+        let wide = "/Subtype/Type1/BaseFont/Helvetica/FirstChar 32/Widths[\(String(repeating: "7 0 R ", count: 20_000))]"
+        let data = raw("BT \(used) /F1 9 Tf (  ) Tj ET", resources: "/Font<</F1 5 0 R\(fonts)>>", font: wide, more: ["<</Flags 1/Long\(long)>>", long])
+        let start = Date(), page = try PageInstructions(SavedFile(data), page: 0)
+        XCTAssertEqual(Date().timeIntervalSince(start) < 20, true)
+        XCTAssertEqual(page.words.count, many + 1)
+        XCTAssertEqual(page.words.first?.isFixed, true)
+        // A font that leads to nothing is still not known.
+        for missing in ["/FirstChar 32/Widths[9 0 R]", "/FirstChar 32/Widths[250]/FontDescriptor 9 0 R"] {
+            XCTAssertNil(try PageInstructions(SavedFile(raw("BT /F1 9 Tf ( ) Tj ET", font: "/Subtype/Type1/BaseFont/Helvetica\(missing)")), page: 0).words.first?.end, missing)
+        }
+    }
+
+    func testAPageThatLeadsToTooMuchIsRefused() throws {
+        func page(_ count: Int) throws -> PageInstructions {
+            let list = "[/CalRGB \(String(repeating: "0 ", count: 150_000))]"
+            let used = (0..<count).map { "/C\($0) cs" }.joined(separator: " "), names = (0..<count).map { "/C\($0) \($0 + 6) 0 R" }.joined()
+            return try PageInstructions(SavedFile(raw(used, resources: "/ColorSpace<<\(names)>>", more: Array(repeating: list, count: count))), page: 0)
+        }
+        XCTAssertNoThrow(try page(3))
+        XCTAssertThrowsError(try page(15))
+    }
+
     func testBytesWrittenAsLetters() throws {
         func bytes(_ letters: String, most: Int) throws -> [UInt8] {
             try SavedFile(raw("", more: ["<</Filter/ASCII85Decode/Length \(letters.utf8.count)>>\nstream\n\(letters)\nendstream"])).stream(6, most: most)
@@ -874,6 +901,18 @@ final class EditTests: XCTestCase {
         XCTAssertNil(try letters(raw(words, font: font, more: [packed(list, times: 2)])), "Nobody packs twice, and it can hide any size")
         let large = packed(Data(count: 5 << 20))
         XCTAssertNil(try letters(raw(words, font: font, more: [large])), "No font has such a list")
+        // How much a packed list holds is only known afterwards, so a long one is not unpacked.
+        var number: UInt32 = 1
+        let noise = Data((0..<400_000).map { _ in
+            number = number &* 1_664_525 &+ 1_013_904_223
+            return UInt8(48 + number >> 26)
+        })
+        var long = Data("%".utf8)
+        long.append(noise)
+        long.append(Data("\n".utf8))
+        long.append(list)
+        XCTAssertEqual(try letters(raw(words, font: font, more: [packed(long, times: 0)]))?.words.first?.shapes.first?.text, "B")
+        XCTAssertNil(try letters(raw(words, font: font, more: [packed(long)])))
         // More than there is room for, in places that say nothing about letters.
         let states = (0..<13).map { "/G\($0)<</HT \($0 + 6) 0 R>>" }.joined()
         let page = try letters(raw(words, resources: "/Font<</F1 5 0 R>>/ExtGState<<\(states)>>", font: EditTests.even, more: Array(repeating: large, count: 13)))
@@ -888,6 +927,9 @@ final class EditTests: XCTestCase {
         XCTAssertEqual(try page(1000)?.words.count, 1)
         let start = Date()
         XCTAssertNil(try page(250_000))
+        // Nobody reads a long text that is said about a part of the page, and writing it again would take minutes.
+        let text = try letters(raw(at(20, 100, "A"), resources: "/Font<</F1 5 0 R>>/Properties<</P<</ActualText(\(String(repeating: "a", count: 20_000_000)))>>>>", font: EditTests.even))
+        XCTAssertEqual(text?.words.count, 1)
         XCTAssertEqual(Date().timeIntervalSince(start) < 20, true)
     }
 

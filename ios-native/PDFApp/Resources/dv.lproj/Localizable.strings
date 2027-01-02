@@ -419,7 +419,7 @@
 "Inside “%@”" = "“%@” ގެ ތެރެއިން";
 "There are more in this file. Open it to see all of them." = "މި ފައިލުގައި އިތުރަށް އެބަހުއްޓެވެ. ހުރިހާ އެއްޗެއް ބެއްލެވުމަށް ފައިލް ހުޅުއްވާށެވެ.";
 "Searching inside your saved PDFs" = "ސޭވްކޮށްފައިވާ ޕީޑީއެފްތަކުގެ ތެރެއިން ހޯދަނީ";
-"Files with a password and damaged files were not searched: %lld" = "ޕާސްވޯޑް ޖަހާފައިވާ އަދި ހަލާކުވެފައިވާ ފައިލްތަކުގެ ތެރެއިން ނުހޯދޭ: %lld";
+"Files with a password, damaged files and very long files were not searched: %lld" = "ޕާސްވޯޑް ޖަހާފައިވާ، ހަލާކުވެފައިވާ އަދި ވަރަށް ދިގު ފައިލްތަކުގެ ތެރެއިން ނުހޯދޭ: %lld";
 "Your details" = "ތިޔަބޭފުޅާގެ މަޢުލޫމާތު";
 "Your details for forms" = "ފޯމުތަކަށް ބޭނުންވާ ތިޔަބޭފުޅާގެ މަޢުލޫމާތު";
 "Keep for the next form" = "ދެން އަންނަ ފޯމަށް ރައްކާކުރޭ";

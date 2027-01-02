@@ -66,8 +66,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   they can't be read while the device is locked.
 - **The search inside saved files keeps nothing on the disk.** `SavedTexts` reads copies away from the screen and holds the words in
   memory until the person leaves the Search tab. It finds words in the same way as PDFKit (`WordSearch`), so that the reader can
-  go on with the match that was chosen. Only one page at a time is read, and a file stays in memory only when it was read to its end
-  and there is room. Locked and damaged files are counted and not searched, and so is one with more words than any book.
+  go on with the match that was chosen. Only one page at a time is read. A file stays in memory only when it was read to its end,
+  and the files that were read first go when there is no more room. Locked and damaged files are counted and not searched, and so is one with more words than any book.
 - **It is written away from the screen.** PDFKit can't write a document that changes, so everything in `ReaderModel` that
   changes one calls `waitForDraft` first. PDFKit changes forms by itself, so those are written on the main thread.
 - **Save, Share and a copy are made in the same queue** (`ReaderModel.fileToSend`). The file is finished in a working folder
@@ -120,7 +120,8 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
 - **A small file can be made to hang the app.** Everything that compares many things with many others in these files has a
   limit and then gives up with `Damaged`. Keep that, and `testFilesMadeToHangTheAppAreRefused`. Count before you read: a list, a
-  string or a stream can be most of a file. `Resources` reads each object once, because thousands of names can stand for it.
+  string or a stream can be most of a file. `Resources` reads each object once, also for the fonts, because thousands of names can
+  stand for it.
   `OriginalPage` lets the system unpack only the instructions and the lists of letters, because that can't be stopped halfway.
 - **A file goes from the inbox only when it was opened from there** (`Library.adopt`). Another one can have the same name.
 - **While Edit is open, the PDF itself doesn't change.** `EditTool` holds what is gone and new for each page, and
@@ -200,7 +201,8 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 
 1. Try the rest on a real iPhone and iPad: the pencil, the scanner, printing, VoiceOver and a large file. None of this can be
    tested in a simulator. Opening, a note, a signature, saving and sharing were tried on a real device and work. A typed signature
-   looked coarse there, and is a shape since then. That repair has not been seen on a device yet.
+   looked coarse there, and is a shape since then. That repair has not been seen on a device yet. Neither has the protection of
+   the kept details while the device is locked, which a simulator doesn't have.
 2. Open saved files in other PDF apps on other systems.
 3. Try the oldest system it supports, iOS 16.4. GitHub's Macs only have newer ones.
 4. The second test version, 0.2.0. Everything after 72c4d2b needs a security review and a full test first, and both go in

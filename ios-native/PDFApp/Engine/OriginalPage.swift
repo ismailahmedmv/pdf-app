@@ -30,6 +30,8 @@ struct OriginalPage {
     private var values = 200_000, bytes = 64 << 20
     /// For one stream. `SavedFile` takes no more either.
     private static let mostInstructions = 32 << 20, mostLetters = 4 << 20
+    /// For a list of letters that is packed. It can get a thousand times as long.
+    private static let mostPacked = 256 << 10
 
     static func letters(of page: CGPDFPage) -> PageInstructions? {
         var maker = OriginalPage()
@@ -100,12 +102,13 @@ struct OriginalPage {
 
     private static func stream(_ data: Data) -> Data { Data("<</Length \(data.count)>>\nstream\n".utf8) + data + Data("\nendstream".utf8) }
 
-    /// The system unpacks a stream as a whole, so what can be known before is looked at first.
-    private mutating func data(of stream: CGPDFStreamRef, most: Int) -> Data? {
+    /// The system unpacks a stream as a whole, so what can be known before is looked at first. `packed`: how long it may be in
+    /// the file when it is packed.
+    private mutating func data(of stream: CGPDFStreamRef, most: Int, packed: Int = .max) -> Data? {
         guard let about = CGPDFStreamGetDictionary(stream) else { return nil }
         let most = min(bytes, most)
         var format = CGPDFDataFormat.raw
-        guard let length = OriginalPage.length(about), length <= most else {
+        guard let (length, isPacked) = OriginalPage.length(about), length <= most, !isPacked || length <= packed else {
             // Somebody made it to fill the memory.
             values = 0
             return nil
@@ -121,18 +124,20 @@ struct OriginalPage {
     }
 
     /// How long a stream is in the file. Nil when it is packed more than once, which makes a few bytes stand for very many.
-    private static func length(_ about: CGPDFDictionaryRef) -> Int? {
-        var length: CGPDFInteger = 0, filters: CGPDFArrayRef?, packed = 0
+    private static func length(_ about: CGPDFDictionaryRef) -> (length: Int, isPacked: Bool)? {
+        let plain = ["ASCIIHexDecode", "AHx", "ASCII85Decode", "A85", "Crypt"]
+        var length: CGPDFInteger = 0, filter: UnsafePointer<CChar>?, filters: CGPDFArrayRef?, packed = 0
+        if CGPDFDictionaryGetName(about, "Filter", &filter), let filter, !plain.contains(String(cString: filter)) { packed = 1 }
         if CGPDFDictionaryGetArray(about, "Filter", &filters), let filters {
             guard CGPDFArrayGetCount(filters) <= 4 else { return nil }
             for index in 0..<CGPDFArrayGetCount(filters) {
                 var name: UnsafePointer<CChar>?
                 guard CGPDFArrayGetName(filters, index, &name), let name else { return nil }
-                if !["ASCIIHexDecode", "AHx", "ASCII85Decode", "A85", "Crypt"].contains(String(cString: name)) { packed += 1 }
+                if !plain.contains(String(cString: name)) { packed += 1 }
             }
         }
         guard packed <= 1 else { return nil }
-        return CGPDFDictionaryGetInteger(about, "Length", &length) ? max(0, length) : 0
+        return (CGPDFDictionaryGetInteger(about, "Length", &length) ? max(0, length) : 0, packed > 0)
     }
 
     private mutating func map(_ map: CGPDFDictionaryRef, depth: Int) -> PDFItem {
@@ -175,8 +180,9 @@ struct OriginalPage {
             return .name(OriginalPage.name(value))
         case .string:
             var value: CGPDFStringRef?
-            guard CGPDFObjectGetValue(object, .string, &value), let value, let start = CGPDFStringGetBytePtr(value), CGPDFStringGetLength(value) <= bytes else { return nil }
-            bytes -= CGPDFStringGetLength(value)
+            guard CGPDFObjectGetValue(object, .string, &value), let value, let start = CGPDFStringGetBytePtr(value) else { return nil }
+            // Nobody reads a longer one. See `shortText`.
+            guard CGPDFStringGetLength(value) <= 64 else { return .string(Data()) }
             return .string(Data(bytes: start, count: CGPDFStringGetLength(value)))
         case .array:
             var value: CGPDFArrayRef?
@@ -199,7 +205,7 @@ struct OriginalPage {
             guard key == "ToUnicode", CGPDFObjectGetValue(object, .stream, &value), let value else { return nil }
             if let number = known[value] { return number > 0 ? .ref(number) : nil }
             known[value] = 0
-            guard let data = data(of: value, most: OriginalPage.mostLetters) else { return nil }
+            guard let data = data(of: value, most: OriginalPage.mostLetters, packed: OriginalPage.mostPacked) else { return nil }
             objects.append(OriginalPage.stream(data))
             known[value] = objects.count
             return .ref(objects.count)

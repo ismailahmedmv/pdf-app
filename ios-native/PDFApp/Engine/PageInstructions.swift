@@ -159,6 +159,7 @@ struct PageInstructions {
         findWritten(ownWritten + (original?.ownWritten.map { $0.moved(by: moved) } ?? []))
         if let original { takeLetters(of: original, moved) }
         if !isOriginal { findParts() }
+        guard !resources.isTooLong else { throw PDFReader.Damaged() }
     }
 
     /// Each line belongs to the picture that is in its place.
@@ -613,7 +614,7 @@ struct PageInstructions {
             case "BI": try skipPicture(&reader)
             default: break
             }
-            guard parts?.count ?? 0 <= 200, open.count <= 10, kept.count <= 10_000, pictures.count <= PageLines.mostLines, drawings.count <= 20_000, words.count <= 20_000 else { throw PDFReader.Damaged() }
+            guard parts?.count ?? 0 <= 200, open.count <= 10, kept.count <= 10_000, pictures.count <= PageLines.mostLines, drawings.count <= 20_000, words.count <= 20_000, !resources.isTooLong else { throw PDFReader.Damaged() }
             items = []
             first = nil
         }
@@ -704,6 +705,10 @@ final class Resources {
     private var fonts: [String: PageFont?] = [:]
     private let lists = FontLists()
     private var groups: [String: [String: PDFItem]] = [:], objects: [Int: PDFItem?] = [:]
+    /// How many more values may be read. They stay in memory, and no page has so many.
+    private var values = 2_000_000
+    /// What the page calls by name is not all known then, so the page can't be edited.
+    var isTooLong: Bool { values <= 0 }
     private var lines: [String: WrittenLine.Facts?] = [:], colors: [String: Int?] = [:], areas: [String: CGRect?] = [:]
 
     init(file: SavedFile, items: [String: PDFItem]) {
@@ -721,9 +726,16 @@ final class Resources {
     private func follow(_ item: PDFItem?) -> PDFItem? {
         guard case .ref(let number)? = item else { return item }
         if let known = objects[number] { return known }
-        let object = try? file.object(number)
+        let object = try? file.object(number, most: &values)
         objects[number] = .some(object)
         return object
+    }
+
+    /// The same for what has to be there when something refers to it.
+    private func existing(_ item: PDFItem?) throws -> PDFItem? {
+        guard let item else { return nil }
+        guard let found = follow(item) else { throw PDFReader.Damaged() }
+        return found
     }
 
     private func map(_ kind: String, _ name: String) -> [String: PDFItem] { follow(item(kind, name))?.map ?? [:] }
@@ -739,7 +751,7 @@ final class Resources {
     }
 
     private func readArea(_ about: [String: PDFItem]) -> CGRect? {
-        // Counted before they are read, because such a list can be very long.
+        // Counted first, because each entry of a long list can lead to another object.
         func numbers(_ key: String, _ count: Int) -> [CGFloat]? {
             guard let list = follow(about[key])?.list, list.count == count else { return nil }
             let numbers = list.compactMap { follow($0)?.number.map { CGFloat($0) } }
@@ -768,7 +780,7 @@ final class Resources {
         var key = name
         if case .ref(let number)? = item { key = "ref \(number)" }
         if let known = fonts[key] { return known }
-        let font = follow(item)?.map.flatMap { try? PageFont(file, $0, lists) }
+        let font = follow(item)?.map.flatMap { try? PageFont(file, $0, lists, existing) }
         fonts[key] = .some(font)
         return font
     }
@@ -830,12 +842,13 @@ private struct PageFont {
     private var isWide = false
     private var texts: [Int: String] = [:]
 
-    init(_ file: SavedFile, _ map: [String: PDFItem], _ lists: FontLists) throws {
+    /// `follow` reads an object only once, because many fonts can share a long one.
+    init(_ file: SavedFile, _ map: [String: PDFItem], _ lists: FontLists, _ follow: (PDFItem?) throws -> PDFItem?) throws {
         try lists.take(1)
-        let inner = try file.follow(try file.follow(map["DescendantFonts"])?.list?.first)?.map
+        let inner = try follow(try follow(map["DescendantFonts"])?.list?.first)?.map
         let name = (map["BaseFont"]?.name ?? "").lowercased()
         // Many files leave these marks out, so the name counts too. For bold, the marks can't be trusted.
-        let marks = try file.follow(file.follow((inner ?? map)["FontDescriptor"])?.map?["Flags"])?.int ?? 0
+        let marks = try follow(follow((inner ?? map)["FontDescriptor"])?.map?["Flags"])?.int ?? 0
         // Numbers of two bytes mean nothing without a list of letters.
         isKnown = inner == nil || map["ToUnicode"] != nil
         isListed = map["ToUnicode"] != nil
@@ -847,7 +860,7 @@ private struct PageFont {
             && (marks & 2 != 0 || ["serif", "times", "georgia", "garamond", "cambria", "palatino", "roman"].contains(where: name.contains))
         if case .ref(let list)? = map["ToUnicode"] { texts = try lists.texts(list, in: file) }
         if map["ToUnicode"] == nil, inner == nil, map["Subtype"] != .name("Type3") {
-            let way = try file.follow(map["Encoding"]), base = way?.name ?? way?.map?["BaseEncoding"]?.name
+            let way = try follow(map["Encoding"]), base = way?.name ?? way?.map?["BaseEncoding"]?.name
             // Without a word about it, only plain letters are sure, and not in a font of signs.
             if base != nil || marks & 4 == 0 {
                 for code in 32..<(base == nil ? 127 : 256) {
@@ -855,7 +868,7 @@ private struct PageFont {
                 }
             }
             var code = 0
-            let others = try file.follow(way?.map?["Differences"])?.list ?? []
+            let others = try follow(way?.map?["Differences"])?.list ?? []
             try lists.take(others.count)
             for item in others {
                 if let next = item.int { code = next } else if (0..<256).contains(code) {
@@ -870,18 +883,18 @@ private struct PageFont {
             texts = texts.filter { !$0.value.unicodeScalars.contains { (0x21..<0x100).contains($0.value) } }
             isSign = true
         } else { isSign = false }
-        func number(_ item: PDFItem?) throws -> CGFloat? { try file.follow(item)?.number.map { CGFloat($0) } }
+        func number(_ item: PDFItem?) throws -> CGFloat? { try follow(item)?.number.map { CGFloat($0) } }
         if map["Subtype"] == .name("Type0") {
             // Only the plain way of numbering letters, two bytes for each. Nearly all files use it.
             guard map["Encoding"] == .name("Identity-H"), let inner else { throw PDFReader.Damaged() }
             isWide = true
             usual = (try number(inner["DW"]) ?? 1000) / 1000
-            let list = try file.follow(inner["W"])?.list ?? []
+            let list = try follow(inner["W"])?.list ?? []
             try lists.take(list.count)
             var at = 0
             while at + 1 < list.count {
                 guard let first = list[at].int else { throw PDFReader.Damaged() }
-                if let each = try file.follow(list[at + 1])?.list {
+                if let each = try follow(list[at + 1])?.list {
                     guard (0..<65536).contains(first), each.count <= 65536 else { throw PDFReader.Damaged() }
                     try lists.take(each.count)
                     for (index, width) in each.enumerated() { widths[first + index] = CGFloat(width.number ?? 0) / 1000 }
@@ -895,11 +908,11 @@ private struct PageFont {
             }
         } else {
             var scale: CGFloat = 0.001
-            if map["Subtype"] == .name("Type3") { scale = CGFloat(try file.follow(map["FontMatrix"])?.list?.first?.number ?? 0.001) }
-            guard let list = try file.follow(map["Widths"])?.list, let first = try file.follow(map["FirstChar"])?.int, (0..<256).contains(first) else { throw PDFReader.Damaged() }
+            if map["Subtype"] == .name("Type3") { scale = CGFloat(try follow(map["FontMatrix"])?.list?.first?.number ?? 0.001) }
+            guard let list = try follow(map["Widths"])?.list, let first = try follow(map["FirstChar"])?.int, (0..<256).contains(first) else { throw PDFReader.Damaged() }
             try lists.take(list.count)
             for (index, width) in list.enumerated() { widths[first + index] = (try number(width) ?? 0) * scale }
-            usual = (try number(try file.follow(map["FontDescriptor"])?.map?["MissingWidth"]) ?? 0) * scale
+            usual = (try number(try follow(map["FontDescriptor"])?.map?["MissingWidth"]) ?? 0) * scale
         }
     }
 
