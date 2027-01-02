@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show File, FileMode, FileSystemException, Platform;
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -228,7 +229,9 @@ Future<File> _freeFile(String folder, String name) async {
 @visibleForTesting
 Future<void> writeWhole(File target, Uint8List bytes) async {
   // Hidden, and short, because the name of [target] may be as long as names can be.
-  final next = File(p.join(target.parent.path, '.${DateTime.now().microsecondsSinceEpoch}.new'));
+  // The time alone can be the same twice, also in two windows.
+  final mark = '${DateTime.now().microsecondsSinceEpoch}-${Random().nextInt(0x100000000)}';
+  final next = File(p.join(target.parent.path, '.$mark.new'));
   try {
     final file = await next.open(mode: FileMode.writeOnly);
     try {

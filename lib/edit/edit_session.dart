@@ -610,7 +610,14 @@ class EditSession extends ChangeNotifier implements ToolWork {
       _change(lines: lines, pictures: pictures, step: Object());
       // Only now it is known what stands beside them.
       for (final key in turned) {
-        lines[key] = lines[key]!.copyWith(next: () => _nextTo(key.page, lines[key]!.line));
+        final line = _now.lines[key]!;
+        _now = (
+          lines: {
+            ..._now.lines,
+            key: line.copyWith(next: () => _nextTo(key.page, line.line)),
+          },
+          pictures: _now.pictures,
+        );
       }
       notifyListeners();
     }

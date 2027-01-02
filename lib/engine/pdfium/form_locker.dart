@@ -51,6 +51,7 @@ typedef _Before = ({Uint32List light, Set<int> redrawn});
   required Set<int> asPictures,
 }) {
   final work = NewObjects();
+  final room = PictureRoom();
   final before = <int, _Before>{};
   final (file, isLocked) = using(OpenPdf.open(pdfium, source), (pdf) {
     if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formNotFillable);
@@ -74,6 +75,7 @@ typedef _Before = ({Uint32List light, Set<int> redrawn});
         number,
         widgets,
         work,
+        room,
         asPictures: asPictures.contains(index),
       );
       before[index] = (light: light, redrawn: redrawn);
@@ -87,10 +89,10 @@ typedef _Before = ({Uint32List light, Set<int> redrawn});
   return (writeChanged(file, work, places), before);
 }
 
-/// Something is put on the pages, for which it is not enough that fields may be filled in.
+/// The pages change and the form goes, for which it is not enough that fields may be filled in or comments made.
 bool _allowsChange(OpenPdf pdf) {
-  const modify = 0x8, annotate = 0x20;
-  return !pdf.isEncrypted || pdf.pdfium.permissions(pdf.document) & (modify | annotate) != 0;
+  const modify = 0x8;
+  return !pdf.isEncrypted || pdf.pdfium.permissions(pdf.document) & modify != 0;
 }
 
 /// The boxes of fields on a page by their place in its list, without those for certificate signatures.
@@ -122,7 +124,8 @@ Set<int> _lockPage(
   int index,
   int number,
   Map<int, Map<String, Object?>> widgets,
-  NewObjects work, {
+  NewObjects work,
+  PictureRoom room, {
   required bool asPictures,
 }) {
   final page = file[number]! as Map<String, Object?>;
@@ -132,7 +135,7 @@ Set<int> _lockPage(
   final looks = <int, _Look>{}, others = <int>{}, onPaper = <int, Map<String, Object?>>{};
   for (final MapEntry(key: i, value: widget) in widgets.entries) {
     if (_isHidden(plain, widget)) {
-      if (_forPaper(plain, widget) case final stamp?) onPaper[i] = stamp;
+      if (_forPaper(plain, widget, page: index + 1) case final stamp?) onPaper[i] = stamp;
       continue;
     }
     if (asPictures) {
@@ -148,13 +151,16 @@ Set<int> _lockPage(
         others.add(i);
     }
   }
-  var pictures = const <int, FieldPicture>{};
+  final pictures = <int, ({Ref drawing, List<double> matrix, List<double> rect})>{};
   if (others.isNotEmpty) {
     final count = pdf.withPage(index, pdf.pdfium.annotationCount);
     if (count != annotations.length) {
       throw EngineFailure(PdfEditReason.pageUnchangeable, page: index + 1, detail: 'Its notes are unusual.');
     }
-    pictures = picturesOfFields(pdf, index, only: others);
+    // Packed at once, because unpacked they take much memory.
+    forEachFieldPicture(pdf, index, room, only: others, (i, field) {
+      pictures[i] = (drawing: addPicture(work, field.picture), matrix: field.matrix, rect: field.rect);
+    });
   }
 
   final lists = listsOf(file, page);
@@ -168,7 +174,7 @@ Set<int> _lockPage(
     if (looks[i] case final look?) {
       (drawing, matrix) = (look.drawing, look.matrix);
     } else if (pictures[i] case final field?) {
-      (drawing, matrix) = (addPicture(work, field.picture), field.matrix);
+      (drawing, matrix) = (field.drawing, field.matrix);
     } else {
       continue;
     }
@@ -214,7 +220,7 @@ Set<int> _lockPage(
   work.changed[number] = result;
   if (pictures.isEmpty) return const {};
   final geometry = pdf.withPage(index, (page) => readGeometry(pdf.pdfium, page));
-  return {for (final (:rect, picture: _, matrix: _) in pictures.values) ...tilesIn(geometry, rect)};
+  return {for (final (:rect, drawing: _, matrix: _) in pictures.values) ...tilesIn(geometry, rect)};
 }
 
 /// What has to stand before and after the instructions of a page, so that nothing they set goes on for the fields.
@@ -258,7 +264,10 @@ bool _isHidden(SavedFile file, Map<String, Object?> widget) {
 }
 
 /// A stamp with the look of a field that is only there when the page is printed. Null for any other.
-Map<String, Object?>? _forPaper(SavedFile file, Map<String, Object?> widget) {
+///
+/// PDFium draws no such field, so one whose look cannot be used stops the work. Otherwise its answer would be gone from
+/// the paper, and nobody would see that on the screen. [page] is counted from 1.
+Map<String, Object?>? _forPaper(SavedFile file, Map<String, Object?> widget, {required int page}) {
   const hidden = 0x2, print = 0x4, noView = 0x20, readOnly = 0x40, locked = 0x80;
   if (_flagsOf(file, widget) & (hidden | print) != print) return null;
   return switch (_lookOf(file, widget)) {
@@ -269,7 +278,12 @@ Map<String, Object?>? _forPaper(SavedFile file, Map<String, Object?> widget) {
       'F': '${print | noView | readOnly | locked}',
       'AP': {'N': look.drawing},
     },
-    _ => null,
+    _ShowsNothing() => null,
+    _CannotTell() => throw EngineFailure(
+      PdfEditReason.pageUnchangeable,
+      page: page,
+      detail: 'A field that is only on paper has an unusual look.',
+    ),
   };
 }
 
@@ -342,6 +356,9 @@ bool _removeFields(SavedFile plain, SavedFile file, Map<int, Object?> changed) {
     if (++looks > _mostFields) {
       throw const EngineFailure(PdfEditReason.pageUnchangeable, page: 1, detail: 'It has too many fields.');
     }
+    if (depth > 100) {
+      throw const EngineFailure(PdfEditReason.pageUnchangeable, page: 1, detail: 'Its fields are too deep.');
+    }
     final facts = plain.follow(field);
     if (facts is! Map) return false;
     final type = plain.follow(facts['FT']);
@@ -352,7 +369,7 @@ bool _removeFields(SavedFile plain, SavedFile file, Map<int, Object?> changed) {
       _ => true,
     };
     final kids = isNew ? plain.follow(facts['Kids']) : null;
-    if (kids is! List<Object?> || kids.isEmpty || depth > 100) {
+    if (kids is! List<Object?> || kids.isEmpty) {
       if (!isForSignature) {
         removed++;
         if (field is Ref) changed.putIfAbsent(field.number, () => null);

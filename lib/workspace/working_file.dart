@@ -49,6 +49,7 @@ class WorkingFile extends ChangeNotifier {
     this._saved,
     this._password,
     this._seal,
+    this._sealedWith = const {},
   }) : _savedPages = _saved?.pages ?? _now.pages,
        _nextPage = [..._now.pages, ...?_saved?.pages].fold(0, max) + 1;
 
@@ -110,12 +111,15 @@ class WorkingFile extends ChangeNotifier {
     var opened = await open(kept);
     final password = opened?.file.password;
     DraftSeal? seal;
+    var sealedWith = const <String>{};
     if (opened != null && draft.sealed != null) {
-      seal = context.mounted ? await _openSeal(context, draft.sealed!, now.name, password) : null;
-      if (seal == null) {
+      final found = context.mounted ? await _openSeal(context, draft.sealed!, now.name, password) : null;
+      if (found == null) {
         await opened.document.dispose();
         return null;
       }
+      seal = found.seal;
+      sealedWith = {found.password};
       DraftWork work;
       try {
         work = await draft.sealed!.open(seal);
@@ -167,6 +171,8 @@ class WorkingFile extends ChangeNotifier {
       pages: order == null ? first : [for (final from in order) from ?? next++],
       move: order == null ? null : (order: order, before: before),
     );
+    // Nobody knows the passwords of the other locks, and whether the file still has them. So later work gets a new key.
+    if (seal != null && seal.locks.length > 1) seal = null;
     final result = WorkingFile._(
       document,
       version,
@@ -177,6 +183,7 @@ class WorkingFile extends ChangeNotifier {
       saved: original,
       password: password,
       seal: seal,
+      sealedWith: sealedWith,
     );
     if (original != null && result.isChanged) result._before.add(original);
     unawaited(result._putAway());
@@ -184,8 +191,8 @@ class WorkingFile extends ChangeNotifier {
   }
 
   /// A file can have two passwords, and the person may have typed the other one this time. Then only the one from before
-  /// unlocks the work. Null when the person turned back.
-  static Future<DraftSeal?> _openSeal(
+  /// unlocks the work. Gives the one that did. Null when the person turned back.
+  static Future<({DraftSeal seal, String password})?> _openSeal(
     BuildContext context,
     SealedWork work,
     String name,
@@ -194,8 +201,8 @@ class WorkingFile extends ChangeNotifier {
     var typed = password;
     while (true) {
       if (typed != null) {
-        final seal = DraftSeal.open(work.locks, typed);
-        if (seal != null) return seal;
+        final seal = await DraftSeal.open(work.locks, typed);
+        if (seal != null) return (seal: seal, password: typed);
       }
       if (!context.mounted) return null;
       typed = await askForPassword(context, name, problem: context.words.workHasOtherPassword);
@@ -253,8 +260,8 @@ class WorkingFile extends ChangeNotifier {
   final _liftedFrom = <String, String?>{};
   DraftSeal? _seal;
 
-  /// The passwords that [_seal] was last asked for.
-  Set<String> _sealedWith = const {};
+  /// The passwords that [_seal] was last asked for, or the one that has opened it.
+  Set<String> _sealedWith;
   bool _isClosed = false;
 
   /// Whether the person changes the file although there may be too little memory for that.
@@ -518,7 +525,9 @@ class WorkingFile extends ChangeNotifier {
 
   /// What locks the work of a tool in a draft. Null for a file that everybody can open, also when its owner has a password:
   /// nothing asks for that one when the person goes on.
-  DraftSeal? get seal {
+  ///
+  /// It is for the passwords of the moment when this is called. Making it takes a while.
+  Future<DraftSeal?> findSeal() async {
     final passwords = <String>{};
     if (passwordForDraft case final password?) {
       passwords.add(password);
@@ -533,7 +542,7 @@ class WorkingFile extends ChangeNotifier {
     if (!passwords.containsAll(_sealedWith)) _seal = null;
     _sealedWith = passwords;
     final seal = _seal ??= DraftSeal();
-    passwords.forEach(seal.add);
+    await passwords.map(seal.add).wait;
     return seal;
   }
 

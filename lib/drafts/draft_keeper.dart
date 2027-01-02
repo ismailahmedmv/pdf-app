@@ -132,7 +132,10 @@ class DraftKeeper {
       if (!isLast()) return;
       _wanted = draft?.contents ?? const {};
       if (draft == null) {
+        // Their files go now, so the same work has to be written again.
         _locked = null;
+        _sealed = null;
+        _toolFiles = const [];
         await folder.deleteIndex();
       } else {
         if (draft.size > maxSize) return _fail((words) => words.tooBigToKeep, isSilent: isSilent);
@@ -181,11 +184,12 @@ class DraftKeeper {
     final state = _file.state;
     final open = _file.file;
     final password = _file.passwordForDraft;
-    final seal = _file.seal;
     final (:tool, :quickTool, :work) = _toolState();
     final name = draftTools.keys.where((name) => draftTools[name] == tool).firstOrNull;
     final toolDraft = name != null && (work?.hasChanges ?? false) ? work!.draft : null;
     if (toolDraft == null && !_file.isChanged) return null;
+    // Another isolate makes it, for the passwords of this moment.
+    final seal = toolDraft == null ? null : await _file.findSeal();
     final sealed = toolDraft == null || seal == null ? null : await _seal(toolDraft, seal);
     // What was locked before the password went cannot be read without it.
     if (sealed == null && _sealed != null) _toolFiles = const [];
@@ -215,8 +219,9 @@ class DraftKeeper {
     );
   }
 
-  /// What was made of the same [bytes] the last time.
+  /// What was made of the same [bytes] the last time, unless its file went meanwhile.
   Contents? _known(Uint8List bytes) => _toolFiles
+      .where((known) => known.contents.isInMemory || known.contents.fileName != null)
       .where((known) => known.bytes.length == bytes.length && listEquals(known.bytes, bytes))
       .firstOrNull
       ?.contents;

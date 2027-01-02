@@ -1,13 +1,17 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pdf_app/core/free_memory.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/engine/pdfium/pdf_rewriter.dart';
+import 'package:pdf_app/engine/pdfium/protection.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
 import '../drafts/draft_tester.dart';
+import '../engine/engine_test_tools.dart' show onlyComments;
 
 /// Saving and sharing a form that has answers.
 void main() {
@@ -111,9 +115,9 @@ void main() {
     expect(question, findsNothing);
   });
 
-  testWidgets('who may only fill in needs the password of the owner', (tester) async {
+  Future<void> needsOwner(WidgetTester tester, PdfFile file) async {
     final app = await AppTester.start(tester);
-    await app.openFile(await filled(tester, 'limits/only_fields.pdf'));
+    await app.openFile(file);
     final saving = app.controller.saveCopy();
     await choose(app, 'Lock the answers');
     await app.until(() => find.text('I have the password').evaluate().isNotEmpty);
@@ -123,6 +127,34 @@ void main() {
     await app.until(() => app.files.saved != null);
     expect(await saving, isTrue);
     expect(await fieldsOf(tester, app.files.saved!), isEmpty);
+  }
+
+  testWidgets('who may only fill in needs the password of the owner', (tester) async {
+    await needsOwner(tester, await filled(tester, 'limits/only_fields.pdf'));
+  });
+
+  testWidgets('who may only comment needs it too', (tester) async {
+    final form = await filled(tester, 'form.pdf');
+    final plain = (await tester.runAsync(() => pdfEditor.setPassword(form, null)))!;
+    final bytes = rewritePdf(plain, Protection('', owner: 'owner', permissions: onlyComments));
+    await needsOwner(tester, form.copyWith(bytes: bytes));
+  });
+
+  testWidgets('asks when there may be too little memory to lock the answers', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.openFile(await filled(tester, 'form.pdf'));
+    final last = freeMemory;
+    addTearDown(() => freeMemory = last);
+    // Enough for an ordinary change, and too little for one of what is on the pages.
+    final size = app.controller.file.file.bytes.length;
+    freeMemory = () => size * 8;
+    expect((mayLackMemory(size), mayLackMemory(size, edits: true)), (false, true));
+    final saving = app.controller.saveCopy();
+    await choose(app, 'Lock the answers');
+    await app.until(() => find.text(app.words.memoryMayLackTitle).evaluate().isNotEmpty);
+    await app.tapText(app.words.goBack);
+    expect(await saving, isFalse);
+    expect(app.files.saved, isNull);
   });
 
   testWidgets('fits a small phone with large letters', variant: onAndroid, (tester) async {

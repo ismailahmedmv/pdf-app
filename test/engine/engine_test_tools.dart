@@ -126,6 +126,9 @@ Future<Drawing> _draw(PdfPage page, {int turns = 0}) async {
   }
 }
 
+/// The permissions of a file whose author allows nothing but comments, which includes filling in.
+const onlyComments = -3904 | 0x20;
+
 /// A picture with a different colour in each quarter: red and green above blue and clear.
 RgbaPicture quarters({int size = 20}) {
   final pixels = Uint8List(size * size * 4);

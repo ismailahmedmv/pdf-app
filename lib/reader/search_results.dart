@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
@@ -30,9 +31,7 @@ class SearchResults extends StatefulWidget {
 }
 
 class _SearchResultsState extends State<SearchResults> {
-  /// The texts of the pages in sight. A large file has too many to keep them all.
-  final _texts = <int, Future<String>>{};
-  static const _mostTexts = 30;
+  late final _texts = PageTexts(_load);
 
   final _scroll = ScrollController();
   int? _shown;
@@ -72,13 +71,6 @@ class _SearchResultsState extends State<SearchResults> {
     });
   }
 
-  Future<String> _textOf(int page) {
-    final text = _texts.remove(page) ?? _load(page);
-    _texts[page] = text;
-    if (_texts.length > _mostTexts) _texts.remove(_texts.keys.first);
-    return text;
-  }
-
   Future<String> _load(int page) async {
     final text = await widget.document.pages[page - 1].loadStructuredText();
     return inReadingOrder(PdfPageRawText(text.fullText, text.charRects));
@@ -105,13 +97,14 @@ class _SearchResultsState extends State<SearchResults> {
           prototypeItem: _buildRow(context, 0, const TextSpan(text: 'ޑު\nAg')),
           itemBuilder: (context, index) {
             final match = matches[index];
-            return FutureBuilder(
+            return _WithText(
               key: ValueKey((match.pageNumber, match.start)),
-              future: _textOf(match.pageNumber),
+              texts: _texts,
+              page: match.pageNumber,
               builder: (context, text) => _buildRow(
                 context,
                 index,
-                text.data == null ? const TextSpan() : _wordsAround(context, text.data!, match),
+                text == null ? const TextSpan() : _wordsAround(context, text, match),
               ),
             );
           },
@@ -146,6 +139,7 @@ class _SearchResultsState extends State<SearchResults> {
                 Text(
                   context.words.pageNumber(_searcher.matches[index].pageNumber),
                   maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
                 ),
               ],
@@ -168,6 +162,107 @@ class _SearchResultsState extends State<SearchResults> {
         TextSpan(text: after),
       ],
     );
+  }
+}
+
+/// A row that needs the text of its page. The builder gets null until that is there.
+class _WithText extends StatefulWidget {
+  const _WithText({super.key, required this.texts, required this.page, required this.builder});
+  final PageTexts texts;
+  final int page;
+  final Widget Function(BuildContext context, String? text) builder;
+
+  @override
+  State<_WithText> createState() => _WithTextState();
+}
+
+class _WithTextState extends State<_WithText> {
+  late final Future<String> _text;
+
+  @override
+  void initState() {
+    super.initState();
+    _text = widget.texts.enter(widget.page);
+  }
+
+  @override
+  void dispose() {
+    widget.texts.leave(widget.page);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder(future: _text, builder: (context, text) => widget.builder(context, text.data));
+}
+
+/// The texts of the pages for the rows in sight. Only a few are read at once, and none for a row that has gone before its
+/// turn. Otherwise somebody who pulls the list from one end to the other would wait for all the pages between.
+@visibleForTesting
+class PageTexts {
+  PageTexts(this._load);
+  final Future<String> Function(int page) _load;
+
+  static const mostAtOnce = 3;
+
+  /// A large file has too many to keep them all.
+  static const _mostKept = 30;
+
+  final _kept = <int, Completer<String>>{};
+  final _waiting = <int>{};
+
+  /// How many rows each page has in sight.
+  final _rows = <int, int>{};
+  int _running = 0;
+
+  /// A row for [page] has come. It has to [leave] later.
+  Future<String> enter(int page) {
+    _rows[page] = (_rows[page] ?? 0) + 1;
+    final known = _kept.remove(page), text = known ?? Completer<String>();
+    _kept[page] = text;
+    if (_kept.length > _mostKept) {
+      final old = _kept.keys.where((page) => !_rows.containsKey(page)).firstOrNull;
+      if (old != null) _kept.remove(old);
+    }
+    if (known == null) {
+      _waiting.add(page);
+      _goOn();
+    }
+    return text.future;
+  }
+
+  void leave(int page) {
+    final left = _rows[page]! - 1;
+    if (left > 0) {
+      _rows[page] = left;
+      return;
+    }
+    _rows.remove(page);
+    if (_waiting.remove(page)) _kept.remove(page);
+  }
+
+  void _goOn() {
+    while (_running < mostAtOnce && _waiting.isNotEmpty) {
+      final page = _waiting.first;
+      _waiting.remove(page);
+      _running++;
+      unawaited(_read(page, _kept[page]!));
+    }
+  }
+
+  Future<void> _read(int page, Completer<String> text) async {
+    try {
+      text.complete(await _load(page));
+    } on Object catch (error, trace) {
+      // The next row tries again. This one may be gone.
+      if (identical(_kept[page], text)) _kept.remove(page);
+      text
+        ..future.ignore()
+        ..completeError(error, trace);
+    } finally {
+      _running--;
+      _goOn();
+    }
   }
 }
 

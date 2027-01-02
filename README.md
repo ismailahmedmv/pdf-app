@@ -142,6 +142,10 @@ every system for each change.
 
 To work on the code, read [AGENTS.md](AGENTS.md) first.
 
+## Licence
+
+The code of this app is under the [MIT licence](LICENSE). Parts made by others keep their own.
+
 ## Parts made by others
 
 - [Flutter](https://github.com/flutter/flutter): BSD 3-Clause

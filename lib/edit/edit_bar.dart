@@ -116,11 +116,11 @@ class _EditBarState extends State<EditBar> {
                           spacing: 8,
                           children: [
                             if (news != null && isBeside && !_showsSize)
-                              _NewsToFit(news, width: room.maxWidth - 56),
+                              _NewsToFit(news, width: max(0, room.maxWidth - 56)),
                             ..._buttons(words, editing),
                             // Who has just chosen the size needs its buttons first.
                             if (news != null && isBeside && _showsSize)
-                              _NewsToFit(news, width: room.maxWidth - 56),
+                              _NewsToFit(news, width: max(0, room.maxWidth - 56)),
                           ],
                         ),
                       ),
@@ -421,6 +421,8 @@ class _NewsToFit extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const height = 48.0, smallest = 10.0;
+    // Narrower than a button, such as beside another app, it would be a column of single letters.
+    if (width < height) return const SizedBox.shrink();
     final style = DefaultTextStyle.of(context).style, size = style.fontSize ?? 14;
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),

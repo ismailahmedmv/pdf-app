@@ -1,24 +1,37 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/drafts/draft_seal.dart';
 
 void main() {
-  test('each password that was added brings the key back, and no other one', () {
-    final seal = DraftSeal()
-      ..add('Correct-Horse-7')
-      ..add('ދިވެހި')
-      ..add('ދިވެހި');
+  test('each password that was added brings the key back, and no other one', () async {
+    final seal = DraftSeal();
+    // The last two at the same time.
+    await seal.add('Correct-Horse-7');
+    await [seal.add('ދިވެހި'), seal.add('ދިވެހި')].wait;
     expect(seal.locks, hasLength(2));
     for (final password in ['Correct-Horse-7', 'ދިވެހި']) {
-      final again = DraftSeal.open(seal.locks, password)!;
+      final again = (await DraftSeal.open(seal.locks, password))!;
       expect(again.key, seal.key);
-      again.add(password);
+      await again.add(password);
       expect(again.locks, seal.locks);
     }
-    expect(DraftSeal.open(seal.locks, 'correct-Horse-7'), isNull);
-    expect(DraftSeal.open(seal.locks, ''), isNull);
+    expect(await DraftSeal.open(seal.locks, 'correct-Horse-7'), isNull);
+    expect(await DraftSeal.open(seal.locks, ''), isNull);
     expect(DraftSeal().key, isNot(seal.key));
+  });
+
+  test('a lock that was cut short opens nothing, and the others still do', () async {
+    final seal = DraftSeal();
+    await seal.add('Correct-Horse-7');
+    final whole = base64Decode(seal.locks.single);
+    for (final length in [0, 3, 15, 16, 40, whole.length - 1]) {
+      final short = base64Encode(whole.sublist(0, length));
+      expect(await DraftSeal.open([short], 'Correct-Horse-7'), isNull, reason: '$length');
+      final again = await DraftSeal.open([short, ...seal.locks], 'Correct-Horse-7');
+      expect(again?.key, seal.key, reason: '$length');
+    }
   });
 
   test('unlocks what it has locked, of every length', () {

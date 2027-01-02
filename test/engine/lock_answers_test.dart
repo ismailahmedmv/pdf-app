@@ -7,6 +7,8 @@ import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/engine/pdfium/page_pieces.dart' show pageNumbers;
 import 'package:pdf_app/engine/pdfium/page_stream.dart' show unpackStream;
+import 'package:pdf_app/engine/pdfium/pdf_rewriter.dart';
+import 'package:pdf_app/engine/pdfium/protection.dart';
 import 'package:pdf_app/engine/pdfium/saved_file.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -331,6 +333,115 @@ void main() {
     await expectLater(pdfEditor.lockAnswers(large), refusedFor(PdfEditReason.pageUnchangeable));
   });
 
+  test('a field that is only on paper and has an unusual look is not lost in silence', () async {
+    final file = await opened(await filled(form));
+    final widget = file.numbers.firstWhere((number) => has(file[number], 'V', '(Zahid)'));
+    final facts = {...file[widget]! as Map<String, Object?>}..remove('AP');
+    await expectLater(
+      pdfEditor.lockAnswers(
+        withObjects(file, {
+          widget: {...facts, 'F': '36'},
+        }),
+      ),
+      refusedFor(PdfEditReason.pageUnchangeable),
+    );
+    // Nobody can see this one in any way.
+    final after = await lock(
+      withObjects(file, {
+        widget: {...facts, 'F': '2'},
+      }),
+    );
+    expect(await pdfEditor.readFields(after), isEmpty);
+  });
+
+  /// The form with [count] empty fields as large as the page on each of its [pages]. They have no look that can be used.
+  Future<PdfFile> withBlankFields({required int pages, required int count}) async {
+    final file = await opened(form);
+    final free = file.numbers.reduce((a, b) => a > b ? a : b) + 1;
+    final numbers = pageNumbers(file);
+    const box = ['0', '0', '595', '842'];
+    return withObjects(
+      file,
+      {
+        for (var page = 0; page < pages; page++)
+          numbers[page]: {
+            ...file[numbers[page]]! as Map<String, Object?>,
+            'Annots': [for (var i = 1; i <= count; i++) Ref(free + page * count + i)],
+          },
+        for (var i = 1; i <= pages * count; i++)
+          free + i: {
+            'Type': '/Annot',
+            'Subtype': '/Widget',
+            'FT': '/Tx',
+            'T': '(f$i)',
+            'F': '4',
+            'Rect': box,
+            'AP': {'N': Ref(free)},
+          },
+      },
+      {
+        free: ({'Type': '/XObject', 'Subtype': '/Form', 'BBox': box}, 'q Q'),
+      },
+    );
+  }
+
+  test('blank fields as large as the page count too, and those of all pages together', () async {
+    expect(await pdfEditor.readFields(await lock(await withBlankFields(pages: 1, count: 2))), isEmpty);
+    await expectLater(
+      pdfEditor.lockAnswers(await withBlankFields(pages: 1, count: 1000)),
+      refusedFor(PdfEditReason.pageUnchangeable),
+    );
+    // Each page alone would be small enough.
+    await expectLater(
+      pdfEditor.lockAnswers(await withBlankFields(pages: 3, count: 2)),
+      refusedFor(PdfEditReason.pageUnchangeable),
+    );
+  }, timeout: const Timeout(Duration(seconds: 60)));
+
+  test('groups of fields that are too deep are refused', () async {
+    final file = await opened(await filled(form));
+    final free = file.numbers.reduce((a, b) => a > b ? a : b) + 1;
+    final fields = file.follow(rootOf(file)['AcroForm'])! as Map<String, Object?>;
+    PdfFile deep(int depth) => withObjects(file, {
+      (file.trailer['Root']! as Ref).number: {
+        ...rootOf(file),
+        'AcroForm': {
+          ...fields,
+          'Fields': [...file.follow(fields['Fields'])! as List<Object?>, Ref(free)],
+        },
+      },
+      for (var i = 0; i < depth; i++)
+        free + i: {
+          'T': '(g$i)',
+          'Kids': [Ref(free + i + 1)],
+        },
+      free + depth: {'FT': '/Tx', 'T': '(last)', 'V': '(Deep secret)'},
+    });
+    expect(allIn(await opened(await lock(deep(50)))), isNot(contains('Deep secret')));
+    await expectLater(pdfEditor.lockAnswers(deep(150)), refusedFor(PdfEditReason.pageUnchangeable));
+  });
+
+  test('a file with a password whose answers nobody sees on the screen can be locked', () async {
+    final file = await opened(await filled(form));
+    final widgets = file.numbers.where((number) => has(file[number], 'Subtype', '/Widget')).toList();
+    final answered = widgets.firstWhere((number) => has(file[number], 'V', '(Zahid)'));
+    for (final (flags, stays) in [('2', false), ('36', true)]) {
+      final plain = withObjects(file, {
+        for (final number in widgets)
+          number: {...file[number]! as Map<String, Object?>, 'F': number == answered ? flags : '2'},
+      });
+      const password = 'Correct-Horse-7';
+      final after = await lock(
+        plain.copyWith(bytes: await pdfEditor.setPassword(plain, password), password: password),
+      );
+      expect((await pdfEditor.inspect(after)).isEncrypted, isTrue, reason: flags);
+      expect(await pdfEditor.readFields(after), isEmpty);
+      final said = allIn(await opened(after));
+      expect(said, isNot(contains('/AcroForm')));
+      expect(said.contains('/Stamp'), stays, reason: flags);
+    }
+  });
+
   test('a form that is there twice keeps neither', () async {
     final after = await lock(fixture('engine/second_form.pdf'));
     expect(allIn(await opened(after)), isNot(contains('/XF')));
@@ -351,6 +462,16 @@ void main() {
       expect(latin1.decode(after.bytes), isNot(contains('Zahid')));
     });
   }
+
+  test('someone who may only comment needs the password of the owner', () async {
+    final plain = await pdfEditor.setPassword(await filled(form), null);
+    final bytes = rewritePdf(plain, Protection('', owner: 'owner', permissions: onlyComments));
+    final limited = PdfFile(name: 'limited.pdf', bytes: bytes);
+    final facts = await pdfEditor.inspect(limited);
+    expect((facts.allowsCommenting, facts.allowsChanging), (true, false));
+    await expectLater(pdfEditor.lockAnswers(limited), refusedFor(PdfEditReason.notAllowed));
+    expect(await pdfEditor.readFields(await lock(limited.copyWith(password: 'owner'))), isEmpty);
+  });
 
   test('someone who may only fill in fields needs the password of the owner', () async {
     await expectLater(
