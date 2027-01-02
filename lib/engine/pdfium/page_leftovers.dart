@@ -279,12 +279,19 @@ class Borrowers {
   /// Most such fonts hold all that their letters need. Then a deleted picture need not stay because of them.
   bool _isLetter(Object? item) => _once('letter', item, (_) {
     if (item is! Ref) return false;
+    if (_room <= 0) return true;
     try {
       final bytes = unpackStream(file, item.number, limit: _room);
       _room -= bytes.length;
       return PageStream(bytes).instructions
           .any((instruction) => const {'Do', 'Tf', 'BDC'}.contains(instruction.name));
+    } on TooMuchInStream {
+      // Each of the others could take as long.
+      _room = 0;
+      return true;
     } on UnknownStream {
+      // That can take long too when much of it was good.
+      _room -= 1 << 20;
       return true;
     }
   });

@@ -370,6 +370,19 @@ void main() {
     }
   });
 
+  test('a picture stays when a letter of a damaged font is no drawing', () async {
+    final text = latin1.decode(fixture('engine/old_font.pdf').bytes);
+    final damaged = PdfFile(
+      name: 'damaged.pdf',
+      bytes: latin1.encode(text.replaceFirst('/CharProcs << /a 9 0 R', '/CharProcs << /a 5 0 R')),
+    );
+    expect(latin1.decode(damaged.bytes), contains('/a 5 0 R'));
+    final items = await pdfEditor.readPageItems(damaged, 1);
+    final after = await remove(damaged, {items.pictures.single.id}, page: 1);
+    expect((await pdfEditor.readPageItems(after, 1)).pictures, isEmpty);
+    expect('/Image'.allMatches(latin1.decode(after.bytes)), hasLength(1));
+  });
+
   test('keeps small text apart whose letters are not known', () async {
     final file = page(
       '/Span << /ActualText (Big) >> BDC BT /F1 24 Tf 30 350 Td (Big title) Tj ET '

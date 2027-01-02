@@ -1,9 +1,11 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/theme.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/home/home_page.dart';
 import 'package:pdf_app/read_aloud/speaker.dart';
+import 'package:pdf_app/reader/reader_search_bar.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdfrx/pdfrx.dart';
@@ -86,7 +88,18 @@ void main() {
       await app.settle();
       await tester.enterText(find.byType(TextField), 'page');
       await app.settle();
+      await app.until(() => find.byType(LinearProgressIndicator).evaluate().isEmpty);
       await picture('search');
+      final count = tester.renderObject<RenderParagraph>(
+        find.descendant(
+          of: find.descendant(of: find.byType(ReaderSearchBar), matching: find.textContaining(RegExp(r'\d'))),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(count.size.height, count.getMaxIntrinsicHeight(double.infinity), reason: 'on one line');
+      await app.tapButton(words.searchResults);
+      await picture('search results');
+      if (isPhone) await app.tapButton(words.close);
       await app.tapButton(words.closeSearch);
       reader.toggleReadAloud();
       await app.settle();

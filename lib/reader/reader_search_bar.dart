@@ -197,7 +197,10 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
                   child: Align(
                     alignment: AlignmentDirectional.centerStart,
                     heightFactor: 1,
-                    child: _buildStatus(),
+                    // Numbers on two lines would read like two numbers. Words may take the room they need.
+                    child: _searcher.matches.isEmpty || _isWaiting
+                        ? _buildStatus()
+                        : FittedBox(fit: BoxFit.scaleDown, child: _buildStatus()),
                   ),
                 ),
                 ..._buildSteps(),
@@ -258,7 +261,8 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
       IconButton(
         tooltip: context.words.searchResults,
         isSelected: widget.isListed,
-        icon: const Icon(Icons.format_list_bulleted),
+        // The contents, which can be right above or below it, have the plain list.
+        icon: const Icon(Icons.manage_search),
         onPressed: canStep || widget.isListed ? widget.onList : null,
       ),
     ];

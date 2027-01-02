@@ -51,6 +51,17 @@ class _Storage extends MemoryStorage {
       isFull() ? throw const FileSystemException('No space left on device') : super.write(name, text);
 }
 
+/// Writes only when it is told to, once there is something to wait for.
+class _SlowStorage extends MemoryStorage {
+  Completer<void>? goesOn;
+
+  @override
+  Future<void> write(String name, String text) async {
+    await goesOn?.future;
+    await super.write(name, text);
+  }
+}
+
 /// Says how much there is only when it is told to.
 class _SlowSignature extends SignatureStore {
   _SlowSignature();
@@ -313,6 +324,31 @@ void main() {
       expect(device.button(details), findsNothing);
       expect(File(p.join(device.folder.path, 'details.json')).readAsStringSync(), '[]');
       expect(device.hasSignature, isTrue);
+    });
+
+    testWidgets('the last detail while its window closes, and nothing else closes', (tester) async {
+      final storage = _SlowStorage();
+      // Outside the clock of the test, where [keep] waits for it.
+      await tester.runAsync(() async {
+        final usual = detailsStore;
+        addTearDown(() => detailsStore = usual);
+        detailsStore = DetailsStore(storage: storage);
+      });
+      final device = await open(tester);
+      await device.delete(details);
+      await device.app.tapButton('Delete 12 Palm Road');
+      storage.goesOn = Completer();
+      await tester.tap(find.byTooltip('Delete Mariyam Ali'));
+      await tester.tap(find.text('Close'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 20));
+      // The window is still sliding out of sight.
+      expect(find.byType(AlertDialog), findsOneWidget);
+      storage.goesOn!.complete();
+      await device.app.settle();
+      expect(detailsStore.texts.value, isEmpty);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(KeptView), findsOneWidget);
     });
 
     testWidgets('unfinished work, after it says how much goes', (tester) async {

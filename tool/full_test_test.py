@@ -71,6 +71,17 @@ class SharedAppTest(unittest.TestCase):
         self.assertEqual(worse, ["open in ms: 1000 before, 1600 now", "memory in MB: 1000 before, 1300 now"])
 
 
+class OptionsTest(unittest.TestCase):
+    def test_no_version_is_taken_for_an_option_of_git(self):
+        with mock.patch.object(full_test, "git") as git, self.assertRaisesRegex(SystemExit, "no version --output=x"):
+            full_test.other_version(SimpleNamespace(before="--output=x"))
+        git.assert_not_called()
+
+    def test_every_test_that_takes_pictures_is_there(self):
+        for test in full_test.PICTURE_TESTS:
+            self.assertTrue((full_test.ROOT / test).exists(), test)
+
+
 class SavedFilesTest(unittest.TestCase):
     def test_lets_only_the_warning_about_missing_lists_pass(self):
         missing = "WARNING: a.pdf, object 3 0 at offset 133: kid 0 (from 0) Resources is missing or invalid; repairing\n"

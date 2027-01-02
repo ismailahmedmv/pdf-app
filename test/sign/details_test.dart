@@ -7,6 +7,7 @@ import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/files/app_storage_native.dart';
 import 'package:pdf_app/sign/details_button.dart';
 import 'package:pdf_app/sign/details_store.dart';
+import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
 import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -125,6 +126,71 @@ void main() {
     await app.until(() => editor.values.isNotEmpty);
     expect(editor.values.first.text, 'Mariyam Ali');
   });
+
+  for (final (name, size, text) in [('phone', phone, 1.0), ('small phone', smallPhone, 2.0)]) {
+    testWidgets('the menu is above the keyboard of a $name', variant: onAndroid, (tester) async {
+      const kept = ['Mariyam Ali', '12 Palm Road, Malé', 'Teacher'];
+      await tester.runAsync(() async {
+        for (final text in kept) {
+          await detailsStore.add(text);
+        }
+      });
+      await open(tester, size: size, text: text);
+      await tapPage(tester, const Offset(150, 148));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await app.settle();
+      await tester.enterText(find.byType(EditableText).first, 'Aishath');
+      await app.settle();
+      await app.tapButton('Your details');
+      await app.picture('$name details above the keyboard');
+      final menu = find.ancestor(of: find.textContaining('Teacher'), matching: find.byType(Scrollable)).first;
+      expect(tester.getRect(menu).top, greaterThanOrEqualTo(0));
+      expect(tester.getRect(menu).bottom, lessThanOrEqualTo(size.height - 300));
+      expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard stays');
+      for (final entry in [...kept, 'Remember ']) {
+        final row = find.ancestor(of: find.textContaining(entry), matching: find.byType(InkWell)).last;
+        // A small screen has to scroll to the last ones.
+        await tester.ensureVisible(row);
+        await app.settle(2);
+        expect(tester.getRect(row).bottom, lessThanOrEqualTo(size.height - 300), reason: entry);
+        expect(row.hitTestable(), findsOneWidget, reason: entry);
+      }
+      expect(tester.takeException(), isNull);
+      // So much keyboard leaves a small screen no room for the message that follows.
+      if (size == smallPhone) return;
+      await tester.tap(find.textContaining('Remember '));
+      await app.until(() => detailsStore.texts.value.contains('Aishath'));
+      expect(detailsStore.texts.value, contains('Aishath'));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final (name, size, text) in [('phone', phone, 1.0), ('small phone', smallPhone, 2.0)]) {
+    testWidgets('the colours are above the keyboard of a $name', variant: onAndroid, (tester) async {
+      await open(tester, size: size, text: text);
+      final session = app.controller.work! as SignSession
+        ..chooseTool(SignTool.text)
+        ..placeAt(0, const Offset(150, 148));
+      await app.settle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      await app.settle();
+      await app.tapButton('Ink colour');
+      await app.picture('$name colours above the keyboard');
+      for (final ink in InkColor.values) {
+        final entry = find.text(app.words.colourName(ink.name));
+        final row = find.ancestor(of: entry, matching: find.byType(InkWell)).first;
+        await tester.ensureVisible(row);
+        await app.settle(2);
+        expect(tester.getRect(row).bottom, lessThanOrEqualTo(size.height - 300), reason: ink.name);
+        expect(row.hitTestable(), findsOneWidget, reason: ink.name);
+      }
+      expect(tester.testTextInput.isVisible, isTrue, reason: 'the keyboard stays');
+      await tester.tap(find.text(app.words.colourName(InkColor.values.last.name)));
+      await app.settle();
+      expect((session.ink, session.editing != null), (InkColor.values.last, true));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('a text that is placed on the page takes it too', variant: onComputer, (tester) async {
     await tester.runAsync(() => detailsStore.add('އައިޝަތު'));

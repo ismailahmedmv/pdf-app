@@ -32,13 +32,13 @@ real device yet. Nobody has tried Android 0.2.0 on a real phone yet.
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
-| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults (47). `main` has the number 0.3.0 for the next version, whose record is still empty. A picture that is deleted in Edit stays in an old file when letters elsewhere are drawn with it (49) |
+| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults (47). `main` has the number 0.3.0 for the next version, whose record is still empty. A picture that is deleted in Edit stays in an old file when letters elsewhere are drawn with it (49). What five reviews of all this found is repaired: the list of search results, the menu of the details above the keyboard, the locking of unfinished work, and damaged fonts (50) |
 | Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40). Signatures that are sharp in every size, and in Edit a warning before the next column, a word at once about pages that can't be changed, and typing again in lines of the shared app (44). Search results as a list, a search inside all saved PDFs, details for the next form, and a crop for each page (48). What two security audits of all this found is repaired: limits for the memory and time that a made file can take, and stronger protection for the details (51). `main` has the number 0.2.0, whose record is still empty |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
-Finished changes collect on `main` for one bigger next
-version of each app. That version needs a security review and a full test of everything after the commits above. The checks
-after the last releases are done and written down.
+The search, details and cropping of the Swift app (pull request 48) are on `main` too. Finished changes collect there for
+one bigger next version of each app. That version needs a security review and a full test of everything after the commits
+above. The checks after the last releases are done and written down.
 
 The shared app is made for Android 7, macOS 12 and Windows 10, and the Swift app for iOS 16.4, and later versions of each. The
 oldest Android version comes from Flutter's own default, so check it after upgrading Flutter.
@@ -298,7 +298,8 @@ never mirrored.
   Flutter's code, neither way works everywhere.
 - **Never write a password or an unlocked copy of a locked file to disk.** `lib/drafts` keeps locked files locked, and
   asks for the password again.
-- **What an open tool has done to a file with a password is locked on the disk,** with `draft_seal.dart`: the content and the
+- **What an open tool has done to a file with a password is locked on the disk,** each file only once (`_lockOnce` in
+  `draft_keeper.dart`), with `draft_seal.dart`: the content and the
   files of the tool, in files that end in `.locked`. The key is made by chance and kept beside it, locked with each password
   that opened the file. A file that opens without a password is not locked, also when its owner has one, because nothing asks
   for that one when the person goes on. When a password went, or nobody can tell whose the other locks are, later work gets a
@@ -306,6 +307,10 @@ never mirrored.
 - **Unfinished work never holds the words of the file.** A line, a comment or an answer that the person changed can keep some
   of its old words. `lib/drafts/old_words.dart` writes down only their places, and the file gives them back. A new tool with
   text has to do the same. `password_draft_test.dart` looks for such words in all that is kept.
+- **A menu of Flutter opens behind the keyboard of a phone,** because it takes the whole screen for free. What opens while somebody
+  types needs a place of its own, which `showMenuAboveKeyboard` in `lib/tools` gives it.
+- **The number of a match changes while a search goes on,** because the search starts at the page in view and comes to the earlier
+  ones later. `search_results.dart` goes by the match itself, and moves the list along when rows come in above.
 - **Nothing in a tool may change the height of the pages while somebody scrolls or types.** The view then counts another page
   as the one in sight, and the two chase each other. Longer notices lie over the pages. `ToolPages.onLessRoom` tells when
   the keyboard has taken room, and only then may the page move to the line being typed.

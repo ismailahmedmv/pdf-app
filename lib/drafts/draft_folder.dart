@@ -179,14 +179,18 @@ class DraftFolder {
   }
 
   /// Deletes what was put here, except for what the index speaks of and [used], which is asked for when it is time to.
-  Future<void> keepOnly(Set<Contents> Function() used) => _files.add(() async {
-    for (final old in _contents.difference({..._indexed, ...used()})) {
-      _contents.remove(old);
-      final file = old._file!;
-      old._file = null;
-      await _delete(file);
-    }
-  });
+  Future<void> keepOnly(Set<Contents> Function() used) async {
+    // One that is being written may speak of more.
+    await _index.add(() async {});
+    await _files.add(() async {
+      for (final old in _contents.difference({..._indexed, ...used()})) {
+        _contents.remove(old);
+        final file = old._file!;
+        old._file = null;
+        await _delete(file);
+      }
+    });
+  }
 
   Future<bool> hasIndex() async => File(p.join(await _path(), _indexName)).exists();
 
