@@ -243,7 +243,7 @@ never mirrored.
   them. Each page is compared with how it looked. Only the saved or shared copy is locked. The open file stays a form, and
   stays open when the person was about to close it. A field that only shows on paper becomes a stamp.
   Fields for certificate signatures stay. The author has to allow changes, not only comments. All pictures of one
-  file share a `PictureRoom`, which counts them before they are drawn, and each is packed at once. A field that only shows on
+  file share a `PictureRoom`, which counts them before they are drawn and makes later ones less sharp, and each is packed at once. A field that only shows on
   paper and has an unusual look stops the work, because nobody would see that it is missing. `new_objects.dart` has what this and Edit share, such as new parts of a locked file.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
@@ -449,6 +449,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   is turned upright while they are hidden, the page sits 40 points too low until the next tap.
 - When Android stops the app while a file is chosen for a tool, the PDF opens as one of its own, without the tool, and a
   picture only after a question.
+- A form whose fields have no look of their own cannot be locked when those fields cover more than about ten whole pages
+  together.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser

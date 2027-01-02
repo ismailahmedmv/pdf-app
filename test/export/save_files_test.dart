@@ -59,6 +59,11 @@ void main() {
     await expectLater(writeWhole(gone, Uint8List(9)), throwsA(isA<FileSystemException>()));
   });
 
+  test('two files of the same moment get names of their own until they are whole', () {
+    final time = DateTime(2027);
+    expect({for (var i = 0; i < 20; i++) nameUntilWhole(time)}, hasLength(20));
+  });
+
   test('many files at the same moment do not get in the way of each other', () async {
     await [
       for (var i = 0; i < 200; i++) writeWhole(File(p.join(folder.path, '$i.jpg')), Uint8List.fromList([i])),

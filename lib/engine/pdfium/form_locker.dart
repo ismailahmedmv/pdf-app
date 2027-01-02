@@ -107,6 +107,16 @@ Map<int, Map<String, Object?>> _widgetsOf(SavedFile file, int page) {
   };
 }
 
+/// Whether [widget] or a group that it is in has an answer.
+bool _hasValue(SavedFile file, Map<String, Object?> widget) {
+  Object? group = widget;
+  for (var depth = 0; group is Map && depth < 100; depth++) {
+    if (file.follow(group['V']) != null) return true;
+    group = file.follow(group['Parent']);
+  }
+  return false;
+}
+
 bool _isForSignature(SavedFile file, Map<Object?, Object?> field) {
   Object? group = field;
   for (var depth = 0; group is Map && depth < 100; depth++) {
@@ -270,6 +280,8 @@ bool _isHidden(SavedFile file, Map<String, Object?> widget) {
 Map<String, Object?>? _forPaper(SavedFile file, Map<String, Object?> widget, {required int page}) {
   const hidden = 0x2, print = 0x4, noView = 0x20, readOnly = 0x40, locked = 0x80;
   if (_flagsOf(file, widget) & (hidden | print) != print) return null;
+  // Nothing is lost with this one.
+  if (!widget.containsKey('AP') && !_hasValue(file, widget)) return null;
   return switch (_lookOf(file, widget)) {
     _Shows(:final look) => {
       'Type': '/Annot',

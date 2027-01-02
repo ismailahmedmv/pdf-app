@@ -32,16 +32,24 @@ class DraftSeal {
   ///
   /// Another isolate does this and [add], because the hash is slow on purpose and the screen would stand still.
   static Future<DraftSeal?> open(List<String> locks, String password) async {
-    final all = [for (final lock in locks) base64Decode(lock)];
+    final all = [for (final lock in locks) ?_decode(lock)];
     final key = await compute(_findKey, (all, password));
     return key == null ? null : (DraftSeal._(key, all).._passwords[password] = Future.value());
+  }
+
+  /// Null when it is damaged. Another one may be whole.
+  static Uint8List? _decode(String lock) {
+    try {
+      final bytes = base64Decode(lock);
+      return bytes.length < _saltSize ? null : bytes;
+    } on FormatException {
+      return null;
+    }
   }
 
   static Uint8List? _findKey((List<Uint8List>, String) task) {
     final (locks, password) = task;
     for (final lock in locks) {
-      // It is damaged. Another one may be whole.
-      if (lock.length < _saltSize) continue;
       final key = unlock(
         Uint8List.sublistView(lock, _saltSize),
         _keyOf(password, Uint8List.sublistView(lock, 0, _saltSize)),

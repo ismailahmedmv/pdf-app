@@ -34,6 +34,16 @@ void main() {
     }
   });
 
+  test('a lock that is no longer one at all does no harm either', () async {
+    final seal = DraftSeal();
+    await seal.add('Correct-Horse-7');
+    final whole = seal.locks.single;
+    for (final broken in ['abc', '', '%%%%', whole.substring(0, whole.length - 3)]) {
+      expect(await DraftSeal.open([broken], 'Correct-Horse-7'), isNull, reason: broken);
+      expect((await DraftSeal.open([broken, whole], 'Correct-Horse-7'))?.key, seal.key, reason: broken);
+    }
+  });
+
   test('unlocks what it has locked, of every length', () {
     final key = DraftSeal().key;
     for (final length in [0, 1, 15, 16, 17, 65535, 65536, 65537, 200001]) {

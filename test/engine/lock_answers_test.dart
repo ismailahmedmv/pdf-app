@@ -345,6 +345,13 @@ void main() {
       ),
       refusedFor(PdfEditReason.pageUnchangeable),
     );
+    // Without an answer nothing is lost.
+    final empty = await lock(
+      withObjects(file, {
+        widget: {...facts, 'F': '36'}..remove('V'),
+      }),
+    );
+    expect(await pdfEditor.readFields(empty), isEmpty);
     // Nobody can see this one in any way.
     final after = await lock(
       withObjects(file, {
@@ -391,9 +398,12 @@ void main() {
       pdfEditor.lockAnswers(await withBlankFields(pages: 1, count: 1000)),
       refusedFor(PdfEditReason.pageUnchangeable),
     );
+    // A long form gets less sharp pictures before it is refused.
+    expect(await pdfEditor.readFields(await lock(await withBlankFields(pages: 3, count: 2))), isEmpty);
     // Each page alone would be small enough.
+    expect(await pdfEditor.readFields(await lock(await withBlankFields(pages: 1, count: 4))), isEmpty);
     await expectLater(
-      pdfEditor.lockAnswers(await withBlankFields(pages: 3, count: 2)),
+      pdfEditor.lockAnswers(await withBlankFields(pages: 3, count: 4)),
       refusedFor(PdfEditReason.pageUnchangeable),
     );
   }, timeout: const Timeout(Duration(seconds: 60)));

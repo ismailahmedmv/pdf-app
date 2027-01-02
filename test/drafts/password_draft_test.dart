@@ -511,6 +511,40 @@ void main() {
     await app.until(() => app.controller.tool == cropTool && app.controller.work!.hasChanges);
   });
 
+  testWidgets('a password that is changed at once after going on gets a new key', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    app.controller.open(cropTool).ignore();
+    await app.until(() => app.controller.tool == cropTool);
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await device.wait();
+    final other = await locked(tester, 'form.pdf', password: 'Another-9');
+    app = await device.stopAndStart();
+    await device.goOn();
+
+    /// So little time goes by for the app that it keeps nothing meanwhile, which would also remember the password.
+    Future<void> soon(bool Function() isDone) async {
+      for (var i = 0; i < 1000 && !isDone(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(isDone(), isTrue);
+    }
+
+    await tester.enterText(find.byType(TextField), _password);
+    await tester.tap(find.text('Open'));
+    await soon(() => app.names.isNotEmpty && (app.controller.work?.hasChanges ?? false));
+    final file = app.controller.file;
+    file.keep(other, 'locked').ignore();
+    await soon(() => file.file.password == 'Another-9');
+    final locks = (await tester.runAsync(file.findSeal))!.locks;
+    expect(locks, hasLength(1));
+    expect(await tester.runAsync(() => DraftSeal.open(locks, 'Another-9')), isNotNull);
+    expect(await tester.runAsync(() => DraftSeal.open(locks, _password)), isNull);
+    await app.settle();
+  });
+
   testWidgets('work with the locks of two passwords gets a new key after going on', (tester) async {
     final device = DraftTester(tester);
     var app = await device.start();

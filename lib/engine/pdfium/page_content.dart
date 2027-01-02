@@ -255,13 +255,16 @@ typedef FieldPicture = ({Picture picture, List<double> rect, List<double> matrix
 /// How much the pictures of fields may take together, because a small file can ask for any number of large ones. Use the
 /// same one for all pages of a file.
 class PictureRoom {
-  /// Nearly four whole pages.
+  /// Nearly four whole pages of A4, or about ten when the later ones are less sharp.
   static const _mostPixels = 32 * 1000 * 1000;
 
   /// PDFium looks at all notes and fields of a page for each picture. This is enough for 5,000 fields on one page.
   static const _mostLooks = 25 * 1000 * 1000;
 
   int _pixels = 0, _looks = 0;
+
+  /// A long form gets less sharp pictures once half of the room is taken, which print well too. So more of them fit.
+  int get pixelsPerPoint => _pixels < _mostPixels ~/ 2 ? 4 : 2;
 
   /// To be called before drawing, because a picture on which nothing is seen takes as long. [page] is counted from 1.
   void take(int width, int height, {required int annotations, required int page}) {
@@ -281,7 +284,7 @@ void forEachFieldPicture(
   void Function(int i, FieldPicture field) action, {
   Set<int>? only,
 }) {
-  const pixelsPerPoint = 4, largest = 4000;
+  const largest = 4000;
   final pdfium = form.pdfium;
   form.withPage(index, (page) {
     final geometry = readGeometry(pdfium, page);
@@ -293,7 +296,7 @@ void forEachFieldPicture(
         final annotation = pdfium.annotationAt(page, i);
         final [x, y, width, height] = annotationRect(pdfium, annotation, geometry);
         pdfium.closeAnnotation(annotation);
-        final scale = min(pixelsPerPoint, largest / max(width, height));
+        final scale = min(room.pixelsPerPoint, largest / max(width, height));
         int pixels(double length) => (length * scale).round();
         if (pixels(width) < 1 || pixels(height) < 1) continue;
         room.take(pixels(width), pixels(height), annotations: count, page: index + 1);
