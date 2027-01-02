@@ -901,6 +901,52 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertEqual(workingFolders(), working)
     }
 
+    func testOnlyALentFileGoesFromTheInbox() throws {
+        let inbox = AppFolders.documents.appendingPathComponent("Inbox", isDirectory: true), isNew = !FileManager.default.fileExists(atPath: inbox.path)
+        try FileManager.default.createDirectory(at: inbox, withIntermediateDirectories: true)
+        let other = try AppFolders.newWorkingFolder().appendingPathComponent("lent.pdf"), copy = try AppFolders.newWorkingFolder().appendingPathComponent("lent.pdf")
+        let lent = inbox.appendingPathComponent("lent.pdf"), beside = AppFolders.documents.appendingPathComponent("beside.pdf")
+        var made = [lent, beside]
+        defer {
+            made.forEach { try? FileManager.default.removeItem(at: $0) }
+            if isNew { try? FileManager.default.removeItem(at: inbox) }
+            for file in [other, copy] { AppFolders.removeWorkingFolder(of: file) }
+        }
+        for file in [other, lent, beside] { try Data("first".utf8).write(to: file) }
+        try Data("copy".utf8).write(to: copy)
+        for original in [other, inbox.appendingPathComponent("../beside.pdf")] {
+            made.append(try library.adopt(copy, from: original))
+            XCTAssertEqual(try Data(contentsOf: made[made.count - 1]), Data("copy".utf8))
+        }
+        for file in [other, lent, beside] { XCTAssertEqual(try Data(contentsOf: file), Data("first".utf8), "Another file with the same name stays") }
+        made.append(try library.adopt(copy, from: lent))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: lent.path))
+    }
+
+    func testAnEntryOnlyLeadsToTheAppsOwnFolder() throws {
+        func url(_ path: String) -> URL? { library.url(for: RecentFile(name: "a.pdf", place: .own(path))) }
+        for path in ["a.pdf", "Letters/a.pdf", "a..b.pdf"] { XCTAssertEqual(url(path)?.path, AppFolders.documents.path + "/" + path) }
+        for path in ["../a.pdf", "Letters/../../Library/a.pdf", "..", ""] { XCTAssertNil(url(path), path) }
+        let outside = try AppFolders.newWorkingFolder().appendingPathComponent("a.pdf"), link = AppFolders.documents.appendingPathComponent("way out")
+        try Data("a".utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside.deletingLastPathComponent())
+        defer {
+            try? FileManager.default.removeItem(at: link)
+            AppFolders.removeWorkingFolder(of: outside)
+        }
+        XCTAssertNil(url("way out/a.pdf"))
+    }
+
+    func testPicturesOfForgottenFilesGoWithTheList() throws {
+        let store = try AppFolders.newWorkingFolder().appendingPathComponent("recent.json")
+        defer { AppFolders.removeWorkingFolder(of: store) }
+        let picture = Thumbnails.shared.folder.appendingPathComponent("\(UUID()).jpg")
+        try Data("picture".utf8).write(to: picture)
+        Library(store: store).forgetAll()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: picture.path), "No entry in the list knows it")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: Thumbnails.shared.folder.path))
+    }
+
     func testADamagedListOfRecentFilesIsPutAside() throws {
         let store = try AppFolders.newWorkingFolder().appendingPathComponent("recent.json")
         func aside() throws -> [URL] {

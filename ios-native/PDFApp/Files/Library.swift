@@ -118,10 +118,11 @@ final class Library: ObservableObject {
         refresh()
     }
 
-    /// For files that another app only lends for a moment.
-    func adopt(_ url: URL) throws -> URL {
-        let target = try save(copyOf: url, name: url.lastPathComponent)
-        try? FileManager.default.removeItem(at: AppFolders.documents.appendingPathComponent("Inbox").appendingPathComponent(url.lastPathComponent))
+    /// For files that another app only lends for a moment. `copy` is the working copy of `original`, which goes only when iOS has
+    /// put it in the app's inbox. Another file there can have the same name.
+    func adopt(_ copy: URL, from original: URL) throws -> URL {
+        let target = try save(copyOf: copy, name: copy.lastPathComponent)
+        if AppFolders.isInInbox(original) { try? FileManager.default.removeItem(at: original) }
         return target
     }
 
@@ -162,7 +163,9 @@ final class Library: ObservableObject {
     func url(for recent: RecentFile) -> URL? {
         switch recent.place {
         case .own(let path):
-            return AppFolders.documents.appendingPathComponent(path)
+            // The list is a file, so it doesn't decide which folders the app reads and writes.
+            let url = AppFolders.documents.appendingPathComponent(path)
+            return !path.split(separator: "/").contains("..") && AppFolders.isOwn(url) ? url : nil
         case .elsewhere(let bookmark):
             var stale = false
             return try? URL(resolvingBookmarkData: bookmark, options: [], relativeTo: nil, bookmarkDataIsStale: &stale)
@@ -212,7 +215,7 @@ final class Library: ObservableObject {
     }
 
     func forgetAll() {
-        recents.forEach { Thumbnails.shared.forget($0.id) }
+        Thumbnails.shared.forgetAll()
         recents = []
         // Also when the list could not be read, or it would come back.
         hasRead = true
@@ -276,7 +279,7 @@ final class Thumbnails: ObservableObject {
     static let shared = Thumbnails()
     @Published private var pictures: [UUID: UIImage] = [:]
 
-    private let folder: URL = {
+    let folder: URL = {
         let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("thumbnails")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         return folder
@@ -304,5 +307,13 @@ final class Thumbnails: ObservableObject {
         pictures[id] = nil
         read.removeObject(forKey: id as NSUUID)
         try? FileManager.default.removeItem(at: folder.appendingPathComponent("\(id).jpg"))
+    }
+
+    /// Also those whose entry in the list is lost.
+    func forgetAll() {
+        pictures = [:]
+        read.removeAllObjects()
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for file in files where file.pathExtension == "jpg" { try? FileManager.default.removeItem(at: file) }
     }
 }

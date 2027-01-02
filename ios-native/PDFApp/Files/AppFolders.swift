@@ -49,8 +49,13 @@ enum AppFolders {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
     }
 
-    static func isOwn(_ url: URL) -> Bool {
-        url.resolvingSymlinksInPath().path.hasPrefix(documents.resolvingSymlinksInPath().path + "/")
+    static func isOwn(_ url: URL) -> Bool { isIn(documents, url) }
+
+    /// iOS puts files from other apps there, and the app takes them out.
+    static func isInInbox(_ url: URL) -> Bool { isIn(documents.appendingPathComponent("Inbox", isDirectory: true), url) }
+
+    private static func isIn(_ folder: URL, _ url: URL) -> Bool {
+        url.resolvingSymlinksInPath().path.hasPrefix(folder.resolvingSymlinksInPath().path + "/")
     }
 }
 

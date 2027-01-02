@@ -115,6 +115,9 @@ struct PageInstructions {
         var name: String?, about: [String: PDFItem] = [:]
     }
 
+    /// More than any page has.
+    private static let mostLetters = 300_000
+
     let bytes: [UInt8]
     private(set) var words: [Words] = []
     private(set) var pictures: [Picture] = []
@@ -464,7 +467,7 @@ struct PageInstructions {
                 unsure = nil
             }
             func down(_ x: CGFloat, _ y: CGFloat) { goTo(CGAffineTransform(translationX: x, y: y).concatenating(line)) }
-            func write(_ pieces: [PDFItem], before: String = "") {
+            func write(_ pieces: [PDFItem], before: String = "") throws {
                 let font = resources.font(state.font)
                 var width: CGFloat? = 0, isBlank = true, shapes: [LineText.Shape] = []
                 let whole = CGAffineTransform(a: state.size * state.stretch, b: 0, c: 0, d: state.size, tx: 0, ty: state.rise)
@@ -472,6 +475,9 @@ struct PageInstructions {
                 let scale = state.size * state.stretch == 0 ? 0 : hypot(whole.a, whole.b) / (state.size * state.stretch)
                 for part in pieces {
                     if case .string(let codes) = part {
+                        // Counted before they are read, because one string can be most of a file.
+                        letterCount += font?.count(codes) ?? 0
+                        guard letterCount <= PageInstructions.mostLetters else { throw PDFReader.Damaged() }
                         guard let font, let letters = font.letters(codes) else {
                             (width, isBlank) = (nil, false)
                             break
@@ -483,7 +489,6 @@ struct PageInstructions {
                             width! += (letter.width * state.size + state.letterGap + (letter.isSpace ? state.wordGap : 0)) * state.stretch
                             shapes.append(LineText.Shape(text: letter.text ?? (letter.isSpace ? " " : nil), from: from * scale, to: width! * scale))
                         }
-                        letterCount += letters.count
                     } else if let number = part.number { width! -= CGFloat(number) / 1000 * state.size * state.stretch }
                 }
                 let isFollowing = unsure != nil
@@ -564,15 +569,15 @@ struct PageInstructions {
                 }
             case "Tm": if let matrix = matrix() { goTo(matrix) }
             case "T*": down(0, -state.leading)
-            case "Tj": write(items)
-            case "TJ": write(items.first?.list ?? [])
+            case "Tj": try write(items)
+            case "TJ": try write(items.first?.list ?? [])
             case "'":
                 down(0, -state.leading)
-                write(items, before: "T*")
+                try write(items, before: "T*")
             case "\"":
                 if numbers.count == 2 { (state.wordGap, state.letterGap) = (numbers[0], numbers[1]) }
                 down(0, -state.leading)
-                write(items.suffix(1), before: "\(PageInstructions.text(state.wordGap)) Tw \(PageInstructions.text(state.letterGap)) Tc T*")
+                try write(items.suffix(1), before: "\(PageInstructions.text(state.wordGap)) Tw \(PageInstructions.text(state.letterGap)) Tc T*")
             case "g": state.color = numbers.count == 1 ? [numbers[0], numbers[0], numbers[0]] : nil
             case "rg": state.color = numbers.count == 3 ? numbers : nil
             case "k": state.color = numbers.count == 4 ? numbers.prefix(3).map { (1 - $0) * (1 - numbers[3]) } : nil
@@ -608,7 +613,7 @@ struct PageInstructions {
             case "BI": try skipPicture(&reader)
             default: break
             }
-            guard parts?.count ?? 0 <= 200, open.count <= 10, kept.count <= 10_000, pictures.count <= PageLines.mostLines, drawings.count <= 20_000, words.count <= 20_000, letterCount <= 300_000 else { throw PDFReader.Damaged() }
+            guard parts?.count ?? 0 <= 200, open.count <= 10, kept.count <= 10_000, pictures.count <= PageLines.mostLines, drawings.count <= 20_000, words.count <= 20_000 else { throw PDFReader.Damaged() }
             items = []
             first = nil
         }
@@ -698,8 +703,8 @@ final class Resources {
     private let items: [String: PDFItem]
     private var fonts: [String: PageFont?] = [:]
     private let lists = FontLists()
-    private var groups: [String: [String: PDFItem]] = [:], maps: [String: [String: PDFItem]] = [:]
-    private var lines: [String: WrittenLine.Facts?] = [:]
+    private var groups: [String: [String: PDFItem]] = [:], objects: [Int: PDFItem?] = [:]
+    private var lines: [String: WrittenLine.Facts?] = [:], colors: [String: Int?] = [:], areas: [String: CGRect?] = [:]
 
     init(file: SavedFile, items: [String: PDFItem]) {
         self.file = file
@@ -708,31 +713,42 @@ final class Resources {
 
     private func item(_ kind: String, _ name: String) -> PDFItem? {
         // Reading the list again for each word would take the square of the time.
-        if groups[kind] == nil { groups[kind] = (try? file.follow(items[kind])?.map) ?? [:] }
+        if groups[kind] == nil { groups[kind] = follow(items[kind])?.map ?? [:] }
         return groups[kind]?[name]
     }
 
-    private func map(_ kind: String, _ name: String) -> [String: PDFItem] {
-        let item = item(kind, name)
-        // Many names can stand for one long list.
-        var key = kind + "/" + name
-        if case .ref(let number)? = item { key = "\(number)" }
-        if let known = maps[key] { return known }
-        let map = (try? file.follow(item)?.map) ?? [:]
-        maps[key] = map
-        return map
+    /// Each object is read once, because many names can stand for one long list.
+    private func follow(_ item: PDFItem?) -> PDFItem? {
+        guard case .ref(let number)? = item else { return item }
+        if let known = objects[number] { return known }
+        let object = try? file.object(number)
+        objects[number] = .some(object)
+        return object
     }
+
+    private func map(_ kind: String, _ name: String) -> [String: PDFItem] { follow(item(kind, name))?.map ?? [:] }
 
     func isPicture(_ name: String) -> Bool { map("XObject", name)["Subtype"] == .name("Image") }
 
     /// Where a drawing with a list of its own can draw.
     func area(_ name: String) -> CGRect? {
-        let about = map("XObject", name)
-        func numbers(_ key: String) -> [CGFloat] { ((try? file.follow(about[key]))?.list ?? []).compactMap { ((try? file.follow($0))?.number).map { CGFloat($0) } } }
-        let box = numbers("BBox"), matrix = numbers("Matrix")
-        guard about["Subtype"] == .name("Form"), box.count == 4 else { return nil }
+        if let known = areas[name] { return known }
+        let area = readArea(map("XObject", name))
+        areas[name] = .some(area)
+        return area
+    }
+
+    private func readArea(_ about: [String: PDFItem]) -> CGRect? {
+        // Counted before they are read, because such a list can be very long.
+        func numbers(_ key: String, _ count: Int) -> [CGFloat]? {
+            guard let list = follow(about[key])?.list, list.count == count else { return nil }
+            let numbers = list.compactMap { follow($0)?.number.map { CGFloat($0) } }
+            return numbers.count == count ? numbers : nil
+        }
+        guard about["Subtype"] == .name("Form"), let box = numbers("BBox", 4) else { return nil }
         let area = CGRect(x: min(box[0], box[2]), y: min(box[1], box[3]), width: abs(box[2] - box[0]), height: abs(box[3] - box[1]))
-        return matrix.count == 6 ? area.applying(CGAffineTransform(a: matrix[0], b: matrix[1], c: matrix[2], d: matrix[3], tx: matrix[4], ty: matrix[5])) : area
+        guard let matrix = numbers("Matrix", 6) else { return area }
+        return area.applying(CGAffineTransform(a: matrix[0], b: matrix[1], c: matrix[2], d: matrix[3], tx: matrix[4], ty: matrix[5]))
     }
 
     /// What the file says about a part of the page.
@@ -747,31 +763,36 @@ final class Resources {
     }
 
     fileprivate func font(_ name: String) -> PageFont? {
-        if let known = fonts[name] { return known }
-        let map = name.hasPrefix("ref ") ? Int(name.dropFirst(4)).flatMap { try? file.object($0).map } : try? file.follow(item("Font", name))?.map
-        let font = map.flatMap { try? PageFont(file, $0, lists) }
-        fonts[name] = .some(font)
+        let item = name.hasPrefix("ref ") ? Int(name.dropFirst(4)).map { PDFItem.ref($0) } : item("Font", name)
+        // Many names can stand for one font.
+        var key = name
+        if case .ref(let number)? = item { key = "ref \(number)" }
+        if let known = fonts[key] { return known }
+        let font = follow(item)?.map.flatMap { try? PageFont(file, $0, lists) }
+        fonts[key] = .some(font)
         return font
     }
 
     func parts(ofColors name: String) -> Int? {
         let plain = ["DeviceGray": 1, "DeviceRGB": 3, "DeviceCMYK": 4]
         if let count = plain[name] { return count }
-        guard let space = try? file.follow(item("ColorSpace", name)) else { return nil }
-        if let name = space.name { return plain[name] }
-        switch space.list?.first?.name {
-        case "CalGray"?: return 1
-        case "CalRGB"?: return 3
-        case "ICCBased"?: return (try? file.follow(space.list?.last))?.map?["N"]?.int
-        default: return nil
+        if let known = colors[name] { return known }
+        let space = follow(item("ColorSpace", name)), count: Int?
+        switch space?.list?.first?.name {
+        case "CalGray"?: count = 1
+        case "CalRGB"?: count = 3
+        case "ICCBased"?: count = follow(space?.list?.last)?.map?["N"]?.int
+        default: count = space?.name.flatMap { plain[$0] }
         }
+        colors[name] = .some(count)
+        return count
     }
 
     func state(_ name: String) -> [String: PDFItem]? { map("ExtGState", name) }
 
     /// A graphics state can set a font too. It is rare.
     func font(of state: [String: PDFItem]) -> (String, CGFloat)? {
-        guard let list = try? file.follow(state["Font"])?.list, list.count == 2,
+        guard let list = follow(state["Font"])?.list, list.count == 2,
               case .ref(let number) = list[0], let size = list[1].number else { return nil }
         return ("ref \(number)", CGFloat(size))
     }
@@ -915,6 +936,9 @@ private struct PageFont {
         }
         return result
     }
+
+    /// How many letters these codes are, without reading them.
+    func count(_ codes: Data) -> Int { isWide ? codes.count / 2 : codes.count }
 
     func letters(_ codes: Data) -> [(width: CGFloat, isSpace: Bool, text: String?)]? {
         let codes = [UInt8](codes)

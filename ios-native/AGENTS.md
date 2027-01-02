@@ -62,10 +62,12 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   `PDFWork.unlocked` refuses that until the person has said yes. Files can be attached to the PDF in two ways, and to a page as a paperclip. The copy for the printer needs no question.
 - **The person's details are kept only when they ask for it** (`DetailsStore`), in the window for text in "Fill in and sign" or in the
   row over the keyboard in a field of a form (`FieldDetails`). Settings shows and deletes them.
-  None goes by itself: a full list refuses the next one, and putting one in takes away nothing that was typed.
+  None goes by itself: a full list refuses the next one, and putting one in takes away nothing that was typed. Like the signature,
+  they can't be read while the device is locked.
 - **The search inside saved files keeps nothing on the disk.** `SavedTexts` reads copies away from the screen and holds the words in
   memory until the person leaves the Search tab. It finds words in the same way as PDFKit (`WordSearch`), so that the reader can
-  go on with the match that was chosen. Locked and damaged files are counted and not searched.
+  go on with the match that was chosen. Only one page at a time is read, and a file stays in memory only when it was read to its end
+  and there is room. Locked and damaged files are counted and not searched, and so is one with more words than any book.
 - **It is written away from the screen.** PDFKit can't write a document that changes, so everything in `ReaderModel` that
   changes one calls `waitForDraft` first. PDFKit changes forms by itself, so those are written on the main thread.
 - **Save, Share and a copy are made in the same queue** (`ReaderModel.fileToSend`). The file is finished in a working folder
@@ -117,7 +119,10 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **A line takes its unseen copies and its links along** (`UnseenCopies`, `PageLinks`). A link stays only on words or an
   address that the new line still has, or when it leads to a page of the file. Comments and form fields are never touched.
 - **A small file can be made to hang the app.** Everything that compares many things with many others in these files has a
-  limit and then gives up with `Damaged`. Keep that, and `testFilesMadeToHangTheAppAreRefused`.
+  limit and then gives up with `Damaged`. Keep that, and `testFilesMadeToHangTheAppAreRefused`. Count before you read: a list, a
+  string or a stream can be most of a file. `Resources` reads each object once, because thousands of names can stand for it.
+  `OriginalPage` lets the system unpack only the instructions and the lists of letters, because that can't be stopped halfway.
+- **A file goes from the inbox only when it was opened from there** (`Library.adopt`). Another one can have the same name.
 - **While Edit is open, the PDF itself doesn't change.** `EditTool` holds what is gone and new for each page, and
   `DarkPage.standIn` shows a file with only that page in its place. Done makes one new version and one step to undo.
 - **Give a new document its delegate before anything asks for a page.** Otherwise its pages aren't `DarkPage`, and can't be
@@ -198,8 +203,8 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
    looked coarse there, and is a shape since then. That repair has not been seen on a device yet.
 2. Open saved files in other PDF apps on other systems.
 3. Try the oldest system it supports, iOS 16.4. GitHub's Macs only have newer ones.
-4. The second test version. Everything after 72c4d2b needs a security review and a full test first. Sending it needs no yes.
-   `PRIVACY.md` has to name the details for forms before that.
+4. The second test version, 0.2.0. Everything after 72c4d2b needs a security review and a full test first, and both go in
+   `releases/ios-0.2.0.md`. Sending it needs no yes.
 5. App Store: screenshots, texts and the answers that the store asks for. The account, the signing and TestFlight work.
 
 What the owner has to choose, what needs no question, and the ideas that are not chosen yet are in

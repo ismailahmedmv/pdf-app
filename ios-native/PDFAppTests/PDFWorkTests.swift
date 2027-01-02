@@ -682,6 +682,19 @@ final class PDFWorkTests: XCTestCase {
         if case .ink? = SignatureMaker.typed("Aishath 😀", ink: .black) { XCTFail("A small picture has no shape and would be lost") }
     }
 
+    func testAVeryLongNameDoesNotFillTheMemory() throws {
+        guard case .picture(let usual)? = SignatureMaker.typed("Aishath 😀", ink: .black) else { return XCTFail("No picture") }
+        XCTAssertEqual(usual.scale, 6)
+        guard case .picture(let long)? = SignatureMaker.typed(String(repeating: "😀", count: 20_000), ink: .black) else { return XCTFail("No picture") }
+        let dots = try XCTUnwrap(long.cgImage)
+        XCTAssertLessThanOrEqual(dots.width, Int(SignatureMaker.widest) + 1)
+        XCTAssertLessThan(dots.height, 700)
+        XCTAssertGreaterThan(dots.height, 10, "It can still be seen")
+        let letters = String(repeating: "a", count: SignatureMaker.longest)
+        XCTAssertEqual(SignatureMaker.typed(letters + "bcd", ink: .black), SignatureMaker.typed(letters, ink: .black))
+        XCTAssertNil(SignatureMaker.typed("e" + String(repeating: "\u{301}", count: 10_000), ink: .black), "One letter with endless accents")
+    }
+
     private func ink(_ bytes: [UInt8]) -> Double { bytes.reduce(0) { $0 + 1 - Double($1) / 255 } / Double(bytes.count) }
 
     /// Whatever quality it is asked for.

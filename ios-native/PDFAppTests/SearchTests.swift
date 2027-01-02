@@ -85,6 +85,53 @@ final class SavedSearchTests: XCTestCase {
         XCTAssertEqual(Set(file.matches.map(\.id)).count, file.matches.count)
     }
 
+    func testOnlyAFileThatWasReadToItsEndStaysInMemory() async throws {
+        try add("guide", sample("guide"))
+        let url = files[0].url, date = Date(), texts = SavedTexts(), small = SavedTexts(room: 10)
+        _ = try await texts.find("e", in: url, changed: date)
+        let early = await texts.size
+        XCTAssertEqual(early, 0, "The search ended before the file did")
+        let missing = try await texts.find("zebra crossing", in: url, changed: date)
+        XCTAssertNil(missing)
+        let all = await texts.size
+        XCTAssertGreaterThan(all, 10)
+        let kept = try await texts.find("garden", in: url, changed: date), read = try await small.find("garden", in: url, changed: date)
+        XCTAssertNotNil(kept)
+        XCTAssertEqual(kept, read, "The same, whether it stays in memory or not")
+        let none = await small.size
+        XCTAssertEqual(none, 0)
+        await texts.forget()
+        let after = await texts.size
+        XCTAssertEqual(after, 0)
+    }
+
+    func testOnlyTheNewestFilesStayInMemory() async throws {
+        for number in 0..<3 { try add("guide \(number)", sample("guide")) }
+        let one = SavedTexts()
+        _ = try await one.find("zebra crossing", in: files[0].url, changed: Date())
+        let size = await one.size, texts = SavedTexts(room: size * 2)
+        for file in files {
+            _ = try await texts.find("zebra crossing", in: file.url, changed: file.changedAt)
+            let now = await texts.size
+            XCTAssertLessThanOrEqual(now, size * 2)
+        }
+        let end = await texts.size
+        XCTAssertEqual(end, size * 2)
+    }
+
+    /// One file must not fill the memory. It counts as one that was not searched.
+    func testAFileWithMoreWordsThanAnyBookIsNotSearched() async throws {
+        try add("guide", sample("guide"))
+        for texts in [SavedTexts(most: 100), SavedTexts(mostOnPage: 20)] {
+            do {
+                _ = try await texts.find("zebra crossing", in: files[0].url, changed: Date())
+                XCTFail("It was searched")
+            } catch { XCTAssertEqual(error as? SavedTexts.Closed, .unreadable) }
+            let size = await texts.size
+            XCTAssertEqual(size, 0)
+        }
+    }
+
     func testASearchCanBeStopped() async throws {
         for number in 0..<5 { try add("guide \(number)", sample("guide")) }
         let search = SavedSearch(), files = files
@@ -239,7 +286,7 @@ final class DetailsStoreTests: XCTestCase {
     func testTheyAreProtectedAndStayOutOfBackups() throws {
         try DetailsStore.add("Aishath", to: file)
         if let found = try FileManager.default.attributesOfItem(atPath: file.path)[.protectionKey] as? FileProtectionType {
-            XCTAssertEqual(found, .completeUntilFirstUserAuthentication)
+            XCTAssertEqual(found, .complete)
         }
         XCTAssertEqual(DetailsStore.file.deletingLastPathComponent().path, AppFolders.support.path)
         XCTAssertEqual(try AppFolders.support.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)

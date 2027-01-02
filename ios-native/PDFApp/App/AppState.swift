@@ -283,7 +283,7 @@ final class AppState: ObservableObject {
             // Some apps lend a file for a moment only. Keep that one, or it could never be opened again.
             let place: RecentFile.Place
             if let known = placeFor(original) { place = known } else {
-                original = try library.adopt(file)
+                original = try library.adopt(file, from: original)
                 written = nil
                 guard let own = library.place(for: original) else { throw PDFProblem.unreadable }
                 place = own

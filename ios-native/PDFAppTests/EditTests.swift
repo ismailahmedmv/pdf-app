@@ -793,6 +793,102 @@ final class EditTests: XCTestCase {
                       String(repeating: "q ", count: 20_000)] {
             XCTAssertThrowsError(try PageInstructions(SavedFile(raw(words)), page: 0), String(words.prefix(20)))
         }
+        // Letters are counted before they are read, in one string and in several.
+        let many = "(" + String(repeating: "a", count: 160_000) + ")", wide = "/Subtype/Type0/BaseFont/A/Encoding/Identity-H/DescendantFonts[<<>>]"
+        XCTAssertEqual(try PageInstructions(SavedFile(raw("BT /F1 9 Tf \(many) Tj ET")), page: 0).words.first?.shapes.count, 160_000)
+        XCTAssertEqual(try PageInstructions(SavedFile(raw("BT /F1 9 Tf [\(many)\(many)] TJ ET", font: wide)), page: 0).words.first?.shapes.count, 160_000)
+        let start = Date()
+        for (words, font) in [("[\(many)\(many)] TJ", EditTests.even), ("(" + String(repeating: "a", count: 8_000_000) + ") Tj", wide)] {
+            XCTAssertThrowsError(try PageInstructions(SavedFile(raw("BT /F1 9 Tf \(words) ET", font: font)), page: 0))
+        }
+        XCTAssertEqual(Date().timeIntervalSince(start) < 20, true)
+    }
+
+    func testWordsThatSwiftTakesForNumbers() throws {
+        for word in ["nan", "NaN", "inf", "-infinity", "1e999"] {
+            XCTAssertNil(PDFItem.word(word).number, word)
+            XCTAssertNil(PDFItem.word(word).int, word)
+            _ = try PageInstructions(SavedFile(raw("\(word) 0 0 1 0 0 cm BT /F1 12 Tf 10 \(word) Td (  ) Tj ET")), page: 0).lines()
+        }
+        XCTAssertEqual(PDFItem.word("-1.5").number, -1.5)
+        XCTAssertEqual(PDFItem.word("12").int, 12)
+    }
+
+    func testTheRoomOfADrawing() throws {
+        func drawings(_ about: String) throws -> [CGRect] {
+            try PageInstructions(SavedFile(raw("q 1 0 0 1 5 5 cm /X Do Q", resources: "/XObject<</X<</Subtype/Form\(about)>>>>", more: ["[0 0 50 40]", "[2 0 0 2 10 10]"])), page: 0).drawings
+        }
+        XCTAssertEqual(try drawings("/BBox[50 40 0 0]"), [CGRect(x: 5, y: 5, width: 50, height: 40)])
+        XCTAssertEqual(try drawings("/BBox 6 0 R/Matrix 7 0 R"), [CGRect(x: 15, y: 15, width: 100, height: 80)])
+        XCTAssertEqual(try drawings("/BBox 6 0 R/Matrix[2 0 0]"), [CGRect(x: 5, y: 5, width: 50, height: 40)])
+        for box in ["", "/BBox 5", "/BBox[]", "/BBox[0 0 50]", "/BBox[0 0 50 40 1]", "/BBox[0 0/A 40]", "/BBox[0 0 nan 40]", "/BBox[0 0 inf 40]", "/BBox 99 0 R"] { XCTAssertEqual(try drawings(box), [], box) }
+    }
+
+    /// A small file can let thousands of names stand for the same long list.
+    func testWhatManyNamesShareIsReadOnce() throws {
+        let many = 5000, long = String(repeating: "0 ", count: 100_000)
+        func names(_ start: String, _ what: String) -> String { (0..<many).map { "/\(start)\($0) \(what)" }.joined() }
+        let lists = "/ColorSpace<<\(names("C", "6 0 R"))>>/Font<</F1 5 0 R\(names("F1x", "8 0 R"))>>/ExtGState<</G<</Font[5 0 R 12]>>\(names("G", "<</Font 9 0 R>>"))>>"
+            + "/XObject<</X<</Subtype/Form/BBox[0 0 50 40]>>\(names("X", "<</Subtype/Form/BBox 9 0 R/Matrix 9 0 R>>"))>>"
+        let used = (0..<many).map { "/C\($0) cs /G\($0) gs /X\($0) Do BT /F1x\($0) 9 Tf (  ) Tj ET" }.joined(separator: "\n")
+        let data = raw("\(used) /X Do /C1 cs 1 0 0 sc /G gs BT (  ) Tj ET", resources: lists, more: [
+            "[/ICCBased \(long) 7 0 R]", "<</N 3/Length 1>>\nstream\nx\nendstream", "<</Type/Font/Subtype/Type1/BaseFont/Courier/FirstChar 32/Widths[600]/Long[\(long)]>>", "[\(long)]"])
+        let start = Date(), page = try PageInstructions(SavedFile(data), page: 0)
+        XCTAssertEqual(Date().timeIntervalSince(start) < 20, true)
+        XCTAssertEqual(page.words.count, many + 1)
+        XCTAssertEqual(page.words.first?.family, "courier")
+        XCTAssertEqual(page.words.last?.family, "helvetica", "From the state of the page")
+        XCTAssertEqual(page.words.last?.size, 12)
+        XCTAssertEqual(page.words.last?.color, [1, 0, 0])
+        XCTAssertEqual(page.drawings, [CGRect(x: 0, y: 0, width: 50, height: 40)])
+    }
+
+    func testBytesWrittenAsLetters() throws {
+        func bytes(_ letters: String, most: Int) throws -> [UInt8] {
+            try SavedFile(raw("", more: ["<</Filter/ASCII85Decode/Length \(letters.utf8.count)>>\nstream\n\(letters)\nendstream"])).stream(6, most: most)
+        }
+        XCTAssertEqual(try bytes("87cUR~>", most: 4), Array("Hell".utf8))
+        XCTAssertEqual(try bytes("zz~>", most: 8), Array(repeating: 0, count: 8))
+        XCTAssertThrowsError(try bytes("87cURz~>", most: 7))
+        let start = Date()
+        XCTAssertThrowsError(try bytes(String(repeating: "z", count: 10_000_000) + "~>", most: 1000))
+        XCTAssertEqual(Date().timeIntervalSince(start) < 10, true)
+    }
+
+    // MARK: The page as somebody else wrote it
+
+    private func letters(_ data: Data) throws -> PageInstructions? {
+        let document = try XCTUnwrap(PDFDocument(data: data))
+        return withExtendedLifetime(document) { document.page(at: 0)?.pageRef.flatMap(OriginalPage.letters) }
+    }
+
+    /// `data` in a stream that is packed so many times.
+    private func packed(_ data: Data, times: Int = 1) -> String {
+        let hex = (0..<times).reduce(data) { data, _ in Packing.pack(data).data }.map { String(format: "%02x", $0) }.joined() + ">"
+        return "<</Filter[/ASCIIHexDecode\(String(repeating: "/FlateDecode", count: times))]/Length \(hex.utf8.count)>>\nstream\n\(hex)\nendstream"
+    }
+
+    func testOnlyWhatTellsTheLettersIsUnpacked() throws {
+        let list = Data("1 beginbfchar <41> <0042> endbfchar".utf8), font = EditTests.even + "/ToUnicode 6 0 R", words = at(20, 100, "A")
+        XCTAssertEqual(try letters(raw(words, font: font, more: [packed(list)]))?.words.first?.shapes.first?.text, "B")
+        XCTAssertNil(try letters(raw(words, font: font, more: [packed(list, times: 2)])), "Nobody packs twice, and it can hide any size")
+        let large = packed(Data(count: 5 << 20))
+        XCTAssertNil(try letters(raw(words, font: font, more: [large])), "No font has such a list")
+        // More than there is room for, in places that say nothing about letters.
+        let states = (0..<13).map { "/G\($0)<</HT \($0 + 6) 0 R>>" }.joined()
+        let page = try letters(raw(words, resources: "/Font<</F1 5 0 R>>/ExtGState<<\(states)>>", font: EditTests.even, more: Array(repeating: large, count: 13)))
+        XCTAssertEqual(page?.words.first?.shapes.first?.text, "A")
+    }
+
+    func testAPageWithAVeryLongListIsNotReadAgain() throws {
+        func page(_ count: Int) throws -> PageInstructions? {
+            let list = (0..<count).map { "/K\($0) 0" }.joined()
+            return try letters(raw(at(20, 100, "A"), resources: "/Font<</F1 5 0 R>>/Properties<</P<<\(list)>>>>", font: EditTests.even))
+        }
+        XCTAssertEqual(try page(1000)?.words.count, 1)
+        let start = Date()
+        XCTAssertNil(try page(250_000))
+        XCTAssertEqual(Date().timeIntervalSince(start) < 20, true)
     }
 
     func testAPageWithVeryManyPieces() throws {

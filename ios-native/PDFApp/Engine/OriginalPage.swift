@@ -28,6 +28,8 @@ struct OriginalPage {
     private var known: [CGPDFStreamRef: Int] = [:]
     /// Far more than any page has.
     private var values = 200_000, bytes = 64 << 20
+    /// For one stream. `SavedFile` takes no more either.
+    private static let mostInstructions = 32 << 20, mostLetters = 4 << 20
 
     static func letters(of page: CGPDFPage) -> PageInstructions? {
         var maker = OriginalPage()
@@ -41,7 +43,8 @@ struct OriginalPage {
         objects = Array(repeating: Data(), count: 4)
         var contents = Data()
         for stream in OriginalPage.contents(about) {
-            guard let part = data(of: stream) else { return nil }
+            values -= 1
+            guard values > 0, let part = data(of: stream, most: OriginalPage.mostInstructions) else { return nil }
             contents += part + Data("\n".utf8)
         }
         var node: CGPDFDictionaryRef? = about, lists: CGPDFDictionaryRef?
@@ -97,33 +100,63 @@ struct OriginalPage {
 
     private static func stream(_ data: Data) -> Data { Data("<</Length \(data.count)>>\nstream\n".utf8) + data + Data("\nendstream".utf8) }
 
-    private mutating func data(of stream: CGPDFStreamRef) -> Data? {
+    /// The system unpacks a stream as a whole, so what can be known before is looked at first.
+    private mutating func data(of stream: CGPDFStreamRef, most: Int) -> Data? {
+        guard let about = CGPDFStreamGetDictionary(stream) else { return nil }
+        let most = min(bytes, most)
         var format = CGPDFDataFormat.raw
-        guard let data = CGPDFStreamCopyData(stream, &format) as Data?, format == .raw else { return nil }
-        guard data.count <= bytes else {
+        guard let length = OriginalPage.length(about), length <= most else {
             // Somebody made it to fill the memory.
             values = 0
             return nil
         }
-        bytes -= data.count
+        guard let data = CGPDFStreamCopyData(stream, &format) as Data?, format == .raw else { return nil }
+        guard data.count <= most else {
+            values = 0
+            return nil
+        }
+        // Very many can be packed, and then hold nothing.
+        bytes -= max(data.count, length)
         return data
     }
 
+    /// How long a stream is in the file. Nil when it is packed more than once, which makes a few bytes stand for very many.
+    private static func length(_ about: CGPDFDictionaryRef) -> Int? {
+        var length: CGPDFInteger = 0, filters: CGPDFArrayRef?, packed = 0
+        if CGPDFDictionaryGetArray(about, "Filter", &filters), let filters {
+            guard CGPDFArrayGetCount(filters) <= 4 else { return nil }
+            for index in 0..<CGPDFArrayGetCount(filters) {
+                var name: UnsafePointer<CChar>?
+                guard CGPDFArrayGetName(filters, index, &name), let name else { return nil }
+                if !["ASCIIHexDecode", "AHx", "ASCII85Decode", "A85", "Crypt"].contains(String(cString: name)) { packed += 1 }
+            }
+        }
+        guard packed <= 1 else { return nil }
+        return CGPDFDictionaryGetInteger(about, "Length", &length) ? max(0, length) : 0
+    }
+
     private mutating func map(_ map: CGPDFDictionaryRef, depth: Int) -> PDFItem {
-        var parts: [(String, CGPDFObjectRef)] = []
+        var parts: [(String, CGPDFObjectRef)] = [], left = values
         CGPDFDictionaryApplyBlock(map, { key, value, _ in
+            left -= 1
+            guard left > 0 else { return false }
             parts.append((OriginalPage.name(key), value))
             return true
         }, nil)
+        guard left > 0 else {
+            values = 0
+            return .map([:])
+        }
         var result: [String: PDFItem] = [:]
         // How the shapes look doesn't matter, and it is most of a file.
         for (key, value) in parts where !["Parent", "FontFile", "FontFile2", "FontFile3", "CharProcs", "Resources", "SMask", "CIDToGIDMap"].contains(key) {
-            result[key] = item(value, depth: depth + 1)
+            result[key] = item(value, depth: depth + 1, key)
         }
         return .map(result)
     }
 
-    private mutating func item(_ object: CGPDFObjectRef, depth: Int) -> PDFItem? {
+    /// `key` is its name in the list that it is in.
+    private mutating func item(_ object: CGPDFObjectRef, depth: Int, _ key: String = "") -> PDFItem? {
         values -= 1
         guard values > 0, depth < 12 else { return nil }
         switch CGPDFObjectGetType(object) {
@@ -162,10 +195,11 @@ struct OriginalPage {
             return map(value, depth: depth)
         case .stream:
             var value: CGPDFStreamRef?
-            guard CGPDFObjectGetValue(object, .stream, &value), let value else { return nil }
+            // No other stream tells the letters.
+            guard key == "ToUnicode", CGPDFObjectGetValue(object, .stream, &value), let value else { return nil }
             if let number = known[value] { return number > 0 ? .ref(number) : nil }
             known[value] = 0
-            guard let data = data(of: value) else { return nil }
+            guard let data = data(of: value, most: OriginalPage.mostLetters) else { return nil }
             objects.append(OriginalPage.stream(data))
             known[value] = objects.count
             return .ref(objects.count)

@@ -9,7 +9,8 @@ indirect enum PDFItem: Hashable {
     case map([String: PDFItem])
     case ref(Int)
 
-    var number: Double? { if case .word(let text) = self { return Double(text) } else { return nil } }
+    /// Nil also for "nan" and "inf", which Swift takes for numbers and a PDF doesn't know.
+    var number: Double? { if case .word(let text) = self { return Double(text).flatMap { $0.isFinite ? $0 : nil } } else { return nil } }
     var int: Int? { number.flatMap { Int(exactly: $0) } }
     var name: String? { if case .name(let name) = self { return name } else { return nil } }
     var list: [PDFItem]? { if case .list(let list) = self { return list } else { return nil } }
@@ -326,7 +327,7 @@ struct SavedFile {
         for filter in filters.prefix(4) {
             switch filter {
             case .name("FlateDecode"): data = try Packing.unpack(data, most: most)
-            case .name("ASCII85Decode"): data = try SavedFile.letters85(data)
+            case .name("ASCII85Decode"): data = try SavedFile.letters85(data, most: most)
             default: throw Damaged()
             }
         }
@@ -334,8 +335,9 @@ struct SavedFile {
         return [UInt8](data)
     }
 
-    /// Some programs write bytes as letters, five of them for four bytes.
-    private static func letters85(_ data: Data) throws -> Data {
+    /// Some programs write bytes as letters, five of them for four bytes. One letter can stand for four bytes too, so more
+    /// than `most` is refused on the way.
+    private static func letters85(_ data: Data, most: Int) throws -> Data {
         var result = Data(), group: [UInt32] = []
         func close(_ group: [UInt32]) throws {
             let sum = (group + [84, 84, 84, 84]).prefix(5).reduce(UInt64(0)) { $0 * 85 + UInt64($1) }
@@ -343,6 +345,7 @@ struct SavedFile {
             result += [24, 16, 8, 0].prefix(group.count - 1).map { UInt8(truncatingIfNeeded: sum >> $0) }
         }
         for byte in data where !PDFReader.isSpace(byte) {
+            guard result.count <= most else { throw Damaged() }
             if byte == UInt8(ascii: "~") { break }
             if byte == UInt8(ascii: "z"), group.isEmpty { result += [0, 0, 0, 0]; continue }
             guard (33...117).contains(byte) else { throw Damaged() }

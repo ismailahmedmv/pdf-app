@@ -16,10 +16,9 @@ app does and how to build it. This file says how it is put together, which rules
    [its own guide](ios-native/AGENTS.md), and a release with [RELEASING.md](RELEASING.md).
 3. Run `flutter pub get` in each new copy or worktree. It also makes the code for the texts, which is not in Git. Flutter
    must be 3.50.4. The release and test scripts need `gh`, signed in.
-4. Start every change from `origin/main`, on a branch. Without a newer wish of the owner, the work comes in this order: the second
-   test version of the Swift app, with the fault in typed signatures under "Known limits" repaired; then the small faults in
-   Edit, also under "Known limits", and "Approved by the owner, not built yet", for the next version of each app; then "What is
-   left, in order". Each version needs the security review, the full test and the records, and the next one for Android also
+4. Start every change from `origin/main`, on a branch. Without a newer wish of the owner, the work comes in this order: the next
+   test version of each app, 0.2.0 of the Swift app and 0.3.0 of the shared app; then the small faults in Edit under "Known
+   limits"; then "What is left, in order". Each version needs the security review, the full test and the records, and the next one for Android also
    needs point 3 of "What is left" first. What is under "Waiting for the owner" is not yours to do or to decide.
 
 **What is not in this repository.** Ask the owner for anything that is not here. No key is needed on
@@ -28,15 +27,16 @@ your computer: all of them are in the GitHub environments, and only the release 
 ## Where things stand
 
 Last updated on 2 January 2027. Nothing is public. The owner has tried the basics of the Swift app on a real
-device: they work, but a typed signature looks coarse in the app. Nobody has tried Android 0.2.0 on a real phone yet.
+device: they work, but a typed signature looked coarse in the app. Signatures are shapes since then, which nobody has seen on a
+real device yet. Nobody has tried Android 0.2.0 on a real phone yet.
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
 | Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults (47). `main` has the number 0.3.0 for the next version, whose record is still empty. A picture that is deleted in Edit stays in an old file when letters elsewhere are drawn with it (49) |
-| Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
+| Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40). Signatures that are sharp in every size, and in Edit a warning before the next column, a word at once about pages that can't be changed, and typing again in lines of the shared app (44). Search results as a list, a search inside all saved PDFs, details for the next form, and a crop for each page (48). What two security audits of all this found is repaired: limits for the memory that a made file can take, and stronger protection for the details. `main` has the number 0.2.0, whose record is still empty |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
-Pull request 48 has the work on the Swift app that is going on. Finished changes collect on `main` for one bigger next
+Finished changes collect on `main` for one bigger next
 version of each app. That version needs a security review and a full test of everything after the commits above. The checks
 after the last releases are done and written down.
 
@@ -443,8 +443,6 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 
 ## Known limits
 
-- In the Swift app, a signature that was typed in looks coarse on the screen. In the shared copy it looked fine. The cause is not
-  known yet. To repair in its next version.
 - The screens go by the limits that an author has put on a file. The engine itself only keeps pages of a limited file from
   going into another one. After the owner password is typed inside the arrange or sign tool, undo brings the limits back.
 - What the person deletes in one window, another open window may go on showing until it looks again. A file that is open
@@ -541,22 +539,8 @@ Nothing here stops the faults under "Known limits" from being repaired, or the a
 
 ## Approved by the owner, not built yet
 
-The owner chose all of this on 1 January 2027, so none of it needs another yes. Phones come first. Each change still gets its
-tests, its review and its checks. Take an entry off this list when it is on `main`.
-
-Swift app:
-
-1. Search inside all saved PDFs.
-2. Crop each page differently.
-3. Type again in a line that was changed in the shared app. Today the Swift app can only delete such a
-   line.
-
-The Swift app only, because the shared app has them on `main`:
-
-1. In Edit, warn when a longer line runs into the next column.
-2. In Edit, say at once, not at Done, that a page cannot be changed.
-3. Show the search results as a list.
-4. Remember the person's name and details for the next form. Only the signature is kept there today.
+Everything else that the owner chose on 1 January 2027 is on `main` in both apps. What the Swift app got has only been tried on
+simulators. Take an entry off this list when it is on `main`.
 
 Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
 

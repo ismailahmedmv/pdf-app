@@ -1,7 +1,7 @@
 // The name people see. Change it here and nowhere else.
 APP_DISPLAY_NAME = PDF App
 
-MARKETING_VERSION = 0.1.0
+MARKETING_VERSION = 0.2.0
 CURRENT_PROJECT_VERSION = 1
 
 // Permanent once the app is in the App Store.

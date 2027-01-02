@@ -149,8 +149,22 @@ enum SignatureMaker {
         return made(path, ink, around: path.boundingBoxOfPath.insetBy(dx: -width * 1.5, dy: -width * 1.5))
     }
 
+    /// Counted in the parts that letters are made of. Far more than any name has, and a long pasted text would fill the memory.
+    static let longest = 300
+    /// How many dots wide a picture of a typed name can get.
+    static let widest: CGFloat = 8000
+
+    /// Without what comes after `longest`. No letter is cut in half.
+    private static func short(_ name: String) -> String {
+        var room = longest
+        return String(name.prefix {
+            room -= $0.unicodeScalars.count
+            return room >= 0
+        })
+    }
+
     static func typed(_ name: String, ink: UIColor) -> Signature? {
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = short(name.trimmingCharacters(in: .whitespacesAndNewlines))
         guard !name.isEmpty else { return nil }
         let text = NSAttributedString(string: name, attributes: [.font: Fonts.signature(64), .foregroundColor: ink])
         let line = CTLineCreateWithAttributedString(text), path = CGMutablePath()
@@ -177,10 +191,10 @@ enum SignatureMaker {
             let box = CGRect(x: 0, y: -ascent, width: width, height: ascent + descent).insetBy(dx: -16, dy: -8)
             return made(path, ink, around: box.union(path.boundingBoxOfPath.insetBy(dx: -4, dy: -4)))
         }
-        let size = text.size(), format = UIGraphicsImageRendererFormat()
-        format.scale = 6
+        let size = text.size(), width = ceil(size.width) + 32, format = UIGraphicsImageRendererFormat()
+        format.scale = min(6, widest / width)
         format.opaque = false
-        return .picture(UIGraphicsImageRenderer(size: CGSize(width: ceil(size.width) + 32, height: ceil(size.height) + 16), format: format).image { _ in
+        return .picture(UIGraphicsImageRenderer(size: CGSize(width: width, height: ceil(size.height) + 16), format: format).image { _ in
             text.draw(at: CGPoint(x: 16, y: 8))
         })
     }

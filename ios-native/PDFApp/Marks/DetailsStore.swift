@@ -1,6 +1,7 @@
 import Foundation
 
-/// A name, an address and the like, for the next form. Nothing gets here unless the person asks for it.
+/// A name, an address and the like, for the next form. Nothing gets here unless the person asks for it. The file is encrypted
+/// while the device is locked, as the signature is.
 enum DetailsStore {
     enum Problem: LocalizedError {
         case tooLong, full, notKept
@@ -56,6 +57,6 @@ enum DetailsStore {
     }
 
     private static func write(_ details: [String], to file: URL) throws {
-        do { try JSONEncoder().encode(details).write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch { throw Problem.notKept }
+        do { try JSONEncoder().encode(details).write(to: file, options: [.atomic, .completeFileProtection]) } catch { throw Problem.notKept }
     }
 }

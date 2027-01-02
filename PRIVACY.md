@@ -12,13 +12,14 @@ signature and words stay on your device, and Ismail Ahmed can't see them.
 - A list of up to 200 files that you opened, and the ones with a star: the name, where the file is, its size and
   number of pages, when you opened it, the page where you stopped, your bookmarks and a small picture of the first page. There is no picture for a file with a password.
 - Your signature, if you choose to keep it.
+- Your name, address and other texts for the next form, only those that you ask the app to remember.
 - Work that you did not save yet, so that it isn't lost when the app stops.
 - Working copies of the PDFs you open. They are removed when the app starts the next time.
 - Your choices, such as the language and dark pages.
 
-You can delete the signature and the list in Settings, and the PDFs under Files. Deleting the app removes everything it
-kept. The signature, the list and unsaved work are left out of backups. PDFs in the app's folder are part of the backups
-that you make of your device.
+You can delete the signature, the texts for the next form and the list in Settings, and the PDFs under Files. Deleting the
+app removes everything it kept. The signature, the texts for the next form, the list and unsaved work are left out of
+backups. PDFs in the app's folder are part of the backups that you make of your device.
 
 ## What the Android app keeps on your device
 
