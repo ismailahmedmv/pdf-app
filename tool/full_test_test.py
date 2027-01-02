@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.dont_write_bytecode = True
 
+import check_saved_files
 import full_test
 import ios_test_log
 import update_test
@@ -68,6 +69,16 @@ class SharedAppTest(unittest.TestCase):
         self.assertEqual(full_test.slower(old, {"open in ms": 1400, "go in ms": 350, "memory in MB": 1100, "size in MB": 9}), [])
         worse = full_test.slower(old, {"open in ms": 1600, "memory in MB": 1300, "new in ms": 9999})
         self.assertEqual(worse, ["open in ms: 1000 before, 1600 now", "memory in MB: 1000 before, 1300 now"])
+
+
+class SavedFilesTest(unittest.TestCase):
+    def test_lets_only_the_warning_about_missing_lists_pass(self):
+        missing = "WARNING: a.pdf, object 3 0 at offset 133: kid 0 (from 0) Resources is missing or invalid; repairing\n"
+        end = "qpdf: operation succeeded with warnings\n"
+        self.assertTrue(check_saved_files.only_lists_missing(3, missing + end))
+        self.assertFalse(check_saved_files.only_lists_missing(3, missing + "WARNING: a.pdf: file is damaged\n" + end))
+        self.assertFalse(check_saved_files.only_lists_missing(2, missing))
+        self.assertFalse(check_saved_files.only_lists_missing(3, end))
 
 
 class UpdateTest(unittest.TestCase):
