@@ -147,8 +147,10 @@ final class SearchInAFileTests: XCTestCase {
         model.find("garden", page: wanted.page, number: wanted.number)
         model.search()
         try await finished(model)
-        XCTAssertEqual(model.matches.count, matches.count)
+        // The list of all files ends after so many, and the reader goes on.
+        XCTAssertEqual(matches.count, min(model.matches.count, SavedTexts.limit))
         XCTAssertEqual(model.matchIndex, matches.count - 1)
+        XCTAssertEqual(model.pageOfMatch(model.matchIndex), wanted.page)
         // A page that has no such match any more still shows something.
         model.find("garden", page: model.pageCount, number: 0)
         model.search()
