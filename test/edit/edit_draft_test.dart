@@ -93,6 +93,20 @@ void main() {
       expect(kept['was'], isA<int>());
     });
 
+    test('what was brought back can be undone and done again', () async {
+      final line = await start();
+      session
+        ..edit(0, line)
+        ..type('My own words', 0);
+      final content = readBack();
+      session.undo();
+      await session.goOnWith((content: content, files: const []));
+      session.undo();
+      expect(session.hasChanges, isFalse);
+      session.redo();
+      expect(session.changedLines(0).single.text, 'My own words');
+    });
+
     test('an unfinished line of another version, or of another page, is left out', () async {
       final line = await start();
       session

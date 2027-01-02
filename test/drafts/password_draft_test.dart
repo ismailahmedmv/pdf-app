@@ -461,13 +461,152 @@ void main() {
     final app = await device.start();
     await app.openFile(await locked(tester, 'form.pdf'));
     final file = app.controller.file;
-    final first = file.seal!;
-    expect(identical(file.seal, first), isTrue);
+    Future<DraftSeal> seal() async => (await tester.runAsync(file.findSeal))!;
+    final first = await seal();
+    expect(identical(await seal(), first), isTrue);
     app.controller.keep(await locked(tester, 'form.pdf', password: 'Another-9'), 'locked').ignore();
     await app.until(() => file.file.password == 'Another-9');
-    final locks = file.seal!.locks;
-    expect(DraftSeal.open(locks, 'Another-9'), isNotNull);
-    expect(DraftSeal.open(locks, _password), isNull);
+    final locks = (await seal()).locks;
+    expect(await tester.runAsync(() => DraftSeal.open(locks, 'Another-9')), isNotNull);
+    expect(await tester.runAsync(() => DraftSeal.open(locks, _password)), isNull);
+  });
+
+  /// What the draft on disk says about the locks of the work.
+  List<String> locksOf(DraftTester device) {
+    final index = device.files.singleWhere((file) => file.path.endsWith('draft.json'));
+    final json = jsonDecode(index.readAsStringSync()) as Map<String, Object?>;
+    final work = (json['draft']! as Map<String, Object?>)['work']! as Map<String, Object?>;
+    return (work['locks']! as List<Object?>).cast<String>();
+  }
+
+  testWidgets('a password that was changed after going on does not open later work', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    Future<void> crop() async {
+      app.controller.open(cropTool).ignore();
+      await app.until(() => app.controller.tool == cropTool);
+      (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+      await device.wait();
+    }
+
+    Future<bool> opens(String password) async =>
+        await tester.runAsync(() => DraftSeal.open(locksOf(device), password)) != null;
+
+    await app.openFile(await locked(tester, 'form.pdf'));
+    await crop();
+    expect(await opens(_password), isTrue);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await app.until(() => app.controller.tool == cropTool && app.controller.work!.hasChanges);
+    app.controller.finishTool().ignore();
+    await app.until(() => app.controller.tool == null);
+    app.controller.keep(await locked(tester, 'form.pdf', password: 'Another-9'), 'locked').ignore();
+    await app.until(() => app.controller.file.file.password == 'Another-9');
+    await crop();
+    expect((await opens('Another-9'), await opens(_password)), (true, false));
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, 'Another-9');
+    await app.until(() => app.controller.tool == cropTool && app.controller.work!.hasChanges);
+  });
+
+  testWidgets('a password that is changed at once after going on gets a new key', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    app.controller.open(cropTool).ignore();
+    await app.until(() => app.controller.tool == cropTool);
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await device.wait();
+    final other = await locked(tester, 'form.pdf', password: 'Another-9');
+    app = await device.stopAndStart();
+    await device.goOn();
+
+    /// So little time goes by for the app that it keeps nothing meanwhile, which would also remember the password.
+    Future<void> soon(bool Function() isDone) async {
+      for (var i = 0; i < 1000 && !isDone(); i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+        await tester.pump(const Duration(milliseconds: 1));
+      }
+      expect(isDone(), isTrue);
+    }
+
+    await tester.enterText(find.byType(TextField), _password);
+    await tester.tap(find.text('Open'));
+    await soon(() => app.names.isNotEmpty && (app.controller.work?.hasChanges ?? false));
+    final file = app.controller.file;
+    file.keep(other, 'locked').ignore();
+    await soon(() => file.file.password == 'Another-9');
+    final locks = (await tester.runAsync(file.findSeal))!.locks;
+    expect(locks, hasLength(1));
+    expect(await tester.runAsync(() => DraftSeal.open(locks, 'Another-9')), isNotNull);
+    expect(await tester.runAsync(() => DraftSeal.open(locks, _password)), isNull);
+    await app.settle();
+  });
+
+  testWidgets('work with the locks of two passwords gets a new key after going on', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    Future<void> typeAsOwner() async {
+      await app.tapText('I have the password');
+      await tester.enterText(find.byType(TextField), 'owner');
+      await app.tapText('Continue');
+      await app.settle();
+    }
+
+    await app.openFile(AppTester.read('test/fixtures/limits/aes_256.pdf', password: 'open'));
+    app.controller.open(cropTool).ignore();
+    await app.settle();
+    await typeAsOwner();
+    await app.until(() => app.controller.tool == cropTool);
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await device.wait();
+    final before = locksOf(device);
+    expect(before, hasLength(2));
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, 'open');
+    await typeAsOwner();
+    await app.until(() => app.controller.tool == cropTool && app.controller.work!.hasChanges);
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.3, step: 2);
+    await device.wait();
+    expect(locksOf(device), hasLength(2));
+    expect(locksOf(device).toSet().intersection(before.toSet()), isEmpty);
+  });
+
+  testWidgets('a photo that was undone and placed again is kept', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    app.controller.open(signTool).ignore();
+    SignSession session() => app.controller.work! as SignSession;
+    Future<void> readFields() => app.until(() => app.controller.tool == signTool && session().areFieldsRead);
+    await readFields();
+    final picture = (await tester.runAsync(() async => PictureSignature.decode(await pngOf(40, 10))))!;
+    void place() => session()
+      ..chooseSignature(picture)
+      ..placeAt(0, const Offset(200, 200));
+    place();
+    await device.wait();
+    await expectSafe(device, pdfs: 1, sealed: 1);
+    while (session().canUndo) {
+      session().undo();
+    }
+    expect(session().hasChanges, isFalse);
+    await device.wait();
+    expect(device.drafts, 0);
+    place();
+    await device.wait();
+    expect(find.text(englishWords.workNotKept), findsNothing);
+    expect(device.drafts, 1);
+    await expectSafe(device, pdfs: 1, sealed: 1);
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await readFields();
+    await app.until(() => session().hasChanges);
+    expect(((session().items.single as SignatureItem).art as PictureSignature).data, picture.data);
   });
 
   testWidgets('a photo of a signature on a locked file is kept locked, and comes back', (tester) async {

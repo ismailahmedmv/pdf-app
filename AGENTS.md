@@ -22,9 +22,7 @@ app does and how to build it. This file says how it is put together, which rules
    left, in order". Each version needs the security review, the full test and the records, and the next one for Android also
    needs point 3 of "What is left" first. What is under "Waiting for the owner" is not yours to do or to decide.
 
-**What is not in this repository.** The owner keeps a private handover with the planned name, the store accounts, the exact
-words behind the rules, the open findings of the security reviews, the mockup of all screens, the store pictures and texts,
-and the word list for a Dhivehi reader. Ask the owner for the part you need, and do not copy it into this repository. No key is needed on
+**What is not in this repository.** Ask the owner for anything that is not here. No key is needed on
 your computer: all of them are in the GitHub environments, and only the release workflows can use them.
 
 ## Where things stand
@@ -34,7 +32,7 @@ device: they work, but a typed signature looks coarse in the app. Nobody has tri
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
-| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46) |
+| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults |
 | Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
@@ -244,7 +242,9 @@ never mirrored.
   its fonts from the form, or has none, becomes a picture. The fields and all that they hold go, and so does what points to
   them. Each page is compared with how it looked. Only the saved or shared copy is locked. The open file stays a form, and
   stays open when the person was about to close it. A field that only shows on paper becomes a stamp.
-  Fields for certificate signatures stay. `new_objects.dart` has what this and Edit share, such as new parts of a locked file.
+  Fields for certificate signatures stay. The author has to allow changes, not only comments. All pictures of one
+  file share a `PictureRoom`, which counts them before they are drawn and makes later ones less sharp, and each is packed at once. A field that only shows on
+  paper and has an unusual look stops the work, because nobody would see that it is missing. `new_objects.dart` has what this and Edit share, such as new parts of a locked file.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
@@ -299,7 +299,8 @@ never mirrored.
 - **What an open tool has done to a file with a password is locked on the disk,** with `draft_seal.dart`: the content and the
   files of the tool, in files that end in `.locked`. The key is made by chance and kept beside it, locked with each password
   that opened the file. A file that opens without a password is not locked, also when its owner has one, because nothing asks
-  for that one when the person goes on. A new tool gets this for free when its work is in its `draft`.
+  for that one when the person goes on. When a password went, or nobody can tell whose the other locks are, later work gets a
+  new key. `findSeal` makes it in another isolate, because the hash is slow on purpose. A new tool gets this for free when its work is in its `draft`.
 - **Unfinished work never holds the words of the file.** A line, a comment or an answer that the person changed can keep some
   of its old words. `lib/drafts/old_words.dart` writes down only their places, and the file gives them back. A new tool with
   text has to do the same. `password_draft_test.dart` looks for such words in all that is kept.
@@ -448,6 +449,8 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
   is turned upright while they are hidden, the page sits 40 points too low until the next tap.
 - When Android stops the app while a file is chosen for a tool, the PDF opens as one of its own, without the tool, and a
   picture only after a question.
+- A form whose fields have no look of their own cannot be locked when those fields cover more than about ten whole pages
+  together.
 - A file whose pages have a `UserUnit`, as very large drawings do, gets less small than it could.
 - Unfinished work comes back without its undo steps. Choices in a panel and a list of files to combine do not come back,
   and neither does work on files over 300 MB. Work that grows past that leaves the last draft that fitted. In a browser
@@ -512,7 +515,7 @@ After a change to one of the release scripts, run `python3 tool/release_test.py`
 4. Prepare the stores: "Setting up once" in [RELEASING.md](RELEASING.md), an installer package for Windows, a Snap for Linux
    (Flathub takes nothing that an AI wrote), pictures and texts. Draft pictures and English texts for Google Play exist, outside this repository.
    They still need Edit and pictures of a tablet. The keys for the Microsoft Store are not set up.
-   The owner has a private list of smaller points from the reviews that must be settled before the first store release.
+   Ask the owner which smaller points must be settled before the first store release.
 5. The owner reads the Dhivehi texts of both apps, which an AI wrote: `lib/words/words_dv.arb`, and `Localizable.strings` in
    `ios-native`. Testers may have them as they are. No public release before that.
 6. Before the first release on Mac, the web, Windows or Linux, bring PDFium to the build that Android uses: on the

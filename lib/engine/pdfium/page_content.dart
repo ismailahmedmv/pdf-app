@@ -227,66 +227,93 @@ void flattenFields(OpenPdf pdf, int index, {Set<int>? only}) {
 /// They are drawn from the page [formPage] of [form], which can be the same page.
 void coverFields(OpenPdf form, int formPage, OpenPdf pdf, int index, {Set<int>? only}) {
   final pdfium = pdf.pdfium;
-  final pictures = picturesOfFields(form, formPage, only: only).values;
-  pdf.withPage(index, (page) {
-    if (only == null) {
-      _removeAnnotations(pdfium, page, (i) => isWidget(pdfium, page, i));
-    } else {
-      _hideAnnotations(pdfium, page, only);
-    }
-    for (final (:picture, rect: _, :matrix) in pictures) {
-      final drawing = newDrawing(pdf, picture);
-      try {
-        insertDrawingOnTop(pdf, page, drawing, matrix);
-      } finally {
-        pdfium.closeXObject(drawing);
+  final drawings = <(int, List<double>)>[];
+  try {
+    forEachFieldPicture(form, formPage, PictureRoom(), only: only, (_, field) {
+      drawings.add((newDrawing(pdf, field.picture), field.matrix));
+    });
+    pdf.withPage(index, (page) {
+      if (only == null) {
+        _removeAnnotations(pdfium, page, (i) => isWidget(pdfium, page, i));
+      } else {
+        _hideAnnotations(pdfium, page, only);
       }
+      for (final (drawing, matrix) in drawings) {
+        insertDrawingOnTop(pdf, page, drawing, matrix);
+      }
+    });
+  } finally {
+    for (final (drawing, _) in drawings) {
+      pdfium.closeXObject(drawing);
     }
-  });
+  }
 }
 
 /// What a field looks like. The place is given as displayed (left, top, width and height), and as `insertPicture` wants it.
 typedef FieldPicture = ({Picture picture, List<double> rect, List<double> matrix});
 
-/// The looks of the fields of a page by their numbers on it. Fields that show nothing are left out.
-Map<int, FieldPicture> picturesOfFields(OpenPdf form, int index, {Set<int>? only}) {
-  // Together they get room for a dozen whole pages, which no real form needs.
-  const pixelsPerPoint = 4, largest = 4000, most = 100 * 1000 * 1000;
-  var total = 0;
+/// How much the pictures of fields may take together, because a small file can ask for any number of large ones. Use the
+/// same one for all pages of a file.
+class PictureRoom {
+  /// Nearly four whole pages of A4, or about ten when the later ones are less sharp.
+  static const _mostPixels = 32 * 1000 * 1000;
+
+  /// PDFium looks at all notes and fields of a page for each picture. This is enough for 5,000 fields on one page.
+  static const _mostLooks = 25 * 1000 * 1000;
+
+  int _pixels = 0, _looks = 0;
+
+  /// A long form gets less sharp pictures once half of the room is taken, which print well too. So more of them fit.
+  int get pixelsPerPoint => _pixels < _mostPixels ~/ 2 ? 4 : 2;
+
+  /// To be called before drawing, because a picture on which nothing is seen takes as long. [page] is counted from 1.
+  void take(int width, int height, {required int annotations, required int page}) {
+    _pixels += width * height;
+    _looks += annotations;
+    if (_pixels <= _mostPixels && _looks <= _mostLooks) return;
+    throw EngineFailure(PdfEditReason.pageUnchangeable, page: page, detail: 'The fields are too large.');
+  }
+}
+
+/// Gives [action] the looks of the fields of a page with their numbers on it, one at a time, so that they are never all in
+/// memory. Fields that show nothing are left out.
+void forEachFieldPicture(
+  OpenPdf form,
+  int index,
+  PictureRoom room,
+  void Function(int i, FieldPicture field) action, {
+  Set<int>? only,
+}) {
+  const largest = 4000;
   final pdfium = form.pdfium;
-  return form.withPage(index, (page) {
+  form.withPage(index, (page) {
     final geometry = readGeometry(pdfium, page);
     pdfium.formPageLoaded(page, form.form);
-    final pictures = <int, FieldPicture>{};
-    for (var i = 0; i < pdfium.annotationCount(page); i++) {
-      if (!isWidget(pdfium, page, i) || !(only?.contains(i) ?? true)) continue;
-      final annotation = pdfium.annotationAt(page, i);
-      final [x, y, width, height] = annotationRect(pdfium, annotation, geometry);
-      pdfium.closeAnnotation(annotation);
-      final scale = min(pixelsPerPoint, largest / max(width, height));
-      int pixels(double length) => (length * scale).round();
-      if (pixels(width) < 1 || pixels(height) < 1) continue;
-      final picture = drawClear(pdfium, pixels(width), pixels(height), (bitmap) {
-        final wholeWidth = pixels(geometry.displayWidth), wholeHeight = pixels(geometry.displayHeight);
-        pdfium.drawForm(form.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
-      });
-      if (!picture.isClear) {
-        if ((total += picture.width * picture.height) > most) {
-          throw EngineFailure(
-            PdfEditReason.pageUnchangeable,
-            page: index + 1,
-            detail: 'Its fields are too large.',
-          );
-        }
-        pictures[i] = (
+    try {
+      final count = pdfium.annotationCount(page);
+      for (var i = 0; i < count; i++) {
+        if (!(only?.contains(i) ?? true) || !isWidget(pdfium, page, i)) continue;
+        final annotation = pdfium.annotationAt(page, i);
+        final [x, y, width, height] = annotationRect(pdfium, annotation, geometry);
+        pdfium.closeAnnotation(annotation);
+        final scale = min(room.pixelsPerPoint, largest / max(width, height));
+        int pixels(double length) => (length * scale).round();
+        if (pixels(width) < 1 || pixels(height) < 1) continue;
+        room.take(pixels(width), pixels(height), annotations: count, page: index + 1);
+        final picture = drawClear(pdfium, pixels(width), pixels(height), (bitmap) {
+          final wholeWidth = pixels(geometry.displayWidth), wholeHeight = pixels(geometry.displayHeight);
+          pdfium.drawForm(form.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
+        });
+        if (picture.isClear) continue;
+        action(i, (
           picture: picture,
           rect: [x, y, width, height],
           matrix: geometry.pictureMatrix(x, y, width, height),
-        );
+        ));
       }
+    } finally {
+      pdfium.formPageClosing(page, form.form);
     }
-    pdfium.formPageClosing(page, form.form);
-    return pictures;
   });
 }
 

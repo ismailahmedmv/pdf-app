@@ -708,11 +708,13 @@ class _FileViewState extends State<FileView> implements FileController {
     final locks = await askToLock(_context);
     if (locks == null || !mounted) return turnsBack;
     if (!locks) return goesOn;
-    // The answers go onto the pages, for which it is not enough that fields may be filled in.
+    // The answers go onto the pages and the form goes, for which it is not enough that fields may be filled in or comments
+    // made.
     final mayLock = await mayChange(
       _context,
       file,
-      isAllowed: facts == null || facts.isKnown && (facts.allowsChanging || facts.allowsCommenting),
+      isAllowed: facts == null || facts.isKnown && facts.allowsChanging,
+      edits: true,
       liftLimits: () => _liftLimits(problem: limitOn(_context.words, facts, signTool)),
     );
     if (!mayLock || !mounted) return turnsBack;

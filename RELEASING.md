@@ -88,7 +88,7 @@ What the first releases taught:
 Only the owner can do this. Do it in this order: an environment that every branch can use must never hold a key.
 
 1. **Names.** Choose the public name, run `tool/set_app_name.dart`, and change `APP_DISPLAY_NAME` in
-   `ios-native/Config/App.xcconfig`. Nothing in the scripts holds the name.
+   `ios-native/Config/App.xcconfig`. Change the name in `PRIVACY.md` by hand. Nothing in the scripts holds it.
 2. **Environments.** In Settings, Environments of this repository, make `testflight`, `play-testing`, `stores` and
    `owner-yes`. In each, under "Deployment branches and tags", choose "Selected branches and tags" and add only `main`. In
    `owner-yes`, turn on "Required reviewers" and add the owner. It holds no key. The release stops when any of this is missing.

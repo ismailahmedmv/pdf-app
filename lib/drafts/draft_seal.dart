@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 
 import '../engine/pdfium/aes.dart';
 import '../engine/pdfium/protection.dart';
@@ -22,30 +22,60 @@ class DraftSeal {
   /// For each password a salt, and [_key] locked with what the password and that salt give.
   final List<Uint8List> _locks;
 
-  /// The passwords that are known to open it, which never leave the memory.
-  final _passwords = <String>{};
+  /// The passwords that are known to open it, which never leave the memory, and when each is ready.
+  final _passwords = <String, Future<void>>{};
 
   /// What to keep beside the work.
   List<String> get locks => [for (final lock in _locks) base64Encode(lock)];
 
   /// Opens what [locks] has given. Null when [password] is none of those that were added.
-  static DraftSeal? open(List<String> locks, String password) {
-    final all = [for (final lock in locks) base64Decode(lock)];
-    for (final lock in all) {
+  ///
+  /// Another isolate does this and [add], because the hash is slow on purpose and the screen would stand still.
+  static Future<DraftSeal?> open(List<String> locks, String password) async {
+    final all = [for (final lock in locks) ?_decode(lock)];
+    final key = await compute(_findKey, (all, password));
+    return key == null ? null : (DraftSeal._(key, all).._passwords[password] = Future.value());
+  }
+
+  /// Null when it is damaged. Another one may be whole.
+  static Uint8List? _decode(String lock) {
+    try {
+      final bytes = base64Decode(lock);
+      return bytes.length < _saltSize ? null : bytes;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  static Uint8List? _findKey((List<Uint8List>, String) task) {
+    final (locks, password) = task;
+    for (final lock in locks) {
       final key = unlock(
         Uint8List.sublistView(lock, _saltSize),
         _keyOf(password, Uint8List.sublistView(lock, 0, _saltSize)),
       );
-      if (key != null) return DraftSeal._(key, all).._passwords.add(password);
+      if (key != null) return key;
     }
     return null;
   }
 
-  /// From now on [password] opens it too.
-  void add(String password) {
-    if (!_passwords.add(password)) return;
+  /// When this is done, [password] opens it too.
+  Future<void> add(String password) => _passwords[password] ??= _add(password);
+
+  Future<void> _add(String password) async {
+    try {
+      _locks.add(await compute(_lockKey, (_key, password)));
+    } on Object {
+      // The next attempt tries again.
+      _passwords.remove(password)?.ignore();
+      rethrow;
+    }
+  }
+
+  static Uint8List _lockKey((Uint8List, String) task) {
+    final (key, password) = task;
     final salt = randomBytes(_saltSize);
-    _locks.add(Uint8List.fromList([...salt, ...lock(_key, _keyOf(password, salt))]));
+    return Uint8List.fromList([...salt, ...lock(key, _keyOf(password, salt))]);
   }
 
   /// A copy of the key for [lock] and [unlock], which may run in another isolate.

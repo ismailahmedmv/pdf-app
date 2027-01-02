@@ -128,11 +128,14 @@ class DraftKeeper {
     final attempt = ++_attempt;
     bool isLast() => attempt == _attempt;
     try {
-      final draft = _hasWork ? await _makeDraft() : null;
+      final draft = _hasWork ? await _makeDraft(isLast) : null;
       if (!isLast()) return;
       _wanted = draft?.contents ?? const {};
       if (draft == null) {
+        // Their files go now, so the same work has to be written again.
         _locked = null;
+        _sealed = null;
+        _toolFiles = const [];
         await folder.deleteIndex();
       } else {
         if (draft.size > maxSize) return _fail((words) => words.tooBigToKeep, isSilent: isSilent);
@@ -175,18 +178,21 @@ class DraftKeeper {
   /// What a system says when the disk is full, or the part of it that this person may use.
   static final _noRoom = Platform.isWindows ? const {39, 112, 1295} : const {28, 69, 122};
 
-  /// Null when there is nothing to keep.
-  Future<Draft?> _makeDraft() async {
+  /// Null when there is nothing to keep. Only the last attempt remembers what it made, because the files of an older one may
+  /// go at any moment.
+  Future<Draft?> _makeDraft(bool Function() isLast) async {
     // All of this is from one moment.
     final state = _file.state;
     final open = _file.file;
     final password = _file.passwordForDraft;
-    final seal = _file.seal;
     final (:tool, :quickTool, :work) = _toolState();
     final name = draftTools.keys.where((name) => draftTools[name] == tool).firstOrNull;
     final toolDraft = name != null && (work?.hasChanges ?? false) ? work!.draft : null;
     if (toolDraft == null && !_file.isChanged) return null;
-    final sealed = toolDraft == null || seal == null ? null : await _seal(toolDraft, seal);
+    // Another isolate makes it, for the passwords of this moment.
+    final seal = toolDraft == null ? null : await _file.findSeal();
+    final sealed = toolDraft == null || seal == null ? null : await _seal(toolDraft, seal, isLast);
+    if (!isLast()) return null;
     // What was locked before the password went cannot be read without it.
     if (sealed == null && _sealed != null) _toolFiles = const [];
     final files = [
@@ -215,14 +221,15 @@ class DraftKeeper {
     );
   }
 
-  /// What was made of the same [bytes] the last time.
+  /// What was made of the same [bytes] the last time, unless its file went meanwhile.
   Contents? _known(Uint8List bytes) => _toolFiles
+      .where((known) => known.contents.isInMemory || known.contents.fileName != null)
       .where((known) => known.bytes.length == bytes.length && listEquals(known.bytes, bytes))
       .firstOrNull
       ?.contents;
 
   /// Another isolate does the slow parts.
-  Future<SealedWork> _seal(ToolDraft draft, DraftSeal seal) async {
+  Future<SealedWork> _seal(ToolDraft draft, DraftSeal seal, bool Function() isLast) async {
     final key = seal.key, locks = seal.locks;
     // What is known from before the file had a password is not locked.
     if (!identical(_sealed?.seal, seal)) _toolFiles = const [];
@@ -241,8 +248,10 @@ class DraftKeeper {
     final text = last != null && identical(last.seal, seal) && last.plain == plain
         ? last.text
         : await compute(_lock, (utf8.encode(plain), key));
-    _sealed = (seal: seal, plain: plain, text: text);
-    _toolFiles = files;
+    if (isLast()) {
+      _sealed = (seal: seal, plain: plain, text: text);
+      _toolFiles = files;
+    }
     return SealedWork(text, locks, [for (final file in files) file.contents]);
   }
 

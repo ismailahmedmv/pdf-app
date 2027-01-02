@@ -65,41 +65,44 @@ NewPlaces numberNew(SavedFile file, NewStreams streams) {
 ///
 /// The only stream with free contents that PDFium can make is the look of a note, and it holds text. So they travel
 /// as hex digits. PDFium packs those again.
-NewPlaces lockNew(PdfiumLibrary pdfium, PdfSource source, SavedFile file, NewStreams streams) =>
-    using(OpenPdf.open(pdfium, source), (pdf) {
-      const stamp = 13;
-      for (var i = pdf.pageCount - 1; i >= 0; i--) {
-        pdfium.deletePage(pdf.document, i);
-      }
-      pdfium.closePage(pdfium.newPage(pdf.document, 0, 1, 1));
-      pdf.withPage(0, (page) {
-        for (final stream in streams) {
-          final note = pdfium.newAnnotation(page, stamp);
-          if (note == 0) throw const EngineFailure(PdfEditReason.notWritten);
-          try {
-            // A note of no size cannot have a look.
-            final isSet =
-                pdfium.withFloats([0, 1, 1, 0], (rect) => pdfium.setAnnotationRect(note, rect)) != 0 &&
-                pdfium.withUtf16(_asHex(stream.bytes), (text) => pdfium.setAnnotationLook(note, text)) != 0;
-            if (!isSet) throw const EngineFailure(PdfEditReason.notWritten);
-          } finally {
-            pdfium.closeAnnotation(note);
-          }
+NewPlaces lockNew(PdfiumLibrary pdfium, PdfSource source, SavedFile file, NewStreams streams) {
+  // Without any, the page below would have no list of notes.
+  if (streams.isEmpty) return const [];
+  return using(OpenPdf.open(pdfium, source), (pdf) {
+    const stamp = 13;
+    for (var i = pdf.pageCount - 1; i >= 0; i--) {
+      pdfium.deletePage(pdf.document, i);
+    }
+    pdfium.closePage(pdfium.newPage(pdf.document, 0, 1, 1));
+    pdf.withPage(0, (page) {
+      for (final stream in streams) {
+        final note = pdfium.newAnnotation(page, stamp);
+        if (note == 0) throw const EngineFailure(PdfEditReason.notWritten);
+        try {
+          // A note of no size cannot have a look.
+          final isSet =
+              pdfium.withFloats([0, 1, 1, 0], (rect) => pdfium.setAnnotationRect(note, rect)) != 0 &&
+              pdfium.withUtf16(_asHex(stream.bytes), (text) => pdfium.setAnnotationLook(note, text)) != 0;
+          if (!isSet) throw const EngineFailure(PdfEditReason.notWritten);
+        } finally {
+          pdfium.closeAnnotation(note);
         }
-      });
-      final copy = SavedFile(pdf.save());
-      final page = copy[pageNumbers(copy).first]! as Map;
-      final notes = copy.follow(page['Annots'])! as List;
-      final taken = file.numbers.toSet();
-      final places = [
-        for (final note in notes)
-          if (copy.follow((copy.follow(note)! as Map)['AP']) case {'N': Ref(:final number)}
-              when !taken.contains(number))
-            _locked(copy, number),
-      ];
-      if (places.length != streams.length) throw const EngineFailure(PdfEditReason.notWritten);
-      return places;
+      }
     });
+    final copy = SavedFile(pdf.save());
+    final page = copy[pageNumbers(copy).first]! as Map;
+    final notes = copy.follow(page['Annots'])! as List;
+    final taken = file.numbers.toSet();
+    final places = [
+      for (final note in notes)
+        if (copy.follow((copy.follow(note)! as Map)['AP']) case {'N': Ref(:final number)}
+            when !taken.contains(number))
+          _locked(copy, number),
+    ];
+    if (places.length != streams.length) throw const EngineFailure(PdfEditReason.notWritten);
+    return places;
+  });
+}
 
 ({int number, Uint8List bytes, Object filter}) _locked(SavedFile copy, int number) {
   final filter = copy.follow((copy[number]! as Map)['Filter']);

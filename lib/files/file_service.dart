@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show File, FileMode, FileSystemException, Platform;
+import 'dart:math';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -224,11 +225,16 @@ Future<File> _freeFile(String folder, String name) async {
   return file;
 }
 
+/// What a file is called until all of it is there. The time alone can be the same twice, also in two windows.
+@visibleForTesting
+String nameUntilWhole(DateTime time) =>
+    '.${time.microsecondsSinceEpoch}-${Random().nextInt(0x100000000)}.new';
+
 /// Puts [bytes] into the new file [target], which is whole or not there at all.
 @visibleForTesting
 Future<void> writeWhole(File target, Uint8List bytes) async {
   // Hidden, and short, because the name of [target] may be as long as names can be.
-  final next = File(p.join(target.parent.path, '.${DateTime.now().microsecondsSinceEpoch}.new'));
+  final next = File(p.join(target.parent.path, nameUntilWhole(DateTime.now())));
   try {
     final file = await next.open(mode: FileMode.writeOnly);
     try {

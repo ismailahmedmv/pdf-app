@@ -1,7 +1,7 @@
 # Privacy policy
 
 This policy is for PDF App, the app in this repository, on every system. Ismail Ahmed makes the app. The policy was last
-changed on 1 January 2027.
+changed on 2 January 2027.
 
 **The app sends nothing to Ismail Ahmed.** It has no account, no server, no advertising and no tracking. Your PDFs, pictures,
 signature and words stay on your device, and Ismail Ahmed can't see them.
@@ -27,6 +27,7 @@ that you make of your device.
   stopped and your bookmarks.
 - The number in that list of the PDF in sight, when Android stops the app in the background, so that the PDF opens again.
 - Your signature, if you choose to keep it.
+- Your name, address and other texts for the next form, only those that you ask the app to remember.
 - Work that you did not save yet, so that it isn't lost when Android stops the app. It goes when you save, close or throw
   away the file, and after 30 days without a change. New files that were never saved stay until you decide.
 - A copy of a PDF that you share from the app, for at least an hour, because the other app may still read it.
