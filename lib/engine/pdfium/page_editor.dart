@@ -284,7 +284,7 @@ void _changePage(
   final replaced = _namedFacts(plain, drawing, change.removed);
   final stillNamed = namesIn(drawing, without: change.removed).difference(replaced);
   work.left.names[number] = stillNamed;
-  final mayGo = !hasBorrower(plain, drawing.lists);
+  final mayGo = !Borrowers(plain).areIn(drawing.lists);
   final unused = {
     for (final id in change.removed)
       if (drawing.pieces[id].name case final name? when mayGo && !stillNamed.contains(name)) name,

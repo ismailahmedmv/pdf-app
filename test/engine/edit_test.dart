@@ -352,6 +352,24 @@ void main() {
     }
   });
 
+  test('a picture stays while letters on another page are drawn with it', () async {
+    final old = fixture('engine/old_font.pdf');
+    final text = latin1.decode(old.bytes);
+    // The same file, but its letters are squares and need no picture.
+    final squares = PdfFile(
+      name: 'squares.pdf',
+      bytes: latin1.encode(text.replaceFirst('800 0 0 800 0 0 cm /Im1 Do', '0 0 800 800 re f'.padRight(26))),
+    );
+    for (final (file, pictures) in [(old, 1), (squares, 0)]) {
+      final items = await pdfEditor.readPageItems(file, 1);
+      final after = await remove(file, {items.pictures.single.id}, page: 1);
+      expect((await draw(file)).ink(), greaterThan(3000));
+      expect((await draw(after)).sameAs(await draw(file)), isTrue);
+      expect((await pdfEditor.readPageItems(after, 1)).pictures, isEmpty);
+      expect('/Image'.allMatches(latin1.decode(after.bytes)), hasLength(pictures));
+    }
+  });
+
   test('keeps small text apart whose letters are not known', () async {
     final file = page(
       '/Span << /ActualText (Big) >> BDC BT /F1 24 Tf 30 350 Td (Big title) Tj ET '

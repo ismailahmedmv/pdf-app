@@ -30,7 +30,7 @@ def complaints(text):
 
 def only_lists_missing(code, err):
     """Whether qpdf only warns, which is its code 3, of pages without /Resources. Some samples have none from the start, and
-    qpdf says so since 12.3. The engine tests compare how the pages look, so they see when the app itself loses a list."""
+    qpdf says so since 12.3. Poppler and MuPDF read each of these files too, and look for what its pages use."""
     lines = [line for line in err.splitlines() if line.strip() and "operation succeeded with warnings" not in line]
     return code == 3 and bool(lines) and all(line.endswith("Resources is missing or invalid; repairing") for line in lines)
 

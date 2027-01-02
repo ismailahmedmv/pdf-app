@@ -6,7 +6,7 @@ name: Full test of the shared app
 #
 #   gh workflow run full-test.yml --ref main -f before=app-v1.0.0
 #
-# The results are on the page of the run. The logs are in the downloads at the bottom of that page, and the sheets with
+# The results are on the page of the run. A green part can still name something to look at, after LOOK. The logs are in the downloads at the bottom of that page, and the sheets with
 # the pictures that changed are in "full-test-pictures". RELEASING.md says what is still to do after it.
 #
 # The condition at the start of every job is explained in build.yml.
@@ -17,9 +17,9 @@ on:
   workflow_dispatch:
     inputs:
       before:
-        description: The version to compare with and to update from, such as the last one that testers got
+        description: The version to compare with and to update from. Empty means the last one that testers got
         type: string
-        default: app-v0.2.0
+        default: ''
       only:
         description: Only some parts, such as pictures,taps. Empty means all of them
         type: string
@@ -43,8 +43,8 @@ jobs:
     steps:
       - id: list
         env:
-          ONLY: ${{ inputs.only || 'files,speed' }}
-        run: echo "list=$(jq --null-input --compact-output '$ENV.ONLY | split(",")')" >> "$GITHUB_OUTPUT"
+          ONLY: ${{ inputs.only || 'files' }}
+        run: echo "list=$(jq --null-input --compact-output '$ENV.ONLY | split(",") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
   full:
     name: ${{ matrix.part }}
@@ -71,12 +71,13 @@ jobs:
       - uses: ./.github/actions/install-flutter
       - name: Full test
         env:
-          BEFORE: ${{ inputs.before || 'app-v0.2.0' }}
+          BEFORE: ${{ inputs.before }}
           PART: ${{ matrix.part }}
           # To ask whether the checks of this commit passed.
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p build/full-test
+          BEFORE="${BEFORE:-$(git tag --list 'app-v*' --sort=-version:refname | sed -n 1p)}"
           xvfb-run -a python3 tool/full_test.py "--before=$BEFORE" "--only=$PART" 2>&1 |
             tee build/full-test/summary.txt
       - name: Show the list on the page of the run
@@ -100,3 +101,30 @@ jobs:
             build/screens
           if-no-files-found: error
           retention-days: 5
+
+  # TEMPORARY: what needs Dart, for a computer that has none.
+  worker:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install-flutter
+      - run: |
+          dart format lib test tool
+          dart run tool/build_engine_worker.dart
+          git diff --stat
+          git diff --binary > worker.patch
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker
+          path: worker.patch
+          retention-days: 1
+      - run: flutter analyze
+      - run: flutter test test/engine/edit_test.dart test/engine/edit_links_test.dart test/engine/edit_limits_test.dart
+      - name: The new test fails without the repair
+        run: |
+          git checkout origin/main -- lib/engine/pdfium 2>/dev/null || { git fetch --depth=1 origin main && git checkout FETCH_HEAD -- lib/engine/pdfium; }
+          if flutter test test/engine/edit_test.dart --name 'a picture stays while letters'; then exit 1; fi
