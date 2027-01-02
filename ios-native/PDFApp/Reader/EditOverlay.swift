@@ -1,3 +1,4 @@
+import Combine
 import PDFKit
 import SwiftUI
 
@@ -9,7 +10,7 @@ struct EditChoices: View {
     var body: some View {
         if tool.picture != nil {
             HStack(spacing: 24) {
-                BarButton(name: String(localized: "Delete"), symbol: "trash") { tool.deletePicture() }.frame(maxWidth: 120)
+                BarButton(name: String(localized: "Delete"), symbol: "trash", deletes: true) { tool.deletePicture() }.frame(maxWidth: 120)
                 BarButton(name: String(localized: "Cancel"), symbol: "xmark") { tool.unchoose() }.frame(maxWidth: 120)
             }
         } else if let page = tool.pages[model.pageIndex], let problem = page.problem {
@@ -41,7 +42,17 @@ final class EditOverlay: UIView, UITextViewDelegate {
     private let underline = UIView()
     private lazy var bar = EditBar(overlay: self)
     private var link: CADisplayLink?
-    private var shownKey: [AnyHashable] = []
+    /// What the lines on the screen depend on, besides the tool. Compared sixty times in a second, so it holds no lists.
+    private struct Seen: Equatable {
+        var room: CGSize
+        var first: ObjectIdentifier, last: ObjectIdentifier
+        /// Where the first and the last page in sight are. Those between them move along.
+        var top: CGRect, bottom: CGRect
+        var isDark: Bool
+    }
+    /// Nil when something changed in the tool.
+    private var seen: Seen?
+    private var toolWatch: AnyCancellable?
     private var isStill = false
     private var shownTyping: UUID?
     private var tool: EditTool? { screen.model.editTool }
@@ -81,6 +92,8 @@ final class EditOverlay: UIView, UITextViewDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    deinit { link?.invalidate() }
+
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
         !field.isHidden && field.point(inside: convert(point, to: field), with: event)
     }
@@ -88,6 +101,9 @@ final class EditOverlay: UIView, UITextViewDelegate {
     func start() {
         guard link == nil else { return }
         isHidden = false
+        seen = nil
+        // This comes just before the change, and the next look just after it.
+        toolWatch = tool?.objectWillChange.sink { [weak self] _ in self?.seen = nil }
         let link = CADisplayLink(target: Follower { [weak self] in self?.follow() }, selector: #selector(Follower.tick))
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -97,7 +113,8 @@ final class EditOverlay: UIView, UITextViewDelegate {
         link?.invalidate()
         link = nil
         isHidden = true
-        shownKey = []
+        toolWatch = nil
+        seen = nil
         accessibilityElements = nil
         endTyping()
     }
@@ -117,22 +134,19 @@ final class EditOverlay: UIView, UITextViewDelegate {
 
     private func follow() {
         guard let tool, let document = screen.pdfView.document, document === screen.model.document else { return }
-        let pages = screen.pdfView.visiblePages.map { (index: document.index(for: $0), page: $0) }
+        let visible = screen.pdfView.visiblePages
+        guard let first = visible.first, let last = visible.last else { return }
+        func box(_ page: PDFPage) -> CGRect { convert(screen.pdfView.convert(page.bounds(for: .cropBox), from: page), from: screen.pdfView) }
         // Looking at every line sixty times in a second would be too much, so only when something has changed.
-        var key: [AnyHashable] = [bounds.width, bounds.height]
-        for (index, page) in pages {
-            let place = place(page.bounds(for: .cropBox), index, page)
-            key += [index, place.minX, place.minY, place.width, tool.lines(index).map(\.id), tool.pictures(index).map(\.id)]
-        }
-        key += [tool.typing?.now.id, tool.picture?.picture.id, tool.picture?.page, screen.model.dark]
-        if key == shownKey {
-            if !isStill {
-                isStill = true
-                nameParts(pages, tool)
-            }
+        let now = Seen(room: bounds.size, first: ObjectIdentifier(first), last: ObjectIdentifier(last), top: box(first), bottom: box(last), isDark: screen.model.dark)
+        if now == seen, isStill { return }
+        let pages = visible.map { (index: document.index(for: $0), page: $0) }
+        if now == seen {
+            isStill = true
+            nameParts(pages, tool)
             return
         }
-        shownKey = key
+        seen = now
         isStill = false
         CATransaction.begin()
         CATransaction.setDisableActions(true)
@@ -277,7 +291,7 @@ final class EditOverlay: UIView, UITextViewDelegate {
             field.text = text
             if let place = field.position(from: field.endOfDocument, offset: -min(after, text.utf16.count)) { field.selectedTextRange = field.textRange(from: place, to: place) }
         }
-        shownKey = []
+        seen = nil
         follow()
         showCursor()
     }

@@ -75,7 +75,7 @@ enum ReaderSheet: Identifiable {
     case elsewhere(WorkingFiles, savesDocument: Bool)
     case password
     case smaller
-    case export
+    case send(ShareKind)
     case words
 
     var id: String {
@@ -93,7 +93,7 @@ enum ReaderSheet: Identifiable {
         case .elsewhere: return "elsewhere"
         case .password: return "password"
         case .smaller: return "smaller"
-        case .export: return "export"
+        case .send: return "send"
         case .words: return "words"
         }
     }
@@ -183,6 +183,8 @@ final class ReaderModel: ObservableObject {
     @Published var toast: String?
     @Published var askBeforeLeaving = false
     @Published var askForPage = false
+    /// Set while the name is typed in the bar at the top.
+    @Published var renaming = false
     @Published var askToDrop = false
     @Published var askToBreakSignature = false
     /// The address of a link that the person tapped, until they say whether to open it.
@@ -453,6 +455,19 @@ final class ReaderModel: ObservableObject {
         if !hasRoom { sheet = .panel }
     }
 
+    /// The window got wide or narrow, as in Split View or when an iPad is turned. The list of matches goes along to where it belongs.
+    func roomChanged(hasRoom now: Bool) {
+        guard now != hasRoom else { return }
+        hasRoom = now
+        if now, case .results = sheet {
+            sheet = nil
+            resultsShown = searching
+        } else if !now { resultsShown = false }
+    }
+
+    /// Both panels together leave too little for the page on a small iPad.
+    func keepOnePanel() { if allToolsShown, searching ? resultsShown : sidePanelShown { allToolsShown = false } }
+
     func open(_ cover: ReaderCover) {
         guard cover == .arrange ? mayArrange : mayChange else { message = PDFProblem.restricted.errorDescription; return }
         speech.stop()
@@ -506,6 +521,28 @@ final class ReaderModel: ObservableObject {
         guard !asksToSaveFirst() else { return }
         library.update(recent.id) { $0.starred.toggle() }
         objectWillChange.send()
+    }
+
+    // MARK: The name
+
+    /// A file from another place is never changed, and its name belongs to that place too.
+    var mayRename: Bool { isOwnFile && recovered == nil && !isSaving && !busy }
+
+    /// Gives the open file another name in its folder. What is on the screen, and the work that isn't saved, stay as they are.
+    func rename(to newName: String) {
+        guard mayRename, FileNames.isUsable(newName), FileNames.clean(newName) != name else { return }
+        do {
+            guard let old = library.url(for: recent) else { throw PDFProblem.unreadable }
+            let new = try library.rename(old, to: newName)
+            var now = library.recents.first { $0.id == recent.id } ?? recent
+            now.name = new.lastPathComponent
+            if let place = library.place(for: new) { now.place = place }
+            recent = now
+            name = now.name
+            if name != FileNames.clean(newName) { toast = String(localized: "That name is taken, so the file is called “\(FileNames.base(name))”") }
+            // Work that comes back later has the new name too.
+            if isChanged { draftSoon() }
+        } catch { message = String(localized: "This file can't be renamed.") }
     }
 
     // MARK: Changes and undo
@@ -1225,7 +1262,8 @@ final class ReaderModel: ObservableObject {
         return url
     }
 
-    func share() { settle { self.working { self.sheet = .share(WorkingFiles([try await self.fileToSend()])) } } }
+    /// Asks for the name and the kind first.
+    func share() { settle { self.sheet = .send(.pdf) } }
 
     func printIt() {
         guard mayPrint else { message = String(localized: "The owner of this PDF doesn't allow printing."); return }

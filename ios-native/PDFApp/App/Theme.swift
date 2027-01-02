@@ -106,6 +106,8 @@ struct BarButton: View {
     let name: String
     let symbol: String
     var isOn = false
+    /// Red, as everything that deletes.
+    var deletes = false
     let action: () -> Void
 
     var body: some View {
@@ -119,7 +121,7 @@ struct BarButton: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
-            .foregroundStyle(isOn ? Color.accentColor : .primary)
+            .foregroundStyle(deletes ? Color.red : isOn ? Color.accentColor : .primary)
             .frame(maxWidth: .infinity, minHeight: 50)
             .contentShape(Rectangle())
         }

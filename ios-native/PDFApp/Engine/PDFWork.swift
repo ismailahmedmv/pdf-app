@@ -40,6 +40,36 @@ enum SmallerLevel: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// The pages of a PDF that is made from pictures.
+enum PaperSize: String, CaseIterable, Identifiable {
+    /// The shape of each picture, without an edge.
+    case own
+    case a4, letter
+    var id: String { rawValue }
+
+    var name: String {
+        switch self {
+        case .own: return String(localized: "Like the picture")
+        case .a4: return String(localized: "A4")
+        case .letter: return String(localized: "US Letter")
+        }
+    }
+
+    /// In points, turned to match the picture.
+    func page(for picture: CGSize) -> CGSize {
+        let wide = picture.width > picture.height, paper: CGSize
+        switch self {
+        case .a4: paper = CGSize(width: 595.28, height: 841.89)
+        case .letter: paper = CGSize(width: 612, height: 792)
+        case .own:
+            // As long as A4, so that it prints and zooms like any other page.
+            let scale = 841.89 / max(picture.width, picture.height, 1)
+            return CGSize(width: max(1, picture.width * scale), height: max(1, picture.height * scale))
+        }
+        return wide ? CGSize(width: paper.height, height: paper.width) : paper
+    }
+}
+
 /// Everything that makes a new PDF. Plain functions with no screen code, so
 /// they can run in the background and be tested on their own. They never
 /// change the document that a person has open.
@@ -192,19 +222,17 @@ enum PDFWork {
 
     // MARK: Pictures
 
-    /// A4, turned to match each picture. Pictures are
+    /// A4 when nothing else is chosen, turned to match each picture. Pictures are
     /// limited to about 250 dots an inch, which prints well and stays small.
     /// `packed` pictures went through `lighter` already.
-    static func fromPictures(_ pictures: [UIImage], packed: Bool = false) throws -> Data {
+    static func fromPictures(_ pictures: [UIImage], packed: Bool = false, paper: PaperSize = .a4) throws -> Data {
         guard !pictures.isEmpty else { throw PDFProblem.noPagesLeft }
-        let a4 = CGSize(width: 595.28, height: 841.89)
-        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: a4))
+        let renderer = UIGraphicsPDFRenderer(bounds: CGRect(origin: .zero, size: paper.page(for: pictures[0].size)))
         return try onDisk { file in
             try renderer.writePDF(to: file) { context in
                 for picture in pictures {
                     autoreleasepool {
-                        let wide = picture.size.width > picture.size.height
-                        let room = CGRect(origin: .zero, size: wide ? CGSize(width: a4.height, height: a4.width) : a4)
+                        let room = CGRect(origin: .zero, size: paper.page(for: picture.size))
                         context.beginPage(withBounds: room, pageInfo: [:])
                         let small = packed ? picture : lighter(picture, longestSide: 2900, quality: 0.8)
                         let scale = min(room.width / small.size.width, room.height / small.size.height)

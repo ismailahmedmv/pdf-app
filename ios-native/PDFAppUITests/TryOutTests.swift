@@ -169,7 +169,8 @@ final class TryOutTests: XCTestCase {
         tap("Dark pages")
         tap("More")
         tap("Bookmark this page")
-        if isPad { tap("Pages") } else { tap("More"); tap("Pages") }
+        // One tap on both, without the menu.
+        tap("Pages")
         shot("15-pages")
         app.buttons["Page 4"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 1)
@@ -612,6 +613,97 @@ final class TryOutTests: XCTestCase {
         shot("58-edit-done")
         tap("Undo")
         shot("59-edit-undone")
+    }
+
+    func test16NameAndShare() {
+        start(open: "guide.pdf")
+        waitForReader()
+        tap("rename")
+        let name = app.textFields["new-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText(" for the trip")
+        shot("100-rename")
+        app.typeText("\n")
+        XCTAssertTrue(app.buttons["guide for the trip"].waitForExistence(timeout: 5), "The bar has the new name")
+        XCTAssertTrue(app.buttons["Page 1 of 12"].exists, "The page stays where it was")
+        shot("100a-renamed")
+        openTool("export")
+        XCTAssertTrue(app.textFields["share-name"].waitForExistence(timeout: 5))
+        shot("101-share-pictures")
+        tap("Some pages")
+        let range = app.textFields["share-range"]
+        XCTAssertTrue(range.waitForExistence(timeout: 5))
+        range.tap()
+        range.typeText("1-99")
+        XCTAssertFalse(app.buttons["share-now"].firstMatch.isEnabled, "There is no page 99")
+        shot("101a-share-wrong-pages")
+        range.typeText(XCUIKeyboardKey.delete.rawValue + XCUIKeyboardKey.delete.rawValue + "2\n")
+        XCTAssertTrue(app.buttons["share-now"].firstMatch.isEnabled)
+        tap("save-to-photos")
+        // The system asks once, in its own window.
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.buttons["Allow"].firstMatch
+        if allow.waitForExistence(timeout: 8) {
+            shot("101b-photos-question")
+            allow.tap()
+        }
+        XCTAssertTrue(app.staticTexts["2 pictures saved in your photos"].waitForExistence(timeout: 20))
+        shot("101c-in-photos")
+        Thread.sleep(forTimeInterval: 1)
+        openTool("export")
+        tap("share-long")
+        shot("102-share-long")
+        tap("share-pdf")
+        tap("share-now")
+        XCTAssertTrue(app.otherElements["ActivityListView"].waitForExistence(timeout: 15), "The system's own window for sharing opens")
+        shot("102a-sharing")
+    }
+
+    /// A sheet of paper on a table, for the app to straighten.
+    private func makePicture(_ name: String, _ words: String) -> String {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let data = UIGraphicsImageRenderer(size: CGSize(width: 900, height: 1200), format: format).jpegData(withCompressionQuality: 0.9) { context in
+            UIColor(red: 0.3, green: 0.22, blue: 0.16, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 900, height: 1200))
+            context.cgContext.rotate(by: 0.06)
+            UIColor(white: 0.85, alpha: 1).setFill()
+            context.fill(CGRect(x: 170, y: 120, width: 620, height: 900))
+            NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 60), .foregroundColor: UIColor.black]).draw(at: CGPoint(x: 220, y: 200))
+        }
+        let file = URL(fileURLWithPath: "/tmp/\(isPad ? "ipad" : "iphone")-\(name).jpg")
+        try? data.write(to: file)
+        return file.path
+    }
+
+    func test17PicturesAreCheckedFirst() {
+        start(files: false, extra: ["-pictures", [makePicture("one", "First sheet"), makePicture("two", "Second sheet")].joined(separator: "|")])
+        XCTAssertTrue(app.buttons["picture-2"].waitForExistence(timeout: 15))
+        shot("103-pictures")
+        tap("Crop and look")
+        let corner = app.descendants(matching: .any)["picture-corner-0"].firstMatch
+        XCTAssertTrue(corner.waitForExistence(timeout: 10))
+        let before = corner.frame
+        middle(of: corner).press(forDuration: 0.1, thenDragTo: middle(of: corner).withOffset(CGVector(dx: 40, dy: 50)))
+        XCTAssertGreaterThan(corner.frame.midX, before.midX + 20, "The corner stays where the finger left it")
+        tap("Black and white")
+        shot("103a-corners")
+        tap("Find the edges")
+        Thread.sleep(forTimeInterval: 3)
+        shot("103b-edges")
+        tap("Use")
+        XCTAssertTrue(app.buttons["picture-2"].waitForExistence(timeout: 5))
+        app.buttons["picture-2"].tap()
+        tap("Turn right")
+        shot("103c-turned")
+        tap("Delete")
+        XCTAssertFalse(app.buttons["picture-2"].waitForExistence(timeout: 2))
+        tap("Undo")
+        XCTAssertTrue(app.buttons["picture-2"].waitForExistence(timeout: 5), "It comes back")
+        tap("Done")
+        waitForReader()
+        XCTAssertTrue(app.buttons["Page 1 of 2"].waitForExistence(timeout: 5))
+        shot("103d-pdf")
     }
 
     /// The fields that PDFKit shows do not tell the test that they have the keyboard, so press its keys.

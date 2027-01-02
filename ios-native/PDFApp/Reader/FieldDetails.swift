@@ -7,6 +7,9 @@ final class FieldDetails: NSObject {
     private weak var screen: PDFScreen?
     private weak var field: (UIView & UITextInput)?
     private let bar = UIToolbar(frame: CGRect(x: 0, y: 0, width: 320, height: 44))
+    /// Read once for each field, not with every letter.
+    private var details: [String] = []
+    private(set) var showsKept = false
 
     init(screen: PDFScreen) {
         self.screen = screen
@@ -14,6 +17,9 @@ final class FieldDetails: NSObject {
         bar.autoresizingMask = .flexibleWidth
         for name in [UITextField.textDidBeginEditingNotification, UITextView.textDidBeginEditingNotification] {
             NotificationCenter.default.addObserver(self, selector: #selector(began), name: name, object: nil)
+        }
+        for name in [UITextField.textDidChangeNotification, UITextView.textDidChangeNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(changed), name: name, object: nil)
         }
     }
 
@@ -24,12 +30,22 @@ final class FieldDetails: NSObject {
         if let box = box as? UITextField, box.inputAccessoryView == nil { box.inputAccessoryView = bar } else if let box = box as? UITextView, box.inputAccessoryView == nil { box.inputAccessoryView = bar }
         guard box.inputAccessoryView === bar else { return }
         field = box
-        show(isKept: false)
+        details = DetailsStore.load()
+        show(isKept: isKept)
         box.reloadInputViews()
     }
 
+    /// Other words than those that were kept can be kept too.
+    @objc private func changed(_ note: Notification) {
+        guard let field, note.object as AnyObject? === field, isKept != showsKept else { return }
+        show(isKept: isKept)
+    }
+
+    private var text: String? { field.flatMap { field in field.textRange(from: field.beginningOfDocument, to: field.endOfDocument).flatMap(field.text(in:)) } }
+    private var isKept: Bool { text.map { details.contains($0.trimmingCharacters(in: .whitespacesAndNewlines)) } ?? false }
+
     private func show(isKept: Bool) {
-        let details = DetailsStore.load()
+        showsKept = isKept
         let choose = UIBarButtonItem(title: String(localized: "Your details"), image: nil, primaryAction: nil, menu: UIMenu(children: details.map { text in
             UIAction(title: Self.line(text)) { [weak self] _ in self?.put(text) }
         }))
@@ -49,10 +65,10 @@ final class FieldDetails: NSObject {
     }
 
     private func keep() {
-        guard let field, let all = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument), let text = field.text(in: all),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
         do {
             try DetailsStore.add(text)
+            details = DetailsStore.load()
             show(isKept: true)
         } catch { screen?.model.message = error.localizedDescription }
     }

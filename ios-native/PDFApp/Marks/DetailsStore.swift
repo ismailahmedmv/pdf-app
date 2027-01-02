@@ -29,6 +29,12 @@ enum DetailsStore {
         return try JSONDecoder().decode([String].self, from: Data(contentsOf: file))
     }
 
+    /// Whether keeping these words would add anything. Room around them doesn't count, because it isn't kept.
+    static func isNew(_ text: String, among details: [String]) -> Bool {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !text.isEmpty && !details.contains(text)
+    }
+
     static func add(_ text: String, to file: URL = file) throws {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }

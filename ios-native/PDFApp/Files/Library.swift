@@ -126,18 +126,31 @@ final class Library: ObservableObject {
         return target
     }
 
-    func rename(_ file: OwnFile, to name: String) throws {
-        let clean = FileNames.clean(name)
-        guard clean != file.name, !name.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        let target = FileNames.free(clean, in: file.url.deletingLastPathComponent())
-        let old = place(for: file.url)
-        try FileManager.default.moveItem(at: file.url, to: target)
+    func rename(_ file: OwnFile, to name: String) throws { _ = try rename(file.url, to: name) }
+
+    /// Stays in its folder, and never takes the place of another file. Returns where the file is now.
+    func rename(_ url: URL, to name: String) throws -> URL {
+        let clean = FileNames.clean(name), folder = url.deletingLastPathComponent()
+        guard clean != url.lastPathComponent, FileNames.isUsable(name) else { return url }
+        guard AppFolders.isOwn(url) else { throw CocoaError(.fileWriteNoPermission) }
+        // Only other capitals: on some disks the new name is taken by the file itself.
+        let wanted = folder.appendingPathComponent(clean)
+        let isItself = clean.lowercased() == url.lastPathComponent.lowercased() && Self.isSameFile(url, wanted)
+        let target = isItself ? wanted : FileNames.free(clean, in: folder)
+        let old = place(for: url)
+        try FileManager.default.moveItem(at: url, to: target)
         if let index = recents.firstIndex(where: { $0.place == old }), let place = place(for: target) {
             recents[index].place = place
             recents[index].name = target.lastPathComponent
             write()
         }
         refresh()
+        return target
+    }
+
+    private static func isSameFile(_ one: URL, _ other: URL) -> Bool {
+        func number(_ url: URL) -> Int? { (try? FileManager.default.attributesOfItem(atPath: url.path))?[.systemFileNumber] as? Int }
+        return number(one).map { $0 == number(other) } ?? false
     }
 
     func delete(_ file: OwnFile) throws {

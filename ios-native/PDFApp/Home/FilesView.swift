@@ -188,6 +188,12 @@ struct SearchView: View {
         }
         .placeTitle(String(localized: "Search"))
         .task(id: Wanted(words: query, files: library.ownFiles)) {
+            // Too short to look for. What was found with more letters goes at once.
+            guard SavedSearch.isEnough(WordSearch.wanted(query)) else {
+                whole = []
+                inside.reset()
+                return
+            }
             // Wait until the person stops typing.
             try? await Task.sleep(for: .milliseconds(400))
             guard !Task.isCancelled else { return }
