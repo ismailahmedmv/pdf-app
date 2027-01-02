@@ -108,9 +108,9 @@ void main() {
     tester,
   ) async {
     final menu = await _MenuBar.start(tester);
-    expect(menu.names, ['PDF App', 'File', 'Edit', 'View', 'Tools', 'Window', 'Help']);
+    expect(menu.names, ['Candor PDF', 'File', 'Edit', 'View', 'Tools', 'Window', 'Help']);
     int provided(PlatformProvidedMenuItemType type) => type.index;
-    expect(menu.labels('PDF App'), [
+    expect(menu.labels('Candor PDF'), [
       provided(PlatformProvidedMenuItemType.about),
       '-',
       'Settings and about',
@@ -172,7 +172,7 @@ void main() {
     expect(app.workspace.tabs, isEmpty);
     await menu.choose('File', 'Open recent', 'beta.pdf');
     expect(app.controller.file.file.name, 'beta.pdf');
-    await menu.choose('PDF App', 'Settings and about');
+    await menu.choose('Candor PDF', 'Settings and about');
     expect(app.workspace.active, isNull);
     expect(find.text('Licences'), findsOneWidget);
     await menu.choose('Help', 'Licences');
@@ -352,7 +352,7 @@ void main() {
     final menu = await _MenuBar.start(tester, inDhivehi: true);
     final words = lookupWords(const Locale('dv'));
     expect(menu.names, [
-      'PDF App',
+      'Candor PDF',
       ...[words.menuFile, words.menuEdit, words.menuView, words.toolsTab, words.menuWindow, words.menuHelp],
     ]);
   });

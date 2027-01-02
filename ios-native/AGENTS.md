@@ -1,7 +1,7 @@
 # Guide to the native iPhone and iPad app
 
 Written for a developer or a coding agent who starts here. The rules for the whole project are in the main folder: all
-work on the device, no server, no account, few parts to maintain, our own words and artwork, and the placeholder name.
+work on the device, no server, no account, few parts to maintain, our own words and artwork, and the name Candor PDF.
 
 **Keep this file true.** Update it in the same pull request as the code.
 

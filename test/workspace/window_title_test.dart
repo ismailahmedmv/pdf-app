@@ -29,10 +29,10 @@ void main() {
     final asked = _asked(tester);
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;
     Map<String, Object> title(String name, {bool isEdited = false}) => {
-      'title': isMac ? name : '${isEdited ? '*' : ''}\u200e$name - PDF App',
+      'title': isMac ? name : '${isEdited ? '*' : ''}\u200e$name - Candor PDF',
       'isEdited': isEdited,
     };
-    const home = {'title': 'PDF App', 'isEdited': false};
+    const home = {'title': 'Candor PDF', 'isEdited': false};
     final app = await AppTester.start(tester, size: computer);
     expect(asked, [home]);
     await app.open('form.pdf');
@@ -79,15 +79,15 @@ void main() {
 
   testWidgets('long names and names in other scripts fit in the title', variant: onComputer, (tester) async {
     String title(String name) => windowTitle(name, isEdited: false);
-    expect(title('ދިވެހި.pdf'), '\u200eދިވެހި.pdf - PDF App');
+    expect(title('ދިވެހި.pdf'), '\u200eދިވެހި.pdf - Candor PDF');
     // A name must not turn the rest around, or go on in another line.
-    expect(title('a\u202egpj\nb.pdf'), '\u200eagpjb.pdf - PDF App');
+    expect(title('a\u202egpj\nb.pdf'), '\u200eagpjb.pdf - Candor PDF');
     final long = '${'one ' * 40}the end.pdf';
     expect(title(long), startsWith('\u200eone one '));
-    expect(title(long), endsWith(' the end.pdf - PDF App'));
-    expect(title(long), hasLength(1 + 50 + 1 + 30 + ' - PDF App'.length));
+    expect(title(long), endsWith(' the end.pdf - Candor PDF'));
+    expect(title(long), hasLength(1 + 50 + 1 + 30 + ' - Candor PDF'.length));
     // Letters of more than one part stay whole.
-    expect(title('${'👨‍👩‍👧' * 60}.pdf'), '\u200e${'👨‍👩‍👧' * 60}.pdf - PDF App');
-    expect(title('${'👨‍👩‍👧' * 100}.pdf'), '\u200e${'👨‍👩‍👧' * 50}…${'👨‍👩‍👧' * 26}.pdf - PDF App');
+    expect(title('${'👨‍👩‍👧' * 60}.pdf'), '\u200e${'👨‍👩‍👧' * 60}.pdf - Candor PDF');
+    expect(title('${'👨‍👩‍👧' * 100}.pdf'), '\u200e${'👨‍👩‍👧' * 50}…${'👨‍👩‍👧' * 26}.pdf - Candor PDF');
   });
 }
