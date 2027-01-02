@@ -3592,6 +3592,41 @@
   "@copySaved": {
     "source_text": "Your copy is saved and open. The original is not changed."
   },
+  "lockAnswersTitle": "ޖަވާބުތައް ތަޅުލަންވީތަ؟",
+  "@lockAnswersTitle": {
+    "source_text": "Should the answers be locked?",
+    "description": "A question when the person saves or shares a form with answers"
+  },
+  "answersStayOpen": "ފޯމު ބަހައްޓާ",
+  "@answersStayOpen": {
+    "source_text": "Keep the form",
+    "description": "An answer to lockAnswersTitle"
+  },
+  "answersStayOpenHint": "ކޮޕީގައި ފޯމުގެ ފީލްޑްތަކުގެ ޖަވާބުތައް ބަދަލުކުރެވޭނެ",
+  "@answersStayOpenHint": {
+    "source_text": "The answers in the form fields can be changed in the copy",
+    "description": "Below answersStayOpen"
+  },
+  "lockAnswers": "ޖަވާބުތައް ތަޅުލާ",
+  "@lockAnswers": {
+    "source_text": "Lock the answers",
+    "description": "An answer to lockAnswersTitle. It makes the answers an ordinary part of the pages"
+  },
+  "lockAnswersHint": "ކޮޕީގައި އެއީ ޞަފްޙާތަކުގެ ބައެއް ކަމުގައި ވާނެއެވެ. މިތަނުގައި ހުޅުވާފައި މިއޮތް ފޯމު އޮންނާނީ އެހެން އޮތް ގޮތަކަށެވެ.",
+  "@lockAnswersHint": {
+    "source_text": "In the copy they become part of the pages. The form that is open here stays as it is.",
+    "description": "Below lockAnswers"
+  },
+  "lockingAnswers": "ޖަވާބުތައް ތަޅުލަނީ…",
+  "@lockingAnswers": {
+    "source_text": "Locking the answers…",
+    "description": "While the copy is made"
+  },
+  "lockedCopySaved": "ޖަވާބުތައް ތަޅުލާފައިވާ ކޮޕީ ސޭވްކުރެވިއްޖެއެވެ. އަދިވެސް ބަދަލުގެނެވޭނެހެން، މިތަނުގައި މި ފޯމު ހުޅުވިފައި އޮންނާނެއެވެ.",
+  "@lockedCopySaved": {
+    "source_text": "The copy with locked answers is saved. The form here stays open, so that you can still change it.",
+    "description": "After saving"
+  },
   "newFileSaved": "އާ ފައިލް ސޭވްކުރެވިއްޖެއެވެ. މި ފައިލް އަދިވެސް މި އޮތީ ހުޅުވާފައެވެ.",
   "@newFileSaved": {
     "source_text": "Your new file is saved. This one is still open."

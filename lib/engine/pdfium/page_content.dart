@@ -226,12 +226,36 @@ void flattenFields(OpenPdf pdf, int index, {Set<int>? only}) {
 ///
 /// They are drawn from the page [formPage] of [form], which can be the same page.
 void coverFields(OpenPdf form, int formPage, OpenPdf pdf, int index, {Set<int>? only}) {
-  const pixelsPerPoint = 4, largest = 4000;
   final pdfium = pdf.pdfium;
-  final pictures = form.withPage(formPage, (page) {
+  final pictures = picturesOfFields(form, formPage, only: only).values;
+  pdf.withPage(index, (page) {
+    if (only == null) {
+      _removeAnnotations(pdfium, page, (i) => isWidget(pdfium, page, i));
+    } else {
+      _hideAnnotations(pdfium, page, only);
+    }
+    for (final (:picture, rect: _, :matrix) in pictures) {
+      final drawing = newDrawing(pdf, picture);
+      try {
+        insertDrawingOnTop(pdf, page, drawing, matrix);
+      } finally {
+        pdfium.closeXObject(drawing);
+      }
+    }
+  });
+}
+
+/// What a field looks like. The place is given as displayed (left, top, width and height), and as `insertPicture` wants it.
+typedef FieldPicture = ({Picture picture, List<double> rect, List<double> matrix});
+
+/// The looks of the fields of a page by their numbers on it. Fields that show nothing are left out.
+Map<int, FieldPicture> picturesOfFields(OpenPdf form, int index, {Set<int>? only}) {
+  const pixelsPerPoint = 4, largest = 4000;
+  final pdfium = form.pdfium;
+  return form.withPage(index, (page) {
     final geometry = readGeometry(pdfium, page);
     pdfium.formPageLoaded(page, form.form);
-    final pictures = <(Picture, List<double>)>[];
+    final pictures = <int, FieldPicture>{};
     for (var i = 0; i < pdfium.annotationCount(page); i++) {
       if (!isWidget(pdfium, page, i) || !(only?.contains(i) ?? true)) continue;
       final annotation = pdfium.annotationAt(page, i);
@@ -244,25 +268,16 @@ void coverFields(OpenPdf form, int formPage, OpenPdf pdf, int index, {Set<int>? 
         final wholeWidth = pixels(geometry.displayWidth), wholeHeight = pixels(geometry.displayHeight);
         pdfium.drawForm(form.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
       });
-      if (!picture.isClear) pictures.add((picture, geometry.pictureMatrix(x, y, width, height)));
+      if (!picture.isClear) {
+        pictures[i] = (
+          picture: picture,
+          rect: [x, y, width, height],
+          matrix: geometry.pictureMatrix(x, y, width, height),
+        );
+      }
     }
     pdfium.formPageClosing(page, form.form);
     return pictures;
-  });
-  pdf.withPage(index, (page) {
-    if (only == null) {
-      _removeAnnotations(pdfium, page, (i) => isWidget(pdfium, page, i));
-    } else {
-      _hideAnnotations(pdfium, page, only);
-    }
-    for (final (picture, matrix) in pictures) {
-      final drawing = newDrawing(pdf, picture);
-      try {
-        insertDrawingOnTop(pdf, page, drawing, matrix);
-      } finally {
-        pdfium.closeXObject(drawing);
-      }
-    }
   });
 }
 
@@ -333,10 +348,24 @@ Uint32List lightOf(Uint8List drawing) {
   return light;
 }
 
-/// See [looksAlike].
-bool isLightAlike(Uint32List a, Uint32List b) {
-  const most = 12 * 3 * _tile * _tile;
-  return Iterable<int>.generate(a.length).every((i) => (a[i] - b[i]).abs() <= most);
+/// See [looksAlike]. In the places that were [redrawn] as a picture, letters may look a little different.
+bool isLightAlike(Uint32List a, Uint32List b, {Set<int> redrawn = const {}}) {
+  const most = 12 * 3 * _tile * _tile, mostRedrawn = 5 * most;
+  return Iterable<int>.generate(a.length)
+      .every((i) => (a[i] - b[i]).abs() <= (redrawn.contains(i) ? mostRedrawn : most));
+}
+
+/// Which of the squares of [lightOf] the part [rect] of a page touches.
+Iterable<int> tilesIn(PageGeometry geometry, List<double> rect) sync* {
+  const across = drawingSide ~/ _tile;
+  final [x, y, width, height] = rect;
+  int tile(double value, double whole) => (value / whole * across).floor().clamp(0, across - 1);
+  final PageGeometry(:displayWidth, :displayHeight) = geometry;
+  for (var row = tile(y, displayHeight); row <= tile(y + height, displayHeight); row++) {
+    for (var column = tile(x, displayWidth); column <= tile(x + width, displayWidth); column++) {
+      yield row * across + column;
+    }
+  }
 }
 
 /// Draws a page into a square, turned back by [quarterTurns].

@@ -136,8 +136,8 @@ void main() {
     await app.tap(find.byType(DetailsButton));
     await app.picture('computer details');
     await app.tap(find.textContaining('އައިޝަތު').last);
-    expect(find.widgetWithText(EditableText, 'އައިޝަތު'), findsOneWidget);
-    await app.tapText('Done');
+    expect((app.controller.work! as SignSession).typedText, 'އައިޝަތު');
+    app.controller.finishTool().ignore();
     await app.until(() => editor.stamps.isNotEmpty);
     expect(editor.stamps, hasLength(1));
   });

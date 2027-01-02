@@ -256,6 +256,18 @@ class AppTester {
     return tap(text.evaluate().isEmpty ? find.byTooltip('Save a copy') : text.first);
   }
 
+  /// The same for a form with answers, which asks whether to lock them.
+  Future<void> saveForm({bool locks = false}) async {
+    await saveCopy();
+    await chooseLock(locks: locks);
+  }
+
+  Future<void> chooseLock({bool locks = false}) async {
+    await until(() => find.text(words.lockAnswersTitle).evaluate().isNotEmpty);
+    await tapText(locks ? words.lockAnswers : words.answersStayOpen);
+    await settle();
+  }
+
   /// Opens this tool, or all of them, from the bar of a computer. Where there is little room, it shows only icons. Letters
   /// need more of it when [loadFonts] was not called.
   Future<void> tapInBar(String label) {

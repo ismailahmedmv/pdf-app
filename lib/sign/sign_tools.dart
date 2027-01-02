@@ -455,7 +455,8 @@ class FieldSteps extends StatelessWidget {
                 )
               else if (field?.kind == PdfFieldKind.text) ...[
                 DetailsButton(session: session),
-                if (isInBar)
+                // Every system has its own way to hide the keyboard, and the name of the field matters more.
+                if (isInBar && (hasRoom || !detailsStore.isAvailable))
                   IconButton(
                     tooltip: words.hideKeyboard,
                     onPressed: () => session.activateField(null),
@@ -562,7 +563,7 @@ List<Widget> _itemButtons(Words words, SignSession session, SignActions actions,
   final item = session.selected;
   return [
     if (item is TextItem && session.editing != null) ...[
-      if (detailsStore.isAvailable) DetailsButton(session: session),
+      if (detailsStore.isAvailable && canEditText) DetailsButton(session: session),
       IconButton(
         tooltip: words.finishTyping,
         onPressed: session.finishEditing,

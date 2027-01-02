@@ -2,13 +2,15 @@
 
 A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 
-- **Read:** search, bookmarks, dark pages, one page at a time, and reading aloud.
-- **Write:** fill in and sign forms, highlight, underline, draw and add notes.
+- **Read:** search with a list of what it has found, bookmarks, dark pages, one page at a time, and reading aloud.
+- **Write:** fill in and sign forms, highlight, underline, draw and add notes. Keep your name and address for the next form,
+  and save a copy whose answers nobody can change in a form field.
 - **Edit:** type in a line that is on the page already, or delete a line or a picture.
 - **Pages:** move, turn, delete, extract and crop them, and combine files.
 - **Save:** make a file smaller, give it a password, or save its pages as pictures or text.
-- **Scan** paper with a phone or a tablet, or make a PDF from pictures, in their own shape or on full A4 pages.
-  On Android you can share photos with the app, and hold its icon to scan, open or sign.
+- **Scan** paper with a phone or a tablet, or make a PDF from pictures, in their own shape or on sheets of A4
+  or US Letter. On Android you can share photos with the app, and hold its icon to scan, open or sign. On Windows and Linux,
+  a right click on the icon opens or signs.
 - **In English and Dhivehi.** The app asks which one at the first start.
 - **Unfinished work** is still there when the app was stopped.
 - **With the keyboard alone, or with a screen reader,** you can fill in, sign and save.
@@ -39,10 +41,12 @@ The [privacy policy](PRIVACY.md) says it all in one page. In short:
   app may still read it, and "What this app keeps" shows and deletes it.
 - Work that you have not saved yet is kept inside the app too, in case the phone or computer stops it: the changed file,
   what you typed and placed, and a signature on it. It is deleted when you save, close or throw away the file. A file with
-  a password stays locked. Neither the password nor the old words of a line, a comment or an answer that you change
+  a password stays locked, and what you typed and placed on it is locked with the same password. Neither the password nor the old words of a line, a comment or an answer that you change
   are written down beside it. Work on files over 300 MB is not kept. Work that you leave alone for 30 days is deleted. The home
   screen says so at least a week before, with a button to keep it. New files that were never saved, such as scans, stay
   until you save or delete them.
+- Your name, address and other texts for the next form are kept inside the app, but only those that you ask it to remember.
+  "What this app keeps" shows and deletes them. The web version keeps none.
 - The app remembers the page where you stopped and your own bookmarks for up to 200 files, and whether you like dark
   pages or one page at a time. It keeps the page and the bookmarks by a number worked out from the contents of the file,
   without its name, and never in the PDF. Removing a file from the recent list removes them too, and clearing the list
@@ -89,6 +93,8 @@ in a PDF opens outside the app, and only after the app has shown where it leads 
 - Form fields take the letters of Western Europe. For other scripts, such as Dhivehi and Arabic, the app offers to put
   the text on the page over the field when you save. The field itself then stays empty.
 - Sums and scripts inside forms do not run.
+- Locking the answers keeps them from being changed in the form fields. Someone with a PDF editor can still change a page, as
+  with any PDF. Fields for certificate signatures stay.
 - A password can have letters of Latin, Greek and Cyrillic, numbers and common signs. Not all PDF apps would accept others.
 - A signature here is a picture. It is not a certificate signature.
 - Scanning is for phones and tablets. On Android it needs Google Play services and about 1.7 GB of memory. A scan is a

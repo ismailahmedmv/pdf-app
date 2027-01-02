@@ -173,7 +173,8 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
       onPressed: widget.onClose,
     );
     final field = Expanded(child: _buildField(const InputDecoration(border: InputBorder.none)));
-    final forText = constraints.maxWidth - 5 * kMinInteractiveDimension;
+    // Beside the five buttons and the number of matches.
+    final forText = constraints.maxWidth - 6 * kMinInteractiveDimension;
     final isOneRow = forText >= 150 * MediaQuery.textScalerOf(context).scale(1);
     return Column(
       children: [

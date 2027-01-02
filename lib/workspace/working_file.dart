@@ -315,6 +315,9 @@ class WorkingFile extends ChangeNotifier {
     return named.name == _saved?.name ? nameCopy(named, _now.changes) : named;
   }
 
+  /// A [copy] with these [bytes], in which the answers of the form are locked.
+  PdfFile lockedCopy(Uint8List bytes) => nameCopy(copy.copyWith(bytes: bytes), const {'final'});
+
   /// Like [copy], for a [changed] file that is only saved or shared. See [keep] for [change].
   PdfFile copyOf(PdfFile changed, String change) => nameCopy(changed, {..._now.changes, change});
 

@@ -93,7 +93,7 @@ void main() {
       ['name=Aishath', 'island=Addu', 'no=false', 'ok=true', 'yes=true'],
     );
     expect(editor.stamps, isEmpty);
-    await app.saveCopy();
+    await app.saveForm();
     expect(app.files.done, ['save form filled in.pdf']);
   });
 
@@ -439,7 +439,7 @@ void main() {
       await app.settle();
       await app.tapText('Place it');
       await app.tap(find.byTooltip('Larger text'));
-      await app.saveCopy();
+      await app.saveForm();
       expect(app.files.done, ['save form filled in.pdf']);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -547,7 +547,7 @@ void main() {
     expect(find.textContaining('1 of 6'), findsNothing);
     expect(tester.testTextInput.hasAnyClients, isFalse);
     editor.waits!.complete();
-    await app.settle();
+    await app.chooseLock();
     expect(editor.values.single.text, 'Ali');
     expect(app.files.done, ['save form filled in.pdf']);
   });

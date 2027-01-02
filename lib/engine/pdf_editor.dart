@@ -56,6 +56,10 @@ abstract interface class PdfEditor {
     List<PictureStamp> stamps = const [],
   });
 
+  /// Makes a copy in which the form fields of [file] are an ordinary part of the pages, with what they show. Nothing that
+  /// they hold stays in it. Fields for certificate signatures stay, but a signature that is there already breaks.
+  Future<Uint8List> lockAnswers(PdfFile file);
+
   /// The comments in [file], in page order. Links and form fields are not comments.
   Future<List<PdfComment>> readComments(PdfFile file);
 

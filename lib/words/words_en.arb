@@ -3183,6 +3183,34 @@
   },
   "fileSaved": "Your file is saved and open.",
   "copySaved": "Your copy is saved and open. The original is not changed.",
+  "lockAnswersTitle": "Should the answers be locked?",
+  "@lockAnswersTitle": {
+    "description": "A question when the person saves or shares a form with answers"
+  },
+  "answersStayOpen": "Keep the form",
+  "@answersStayOpen": {
+    "description": "An answer to lockAnswersTitle"
+  },
+  "answersStayOpenHint": "The answers in the form fields can be changed in the copy",
+  "@answersStayOpenHint": {
+    "description": "Below answersStayOpen"
+  },
+  "lockAnswers": "Lock the answers",
+  "@lockAnswers": {
+    "description": "An answer to lockAnswersTitle. It makes the answers an ordinary part of the pages"
+  },
+  "lockAnswersHint": "In the copy they become part of the pages. The form that is open here stays as it is.",
+  "@lockAnswersHint": {
+    "description": "Below lockAnswers"
+  },
+  "lockingAnswers": "Locking the answers…",
+  "@lockingAnswers": {
+    "description": "While the copy is made"
+  },
+  "lockedCopySaved": "The copy with locked answers is saved. The form here stays open, so that you can still change it.",
+  "@lockedCopySaved": {
+    "description": "After saving"
+  },
   "newFileSaved": "Your new file is saved. This one is still open.",
   "downloaded": "{name} was downloaded.",
   "@downloaded": {

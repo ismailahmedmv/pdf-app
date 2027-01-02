@@ -694,6 +694,7 @@ void main() {
     expect(keys.item, isA<SignatureItem>());
 
     await keys.press(LogicalKeyboardKey.keyS, held: _control);
+    await app.chooseLock();
     await app.until(() => app.files.saved != null);
     final saved = app.files.saved!;
     final fields = (await tester.runAsync(() => realEditor.readFields(saved)))!;

@@ -104,6 +104,9 @@ class PdfiumEditor implements PdfEditor {
   }
 
   @override
+  Future<Uint8List> lockAnswers(PdfFile file) => _ask('lockAnswers', {'file': _file(file)});
+
+  @override
   Future<List<PdfComment>> readComments(PdfFile file) async {
     final comments = await _ask<List<Object?>>('readComments', {'file': _file(file)});
     return [for (final comment in comments) _comment(comment! as Map)];
