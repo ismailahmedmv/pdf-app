@@ -6,7 +6,7 @@ Security review: Pass
 Full test: Pass with notes
 Not checked: any real iPhone or iPad, camera, Apple Pencil, printing, VoiceOver, locked-device Data Protection, native Dhivehi speaker review of new wording, and iOS 16.4 minimum-OS runtime
 
-After 30 minutes:
+After 30 minutes: Checked on 2 January 2027 at 14:43 UTC. Build 0.2.0 (1), sent on 2 January 2027 at 14:07 UTC from tag ios-v0.2.0 (99f01eb3ad33f73905bf5df429842fdce08294cb, the record commit on the tested code 016e55fbf299af58cf45994c6508f1663ceea769), is the tested one, and every release check passed. "Try the keys" then reported the next build for 0.2.0 as (2), so App Store Connect has build (1). No problems had been reported on GitHub. Nobody has reported trying 0.2.0 (1) on a real iPhone or iPad yet, including the update from 0.1.0 and a real-device signature check.
 After 24 hours:
 Live after 30 minutes:
 Live after 24 hours:
