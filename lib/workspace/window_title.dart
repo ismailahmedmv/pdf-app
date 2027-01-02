@@ -48,7 +48,7 @@ class _WindowTitleState extends State<WindowTitle> {
   }
 }
 
-/// `lease.pdf - PDF App`, with a `*` before it when there are changes that are not saved. A Mac shows the name alone and
+/// `lease.pdf - Candor PDF`, with a `*` before it when there are changes that are not saved. A Mac shows the name alone and
 /// has a mark of its own.
 @visibleForTesting
 String windowTitle(String? fileName, {required bool isEdited}) {

@@ -128,8 +128,8 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
   replaced.
 - The person's original file is never changed. The app saves copies.
 - Our own code, words and artwork. Do not copy from other PDF apps.
-- The name is a placeholder. Use `tool/set_app_name.dart`, and do not put another name in this repository before the
-  owner says that it is cleared. The id `app.candorpdf` is the owner's choice for the stores and stays
+- The app is called Candor PDF. Use `tool/set_app_name.dart` to change the name
+  everywhere it is shown. The id `app.candorpdf` is the owner's choice for the stores and stays
   for good, whatever the app is called. Windows and Linux keep `io.github.ismailahmedmv.pdfapp`: no store has them, and
   that id only names their file links, menu entry and data folder.
 - The code is under the MIT licence, in `LICENSE`. Parts made by others keep their own licences.

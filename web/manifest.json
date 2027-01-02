@@ -1,6 +1,6 @@
 {
-    "name": "PDF App",
-    "short_name": "PDF App",
+    "name": "Candor PDF",
+    "short_name": "Candor PDF",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFFFFF",

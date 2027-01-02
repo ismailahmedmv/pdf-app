@@ -1,6 +1,6 @@
 # Privacy policy
 
-This policy is for PDF App, the app in this repository, on every system. Ismail Ahmed makes the app. The policy was last
+This policy is for Candor PDF, the app in this repository, on every system. Ismail Ahmed makes the app. The policy was last
 changed on 2 January 2027.
 
 **The app sends nothing to Ismail Ahmed.** It has no account, no server, no advertising and no tracking. Your PDFs, pictures,

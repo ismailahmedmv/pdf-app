@@ -1,4 +1,4 @@
-# PDF App
+# Candor PDF
 
 A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 
@@ -18,7 +18,7 @@ A free PDF app for Android, iPhone and iPad, Mac, Windows, Linux and the web.
 The iPhone and iPad app is written in Swift and lives in [`ios-native`](ios-native/README.md). The other systems share one
 Flutter app, which the rest of this page is about.
 
-The name is a working name. `dart run tool/set_app_name.dart "New Name"` changes it in the Flutter app, and
+`dart run tool/set_app_name.dart "New Name"` changes the name in the Flutter app, and
 `ios-native/Config/App.xcconfig` holds it for iPhone and iPad.
 
 ## Privacy

@@ -8,7 +8,7 @@
 
     <!-- Backups are off because the recent files would be copied to the person's cloud account. -->
     <application
-        android:label="PDF App"
+        android:label="Candor PDF"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"

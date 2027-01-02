@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=PDF App
+Name=Candor PDF
 GenericName=PDF reader
 Comment=Read, fill in and sign, and arrange PDFs on your own device
 Exec=pdf_app %F
