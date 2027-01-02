@@ -25,6 +25,7 @@ struct SignatureView: View {
     @State private var strokes: [[CGPoint]] = []
     @State private var name = ""
     @State private var photo: PhotosPickerItem?
+    @State private var photoTask: Task<Void, Never>?
     @State private var fromPhoto: Signature?
     @State private var photoFailed = false
     @State private var ink = Palette.black
@@ -65,6 +66,7 @@ struct SignatureView: View {
                 }
             }
         }
+        .onDisappear { photoTask?.cancel() }
         .interactiveDismissDisabled(!strokes.isEmpty)
         .presentationDetents([.large])
     }
@@ -119,7 +121,7 @@ struct SignatureView: View {
             HStack {
                 ColorDots(choices: Palette.inks, chosen: ink.color) { choice in
                     ink = choice
-                    if fromPhoto != nil { readPhoto() }
+                    readPhoto()
                 }
                 Spacer()
                 Button("Clear") {
@@ -127,6 +129,8 @@ struct SignatureView: View {
                     name = ""
                     photo = nil
                     fromPhoto = nil
+                    photoFailed = false
+                    photoTask?.cancel()
                 }
                 .frame(minHeight: 44)
             }
@@ -159,11 +163,14 @@ struct SignatureView: View {
     }
 
     private func readPhoto() {
+        // An older photo that is still loading, or the older ink, must not come after this one.
+        photoTask?.cancel()
         guard let photo else { return }
         let ink = ink.color
-        Task {
+        photoTask = Task {
             let data = try? await photo.loadTransferable(type: Data.self)
             let picture = await Task.detached { data.flatMap(UIImage.init(data:)).flatMap { SignatureMaker.photographed($0, ink: ink) } }.value
+            guard !Task.isCancelled else { return }
             fromPhoto = picture
             photoFailed = picture == nil
         }
@@ -180,7 +187,10 @@ struct SignatureView: View {
 private struct DrawingPad: View {
     @Binding var strokes: [[CGPoint]]
     let ink: Color
-    @State private var drawing = false
+    /// False again also when the system breaks the stroke off, which ends no gesture.
+    @GestureState private var drawing = false
+    /// Whether the last stroke goes on.
+    @State private var isOpen = false
 
     var body: some View {
         Canvas { context, size in
@@ -197,14 +207,16 @@ private struct DrawingPad: View {
         .environment(\.layoutDirection, .leftToRight)
         .gesture(
             DragGesture(minimumDistance: 0)
+                .updating($drawing) { _, drawing, _ in drawing = true }
                 .onChanged { drag in
-                    if drawing, !strokes.isEmpty { strokes[strokes.count - 1].append(drag.location) } else {
-                        drawing = true
+                    if isOpen, !strokes.isEmpty { strokes[strokes.count - 1].append(drag.location) } else {
+                        isOpen = true
                         strokes.append([drag.location])
                     }
                 }
-                .onEnded { _ in drawing = false }
+                .onEnded { _ in isOpen = false }
         )
+        .onChange(of: drawing) { if !$0 { isOpen = false } }
         .accessibilityLabel("Drawing area")
         .accessibilityIdentifier("drawing-area")
         .accessibilityAddTraits(.allowsDirectInteraction)

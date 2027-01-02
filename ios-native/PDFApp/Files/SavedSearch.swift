@@ -143,8 +143,16 @@ final class SavedSearch: ObservableObject {
         isRunning = false
     }
 
-    func forget() async {
+    /// Nothing of the last search stays in sight.
+    func reset() {
         found = []
+        closed = 0
+        searchedFor = ""
+        isRunning = false
+    }
+
+    func forget() async {
+        reset()
         await texts.forget()
     }
 }

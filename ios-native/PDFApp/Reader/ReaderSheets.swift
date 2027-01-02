@@ -32,7 +32,7 @@ struct ReaderSheetView: View {
             .ignoresSafeArea()
         case .password: PasswordView(model: model)
         case .smaller: SmallerView(model: model)
-        case .export: ExportView(model: model)
+        case .send(let kind): ShareView(model: model, kind: kind)
         case .words: RecogniseView(model: model)
         }
     }
@@ -69,7 +69,7 @@ struct WordsView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(action) {
-                            if keeps {
+                            if keeps, mayKeep {
                                 do { try DetailsStore.add(words) } catch {
                                     keeps = false
                                     message = error.localizedDescription
@@ -93,6 +93,8 @@ struct WordsView: View {
         .presentationDetents([.height(offersDetails ? 340 : 260), offersDetails ? .large : .medium])
     }
 
+    private var mayKeep: Bool { DetailsStore.isNew(words, among: details) }
+
     private var detailsRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             if !details.isEmpty {
@@ -113,7 +115,9 @@ struct WordsView: View {
             }
             // Never for what is kept already.
             Toggle("Keep for the next form", isOn: $keeps).tint(.accentColor)
-                .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || details.contains(words))
+                .disabled(!mayKeep)
+                // A switch that is off for good must not stay on.
+                .onChange(of: words) { if !DetailsStore.isNew($0, among: details) { keeps = false } }
                 .accessibilityIdentifier("keep-details")
             if keeps { Text("Kept only inside this app. You can delete it in Settings.").font(.caption).foregroundStyle(.secondary) }
         }

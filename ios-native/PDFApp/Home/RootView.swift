@@ -46,29 +46,14 @@ struct RootView: View {
         }
         .sheet(item: $app.locked) { UnlockView(file: $0) }
         .fullScreenCover(isPresented: $app.scanning) {
-            PaperScanner { pictures in
-                app.scanning = false
-                guard let pictures else {
-                    app.tell(String(localized: "The scanner stopped. Check in the Settings app that this app may use the camera."))
-                    return
-                }
-                app.makePDF(from: pictures, name: AppState.dated("Scan"))
-            }
-            .ignoresSafeArea()
+            PaperScanner { app.scanned($0) }.ignoresSafeArea()
         }
+        .fullScreenCover(item: $app.review) { PictureReviewView(review: $0) }
         .photosPicker(isPresented: $app.choosingPictures, selection: $photos, selectionBehavior: .ordered, matching: .images)
         .onChange(of: photos) { chosen in
             guard !chosen.isEmpty else { return }
             photos = []
-            app.busy = true
-            Task {
-                let pictures = await chosen.loadPictures()
-                app.busy = false
-                if pictures.count < chosen.count {
-                    app.message = pictures.isEmpty ? String(localized: "These pictures can't be read.") : String(localized: "\(pictures.count) of \(chosen.count) pictures could be read.")
-                }
-                app.makePDF(from: pictures, name: AppState.dated("Pictures"))
-            }
+            app.chose(chosen.count) { await chosen.loadPictures() }
         }
         .problem($app.message)
         .alert(AppInfo.name, isPresented: Binding(get: { app.recovered != nil }, set: { if !$0 { app.recovered = nil } }), presenting: app.recovered) { work in

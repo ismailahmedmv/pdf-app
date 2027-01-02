@@ -30,6 +30,8 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("Not used") }
 
+    deinit { link?.invalidate() }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .secondarySystemBackground
@@ -322,6 +324,8 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
 
         switch model.mode {
         case .reading:
+            // The first tap only ends the typing of the name.
+            if model.renaming { view.window?.endEditing(true); return }
             if hit?.type == "Widget" { model.editingEnded() }
             if isFieldOrLink || pdfView.currentSelection != nil { return }
             if let comment, let entry = model.entry(for: comment) { model.sheet = .comment(entry); return }
@@ -529,10 +533,15 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
         setInsets()
     }
 
+    /// On an iPad the keyboard can float, or stand in the middle of the screen. The page goes on below such a one.
+    static func isDocked(_ keyboard: CGRect, on screen: CGRect) -> Bool {
+        !keyboard.isNull && keyboard.height > 0 && keyboard.maxY >= screen.maxY - 1 && keyboard.width > screen.width * 0.75
+    }
+
     /// Only typing on the page itself needs the page to end above the keyboard.
     func setInsets() {
         var insets = barInsets
-        if model.editTool?.typing != nil, let window = view.window, !keyboardFrame.isNull {
+        if model.editTool?.typing != nil, let window = view.window, Self.isDocked(keyboardFrame, on: window.screen.bounds) {
             let top = view.convert(window.convert(keyboardFrame, from: window.screen.coordinateSpace), from: window).minY
             insets.bottom = max(insets.bottom, view.bounds.maxY - top - window.safeAreaInsets.bottom)
         }

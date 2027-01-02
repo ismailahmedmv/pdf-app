@@ -9,7 +9,7 @@ struct KeyState: Equatable {
 
     @MainActor init(_ app: AppState) {
         guard let reader = app.reader else {
-            isHome = app.sheet == nil && app.locked == nil && app.message == nil && app.recovered == nil && !app.busy && !app.scanning && !app.choosingPictures
+            isHome = app.isClear
             return
         }
         hasCover = reader.cover != nil

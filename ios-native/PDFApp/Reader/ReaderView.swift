@@ -46,7 +46,7 @@ struct ReaderView: View {
         .background(GeometryReader { place in Color.clear.onAppear { room = place.size.width }.onChange(of: place.size.width) { room = $0 } })
         .background(Color(.systemBackground).ignoresSafeArea())
         .onAppear { model.hasRoom = wide }
-        .onChange(of: wide) { model.hasRoom = $0 }
+        .onChange(of: wide) { model.roomChanged(hasRoom: $0) }
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         // The bars stay where they are when the keyboard opens.
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -58,7 +58,7 @@ struct ReaderView: View {
         .onChange(of: model.allToolsShown) { if $0, room < 1000 { model.sidePanelShown = false } }
         .onChange(of: model.sidePanelShown) { if $0, room < 1000 { model.allToolsShown = false } }
         .onChange(of: model.resultsShown) { if $0, room < 1000 { model.allToolsShown = false } }
-        .onChange(of: room) { if $0 < 1000, model.allToolsShown, model.sidePanelShown { model.allToolsShown = false } }
+        .onChange(of: room) { if $0 < 1000 { model.keepOnePanel() } }
         .onChange(of: model.cover) { cover in
             // A file that came from another app while pages were being arranged or cropped.
             if cover == nil, app.isWaiting { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { if app.isWaiting, app.reader === model { model.close() } } }
@@ -129,6 +129,31 @@ struct ReaderView: View {
                 .padding(.leading, 12)
         }
         if model.pageCount > 1 {
+            HStack(spacing: 8) {
+                // On an iPad it is in the bar at the top.
+                if !wide, model.mode == .reading {
+                    Button { model.openPanel(.pages) } label: {
+                        Image(systemName: "square.grid.2x2")
+                            .font(.footnote.weight(.medium))
+                            .padding(8)
+                            .background(.regularMaterial, in: Circle())
+                            .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Pages")
+                    .accessibilityIdentifier("page-grid")
+                }
+                pageNumberButton
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .padding(.trailing, 10)
+            .padding(.top, 62)
+        }
+    }
+
+    private var pageNumberButton: some View {
             Button { model.askForPage = true } label: {
                 Text("\(model.pageIndex + 1) / \(model.pageCount)")
                     .font(.footnote.monospacedDigit().weight(.medium))
@@ -141,17 +166,13 @@ struct ReaderView: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Page \(model.pageIndex + 1) of \(model.pageCount)")
             .accessibilityHint("Go to another page")
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-            .padding(.trailing, 10)
-            .padding(.top, 62)
-        }
     }
 
     // MARK: Top
 
     @ViewBuilder private var topBar: some View {
         Group {
-            if model.mode != .reading { toolTop } else if model.searching { SearchBar(model: model) } else { readingTop }
+            if model.mode != .reading { toolTop } else if model.searching { SearchBar(model: model) } else if model.renaming { NameBar(model: model) } else { readingTop }
         }
         .frame(height: topHeight)
         .padding(.horizontal, 6)
@@ -167,11 +188,7 @@ struct ReaderView: View {
                 Button { model.allToolsShown.toggle() } label: { Label("All tools", systemImage: "wrench.and.screwdriver").frame(minHeight: 44) }
                     .padding(.horizontal, 8)
             }
-            Text(FileNames.base(model.name))
-                .font(.subheadline.weight(.semibold))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
+            title.frame(maxWidth: .infinity, alignment: wide ? .center : .leading)
             if model.canUndo || model.canRedo { undoButtons }
             if model.isChanged {
                 Button("Save") { if model.isInFront { model.saveNow() } }.font(.subheadline.weight(.semibold)).padding(.horizontal, 6).frame(minHeight: 44)
@@ -186,6 +203,25 @@ struct ReaderView: View {
             if wide || !model.isChanged { IconButton(name: String(localized: "Share"), symbol: "square.and.arrow.up") { model.share() } }
             MoreMenu(model: model, wide: wide, listsPanels: !wide || room < 740, openPanel: model.openPanel)
         }
+    }
+
+    /// A tap on the name of the app's own files changes it.
+    @ViewBuilder private var title: some View {
+        let name = Text(FileNames.base(model.name)).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+        if model.isOwnFile, model.recovered == nil {
+            Button { if model.isInFront, model.mayRename { model.renaming = true } } label: {
+                HStack(spacing: 4) {
+                    name
+                    Image(systemName: "pencil").font(.caption).foregroundStyle(.secondary)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(FileNames.base(model.name))
+            .accessibilityHint("Rename")
+            .accessibilityIdentifier("rename")
+        } else { name }
     }
 
     private var undoButtons: some View {
@@ -283,6 +319,7 @@ private struct MoreMenu: View {
                 Button { model.toggleStar() } label: {
                     model.isStarred ? Label("Remove star", systemImage: "star.slash") : Label("Star this file", systemImage: "star")
                 }
+                if model.isOwnFile, model.recovered == nil { Button { model.renaming = true } label: { Label("Rename", systemImage: "pencil") } }
                 Button { model.askForPage = true } label: { Label("Go to page", systemImage: "arrow.right.doc.on.clipboard") }
                 Button { model.readAloud() } label: { Label("Read aloud", systemImage: "speaker.wave.2") }
             }
@@ -331,6 +368,42 @@ struct AllToolsList: View {
             }
         }
         .background(Color(.systemGroupedBackground).ignoresSafeArea())
+    }
+}
+
+/// Takes the place of the bar at the top while the name of the file is typed.
+private struct NameBar: View {
+    @ObservedObject var model: ReaderModel
+    @State private var name = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        HStack(spacing: 4) {
+            IconButton(name: String(localized: "Cancel"), symbol: "xmark") { model.renaming = false }
+            TextField("Name", text: $name)
+                .focused($typing)
+                .submitLabel(.done)
+                .autocorrectionDisabled()
+                .onSubmit(finish)
+                .accessibilityIdentifier("new-name")
+                .padding(.horizontal, 10)
+                .frame(height: 38)
+                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+            Button("Rename", action: finish).fontWeight(.semibold).disabled(!FileNames.isUsable(name)).padding(.horizontal, 6).frame(minHeight: 44)
+        }
+        .onAppear {
+            name = FileNames.base(model.name)
+            typing = true
+        }
+        // A tap on the page ends the typing, and the name counts.
+        .onChange(of: typing) { if !$0 { finish() } }
+        .onDisappear { model.renaming = false }
+    }
+
+    private func finish() {
+        guard model.renaming else { return }
+        model.renaming = false
+        model.rename(to: name)
     }
 }
 

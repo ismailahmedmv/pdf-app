@@ -75,13 +75,18 @@ enum FileNames {
     /// Removes what a file name may not hold, and always ends in .pdf.
     static func clean(_ name: String, extension ending: String = "pdf") -> String {
         var name = name.components(separatedBy: CharacterSet(charactersIn: "/\\:\0").union(.newlines)).joined(separator: " ")
+        // Letters that nobody sees, and those that turn a name round so that its end looks like another one.
+        name.unicodeScalars.removeAll { $0.properties.generalCategory == .control || (0x202A...0x202E).contains($0.value) || (0x2066...0x2069).contains($0.value) }
         name = name.trimmingCharacters(in: .whitespaces)
         if name.lowercased().hasSuffix("." + ending) { name = String(name.dropLast(ending.count + 1)) }
-        while name.hasPrefix(".") { name.removeFirst() }
+        while let first = name.first, first == "." || first.isWhitespace { name.removeFirst() }
         // A name may take 255 bytes. Leave room for the ending and a number.
         while name.utf8.count > 200 { name.removeLast() }
         return (name.isEmpty ? "Document" : name) + "." + ending
     }
+
+    /// Whether anything is left of a name that somebody typed. `clean` always gives one.
+    static func isUsable(_ name: String) -> Bool { clean(name) != clean("") || name.trimmingCharacters(in: .whitespaces).hasPrefix("Document") }
 
     static func base(_ name: String) -> String {
         name.lowercased().hasSuffix(".pdf") ? String(name.dropLast(4)) : name

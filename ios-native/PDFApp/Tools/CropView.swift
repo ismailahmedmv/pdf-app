@@ -49,7 +49,8 @@ struct CropView: View {
     @State private var index = 0
     @State private var picture: UIImage?
     @State private var plan = CropPlan()
-    @State private var start: CGRect?
+    /// The frame while a finger moves it. It goes by itself when the system breaks the drag off, so nothing can get stuck.
+    @GestureState private var dragged: CGRect?
     @State private var leaving = false
     @State private var busy = false
     @State private var message: String?
@@ -129,7 +130,6 @@ struct CropView: View {
     private func show(_ next: Int) {
         guard let page = model.document.page(at: next) else { return }
         index = next
-        start = nil
         picture = DarkPage.withoutDark { PDFWork.picture(of: page, longestSide: 1400) }
     }
 
@@ -139,7 +139,8 @@ struct CropView: View {
     }
 
     private func shown(_ size: CGSize) -> CGRect {
-        CGRect(x: keep.minX * size.width, y: keep.minY * size.height, width: keep.width * size.width, height: keep.height * size.height)
+        let box = dragged ?? keep
+        return CGRect(x: box.minX * size.width, y: box.minY * size.height, width: box.width * size.width, height: box.height * size.height)
     }
 
     private func shade(_ size: CGSize) -> some View {
@@ -194,12 +195,8 @@ struct CropView: View {
 
     private func drag(_ size: CGSize, _ change: @escaping (CGRect, CGFloat, CGFloat) -> CGRect) -> some Gesture {
         DragGesture(minimumDistance: 1, coordinateSpace: .global)
-            .onChanged { drag in
-                let from = start ?? keep
-                start = from
-                plan.set(change(from, drag.translation.width / size.width, drag.translation.height / size.height), on: index)
-            }
-            .onEnded { _ in start = nil }
+            .updating($dragged) { drag, frame, _ in frame = change(keep, drag.translation.width / size.width, drag.translation.height / size.height) }
+            .onEnded { drag in plan.set(change(keep, drag.translation.width / size.width, drag.translation.height / size.height), on: index) }
     }
 
     private func cornerName(top: Bool, left: Bool) -> String {
