@@ -1,10 +1,12 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../sign/text_direction.dart';
+import 'letter_looks.dart';
 
 /// A line that was on the page already, with other words or another look. Never changes. All sizes are in points.
 class EditedLine {
@@ -16,6 +18,8 @@ class EditedLine {
     required this.family,
     required this.isBold,
     required this.size,
+    this.runs = const [],
+    this.toType,
     this.next,
     this.isRemoved = false,
   });
@@ -30,6 +34,7 @@ class EditedLine {
         family: line.family,
         isBold: line.isBold,
         size: line.size,
+        runs: line.runs,
         next: next,
       );
 
@@ -38,7 +43,30 @@ class EditedLine {
   final double pageWidth;
   final String text;
   final LetterFamily family;
+
+  /// Whether most of it is bold. Parts of it can be different: see [runs].
   final bool isBold;
+
+  /// The parts that do not look like [usual], in their order.
+  final List<LookRun> runs;
+
+  /// How the next letters look, when others were just deleted there.
+  final LookToType? toType;
+
+  LetterLook get usual => (color: line.color, isBold: isBold, isItalic: line.isItalic);
+
+  /// Whether every letter is bold.
+  bool get isAllBold {
+    bool isOther(LookRun run) => !run.look.isBold && text.substring(run.start, run.end).trim().isNotEmpty;
+    if (isBold) return !runs.any(isOther);
+    if (runs.isEmpty || runs.any(isOther)) return false;
+    var end = 0;
+    for (final run in [...runs, (start: text.length, end: text.length, look: usual)]) {
+      if (text.substring(end, run.start).trim().isNotEmpty) return false;
+      end = run.end;
+    }
+    return true;
+  }
 
   /// The size that was chosen, as the file counts it. The letters are smaller when the line is full. See also [_fit].
   final double size;
@@ -60,7 +88,8 @@ class EditedLine {
   bool get isUnchanged =>
       !isRemoved &&
       text == line.text &&
-      (text.isEmpty || family == line.family && isBold == line.isBold && size == line.size);
+      (text.isEmpty ||
+          family == line.family && isBold == line.isBold && size == line.size && listEquals(runs, line.runs));
 
   static final _letter = RegExp(r'\p{L}', unicode: true);
   static final _leftward = RegExp('[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]');
@@ -77,14 +106,22 @@ class EditedLine {
   TextDirection get direction => isRightToLeft ? TextDirection.rtl : TextDirection.ltr;
 
   /// From the side where the line starts on the page to what is [next] or to the edge of the page, without touching that.
-  double get _longest {
+  double get _longest => min(_toEdge, _toNext);
+
+  /// Whether it is [next] that keeps the line from getting longer, and not the edge of the page.
+  bool get isHeldByNext => _toNext < _toEdge;
+
+  double get _toEdge {
     const margin = 4.0;
-    final toEdge = max(20.0, (line.isRightAligned ? line.box.right : pageWidth - line.box.left) - margin);
-    if (next == null) return toEdge;
+    return max(20.0, (line.isRightAligned ? line.box.right : pageWidth - line.box.left) - margin);
+  }
+
+  double get _toNext {
+    if (next == null) return double.infinity;
     final free = max(0.0, line.isRightAligned ? line.box.left - next! : next! - line.box.right);
     // With less between them, two columns would be one line the next time. Where there is less already, letters that are a
     // little wider than those of the file still get some of it.
-    return min(toEdge, line.box.width + free - min(line.size * 0.8, free * 0.75));
+    return line.box.width + free - min(line.size * 0.8, free * 0.75);
   }
 
   /// Whether the line reaches what is beside it, so that its letters are smaller than [size].
@@ -96,8 +133,7 @@ class EditedLine {
     // The person chose other letters, or they are the app's own from the last time.
     if (family != line.family || line.text.isEmpty || line.area != line.box) return 1.0;
     final painter = _painterOf(
-      line.text,
-      styleOf(line, line.family, isBold: line.isBold, size: line.size),
+      spanOf(line.text, _styleOf(line.look, line.family, line.size), line.runs),
       line.isRightToLeft ? TextDirection.rtl : TextDirection.ltr,
     );
     final width = painter.width;
@@ -126,7 +162,7 @@ class EditedLine {
   /// Whether the letters still look like those around them, and can be read. Smaller ones only come from the buttons.
   bool get hasRoom => shownSize >= max(size * 0.7, min(smallestSize, line.size));
 
-  static TextStyle styleOf(PageLine line, LetterFamily family, {required bool isBold, required double size}) {
+  static TextStyle _styleOf(LetterLook look, LetterFamily family, double size) {
     final (name, others) = switch (family) {
       LetterFamily.plain => ('Arial', const ['Helvetica', 'Liberation Sans', 'Roboto']),
       LetterFamily.serif => (
@@ -140,26 +176,64 @@ class EditedLine {
     };
     return TextStyle(
       inherit: false,
-      color: Color(line.color),
+      color: Color(look.color),
       fontSize: size,
       fontFamily: name,
       fontFamilyFallback: [...others, ...scriptFonts],
-      fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
-      fontStyle: line.isItalic ? FontStyle.italic : FontStyle.normal,
+      fontWeight: look.isBold ? FontWeight.bold : FontWeight.normal,
+      fontStyle: look.isItalic ? FontStyle.italic : FontStyle.normal,
       textBaseline: TextBaseline.alphabetic,
     );
   }
 
   TextStyle get style => _styleAt(shownSize);
-  TextStyle _styleAt(double size) => styleOf(line, family, isBold: isBold, size: size * _fit);
+  TextStyle _styleAt(double size) => _styleOf(usual, family, size * _fit);
 
-  static TextPainter _painterOf(String text, TextStyle style, TextDirection direction) => TextPainter(
-    text: TextSpan(text: text, style: style),
-    textDirection: direction,
-    maxLines: 1,
-  )..layout();
+  /// [text] in [style], but for its [runs]. What is [underlined] is a word that the keyboard has not finished. Only room is
+  /// kept for letters that are not [isVisible].
+  static TextSpan spanOf(
+    String text,
+    TextStyle style,
+    List<LookRun> runs, {
+    TextRange underlined = TextRange.empty,
+    bool isVisible = true,
+  }) {
+    final hasLine = underlined.isValid && !underlined.isCollapsed && underlined.end <= text.length;
+    if (runs.isEmpty && !hasLine) return TextSpan(text: text, style: style);
+    final edges = {
+      0,
+      text.length,
+      for (final run in runs) ...[run.start, run.end],
+      if (hasLine) ...[underlined.start, underlined.end],
+    }.toList()..sort();
+    return TextSpan(
+      style: style,
+      children: [
+        for (final (i, start) in edges.take(edges.length - 1).indexed)
+          TextSpan(
+            text: text.substring(start, edges[i + 1]),
+            style:
+                TextStyle(
+                  decoration: hasLine && start >= underlined.start && start < underlined.end
+                      ? TextDecoration.underline
+                      : null,
+                ).merge(switch (runs.where((run) => run.start <= start && start < run.end).firstOrNull) {
+                  null => null,
+                  (start: _, end: _, :final look) => TextStyle(
+                    color: isVisible ? Color(look.color) : null,
+                    fontWeight: look.isBold ? FontWeight.bold : FontWeight.normal,
+                    fontStyle: look.isItalic ? FontStyle.italic : FontStyle.normal,
+                  ),
+                }),
+          ),
+      ],
+    );
+  }
 
-  TextPainter _paintedAt(double size) => _painterOf(text, _styleAt(size), direction);
+  static TextPainter _painterOf(TextSpan text, TextDirection direction) =>
+      TextPainter(text: text, textDirection: direction, maxLines: 1)..layout();
+
+  TextPainter _paintedAt(double size) => _painterOf(spanOf(text, _styleAt(size), runs), direction);
 
   late final TextPainter _painter = _paintedAt(shownSize);
 
@@ -193,6 +267,7 @@ class EditedLine {
     isBold: isBold,
     isItalic: line.isItalic,
     family: family,
+    runs: runs,
   );
 
   /// Where each letter is, for [asWritten].
@@ -234,12 +309,39 @@ class EditedLine {
     return Rect.fromLTWH(textBox.left + place.dx, textBox.top, 1, textBox.height);
   }
 
+  /// With [next] instead of [text]. See [looksAfter] for [cursor].
+  EditedLine typed(String next, {required int cursor}) {
+    final (:runs, :toType) = looksAfter(
+      text: text,
+      next: next,
+      runs: this.runs,
+      usual: usual,
+      cursor: cursor,
+      toType: this.toType,
+    );
+    return copyWith(text: next, runs: runs, toType: () => toType);
+  }
+
+  /// All of it, with the colours that it has.
+  EditedLine inBold({required bool isBold}) {
+    LetterLook changed(LetterLook look) => (color: look.color, isBold: isBold, isItalic: look.isItalic);
+    return copyWith(
+      isBold: isBold,
+      runs: tidy([
+        for (final run in runs) (start: run.start, end: run.end, look: changed(run.look)),
+      ], changed(usual)),
+      toType: () => null,
+    );
+  }
+
   EditedLine copyWith({
     bool isRemoved = false,
     String? text,
     LetterFamily? family,
     bool? isBold,
     double? size,
+    List<LookRun>? runs,
+    LookToType? Function()? toType,
     double? Function()? next,
   }) => EditedLine(
     page: page,
@@ -249,6 +351,8 @@ class EditedLine {
     family: family ?? this.family,
     isBold: isBold ?? this.isBold,
     size: size ?? this.size,
+    runs: runs ?? this.runs,
+    toType: toType == null ? this.toType : toType(),
     next: next == null ? this.next : next(),
     isRemoved: isRemoved,
   );

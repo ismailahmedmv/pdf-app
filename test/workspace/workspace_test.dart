@@ -89,6 +89,67 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a file that is saved while it is closed leaves its new name on the home screen', (
+    tester,
+  ) async {
+    final app = await AppTester.start(tester);
+    for (final answer in ['Save a copy', 'Throw away']) {
+      await app.open('form.pdf');
+      await app.change();
+      app.files.typedName = 'Signed form.pdf';
+      await app.tapButton('Back');
+      await app.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text(answer)));
+      await app.until(() => app.workspace.tabs.isEmpty);
+      await app.settle();
+      final news = find.textContaining('Saved as');
+      expect(news, answer == 'Throw away' ? findsNothing : findsOneWidget);
+      if (answer == 'Throw away') continue;
+      expect(tester.widget<Text>(news).data, contains('Signed form.pdf'));
+      expect(news.hitTestable(), findsOneWidget);
+      await app.picture('home saved as');
+      await tester.pump(const Duration(seconds: 5));
+      await app.settle();
+    }
+  });
+
+  testWidgets('a name from a question before is not told after work was thrown away', variant: onComputer, (
+    tester,
+  ) async {
+    final app = await AppTester.start(tester, size: computer);
+    Future<void> answer(String text) =>
+        app.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text(text)));
+    for (final name in ['beta.pdf', 'form.pdf']) {
+      await app.open(name);
+      await app.change();
+    }
+    // The window is to be closed, and then not.
+    app.workspace.mayClose(app.workspace.tabs).ignore();
+    await app.settle();
+    await answer('Save a copy');
+    await answer('Cancel');
+    final first = app.workspace.tabs.first;
+    app.workspace.show(first);
+    await app.settle();
+    await app.change();
+    app.workspace.close(first).ignore();
+    await app.settle();
+    await answer('Throw away');
+    await app.until(() => app.workspace.tabs.length == 1);
+    expect(find.textContaining('Saved as'), findsNothing);
+  });
+
+  testWidgets('it says so over the next file on a computer', variant: onComputer, (tester) async {
+    final app = await AppTester.start(tester, size: computer);
+    await app.open('beta.pdf');
+    await app.open('form.pdf');
+    await app.change();
+    await app.tapButton('Close form.pdf');
+    await app.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Save a copy')));
+    await app.until(() => app.workspace.tabs.length == 1);
+    await app.settle();
+    expect(find.textContaining('Saved as').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('each open file keeps its place, its tool and its lists', variant: onComputer, (tester) async {
     final app = await AppTester.start(tester, size: computer);
     await app.openFile(AppTester.read('test/reader/guide.pdf'));

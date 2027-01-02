@@ -5,7 +5,6 @@ import 'kept_file.dart';
 import 'open_pdf.dart';
 import 'page_cropper.dart';
 import 'page_editor.dart';
-import 'page_items.dart';
 import 'password_writer.dart';
 import 'pdfium_library.dart';
 import 'picture_pdf.dart';
@@ -56,7 +55,7 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
             for (final value in area[1]! as List) (value! as num).toDouble(),
           ],
       }),
-      'readPageItems' => readPageItems(
+      'readPageItems' => readEditableItems(
         pdfium,
         keptSource(request['file']),
         (request['page']! as num).toInt(),

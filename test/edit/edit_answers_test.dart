@@ -57,7 +57,8 @@ void main() {
         ('300', 'dollars net', 'monthly'),
       ]) {
         await tapPage(line(text).box.center);
-        expect(find.textContaining('The line is full'), findsNothing, reason: 'nothing is typed yet');
+        final news = find.textContaining('The line has reached the next column');
+        expect(news, findsNothing, reason: 'nothing is typed yet');
         await tester.enterText(find.byType(TextField), '$text $more');
         await app.settle();
         final editing = session().editing!;
@@ -65,7 +66,7 @@ void main() {
         expect(editing.textBox.right, lessThan(line(beside).box.left - 7), reason: text);
         // It uses the room that there is.
         expect(editing.textBox.right, greaterThan(line(beside).box.left - 10), reason: text);
-        expect(find.textContaining('The line is full'), findsOneWidget);
+        expect(news, findsOneWidget);
         // Not so many that nobody could read them.
         await tester.enterText(find.byType(TextField), '$text $more, $text $more');
         await app.settle();
@@ -196,6 +197,13 @@ void main() {
         await tester.enterText(find.byType(TextField), typed);
         await frames.pass(30);
         expect(find.text(says).hitTestable(at: Alignment.centerLeft), findsOneWidget);
+        // All of it is in sight, without pushing the row.
+        final message = tester.getRect(find.text(says)),
+            button = tester.getRect(find.byTooltip('Delete line'));
+        expect(message.left, greaterThanOrEqualTo(0));
+        if (message.bottom > button.top) expect(message.right, lessThanOrEqualTo(button.left));
+        expect(tester.renderObject<RenderParagraph>(find.text(says)).didExceedMaxLines, isFalse);
+        expect(app.cutOff, isEmpty);
         expectInSight();
         if (size.height < 700) expect(frames.pages.height, height);
       }

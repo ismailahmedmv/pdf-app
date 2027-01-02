@@ -121,8 +121,15 @@ void main() {
         'q 1 0 0 1 ${i % 140 * 2} ${i ~/ 140 * 2} cm BI /W 1 /H 1 /BPC 8 /CS /G ID 0 EI Q',
     ].join(' ');
     final file = page('BT /F1 10 Tf 20 200 Td (hen) Tj ET $pictures', facts: '/Annots [${link * 20000}]');
+    // Already when the page is read, and also for whoever asks for the change all the same.
+    expect((await within(8, () => read(file))).canEdit, isFalse);
     await expectLater(
-      delete(file, 'hen'),
+      within(
+        8,
+        () => pdfEditor.editPages(file, [
+          const PageEdit(page: 0, removed: {0}),
+        ]),
+      ),
       throwsA(isA<PdfEditException>().having((it) => it.reason, 'reason', PdfEditReason.pageUnchangeable)),
     );
   });
@@ -146,8 +153,10 @@ void main() {
 
     test('the line stays, and that is said soon', () async {
       final file = page('$seen$unseen');
-      final line = (await read(file)).lines.single;
-      final removed = [PageEdit(page: 0, removed: line.ids)];
+      expect((await within(12, () => read(file))).canEdit, isFalse);
+      const removed = [
+        PageEdit(page: 0, removed: {0}),
+      ];
       await within(
         12,
         () => expectLater(pdfEditor.editPages(file, removed), throwsA(isA<PdfEditException>())),

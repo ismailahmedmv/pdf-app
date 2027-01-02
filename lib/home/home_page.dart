@@ -279,7 +279,7 @@ class _HomePageState extends State<HomePage> {
               () => _share(recent, origin),
               note: words.shareHint,
             ),
-          for (final tool in [signTool, arrangeTool, shrinkTool])
+          for (final tool in [signTool, editTool, arrangeTool, shrinkTool])
             FileAction(tool.icon, tool.label(words), () => _openRecent(recent, tool: tool)),
           FileAction(
             Icons.close,

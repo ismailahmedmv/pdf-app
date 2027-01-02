@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
 
+import '../core/change_document.dart';
 import '../core/open_document.dart';
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
@@ -62,7 +63,9 @@ class _EditPageState extends State<EditPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _controller ??= FileController.of(context)..backHandlers.add(_goBack);
+    _controller ??= FileController.of(context)
+      ..backHandlers.add(_goBack)
+      ..showQuickTool(QuickTool.edit);
   }
 
   @override
@@ -115,6 +118,27 @@ class _EditPageState extends State<EditPage> {
     return true;
   }
 
+  /// Asks what goes with a line of a list: once, or each time when it could be a cell of a table.
+  Future<void> _delete() async {
+    final marker = _session.markerToDelete, before = (_session.editing?.line, _session.selected);
+    var goesToo = marker != null && marker.isSure ? _session.deletesMarkers[marker.isNumber] : null;
+    if (marker != null && goesToo == null) {
+      final words = context.words;
+      final answer = await askWhich(
+        context,
+        title: words.editMarkerTitle,
+        text: marker.isSure ? words.editMarkerText : words.editMarkerNumberText,
+        no: words.editMarkerKeep,
+        yes: words.editMarkerDelete,
+        deletes: true,
+      );
+      if (answer == null || !mounted || before != (_session.editing?.line, _session.selected)) return;
+      if (marker.isSure) _session.deletesMarkers[marker.isNumber] = answer;
+      goesToo = answer;
+    }
+    _session.delete(marker: goesToo ?? false ? marker?.line : null);
+  }
+
   void _addText() => _controller!.open(signTool, start: QuickTool.text).ignore();
 
   // Keys
@@ -139,7 +163,7 @@ class _EditPageState extends State<EditPage> {
         _session.edit(key!.page, line);
         return KeyEventResult.handled;
       case LogicalKeyboardKey.delete || LogicalKeyboardKey.backspace when _session.selected != null:
-        _session.delete();
+        unawaited(_delete());
         return KeyEventResult.handled;
       default:
         return KeyEventResult.ignored;
@@ -177,8 +201,10 @@ class _EditPageState extends State<EditPage> {
       title: context.words.toolEdit,
       work: _session,
       pages: _pages,
-      bar: _following((_) => EditBar(session: _session, page: _page, onAddText: _addText)),
-      panel: _following((_) => EditPanel(session: _session, page: _page, onAddText: _addText)),
+      bar: _following((_) => EditBar(session: _session, page: _page, onDelete: _delete, onAddText: _addText)),
+      panel: _following(
+        (_) => EditPanel(session: _session, page: _page, onDelete: _delete, onAddText: _addText),
+      ),
       child: Semantics(container: true, label: context.words.pages, child: _view),
     ),
   );

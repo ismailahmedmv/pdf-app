@@ -236,7 +236,8 @@ Map<String, Object?> readPageItems(PdfiumLibrary pdfium, PdfSource source, int i
                 if (min(box[2], box[3]) >= 3) {'id': id, 'box': box, 'leavesWords': fixed.haveOneOver(box)},
         ];
         if (lines.length + written.length + pictures.length > mostLines) return _notEditable;
-        final answers = [for (final line in lines) line.toAnswer()];
+        final ways = waysOf(lines);
+        final answers = [for (final line in lines) line.toAnswer(ways[line])];
         if (answers.contains(null)) return _notEditable;
         final shown = [
           for (final (i, line) in lines.indexed) {...?answers[i], 'leavesWords': fixed.haveCopyOf(line)},
@@ -315,6 +316,7 @@ Map<int, Map<String, Object?>> _writtenOn(
       'isBold': written.isBold,
       'isItalic': written.isItalic,
       'family': written.family,
+      'runs': written.runs,
     };
   }
   return found;

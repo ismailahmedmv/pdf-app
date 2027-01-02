@@ -279,6 +279,12 @@ class PageItems {
 
 enum LetterFamily { plain, serif, fixed }
 
+/// How some letters of a line look. The colour is 0xFFRRGGBB.
+typedef LetterLook = ({int color, bool isBold, bool isItalic});
+
+/// A part of the text of a line that looks different from most of it, from the letter `start` up to `end`.
+typedef LookRun = ({int start, int end, LetterLook look});
+
 /// A line of text on a page. Its places are like those of [PictureStamp.rect].
 class PageLine {
   const PageLine({
@@ -294,6 +300,7 @@ class PageLine {
     this.isItalic = false,
     this.family = LetterFamily.plain,
     this.leavesWords = false,
+    this.runs = const [],
     bool? isRightAligned,
     Rect? area,
   }) : area = area ?? box,
@@ -333,6 +340,11 @@ class PageLine {
   /// Whether its words are also in a part of the page that cannot be changed, where nobody sees them. Searching and copying
   /// still find them there after the line was deleted or changed.
   final bool leavesWords;
+
+  /// The parts of [text] that do not look like most of it, in their order. [color], [isBold] and [isItalic] are for the rest.
+  final List<LookRun> runs;
+
+  LetterLook get look => (color: color, isBold: isBold, isItalic: isItalic);
 }
 
 class PictureOnPage {

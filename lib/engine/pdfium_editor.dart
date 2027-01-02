@@ -314,6 +314,9 @@ class PdfiumEditor implements PdfEditor {
     'isBold': line.isBold,
     'isItalic': line.isItalic,
     'family': line.family.name,
+    'runs': [
+      for (final (:start, :end, :look) in line.runs) [start, end, look.color, look.isBold, look.isItalic],
+    ],
     'letters': [
       for (final (:text, :left, :right, :isRightToLeft) in letters) [text, left, right, isRightToLeft],
     ],
@@ -334,6 +337,21 @@ class PdfiumEditor implements PdfEditor {
     isItalic: line['isItalic']! as bool,
     family: LetterFamily.values.byName(line['family']! as String),
     leavesWords: line['leavesWords']! as bool,
+    runs: [
+      for (final run in line['runs'] as List? ?? const [])
+        if (run case [
+          final num start,
+          final num end,
+          final num color,
+          final bool isBold,
+          final bool isItalic,
+        ])
+          (
+            start: start.toInt(),
+            end: end.toInt(),
+            look: (color: color.toInt(), isBold: isBold, isItalic: isItalic),
+          ),
+    ],
   );
 
   static PdfField _field(Map<Object?, Object?> field) {

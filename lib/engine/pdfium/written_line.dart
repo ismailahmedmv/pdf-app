@@ -26,6 +26,7 @@ class WrittenLine {
     required this.isItalic,
     required this.isRightToLeft,
     required this.isRightAligned,
+    this.runs = const [],
     this.letters = const [],
   });
 
@@ -43,6 +44,17 @@ class WrittenLine {
       isItalic: map['isItalic']! as bool,
       isRightToLeft: map['isRightToLeft']! as bool,
       isRightAligned: map['isRightAligned']! as bool,
+      runs: [
+        for (final run in map['runs']! as List)
+          if (run case [
+            final num start,
+            final num end,
+            final num color,
+            final bool isBold,
+            final bool isItalic,
+          ])
+            [start.toInt(), end.toInt(), color.toInt(), isBold, isItalic],
+      ],
       letters: [
         for (final letter in map['letters']! as List)
           (
@@ -69,6 +81,9 @@ class WrittenLine {
 
   /// Whether the right end stays where it is when the line gets longer.
   final bool isRightAligned;
+
+  /// The parts of [text] that look different: where each starts and ends, its colour, and whether it is bold and slanted.
+  final List<List<Object>> runs;
   final List<WrittenLetter> letters;
 }
 
@@ -103,6 +118,15 @@ typedef UnseenFont = ({Map<String, Object?> dictionary, Uint8List names, List<St
     '/Size ${part(line.size / height)}',
     '/Color ${line.color & 0xffffffff}',
     '/Look [${_families.indexOf(line.family)} ${[line.isBold, line.isItalic, line.isRightToLeft, line.isRightAligned].map((isSo) => isSo ? 1 : 0).join(' ')}]',
+    // Apart from the others, because the app for iPhone and iPad and older versions of this one read those.
+    if (line.runs.isNotEmpty && _shown(line.text).length == line.text.length)
+      '/Runs [${[
+        for (final run in line.runs) ...[for (final value in run) switch (value) {
+            final bool isSo => isSo ? 1 : 0,
+            final int number => number & 0xffffffff,
+            _ => 0,
+          }],
+      ].join(' ')}]',
   ];
   final unseen = StringBuffer();
   final codes = _codesOf(line);
@@ -297,6 +321,7 @@ WrittenLine Function(List<double> picture)? _factsOf(PageStream stream, Operand 
   if (!isWhole) return null;
   final words = String.fromCharCodes([for (final unit in text) unit.toInt()]);
   if (words != _shown(words)) return null;
+  final runs = _runsFrom(numbers('/Runs'), words.length);
   // Without what was lost in writing it down.
   double rounded(double value) => (value * 1000).roundToDouble() / 1000;
   return (picture) {
@@ -312,6 +337,25 @@ WrittenLine Function(List<double> picture)? _factsOf(PageStream stream, Operand 
       isItalic: look[2] == 1,
       isRightToLeft: look[3] == 1,
       isRightAligned: look[4] == 1,
+      runs: runs,
     );
   };
+}
+
+/// See [WrittenLine.runs]. None when [numbers] make no sense for a text of [length], because any program can write anything.
+List<List<Object>> _runsFrom(List<double> numbers, int length) {
+  const inEach = 5;
+  if (numbers.length % inEach != 0) return const [];
+  final runs = <List<Object>>[];
+  var last = 0;
+  for (var i = 0; i < numbers.length; i += inEach) {
+    final [start, end, color, bold, italic] = numbers.sublist(i, i + inEach);
+    // Comparing is false for what is not a number.
+    if (!(start >= last && end > start && end <= length && color >= 0 && color <= 0xffffffff)) {
+      return const [];
+    }
+    if (start != start.truncate() || end != end.truncate()) return const [];
+    runs.add([start.toInt(), last = end.toInt(), color.toInt(), bold == 1, italic == 1]);
+  }
+  return runs;
 }

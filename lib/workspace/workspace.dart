@@ -29,6 +29,9 @@ class WorkspaceTab {
   /// Whether closing would ask. For a browser, which has a question of its own.
   bool Function()? hasUnsavedWork;
 
+  /// The name that the file got when it was saved because of that question.
+  String? savedAs;
+
   /// Opens a tool on a file that is in view already.
   Future<void> Function(DocumentTool tool)? openTool;
 
@@ -49,6 +52,9 @@ class Workspace extends ChangeNotifier {
 
   /// Keeps the work on the open files, and has what was left when the app was stopped.
   final DraftStore drafts;
+
+  /// Called with the name of a file that was saved and closed in one go.
+  ValueChanged<String>? onSavedAndClosed;
 
   /// What was open when a computer last had the app open.
   late final lastFiles = LastFiles(this);
@@ -224,6 +230,8 @@ class Workspace extends ChangeNotifier {
     if (!_tabs.contains(tab) || !await mayClose([tab])) return false;
     _remove(tab);
     notifyListeners();
+    // The view of the file could have said so itself, but it is gone.
+    if (tab.savedAs case final name?) onSavedAndClosed?.call(name);
     return true;
   }
 

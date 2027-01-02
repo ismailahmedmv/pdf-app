@@ -430,6 +430,26 @@
   "@editDeleteLine": {
     "description": "Button"
   },
+  "editMarkerTitle": "Delete the number or dot too?",
+  "@editMarkerTitle": {
+    "description": "Question when a line of a list is deleted, and the file has its number or dot apart from it"
+  },
+  "editMarkerText": "There is a number or a dot in front of this line. Your answer also counts for the next lines that you delete, until you close this tool.",
+  "@editMarkerText": {
+    "description": "Under editMarkerTitle"
+  },
+  "editMarkerNumberText": "There is a number in front of this line. It could also be an amount.",
+  "@editMarkerNumberText": {
+    "description": "Under editMarkerTitle, when the number could also be a price in a table. Then the app asks each time"
+  },
+  "editMarkerKeep": "Only the line",
+  "@editMarkerKeep": {
+    "description": "Answer to editMarkerTitle"
+  },
+  "editMarkerDelete": "Delete both",
+  "@editMarkerDelete": {
+    "description": "Answer to editMarkerTitle"
+  },
   "editDeleteWholePicture": "Delete the whole picture",
   "@editDeleteWholePicture": {
     "description": "Button, on a page that is one big picture"
@@ -437,6 +457,14 @@
   "editLineFull": "The line is full, so its letters get smaller",
   "@editLineFull": {
     "description": "When a line reaches the edge of the page or what is beside it"
+  },
+  "editColumnReached": "The line has reached the next column, so its letters get smaller",
+  "@editColumnReached": {
+    "description": "When a line reaches the words beside it"
+  },
+  "editIntoColumn": "This line runs into the next column",
+  "@editIntoColumn": {
+    "description": "When a line gets so long that it stands where the next column is, which is empty at its height"
   },
   "editTooLong": "That text is too long for this line, so it was not added.",
   "@editTooLong": {
@@ -549,6 +577,10 @@
   "quickFill": "Fill in",
   "@quickFill": {
     "description": "Button. Fills in a form"
+  },
+  "quickEdit": "Edit",
+  "@quickEdit": {
+    "description": "Short label of a button in the bar at the bottom of a phone: changes the words and pictures of a page"
   },
   "@_home": {
     "description": "The first screen"
@@ -1421,6 +1453,15 @@
   "noWordsToSave": "There are no words on these pages. They may be pictures, such as scans.",
   "savedName": "Saved {name}.",
   "@savedName": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "savedAs": "Saved as {name}.",
+  "@savedAs": {
+    "description": "On the home screen, after a file was saved while it was being closed",
     "placeholders": {
       "name": {
         "type": "String"
@@ -3663,7 +3704,7 @@
   "@helpChanging": {
     "description": "Question"
   },
-  "helpChangingText": "Yes, with Edit, line by line. A changed line gets one look: bold or coloured words become like the rest. A link goes when its words change. Underlines, and dots before a list, stay. A scan is a picture, so its words can’t be changed.",
+  "helpChangingText": "Yes, with Edit, line by line. Bold and coloured words stay that way when you change the words around them. A link goes when its words change. Underlines stay. A scan is a picture, so its words can’t be changed.",
   "helpEditing": "Is a line that I delete gone for good?",
   "@helpEditing": {
     "description": "Question"

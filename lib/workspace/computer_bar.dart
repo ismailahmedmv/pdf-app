@@ -30,7 +30,7 @@ class ComputerBar extends StatelessWidget {
     final isChanged = controller.file.isChanged || (controller.work?.hasChanges ?? false);
     final words = context.words;
     final save = controller.saveLabel(words);
-    final tools = [arrangeTool, signTool];
+    final tools = [arrangeTool, editTool, signTool];
     // The tools at the left lose their labels first, then the button to save. Dhivehi words need more room than English.
     const icon = 48.0;
     final width = MediaQuery.sizeOf(context).width;

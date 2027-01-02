@@ -205,6 +205,14 @@ void main() {
       expect(app.controller.file.file.name, 'Pass request.pdf');
     });
 
+    testWidgets('the menu of a file opens Edit', (tester) async {
+      await fill(tester, letters);
+      final app = await start(tester);
+      await choose(app, 'Pass request.pdf', app.words.toolEdit);
+      await app.until(() => app.controller.tool == editTool);
+      expect(app.controller.file.file.name, 'Pass request.pdf');
+    });
+
     testWidgets('the way back goes home before it leaves the app', (tester) async {
       final app = await start(tester);
       final left = <String>[];

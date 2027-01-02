@@ -83,6 +83,148 @@ Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> cha
   return result;
 }
 
+/// What [readPageItems] finds. A page on which no change would work has nothing that can be edited, so that the person hears
+/// it before the work and not after it.
+Map<String, Object?> readEditableItems(PdfiumLibrary pdfium, PdfSource source, int index) {
+  final items = readPageItems(pdfium, source, index);
+  final lines = [for (final line in items['lines']! as List) line! as Map];
+  final level = [
+    for (final line in lines)
+      if (line['isLevel']! as bool) (ids: {...line['ids']! as List<int>}, box: line['box']! as List<double>),
+  ];
+  // What else there is can only be deleted.
+  final pictures = items['pictures']! as List;
+  final slanted = lines.where((line) => !(line['isLevel']! as bool)).firstOrNull;
+  final tries = [
+    if (level.isNotEmpty)
+      for (final i in {0, level.length ~/ 2, level.length - 1}) level[i],
+    if (slanted != null) (ids: {...slanted['ids']! as List<int>}, box: const <double>[]),
+    if (pictures.isNotEmpty) (ids: {(pictures.first! as Map)['id']! as int}, box: const <double>[]),
+  ];
+  if (tries.isEmpty || _canChange(pdfium, source, index, tries)) return items;
+  return {
+    ...items,
+    'canEdit': false,
+    'isScan': false,
+    'lines': const <Object?>[],
+    'pictures': const <Object?>[],
+  };
+}
+
+/// Whether one of [tries] works on a page. The one that does ends it, and that is nearly always the first one.
+///
+/// The changed page goes into a small file of its own, which nobody gets. So a large file takes no longer than a small
+/// one. What is elsewhere in the file is not looked at.
+bool _canChange(
+  PdfiumLibrary pdfium,
+  PdfSource source,
+  int index,
+  List<({Set<int> ids, List<double> box})> tries,
+) => using(OpenPdf.open(pdfium, source), (pdf) {
+  final (plain, numbers) = plainCopyOf(pdf, source);
+  final number = numbers[index];
+  final watch = Stopwatch()..start();
+  for (final (i, (:ids, :box)) in tries.indexed) {
+    // Whoever waits for a page that is hard to read should not wait for all of them.
+    if (i > 0 && watch.elapsedMilliseconds > 2000) return true;
+    try {
+      final drawing = _read(plain, number);
+      final work = _NewObjects();
+      final looks = pdf.withPage(index, (page) {
+        final objects = itemObjects(pdfium, page);
+        final change = PageChange(
+          page: index,
+          removed: withUnseenText(pdfium, page, objects, ids, drawing: drawing),
+          added: [if (box.isNotEmpty) (rect: box, picture: Picture(Uint8List(4), 1, 1), line: null)],
+        );
+        _changePage(pdf, page, drawing, plain, plain, number, change, work);
+        return _expectedLooks(pdfium, page, change);
+      });
+      _check(pdfium, PdfSource(_alone(plain, number, work), null), {0: looks});
+      return true;
+    } on EngineFailure catch (failure) {
+      if (failure.reason != PdfEditReason.pageUnchangeable) return true;
+    }
+  }
+  // When even the page as it is looks different there, this has told nothing.
+  try {
+    final looks = pdf.withPage(
+      index,
+      (page) => _expectedLooks(pdfium, page, PageChange(page: index, removed: const {}, added: const [])),
+    );
+    final work = _NewObjects()..changed[number] = plain[number];
+    _check(pdfium, PdfSource(_alone(plain, number, work), null), {0: looks});
+    return false;
+  } on EngineFailure {
+    return true;
+  }
+});
+
+/// A file with only the page that has this [number], as [work] has changed it. Its pictures are empty.
+Uint8List _alone(SavedFile plain, int number, _NewObjects work) {
+  final places = _number(plain, work.streams);
+  final numbers = {for (final (i, place) in places.indexed) -i - 1: place.number};
+  final root = places.length + plain.numbers.reduce(max) + 1, pages = root + 1;
+  final page = {...redirect(work.changed[number], numbers)! as Map<String, Object?>}
+    ..removeWhere((name, _) => const {'Annots', 'B', 'StructParents', 'AA', 'Metadata'}.contains(name));
+  // These can be written down once for several pages.
+  for (final name in const ['Resources', 'MediaBox', 'CropBox', 'Rotate']) {
+    Object? group = page;
+    for (var depth = 0; group is Map && depth < 100; depth++) {
+      if (group[name] case final value?) {
+        page[name] = value;
+        break;
+      }
+      group = plain.follow(group['Parent']);
+    }
+  }
+  page['Parent'] = Ref(pages);
+  final writer = FileWriter()
+    ..add(number, page)
+    ..add(root, {'Type': '/Catalog', 'Pages': Ref(pages)})
+    ..add(pages, {
+      'Type': '/Pages',
+      'Count': '1',
+      'Kids': [Ref(number)],
+    });
+  final added = {
+    for (final (i, (:number, :bytes, :filter)) in places.indexed)
+      number: (
+        bytes: bytes,
+        dictionary: {
+          ...redirect(work.streams[i].dictionary, numbers)! as Map<String, Object?>,
+          'Filter': filter,
+          'Length': '${bytes.length}',
+        },
+      ),
+  };
+  final seen = {number, pages};
+  final waiting = <Object?>[page];
+  while (waiting.isNotEmpty) {
+    final next = waiting.removeLast();
+    if (next is Map) {
+      waiting.addAll(next.values);
+    } else if (next is List) {
+      waiting.addAll(next);
+    } else if (next is Ref && seen.add(next.number)) {
+      if (added[next.number] case (:final bytes, :final dictionary)?) {
+        writer.add(next.number, dictionary, bytes);
+        waiting.add(dictionary);
+        continue;
+      }
+      final object = plain[next.number];
+      if (object == null || object is Map && const {'/Page', '/Pages'}.contains(object['Type'])) continue;
+      if (object is Map && object['Subtype'] == '/Image') {
+        writer.add(next.number, {..._pictureFacts(1, 1, '/DeviceGray'), 'Length': '1'}, Uint8List(1));
+        continue;
+      }
+      writer.addRaw(next.number, plain.rawOf(next.number));
+      waiting.add(object);
+    }
+  }
+  return writer.write({'Root': Ref(root)});
+}
+
 EngineFailure _unchangeable(String detail) => EngineFailure(PdfEditReason.pageUnchangeable, detail: detail);
 
 /// New streams get their numbers last, because a locked file gives them. Until then, [Ref]s to them are negative.
@@ -318,19 +460,20 @@ Ref _addPicture(_NewObjects work, Picture picture) {
     colors[i * 3 + 2] = pixels[i * 4 + 2];
     strengths[i] = pixels[i * 4 + 3];
   }
-  Map<String, Object?> dictionary(String colorSpace) => {
-    'Type': '/XObject',
-    'Subtype': '/Image',
-    'Width': '$width',
-    'Height': '$height',
-    'BitsPerComponent': '8',
-    'ColorSpace': colorSpace,
-  };
   final mask = strengths.any((strength) => strength < 255)
-      ? work.add(dictionary('/DeviceGray'), strengths)
+      ? work.add(_pictureFacts(width, height, '/DeviceGray'), strengths)
       : null;
-  return work.add({...dictionary('/DeviceRGB'), 'SMask': ?mask}, colors);
+  return work.add({..._pictureFacts(width, height, '/DeviceRGB'), 'SMask': ?mask}, colors);
 }
+
+Map<String, Object?> _pictureFacts(int width, int height, String colorSpace) => {
+  'Type': '/XObject',
+  'Subtype': '/Image',
+  'Width': '$width',
+  'Height': '$height',
+  'BitsPerComponent': '8',
+  'ColorSpace': colorSpace,
+};
 
 /// The stream of the page without the pieces in [removed].
 Uint8List _without(

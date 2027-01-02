@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show AppExitResponse;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -79,6 +80,16 @@ class _WorkspacePageState extends State<WorkspacePage> {
     unawaited(_quietly(() => listenForLostSaves(_tellLostSave)));
     unawaited(_quietly(() => listenForIconShortcuts(_startShortcut)));
     _incoming = widget.incomingFiles.arrivals.listen(_receive);
+    _workspace.onSavedAndClosed = _tellSaved;
+  }
+
+  final _homeKey = GlobalKey();
+
+  void _tellSaved(String name) {
+    final shown = _workspace.active == null ? _homeKey.currentContext : context;
+    if (!mounted || shown == null) return;
+    final words = context.words, file = words.apart(name);
+    showMessage(shown, kIsWeb ? words.downloaded(file) : words.savedAs(file));
   }
 
   @override
@@ -91,6 +102,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
 
   @override
   void dispose() {
+    _workspace.onSavedAndClosed = null;
     _incoming?.cancel();
     _lifecycle.dispose();
     _stopAsking();
@@ -322,6 +334,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
             // Its messages belong above its own bar, and those of this page over whatever is in sight.
             child: ScaffoldMessenger(
               child: HomePage(
+                key: _homeKey,
                 workspace: _workspace,
                 view: _homeView,
                 isFileComing: widget.incomingFiles.isComing,

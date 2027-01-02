@@ -253,6 +253,25 @@ void main() {
       }
     });
 
+    test('less than and more than stay beside their number in a line from right to left', () async {
+      for (final (seenText, text) in [
+        ('89> 21', '\u05d0\u05d1 >89'),
+        ('89< 21', '\u05d0\u05d1 <89'),
+        ('21 89> 21', '\u05d0\u05d1 >89 \u05d0\u05d1'),
+      ]) {
+        expect(await linesOf(seen(seenText, [alef, bet])), [text]);
+      }
+    });
+
+    test('amounts after a Hebrew word in brackets stay in their order, with their signs', () async {
+      for (final (seenText, text) in [
+        (r'for \(21\) $50 $70', 'for (\u05d0\u05d1) \$70 \$50'),
+        (r'for \(21\) 70% 5', 'for (\u05d0\u05d1) 5 70%'),
+      ]) {
+        expect(await linesOf(seen(seenText, [alef, bet])), [text]);
+      }
+    });
+
     // Lam with khah between tah and alef, and lam with alef.
     for (final (name, lamKhah, lamAlef) in [
       ('one sign stands for', 'FCCB', 'FEFB'),
