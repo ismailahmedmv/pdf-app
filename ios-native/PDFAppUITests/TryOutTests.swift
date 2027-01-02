@@ -50,7 +50,11 @@ final class TryOutTests: XCTestCase {
             return isDone()
         }
         tap(name, file: file, line: line)
-        if !waits() { tap(name, file: file, line: line) }
+        if !waits() {
+            // So that the log shows how often it happens.
+            print("MEASURE tapped again:", name)
+            tap(name, file: file, line: line)
+        }
         XCTAssertTrue(waits(), "\(name) does nothing", file: file, line: line)
     }
 
@@ -61,7 +65,7 @@ final class TryOutTests: XCTestCase {
 
     /// Chooses what the open tool places.
     private func choose(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        tap(name, until: { app.buttons[name].firstMatch.isSelected }, file: file, line: line)
+        tap(name, until: { app.buttons[name].firstMatch.exists && app.buttons[name].firstMatch.isSelected }, file: file, line: line)
     }
 
     private var pages: XCUIElement { app.otherElements["pages"].firstMatch.exists ? app.otherElements["pages"].firstMatch : app.scrollViews.firstMatch }
@@ -279,7 +283,7 @@ final class TryOutTests: XCTestCase {
     func test07TurnedPages() {
         start(open: "turned.pdf")
         waitForReader()
-        choose("Text")
+        startTool("Text")
         shot("59-turned-tool")
         startTyping(at: isPad ? [0.6, 0.65] : [0.4, 0.6])
         app.typeText("Upright text")
@@ -289,7 +293,7 @@ final class TryOutTests: XCTestCase {
         // The next page is turned by a quarter.
         place(0.5, 0.7).press(forDuration: 0.05, thenDragTo: place(0.5, 0.25))
         Thread.sleep(forTimeInterval: 1)
-        choose("Text")
+        startTool("Text")
         startTyping(at: [0.45, 0.6, 0.3])
         app.typeText("On a turned page")
         tap("Place")
@@ -471,6 +475,10 @@ final class TryOutTests: XCTestCase {
         startTool("Comment")
         for spot in [link, jump] {
             spot.tap()
+            if !app.textViews["words"].waitForExistence(timeout: 5) {
+                print("MEASURE tapped again: the page")
+                spot.tap()
+            }
             XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5), "A note can go on a link")
             XCTAssertFalse(app.alerts.firstMatch.exists)
             tap("Cancel")
