@@ -28,13 +28,20 @@ def complaints(text):
     return "\n".join(line for line in text.splitlines() if line.strip() and not any(part in line for part in known))
 
 
+def only_lists_missing(code, err):
+    """Whether qpdf only warns, which is its code 3, of pages without /Resources. Some samples have none from the start, and
+    qpdf says so since 12.3. Poppler and MuPDF read each of these files too, and look for what its pages use."""
+    lines = [line for line in err.splitlines() if line.strip() and "operation succeeded with warnings" not in line]
+    return code == 3 and bool(lines) and all(line.endswith("Resources is missing or invalid; repairing") for line in lines)
+
+
 def problems(file):
     secret = file.with_suffix(".password")
     password = secret.read_text(encoding="utf-8") if secret.exists() else ""
     found = []
 
     code, out, err = run("qpdf", f"--password={password}", "--check", file)
-    if code:
+    if code and not only_lists_missing(code, err):
         found.append(f"qpdf: {(err or out).strip()[-300:]}")
     code, pages, _ = run("qpdf", f"--password={password}", "--show-npages", file)
 

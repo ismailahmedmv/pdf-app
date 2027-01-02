@@ -1,0 +1,102 @@
+name: Full test of the shared app
+
+# The parts of the full test before a release that need no person: tool/full_test.py, on free Linux computers.
+# Each part has a computer of its own, so they run at the same time and the speed is measured on a quiet one.
+# It starts only by hand:
+#
+#   gh workflow run full-test.yml --ref main -f before=app-v1.0.0
+#
+# The results are on the page of the run. A green part can still name something to look at, after LOOK. The logs are in
+# the downloads at the bottom of that page, the sheets with the pictures that changed in "full-test-pictures", and the
+# PDFs that the engine tests saved in "full-test-files". RELEASING.md says what is still to do after it.
+#
+# The condition at the start of every job is explained in build.yml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      before:
+        description: The version to compare with and to update from. Empty means the last one that testers got
+        type: string
+        default: ''
+      only:
+        description: Only some parts, such as pictures,taps. Empty means all of them
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  parts:
+    name: Which parts?
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      list: ${{ steps.list.outputs.list }}
+    steps:
+      - id: list
+        env:
+          ONLY: ${{ inputs.only || 'code,files,pictures,taps,update,speed' }}
+        run: echo "list=$(jq --null-input --compact-output '$ENV.ONLY | split(",") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+
+  full:
+    name: ${{ matrix.part }}
+    needs: parts
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.parts.outputs.list) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The version before is built too.
+          fetch-depth: 0
+      - name: Install build tools and the other PDF programs
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            clang cmake libgtk-3-dev ninja-build pkg-config xvfb \
+            mupdf-tools poppler-utils python3-pil qpdf
+      - uses: ./.github/actions/install-flutter
+      - name: Full test
+        env:
+          BEFORE: ${{ inputs.before }}
+          PART: ${{ matrix.part }}
+          # To ask whether the checks of this commit passed.
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p build/full-test
+          BEFORE="${BEFORE:-$(git tag --list 'app-v*' --sort=-version:refname | sed -n 1p)}"
+          xvfb-run -a python3 tool/full_test.py "--before=$BEFORE" "--only=$PART" 2>&1 |
+            tee build/full-test/summary.txt
+      - name: Show the list on the page of the run
+        # Also when a part failed or the time was up.
+        if: ${{ always() }}
+        run: |
+          {
+            echo '```'
+            cat build/full-test/summary.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: full-test-${{ matrix.part }}
+          path: |
+            build/full-test/summary.txt
+            build/full-test/*.log
+            build/full-test/look
+            build/full-test/saved
+            build/screens
+          if-no-files-found: error
+          retention-days: 5

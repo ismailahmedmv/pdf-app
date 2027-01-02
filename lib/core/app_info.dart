@@ -5,4 +5,4 @@
 const appName = 'PDF App';
 
 /// The same as in `pubspec.yaml`, which a test checks.
-const appVersion = '0.2.0';
+const appVersion = '0.3.0';

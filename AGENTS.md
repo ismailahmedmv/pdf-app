@@ -32,13 +32,13 @@ device: they work, but a typed signature looks coarse in the app. Nobody has tri
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
-| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults |
+| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46). What an audit of all this found is repaired: limits for the locking of answers, a new key after a changed password, and smaller faults (47). `main` has the number 0.3.0 for the next version, whose record is still empty. A picture that is deleted in Edit stays in an old file when letters elsewhere are drawn with it (49) |
 | Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
-No pull request is open, and no finished work waits outside `main`. Finished changes collect there for one bigger next version
-of each app. That version needs a security review and a full test of everything after the commits above. The checks after the last
-releases are done and written down.
+Pull request 48 has the work on the Swift app that is going on. Finished changes collect on `main` for one bigger next
+version of each app. That version needs a security review and a full test of everything after the commits above. The checks
+after the last releases are done and written down.
 
 The shared app is made for Android 7, macOS 12 and Windows 10, and the Swift app for iOS 16.4, and later versions of each. The
 oldest Android version comes from Flutter's own default, so check it after upgrading Flutter.
@@ -107,8 +107,8 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
 
 - Builds, simulators and the try-outs run on GitHub's free machines, not on the owner's Mac, also when you work there. Small things such as
   `flutter analyze` or the tests of one file are fine. For the rest, push the branch and open a draft pull request.
-- `tool/full_test.py`, which a release of the shared app needs, has no workflow on GitHub. It ran on a Linux cloud computer so far. Ask the
-  owner before you run it on the Mac.
+- `tool/full_test.py`, which a release of the shared app needs, runs on GitHub too: the workflow "Full test of the shared app"
+  (`full-test.yml`), only by hand. Do not run it on the Mac.
 - Ask before you use the Mac's simulators. It is shared: one project at a time, and delete nothing that belongs to another.
 - Ask before you install anything on a phone of the owner.
 
@@ -202,8 +202,10 @@ never mirrored.
   of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
   words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
   scan. `unseen_texts.dart` finds the copies of a line that nobody sees, over it, elsewhere or beside the page. Those in a
-  nested drawing stay, and `leavesWords` says so. `page_links.dart` takes off a link whose words went or say something
-  else, and never a comment or a form field. Think of all this when a new kind of thing can go. `test/fixtures/edit`
+  nested drawing stay, and `leavesWords` says so. `Borrowers` in `page_leftovers.dart` finds old drawings and fonts that
+  borrow a picture from the list of a page, because the page itself does not show that. `page_links.dart` takes off a
+  link whose words went or say something else, and never a comment or a form field. Think of all this when a new kind of
+  thing can go. `test/fixtures/edit`
   has a list of what is on each sample page (`.json`), which the tests of the Swift app read too.
   `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
 - **When it is not clear whether texts are one line, they stay two.** A PDF only says where each text stands.
@@ -383,6 +385,10 @@ seconds for it. A fixed number of rounds with `app.settle` is only enough for wh
 side by side. `python3 tool/update_test.py --before app-v1.0.0` updates from that version, with the code of both: run it with
 the last release after a change to what is kept. These and `tool/ios_test_log.py` for the Swift app end in a few lines: read
 those, not the logs. Do not test by hand what a script can: write the test.
+
+`gh workflow run full-test.yml --ref main -f before=app-v0.2.0` starts all parts of `tool/full_test.py` on GitHub, and
+`-f only=pictures,taps` only some. The results are on the page of the run, and the sheets to look at are in its
+download `full-test-pictures`.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.

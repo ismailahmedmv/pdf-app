@@ -140,7 +140,8 @@ Set<int> _stillUsed(
   // The objects in which the lists of pages are.
   final holders = <int>{...pages}, lists = <int>{};
   // In many files all pages share their lists, or an object or a group that has them. Those are read only once.
-  final numbersIn = <int, Map<String, int>>{}, borrowersIn = <int, bool>{};
+  final numbersIn = <int, Map<String, int>>{};
+  final borrowers = Borrowers(plain);
   T once<T>(Map<int, T> known, Object? list, T Function() find) =>
       list is Ref ? known[list.number] ??= find() : find();
   ({Map<String, int> here, bool borrows}) look(Map<String, Object?> all) {
@@ -152,10 +153,7 @@ Set<int> _stillUsed(
             if (letterNamesOf(kind, value) case final number? when numbers.contains(number)) '$key': number,
       };
     });
-    return (
-      here: here,
-      borrows: here.isNotEmpty && once(borrowersIn, all['XObject'], () => hasBorrower(plain, all)),
-    );
+    return (here: here, borrows: here.isNotEmpty && borrowers.areIn(all));
   }
 
   final shared = <int, Object?>{}, known = <Object, ({Map<String, int> here, bool borrows})>{};
@@ -239,10 +237,55 @@ Set<int> _stillUsed(
   return used;
 }
 
-/// In old files, a nested drawing can borrow from the lists of its page.
-bool hasBorrower(SavedFile file, Map<Object?, Object?> lists) => switch (file.follow(lists['XObject'])) {
-  final Map<Object?, Object?> drawings => drawings.values.map(file.follow).any((object) {
-    return object is Map && object['Subtype'] == '/Form' && !object.containsKey('Resources');
-  }),
-  _ => false,
-};
+/// Finds what has no lists of its own in old files and borrows from those of its page: a nested drawing, or a font whose
+/// letters are drawings (Type 3). What the page itself uses does not show that.
+class Borrowers {
+  Borrowers(this.file);
+
+  final SavedFile file;
+
+  // Pages and fonts can share everything here, so each object is looked at only once.
+  final _known = <(String, int), bool>{};
+
+  /// Small streams can hold very much. Above this, all letters count as borrowers.
+  var _room = 1 << 25;
+
+  bool areIn(Map<Object?, Object?> lists) =>
+      _any('XObject', lists['XObject'], _isDrawing) || _any('Font', lists['Font'], _isFont);
+
+  bool _once(String kind, Object? value, bool Function(Object? object) find) =>
+      value is Ref ? _known[(kind, value.number)] ??= find(file.follow(value)) : find(value);
+
+  /// Whether [map] has such a thing. Its items must not be read again for each page either.
+  bool _any(String kind, Object? map, bool Function(Object? item) find) =>
+      _once(kind, map, (items) => items is Map && items.values.any(find));
+
+  bool _isDrawing(Object? item) => _once(
+    'drawing',
+    item,
+    (object) => object is Map && object['Subtype'] == '/Form' && !object.containsKey('Resources'),
+  );
+
+  bool _isFont(Object? item) => _once(
+    'font',
+    item,
+    (object) =>
+        object is Map &&
+        object['Subtype'] == '/Type3' &&
+        !object.containsKey('Resources') &&
+        _any('CharProcs', object['CharProcs'], _isLetter),
+  );
+
+  /// Most such fonts hold all that their letters need. Then a deleted picture need not stay because of them.
+  bool _isLetter(Object? item) => _once('letter', item, (_) {
+    if (item is! Ref) return false;
+    try {
+      final bytes = unpackStream(file, item.number, limit: _room);
+      _room -= bytes.length;
+      return PageStream(bytes).instructions
+          .any((instruction) => const {'Do', 'Tf', 'BDC'}.contains(instruction.name));
+    } on UnknownStream {
+      return true;
+    }
+  });
+}
