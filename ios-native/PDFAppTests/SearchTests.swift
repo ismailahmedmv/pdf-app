@@ -114,7 +114,8 @@ final class SearchInAFileTests: XCTestCase {
     }
 
     func testEveryMatchHasItsWordsAndItsPage() async throws {
-        let model = try open("guide")
+        let model = try open("guide"), screen = PDFScreen(model: model)
+        screen.loadViewIfNeeded()
         model.searching = true
         model.query = "garden"
         model.search()
@@ -133,6 +134,13 @@ final class SearchInAFileTests: XCTestCase {
         model.hasRoom = true
         model.showResults()
         XCTAssertTrue(model.resultsShown)
+        // While it runs, only every twentieth match brings the colours up to date.
+        model.query = "Line 1"
+        model.search()
+        try await finished(model)
+        XCTAssertNotEqual(model.matches.count % 20, 0, "Otherwise this tests nothing")
+        XCTAssertGreaterThan(model.matches.count, 20, "Otherwise this tests nothing")
+        XCTAssertEqual(screen.pdfView.highlightedSelections?.count, model.matches.count, "Every match has its colour when the search ends")
         model.closeSearch()
         XCTAssertFalse(model.resultsShown)
         XCTAssertTrue(model.matches.isEmpty)
@@ -197,7 +205,11 @@ final class DetailsStoreTests: XCTestCase {
         let model = ReaderModel(document: try XCTUnwrap(PDFDocument(url: source)), file: source, recent: RecentFile(name: "form.pdf", place: .elsewhere(Data())),
                                 password: nil, library: Library(store: file.deletingLastPathComponent().appendingPathComponent("recent.json")))
         let screen = PDFScreen(model: model), box = UITextField(), secret = UITextField()
-        screen.loadViewIfNeeded()
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = screen
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
         let details = screen.fieldDetails
         secret.isSecureTextEntry = true
         for field in [box, secret] { screen.pdfView.addSubview(field) }
@@ -206,11 +218,13 @@ final class DetailsStoreTests: XCTestCase {
         details.put("Aishath")
         XCTAssertEqual(secret.text ?? "", "")
         box.text = "Name: "
-        NotificationCenter.default.post(name: UITextField.textDidBeginEditingNotification, object: box)
+        XCTAssertTrue(box.becomeFirstResponder())
         XCTAssertNotNil(box.inputAccessoryView)
         box.selectedTextRange = box.textRange(from: box.endOfDocument, to: box.endOfDocument)
         details.put("Aishath\nMale")
         XCTAssertEqual(box.text, "Name: Aishath, Male")
+        details.put("Maldives")
+        XCTAssertEqual(box.text, "Name: Aishath, Male Maldives", "Words don't run together")
     }
 
     func testWhatCanNotBeReadIsNotWrittenOverButCanBeDeleted() throws {

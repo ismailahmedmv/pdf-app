@@ -363,7 +363,8 @@ final class AppState: ObservableObject {
     private func askAboutWork() {
         guard !leftWork.isEmpty else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
-            guard self.recovered == nil, self.reader == nil, self.sheet == nil, self.locked == nil, self.message == nil, !self.busy else { return }
+            guard self.recovered == nil, self.reader == nil, self.sheet == nil, self.locked == nil, self.message == nil, !self.busy,
+                  !self.scanning, !self.choosingPictures else { return }
             self.recovered = self.leftWork.popLast()
         }
     }

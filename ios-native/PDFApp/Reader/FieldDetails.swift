@@ -42,7 +42,10 @@ final class FieldDetails: NSObject {
     /// At the cursor, as typed words, so that PDFKit hears of it and nothing goes that was there already.
     func put(_ text: String) {
         guard let field else { return }
-        field.insertText(Self.line(text))
+        var text = Self.line(text)
+        if let cursor = field.selectedTextRange?.start, let before = field.position(from: cursor, offset: -1), let range = field.textRange(from: before, to: cursor),
+           let last = field.text(in: range)?.last, !last.isWhitespace { text = " " + text }
+        field.insertText(text)
     }
 
     private func keep() {
