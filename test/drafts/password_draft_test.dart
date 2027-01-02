@@ -7,14 +7,18 @@ import 'package:pdf_app/crop/crop_work.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
+import 'package:pdf_app/engine/pdfium/pdf_rewriter.dart';
+import 'package:pdf_app/engine/pdfium/protection.dart';
 import 'package:pdf_app/sign/placed_item.dart';
 import 'package:pdf_app/sign/sign_session.dart';
+import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
 
 import '../app_tester.dart';
 import '../arrange/arrange_tools.dart';
 import '../comment/comment_tester.dart';
+import '../sign/drawing_test.dart' show pngOf;
 import 'draft_tester.dart';
 
 const _password = 'Correct-Horse-7';
@@ -28,9 +32,16 @@ void main() {
     return file.copyWith(bytes: bytes, password: password);
   }
 
-  /// Every PDF that is kept needs the password, and nothing says what it is. None of the [words] of the file is there.
-  Future<void> expectSafe(DraftTester device, {required int pdfs, Iterable<String> words = const []}) async {
+  /// Every PDF that is kept needs the password, and nothing says what it is. None of the [words] of the file, or of the
+  /// person, is there. So many files of an open tool are [sealed].
+  Future<void> expectSafe(
+    DraftTester device, {
+    required int pdfs,
+    int sealed = 0,
+    Iterable<String> words = const [],
+  }) async {
     var count = 0;
+    expect(device.files.where((file) => file.path.endsWith('.locked')), hasLength(sealed));
     for (final file in device.files) {
       final bytes = file.readAsBytesSync();
       final text = latin1.decode(bytes);
@@ -50,6 +61,8 @@ void main() {
   Future<void> type(AppTester app, String password) async {
     await app.tester.enterText(find.byType(TextField), password);
     await app.tapText('Open');
+    // The file is there, or the question is there again.
+    await app.until(() => app.names.isNotEmpty || find.byType(TextField).evaluate().isNotEmpty);
   }
 
   testWidgets('a file with a password stays locked, and going on asks for it', (tester) async {
@@ -266,7 +279,7 @@ void main() {
       ..edit(0, session().itemsOn(0)!.lines[2])
       ..delete();
     await device.wait();
-    await expectSafe(device, pdfs: 1, words: words);
+    await expectSafe(device, pdfs: 1, words: {...words, 'Something', 'tomorrow'});
     // What the person typed comes back, and what a line has kept of its words does too.
     expect(jsonEncode(session().draft!.content), allOf(contains('Something else'), contains(', tomorrow')));
 
@@ -279,7 +292,7 @@ void main() {
     expect((lines[old[0]]!.text, lines[old[1]]!.text), ('Something else', partly));
     expect(lines[old[2]]!.isRemoved, isTrue);
     await device.wait();
-    await expectSafe(device, pdfs: 1, words: words);
+    await expectSafe(device, pdfs: 1, words: {...words, 'Something', 'tomorrow'});
   });
 
   testWidgets('comments of a locked file are kept without its words', (tester) async {
@@ -293,14 +306,14 @@ void main() {
       ..startWriting(comment)
       ..write('Plain and simple');
     await device.wait();
-    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
+    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look', 'simple']);
     app = await device.stopAndStart();
     await device.goOn();
     await type(app, _password);
     await app.until(() => app.controller.tool == commentTool && app.session.writing != null);
     expect(app.session.written, 'Plain and simple');
     await device.wait();
-    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look']);
+    await expectSafe(device, pdfs: 1, words: ['Plain', 'Look', 'simple']);
   });
 
   testWidgets('answers of a locked form are kept without its words', (tester) async {
@@ -333,7 +346,7 @@ void main() {
     for (final now in ['', 'See the page', 'Harbour']) {
       session().setText(field(note.id), now);
       await device.wait();
-      await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
+      await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour', 'See the page']);
       app = await device.stopAndStart();
       await device.goOn();
       await type(app, _password);
@@ -344,7 +357,7 @@ void main() {
       expect((session().items.single as TextItem).text, 'Harbour');
     }
     await device.wait();
-    await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour']);
+    await expectSafe(device, pdfs: 1, words: ['Aishath', 'Zahira', 'Harbour', 'See the page']);
   });
 
   testWidgets('files that were added while arranging come back, and ask again', (tester) async {
@@ -359,7 +372,7 @@ void main() {
     await app.press('Add PDF files');
     expect(tile(2, 'beta'), findsOneWidget);
     await device.wait();
-    await expectSafe(device, pdfs: 2);
+    await expectSafe(device, pdfs: 1, sealed: 1, words: ['beta.pdf']);
     List<Object?> pages() => app.controller.work!.draft!.content['pages']! as List<Object?>;
 
     app = await device.stopAndStart(size: tablet);
@@ -381,7 +394,7 @@ void main() {
     ]);
     // Stopped again before anything else happened.
     await device.wait();
-    await expectSafe(device, pdfs: 2);
+    await expectSafe(device, pdfs: 1, sealed: 1, words: ['beta.pdf']);
 
     app = await device.stopAndStart(size: tablet);
     await device.goOn();
@@ -400,5 +413,128 @@ void main() {
     expect(device.turns, [1, 0, 0]);
     expect(app.controller.file.file.password, _password);
     await expectSafe(device, pdfs: 2);
+  });
+
+  testWidgets('a photo of a signature on a locked file is kept locked, and comes back', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    app.controller.open(signTool).ignore();
+    SignSession session() => app.controller.work! as SignSession;
+    Future<void> readFields() => app.until(() => app.controller.tool == signTool && session().areFieldsRead);
+    await readFields();
+    final picture = (await tester.runAsync(() async => PictureSignature.decode(await pngOf(40, 10))))!;
+    session()
+      ..chooseSignature(picture)
+      ..placeAt(0, const Offset(200, 200));
+    await device.wait();
+    await expectSafe(device, pdfs: 1, sealed: 1, words: ['PNG', 'IHDR', 'picture']);
+    final before = {for (final file in device.files) file.path: file.lastModifiedSync()};
+    // The app looks at it again whenever it goes out of sight.
+    await device.hide();
+    device.show();
+    await device.wait();
+    expect(
+      {for (final file in device.files) file.path: file.lastModifiedSync()},
+      before,
+      reason: 'the same work',
+    );
+
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await readFields();
+    await app.until(() => session().hasChanges);
+    final art = (session().items.single as SignatureItem).art as PictureSignature;
+    expect(art.data, picture.data);
+    await device.wait();
+    await expectSafe(device, pdfs: 1, sealed: 1, words: ['PNG', 'IHDR', 'picture']);
+  });
+
+  testWidgets('work of a version that did not lock it comes back, and is locked from then on', (
+    tester,
+  ) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'engine/commented.pdf'));
+    Future<void> comment() =>
+        app.until(() => app.controller.tool == commentTool && app.session.comments.isNotEmpty);
+    app.controller.open(commentTool).ignore();
+    await comment();
+    app.session
+      ..startWriting(app.session.comments.firstWhere((comment) => comment.text == 'Plain'))
+      ..write('Plain and simple');
+    await device.wait();
+    final index = device.files.singleWhere((file) => file.path.endsWith('draft.json'));
+    final json = jsonDecode(index.readAsStringSync()) as Map<String, Object?>;
+    (json['draft']! as Map<String, Object?>)['work'] = {
+      'content': app.controller.work!.draft!.content,
+      'files': <Object>[],
+    };
+    index.writeAsStringSync(jsonEncode(json));
+    expect(index.readAsStringSync(), contains('simple'));
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await app.until(() => app.controller.tool == commentTool && app.session.writing != null);
+    expect(app.session.written, 'Plain and simple');
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['simple']);
+  });
+
+  testWidgets('damaged work of a tool leaves the file, and says so', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    await device.turnPage();
+    app.controller.open(cropTool).ignore();
+    await app.until(() => app.controller.tool == cropTool);
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await device.wait();
+    final index = device.files.singleWhere((file) => file.path.endsWith('draft.json'));
+    final json = jsonDecode(index.readAsStringSync()) as Map<String, Object?>;
+    final work = (json['draft']! as Map<String, Object?>)['work']! as Map<String, Object?>;
+    work['sealed'] = base64Encode(base64Decode(work['sealed']! as String)..[20] ^= 1);
+    index.writeAsStringSync(jsonEncode(json));
+    app = await device.stopAndStart();
+    await device.goOn();
+    await type(app, _password);
+    await device.rest();
+    expect(find.text(englishWords.toolWorkNotRead), findsOneWidget);
+    expect((device.turns.first, app.controller.file.isChanged), (1, true));
+  });
+
+  testWidgets('after the other password of the file, the work asks for its own', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start();
+    final form = AppTester.read('test/fixtures/form.pdf');
+    final plain = (await tester.runAsync(() => pdfEditor.setPassword(form, null)))!;
+    final bytes = rewritePdf(plain, Protection(_password, owner: 'Owner-of-it-9'));
+    await app.openFile(form.copyWith(bytes: bytes, password: _password));
+    app.controller.open(cropTool).ignore();
+    await app.until(() => app.controller.tool == cropTool);
+    (app.controller.work! as CropWork).moveEdges(1, top: 0.2, step: 1);
+    await device.wait();
+    await expectSafe(device, pdfs: 1, words: ['"edges"', 'Owner-of-it-9']);
+    for (final needsOther in [true, false]) {
+      app = await device.stopAndStart();
+      await device.goOn();
+      await type(app, 'Owner-of-it-9');
+      await device.rest();
+      if (needsOther) {
+        expect(find.textContaining('done with another password'), findsOneWidget);
+        // Turning back loses nothing.
+        await app.tapText('Cancel');
+        await device.rest();
+        expect([app.names, device.drafts], [isEmpty, 1]);
+        await device.goOn();
+        await type(app, 'Owner-of-it-9');
+        await device.rest();
+        await type(app, _password);
+      }
+      await app.until(() => app.controller.tool == cropTool && app.controller.work!.hasChanges);
+      await device.wait();
+      await expectSafe(device, pdfs: 1, words: ['Owner-of-it-9']);
+    }
   });
 }

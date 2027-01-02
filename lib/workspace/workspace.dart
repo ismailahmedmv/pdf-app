@@ -120,7 +120,7 @@ class Workspace extends ChangeNotifier {
   /// Throws a [DraftException] when that does not work.
   Future<void> goOn(BuildContext context, UnfinishedWork work) async {
     final (:draft, :folder) = await drafts.take(work);
-    WorkingFile? opened;
+    ({WorkingFile file, Draft draft})? opened;
     try {
       if (context.mounted) opened = await WorkingFile.goOn(context, draft, folder);
     } on Object {
@@ -129,7 +129,7 @@ class Workspace extends ChangeNotifier {
       if (opened == null) await drafts.giveBack(folder);
     }
     if (opened == null) return;
-    _tabs.add(_active = WorkspaceTab(opened, draft: draft));
+    _tabs.add(_active = WorkspaceTab(opened.file, draft: opened.draft));
     notifyListeners();
   }
 

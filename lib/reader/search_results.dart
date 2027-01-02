@@ -102,7 +102,7 @@ class _SearchResultsState extends State<SearchResults> {
           controller: _scroll,
           itemCount: matches.length,
           // So that a list of many thousands needs to measure only one.
-          prototypeItem: _buildRow(context, 0, const TextSpan(text: 'Ag\nޑު')),
+          prototypeItem: _buildRow(context, 0, const TextSpan(text: 'ޑު\nAg')),
           itemBuilder: (context, index) {
             final match = matches[index];
             return FutureBuilder(
