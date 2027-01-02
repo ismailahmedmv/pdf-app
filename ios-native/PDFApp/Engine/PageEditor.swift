@@ -30,6 +30,10 @@ struct EditLine: Equatable, Identifiable {
     var turn: Int
     /// Whether the line as a whole runs from right to left. It can have words of the other direction in it.
     var isLeftwards = false
+    /// Whether it is a number in a column in which all end at the same place. It keeps that end, and is still read from left to right.
+    var endsInColumn = false
+    /// Whether it stays where it ends when its words change, and grows to the left.
+    var keepsEnd: Bool { isLeftwards || endsInColumn }
 
     var length: CGFloat { hypot(end.x - start.x, end.y - start.y) }
     /// How much smaller than asked for the first words of this line already had to be, from 0 to 1.
@@ -48,7 +52,8 @@ struct EditLine: Equatable, Identifiable {
         // It keeps its direction as long as one letter runs that way.
         let ways = Set(text.unicodeScalars.filter(\.properties.isAlphabetic).map { String($0).isRightToLeft })
         let leftwards = ways.isEmpty || ways.contains(isLeftwards) ? isLeftwards : !isLeftwards
-        let step = CGPoint.zero.moved(right: leftwards ? -1 : 1, up: 0, turn: turn), from = leftwards ? end : start
+        let keepsEnd = leftwards || endsInColumn
+        let step = CGPoint.zero.moved(right: keepsEnd ? -1 : 1, up: 0, turn: turn), from = keepsEnd ? end : start
         let room = step.x > 0 ? page.maxX - from.x : step.x < 0 ? from.x - page.minX : step.y > 0 ? page.maxY - from.y : from.y - page.minY
         func width(_ text: String) -> CGFloat { CGFloat(CTLineGetTypographicBounds(EditLine.shaped(text, face: face, size: wanted, leftwards: leftwards), nil, nil, nil)) }
         func share(_ natural: CGFloat) -> CGFloat { min(1, max(room - 2, length) / max(natural, 0.1)) }
@@ -59,7 +64,7 @@ struct EditLine: Equatable, Identifiable {
         (new.number, new.picture) = (nil, nil)
         if number != nil || picture != nil { new.tightness = share(width(self.text)) }
         (new.text, new.face, new.wanted, new.size, new.isLeftwards) = (text, face, wanted, size, leftwards)
-        if leftwards { new.start = end.moved(right: -long, up: 0, turn: turn) } else { new.end = start.moved(right: long, up: 0, turn: turn) }
+        if keepsEnd { new.start = end.moved(right: -long, up: 0, turn: turn) } else { new.end = start.moved(right: long, up: 0, turn: turn) }
         return new
     }
 
@@ -90,7 +95,7 @@ struct EditLine: Equatable, Identifiable {
         if crosses(rules, since: old) { return .edgeOfColumn }
         guard isFull else { return .nothing }
         func end(_ room: CGRect) -> CGFloat {
-            let way = CGPoint.zero.moved(right: isLeftwards ? -1 : 1, up: 0, turn: turn)
+            let way = CGPoint.zero.moved(right: keepsEnd ? -1 : 1, up: 0, turn: turn)
             return way.x > 0 ? room.maxX : way.x < 0 ? -room.minX : way.y > 0 ? room.maxY : -room.minY
         }
         let whole = end(page), words = end(old.room(beside: others, in: page)), all = end(old.room(beside: others, pictures, in: page))
@@ -296,6 +301,15 @@ final class PageEditor: @unchecked Sendable {
         // After the others, whose numbers are their places in this list.
         let written = instructions.written.sorted { $0.key < $1.key }.compactMap { $1.line(picture: $0) }.filter { room.contains(CGPoint(x: $0.box.midX, y: $0.box.midY)) }
         lines += written
+        // Only all lines together show where a column ends, and on which side the lines begin.
+        for (at, way) in LineWay.ways(of: lines + others) where lines.indices.contains(at) {
+            switch way {
+            case .endsInColumn: lines[at].endsInColumn = true
+            case .leftwards:
+                guard pieces.indices.contains(at), !lines[at].isLeftwards, let again = shown(pieces[at], on: page, number: at, isAmongLeftwards: true) else { continue }
+                lines[at] = again
+            }
+        }
         let drawn = Set(written.compactMap(\.picture))
         var pictures: [EditPicture] = [], isScan = false
         for (number, picture) in instructions.pictures.enumerated() where !drawn.contains(number) {
@@ -310,7 +324,7 @@ final class PageEditor: @unchecked Sendable {
         return result
     }
 
-    private func shown(_ line: [PageInstructions.Words], on page: PDFPage, number: Int) -> EditLine? {
+    private func shown(_ line: [PageInstructions.Words], on page: PDFPage, number: Int, isAmongLeftwards: Bool = false) -> EditLine? {
         guard let first = line.first, let turn = first.turn.map({ Int($0) }), !line.allSatisfy(\.isBlank) else { return nil }
         func along(_ point: CGPoint) -> CGFloat { [point.x, point.y, -point.x, -point.y][turn / 90] }
         let main = PageInstructions.main(of: line) ?? first
@@ -332,7 +346,7 @@ final class PageEditor: @unchecked Sendable {
             EditLine(number: number, text: LineText.isReadable(text) ? text : "", face: TextFace(isSerif: main.isSerif, isBold: main.isBold),
                      wanted: main.size, size: main.size, color: (main.color ?? [0, 0, 0]).map { min(max($0, 0), 1) }, start: start, end: end, turn: turn, isLeftwards: isLeftwards)
         }
-        if !isUnsure, let known = PageInstructions.text(of: line) { return known.text.isEmpty ? nil : made(known.text, known.isLeftwards) }
+        if !isUnsure, let known = PageInstructions.text(of: line, isAmongLeftwards: isAmongLeftwards) { return known.text.isEmpty ? nil : made(known.text, known.isLeftwards) }
         // For signs, PDFKit gives the letters that other fonts have there, and for letters that aren't in the list of their font,
         // the ones that happen to have the same number.
         if line.contains(where: { $0.isSign && !$0.isBlank || $0.isListed && $0.shapes.contains { $0.text == nil } }) { return made("", false) }

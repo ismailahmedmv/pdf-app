@@ -966,6 +966,76 @@ final class EditTests: XCTestCase {
         }
     }
 
+    /// "Less than" and "more than" are no brackets, and stay at the same side of their number. The line looks the same when it is
+    /// written again, so the sign is the one that is turned in a line from right to left.
+    func testLessThanStaysBesideItsNumberInAHebrewLine() throws {
+        let hebrew = ["05D0", "05D1"]
+        for (text, read) in [("89> 21", "\u{5D0}\u{5D1} <89"), ("89< 21", "\u{5D0}\u{5D1} >89"), ("21 89> 21", "\u{5D0}\u{5D1} <89 \u{5D0}\u{5D1}"),
+                             ("56>78 21 89< 21", "\u{5D0}\u{5D1} >89 \u{5D0}\u{5D1} 78<56")] {
+            XCTAssertEqual(try seen(text, hebrew), [read], text)
+        }
+    }
+
+    /// Lines of the page `rows`, each at its place, 14 points below the one before.
+    private func rows(_ rows: [(x: CGFloat, text: String)], leftwards: Bool = false) throws -> [EditLine] {
+        let content = rows.enumerated().map { at($1.x, 180 - CGFloat($0) * 14, $1.text) }.joined()
+        let names = "begincmap 1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <20> <32> <0020> endbfrange 1 beginbfrange <41> <7E> <0041> endbfrange 2 beginbfchar <33> <0789> <34> <0788> endbfchar endcmap"
+        let data = leftwards ? raw(content, font: EditTests.even + "/ToUnicode 6 0 R", more: ["<</Length \(names.utf8.count)>>\nstream\n\(names)\nendstream"]) : raw(content, font: EditTests.even)
+        return try PageEditor(PDFWork.open(data), source: OriginalPage.Source(file: data, password: nil, pages: [(0, [])])).page(0).lines
+    }
+
+    func testANumberInAColumnKeepsItsRightEdge() throws {
+        func line(_ text: String, from: CGFloat, to: CGFloat, y: CGFloat) -> EditLine {
+            EditLine(text: text, wanted: 10, size: 10, color: [0, 0, 0], start: CGPoint(x: from, y: y), end: CGPoint(x: to, y: y), turn: 0)
+        }
+        func column(_ texts: [String], isRight: Bool) -> [Bool] {
+            let lines = texts.enumerated().map { number, text in
+                let width = CGFloat(text.count) * 5
+                return line(text, from: isRight ? 200 - width : 50, to: isRight ? 200 : 50 + width, y: 300 - CGFloat(number) * 14)
+            }
+            let ways = LineWay.ways(of: lines)
+            return lines.indices.map { ways[$0] == .endsInColumn }
+        }
+        XCTAssertEqual(column(["100", "2500", "30", "99000"], isRight: true), [true, true, true, true])
+        XCTAssertEqual(column(["100", "2500", "30"], isRight: false), [false, false, false])
+        XCTAssertEqual(column(["100"], isRight: true), [false])
+        // All as wide as each other: only money is taken to end there.
+        XCTAssertEqual(column(["12.50", "45.00", "30.25"], isRight: false), [true, true, true])
+        XCTAssertEqual(column(["100", "200", "300"], isRight: false), [false, false, false])
+        XCTAssertEqual(column(["12.03.26", "13.04.26"], isRight: false), [false, false])
+        XCTAssertEqual(column(["one dog", "a hen", "100"], isRight: true), [false, false, false], "Words say nothing about numbers")
+
+        var number = line("100", from: 185, to: 200, y: 300)
+        number.endsInColumn = true
+        let page = CGRect(x: 0, y: 0, width: 400, height: 400)
+        let longer = number.with("1,000,000", face: TextFace(), wanted: 10, on: page), again = longer.with("7", face: TextFace(), wanted: 10, on: page)
+        for new in [longer, again] {
+            XCTAssertEqual(new.end.x, 200, accuracy: 0.01)
+            XCTAssertFalse(new.isLeftwards, "A number is read from left to right")
+        }
+        XCTAssertLessThan(longer.start.x, 185)
+        XCTAssertGreaterThan(again.start.x, 185)
+    }
+
+    func testAColumnOfNumbersOnAPage() throws {
+        let lines = try rows(["100", "2500", "30"].map { (150 - width($0), $0) } + [(20, "one bee")])
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: lines.map { ($0.text, $0.endsInColumn) }), ["100": true, "2500": true, "30": true, "one bee": false])
+    }
+
+    /// `3` and `4` stand for two Dhivehi letters.
+    func testADhivehiLineWithMoreEnglishLetters() throws {
+        func found(_ texts: [(x: CGFloat, text: String)]) throws -> EditLine { try XCTUnwrap(rows(texts, leftwards: true).first { $0.text.contains("hen") }) }
+        func ending(_ x: CGFloat, _ text: String) -> (x: CGFloat, text: String) { (x - width(text), text) }
+        let among = try found([ending(180, "3434 3343"), ending(180, "dog and hen 43"), ending(180, "443 3434")])
+        XCTAssertEqual(among.text, "\u{789}\u{788} dog and hen")
+        XCTAssertTrue(among.isLeftwards)
+        for texts in [[ending(180, "dog and hen 43")], [(20, "one dog"), (20, "dog and hen 43"), ending(20 + width("dog and hen 43"), "3434 3343")]] {
+            let line = try found(texts)
+            XCTAssertEqual(line.text, "dog and hen \u{789}\u{788}")
+            XCTAssertFalse(line.isLeftwards)
+        }
+    }
+
     func testARowInOneTextKeepsItsRoom() throws {
         let row = "01.03.2026  Rent          8,500.00            12,300.00", fixed = "/Font<</F1<</Type/Font/Subtype/Type1/BaseFont/Courier/FirstChar 32/Widths[\(String(repeating: "600 ", count: 95))]>>>>"
         XCTAssertEqual(try found("BT /F1 8 Tf 5 100 Td (\(row)) Tj ET", resources: fixed), [row])

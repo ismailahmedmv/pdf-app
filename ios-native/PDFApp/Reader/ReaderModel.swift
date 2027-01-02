@@ -67,6 +67,7 @@ enum ReaderSheet: Identifiable {
     case editText(PlacedItem)
     case signature(Spot?)
     case panel
+    case results
     case allTools
     case save
     case share(WorkingFiles)
@@ -85,6 +86,7 @@ enum ReaderSheet: Identifiable {
         case .editText: return "editText"
         case .signature: return "signature"
         case .panel: return "panel"
+        case .results: return "results"
         case .allTools: return "allTools"
         case .save: return "save"
         case .share: return "share"
@@ -280,6 +282,13 @@ final class ReaderModel: ObservableObject {
     @Published private(set) var matchIndex = 0
     @Published private(set) var searchRunning = false
     @Published private(set) var searchedFor: String?
+    /// The list of matches beside the page, where there is room for it.
+    @Published var resultsShown = false
+    /// The match to show first, when the person chose one in the search of all files.
+    private var searchStart: (words: String, page: Int, number: Int)?
+    private var snippets: [Int: Snippet] = [:]
+    /// The page that was read last, because its matches come one after the other.
+    private var snippetText: (page: PDFPage, text: NSString)?
 
     init(document: PDFDocument, file: URL, recent: RecentFile, password: String?, library: Library, written: Date? = nil,
          keeping: WorkingFiles? = nil, recovered: URL? = nil) {
@@ -320,7 +329,7 @@ final class ReaderModel: ObservableObject {
     private func prepare(_ document: PDFDocument) {
         document.delegate = helper
         helper.found = { [weak self] selection in self?.addMatch(selection) }
-        helper.finished = { [weak self] in self?.searchRunning = false }
+        helper.finished = { [weak self] in self?.searchEnded() }
         answers = readAnswers()
     }
 
@@ -907,18 +916,69 @@ final class ReaderModel: ObservableObject {
         searchedFor = query
         matches = []
         matchIndex = 0
+        snippets = [:]
+        snippetText = nil
         screen?.pdfView.highlightedSelections = nil
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { searchRunning = false; return }
+        if let start = searchStart, start.words != text { searchStart = nil }
         searchRunning = true
         document.beginFindString(text, withOptions: [.caseInsensitive, .diacriticInsensitive])
+    }
+
+    /// Starts with a match that was found in the search of all files. The bar for searching does the rest.
+    func find(_ words: String, page: Int, number: Int) {
+        searchStart = (words, page, number)
+        query = words
+        searching = true
+    }
+
+    private func searchEnded() {
+        searchRunning = false
+        // The match that was wanted is not there, as after a change in the file.
+        if searchStart != nil, !matches.isEmpty {
+            searchStart = nil
+            showMatch(0)
+        }
+    }
+
+    func pageOfMatch(_ index: Int) -> Int { matches[index].pages.first.map(document.index(for:)) ?? 0 }
+
+    /// A match with the words around it.
+    func snippet(_ index: Int) -> Snippet {
+        if let known = snippets[index] { return known }
+        let match = matches[index], words = match.string ?? ""
+        var found: Snippet?
+        if let page = match.pages.first, match.numberOfTextRanges(on: page) > 0 {
+            if snippetText?.page !== page { snippetText = (page, WordSearch.flat(page.string ?? "")) }
+            let text = snippetText?.text ?? "", first = match.range(at: 0, on: page), last = match.range(at: match.numberOfTextRanges(on: page) - 1, on: page)
+            // PDFKit may count the letters of a page in another way. Then only the match itself is sure.
+            if let around = WordSearch.around(NSUnionRange(first, last), in: text), WordSearch.wanted(around.match) == WordSearch.wanted(words) { found = around }
+        }
+        let snippet = found ?? Snippet(match: WordSearch.wanted(words))
+        snippets[index] = snippet
+        return snippet
+    }
+
+    /// Opens the list of matches, or closes it.
+    func showResults() {
+        if hasRoom { resultsShown.toggle() } else {
+            screen?.view.window?.endEditing(true)
+            sheet = .results
+        }
     }
 
     private func addMatch(_ selection: PDFSelection) {
         guard searching, matches.count < 5000 else { return }
         selection.color = UIColor.systemYellow.withAlphaComponent(0.5)
         matches.append(selection)
-        if matches.count == 1 { showMatch(0) } else if matches.count % 20 == 0 || matches.count < 20 {
+        if let start = searchStart {
+            let page = pageOfMatch(matches.count - 1)
+            if page > start.page || page == start.page && matches.indices.filter({ pageOfMatch($0) == page }).count > start.number {
+                searchStart = nil
+                showMatch(matches.count - 1)
+            }
+        } else if matches.count == 1 { showMatch(0) } else if matches.count % 20 == 0 || matches.count < 20 {
             screen?.pdfView.highlightedSelections = matches
         }
     }
@@ -936,6 +996,10 @@ final class ReaderModel: ObservableObject {
     func closeSearch() {
         guard searching else { return }
         searching = false
+        searchStart = nil
+        resultsShown = false
+        snippets = [:]
+        snippetText = nil
         document.cancelFindString()
         query = ""
         matches = []

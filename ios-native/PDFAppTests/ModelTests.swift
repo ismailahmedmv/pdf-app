@@ -45,6 +45,53 @@ final class ArrangeModelTests: XCTestCase {
     }
 }
 
+final class CropPlanTests: XCTestCase {
+    private let left = CGRect(x: 0, y: 0, width: 0.5, height: 1), top = CGRect(x: 0, y: 0, width: 1, height: 0.25)
+
+    func testEveryPageHasItsOwnFrame() throws {
+        var plan = CropPlan()
+        XCTAssertFalse(plan.isChanged)
+        plan.set(left, on: 0)
+        plan.set(top, on: 2)
+        XCTAssertEqual([0, 1, 2].map(plan.frame), [left, CropPlan.whole, top])
+        XCTAssertEqual(plan.pages, [0, 2])
+        plan.set(CropPlan.whole, on: 0)
+        XCTAssertEqual(plan.pages, [2])
+        plan.set(CropPlan.whole, on: 2)
+        XCTAssertFalse(plan.isChanged)
+    }
+
+    func testOneFrameForAllAndBack() {
+        var plan = CropPlan()
+        plan.set(left, on: 0)
+        plan.set(top, on: 1)
+        plan.setEveryPage(true, showing: 1)
+        XCTAssertEqual([0, 1, 2].map(plan.frame), [top, top, top])
+        plan.set(CropPlan.whole, on: 2)
+        XCTAssertFalse(plan.isChanged, "All pages are whole again")
+        plan.setEveryPage(false, showing: 2)
+        XCTAssertEqual([0, 1, 2].map(plan.frame), [left, top, CropPlan.whole])
+    }
+
+    func testTheFileGetsEachFrame() throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "guide", withExtension: "pdf"))
+        let before = try PDFWork.open(Data(contentsOf: file))
+        XCTAssertGreaterThan(before.pageCount, 2, "Otherwise this tests nothing")
+        let sizes = (0..<3).map { before.page(at: $0)!.shownSize }
+        var plan = CropPlan()
+        plan.set(left, on: 0)
+        plan.set(top, on: 2)
+        let own = try PDFWork.open(plan.cropped(PDFWork.open(Data(contentsOf: file))))
+        XCTAssertEqual(own.page(at: 0)!.shownSize.width, sizes[0].width / 2, accuracy: 1)
+        XCTAssertEqual(own.page(at: 0)!.shownSize.height, sizes[0].height, accuracy: 1)
+        XCTAssertEqual(own.page(at: 1)!.shownSize.width, sizes[1].width, accuracy: 1)
+        XCTAssertEqual(own.page(at: 2)!.shownSize.height, sizes[2].height / 4, accuracy: 1)
+        plan.setEveryPage(true, showing: 0)
+        let all = try PDFWork.open(plan.cropped(PDFWork.open(Data(contentsOf: file))))
+        for index in 0..<3 { XCTAssertEqual(all.page(at: index)!.shownSize.width, sizes[index].width / 2, accuracy: 1) }
+    }
+}
+
 final class ContactTests: XCTestCase {
     func testOnlyARealAddressIsShown() throws {
         XCTAssertEqual(AppInfo.address(in: " help@example.com\n"), "help@example.com")
@@ -581,7 +628,9 @@ final class ReaderModelTests: XCTestCase {
         defer { Drafts.clear() }
         let model = try open("beta")
         let wide = model.document.page(at: 0)!.bounds(for: .cropBox).width
-        model.coverDraft = { try CropView.cropped($0, page: 0, keep: CGRect(x: 0, y: 0, width: 0.5, height: 1)) }
+        var plan = CropPlan()
+        plan.set(CGRect(x: 0, y: 0, width: 0.5, height: 1), on: 0)
+        model.coverDraft = { [plan] in try plan.cropped($0) }
         model.keepDraft()
         model.waitForDraft()
         let draft = try PDFWork.open(Data(contentsOf: XCTUnwrap(Drafts.files.first)))

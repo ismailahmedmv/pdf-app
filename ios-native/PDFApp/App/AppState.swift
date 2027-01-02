@@ -184,7 +184,16 @@ final class AppState: ObservableObject {
         busy = false
     }
 
-    func open(_ url: URL, with tool: Tool? = nil) {
+    /// A match in the search of all files, shown when its file is open.
+    struct Finding {
+        var words: String
+        var page: Int
+        var number: Int
+    }
+    private var finding: Finding?
+
+    func open(_ url: URL, with tool: Tool? = nil, at finding: Finding? = nil) {
+        self.finding = finding
         if let reader {
             if reader.cover != nil {
                 // Opens when the person has finished there.
@@ -286,6 +295,8 @@ final class AppState: ObservableObject {
         model.leave = { [weak self, weak model] in if let self, let model, self.reader === model { self.closeReader() } }
         if !isRecovered { Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil) }
         reader = model
+        if let finding { model.find(finding.words, page: finding.page, number: finding.number) }
+        finding = nil
         if let tool { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if model.isInFront { model.start(tool) } } }
     }
 
@@ -425,6 +436,7 @@ final class AppState: ObservableObject {
             library.forgetAll()
             library.ownFiles.forEach { try? library.delete($0) }
             SignatureStore.remove()
+            try? DetailsStore.removeAll()
             for key in ["layout", "darkPages", "hasPencil", "pencilOnly"] { UserDefaults.standard.removeObject(forKey: key) }
         }
         if let place = arguments.firstIndex(of: "-files"), arguments.count > place + 1 {

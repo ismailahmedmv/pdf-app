@@ -125,7 +125,16 @@ struct ToolRow: View {
 struct SearchView: View {
     @EnvironmentObject private var app: AppState
     @EnvironmentObject private var library: Library
+    @StateObject private var inside = SavedSearch()
     @State private var query = ""
+    /// Files whose matches are all shown. The others show the first few.
+    @State private var whole: Set<String> = []
+
+    /// A new search starts when the words or the files change.
+    private struct Wanted: Equatable {
+        var words: String
+        var files: [Library.OwnFile]
+    }
 
     private func matches(_ name: String) -> Bool { name.localizedStandardContains(query.trimmingCharacters(in: .whitespaces)) }
 
@@ -138,7 +147,7 @@ struct SearchView: View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("File or tool name", text: $query)
+                TextField("Words, file or tool", text: $query)
                     .submitLabel(.search)
                     .autocorrectionDisabled()
                     .textInputAutocapitalization(.never)
@@ -155,9 +164,9 @@ struct SearchView: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
             if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                EmptyNote(symbol: "magnifyingglass", title: String(localized: "Find a file or a tool"), detail: String(localized: "To search inside a PDF, open it first."))
+                EmptyNote(symbol: "magnifyingglass", title: String(localized: "Find a file or a tool"), detail: String(localized: "This also finds words inside the PDFs that are saved in this app."))
                     .frame(maxHeight: .infinity)
-            } else if recents.isEmpty, own.isEmpty, tools.isEmpty {
+            } else if recents.isEmpty, own.isEmpty, tools.isEmpty, inside.found.isEmpty, !isSearching, inside.closed == 0 {
                 EmptyNote(symbol: "magnifyingglass", title: String(localized: "Nothing found"), detail: String(localized: "Check the spelling, or look for the file in Files."))
                     .frame(maxHeight: .infinity)
             } else {
@@ -173,9 +182,51 @@ struct SearchView: View {
                     if !tools.isEmpty {
                         Section("Tools") { ForEach(tools) { tool in ToolRow(tool: tool) { app.start(tool) } } }
                     }
+                    insideFiles
                 }
             }
         }
         .placeTitle(String(localized: "Search"))
+        .task(id: Wanted(words: query, files: library.ownFiles)) {
+            // Wait until the person stops typing.
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            if inside.searchedFor != WordSearch.wanted(query) { whole = [] }
+            await inside.search(query, in: library.ownFiles)
+        }
+        .onDisappear { Task { await inside.forget() } }
+    }
+
+    /// Also in the moment before a search starts.
+    private var isSearching: Bool {
+        let words = WordSearch.wanted(query)
+        return SavedSearch.isEnough(words) && (inside.isRunning || inside.searchedFor != words)
+    }
+
+    @ViewBuilder private var insideFiles: some View {
+        ForEach(inside.found) { file in
+            Section {
+                ForEach(whole.contains(file.id) ? file.matches : Array(file.matches.prefix(3))) { match in
+                    Button { app.open(file.url, at: AppState.Finding(words: inside.searchedFor, page: match.page, number: match.number)) } label: {
+                        SnippetRow(words: match.words, page: match.page)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("found-\(match.id)")
+                }
+                if file.matches.count > 3, !whole.contains(file.id) {
+                    Button("Show \(file.matches.count - 3) more") { whole.insert(file.id) }
+                }
+            } header: { Text("Inside “\(FileNames.base(file.url.lastPathComponent))”").textCase(nil) } footer: {
+                if file.hasMore, whole.contains(file.id) { Text("There are more in this file. Open it to see all of them.") }
+            }
+        }
+        if isSearching {
+            HStack(spacing: 12) {
+                ProgressView()
+                Text("Searching inside your saved PDFs").foregroundStyle(.secondary)
+            }
+        } else if inside.closed > 0 {
+            Text("Files with a password and damaged files were not searched: \(inside.closed)").font(.footnote).foregroundStyle(.secondary)
+        }
     }
 }

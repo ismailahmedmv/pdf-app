@@ -226,7 +226,7 @@ final class EditOverlay: UIView, UITextViewDelegate {
         if field.textColor != color { field.textColor = color }
         field.backgroundColor = UIColor.systemBlue.withAlphaComponent(isDark ? 0.25 : 0.1)
         let leftwards = line.isLeftwards
-        let side: NSTextAlignment = leftwards ? .right : .left, way: NSWritingDirection = leftwards ? .rightToLeft : .leftToRight
+        let side: NSTextAlignment = line.keepsEnd ? .right : .left, way: NSWritingDirection = leftwards ? .rightToLeft : .leftToRight
         if !line.text.isEmpty, field.baseWritingDirection(for: field.beginningOfDocument, in: .forward) != way,
            let all = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument) { field.setBaseWritingDirection(way, for: all) }
         if field.textAlignment != side { field.textAlignment = side }
@@ -240,8 +240,8 @@ final class EditOverlay: UIView, UITextViewDelegate {
             base = field.layoutManager.lineFragmentRect(forGlyphAt: 0, effectiveRange: nil).minY + field.layoutManager.location(forGlyphAt: 0).y
         }
         underline.frame = CGRect(x: 0, y: field.bounds.height, width: width, height: 1.5)
-        let hold = CGPoint(x: leftwards ? width : 0, y: base)
-        let target = place(leftwards ? line.end : line.start, typing.page, page)
+        let hold = CGPoint(x: line.keepsEnd ? width : 0, y: base)
+        let target = place(line.keepsEnd ? line.end : line.start, typing.page, page)
         let turn = CGAffineTransform(rotationAngle: CGFloat(page.rotation - line.turn) * .pi / 180)
         let away = CGPoint(x: hold.x - field.bounds.midX, y: hold.y - field.bounds.midY).applying(turn)
         field.center = CGPoint(x: target.x - away.x, y: target.y - away.y)

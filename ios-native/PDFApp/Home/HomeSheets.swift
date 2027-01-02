@@ -155,6 +155,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section("Kept on this device") {
+                    NavigationLink("Your details for forms") { DetailsView() }.accessibilityIdentifier("details")
                     Button(role: .destructive) { askingSignature = true } label: { DeleteLabel("Delete my signature") }
                         .disabled(!hasSignature)
                         .confirmationDialog("Delete your signature?", isPresented: $askingSignature, titleVisibility: .visible) {

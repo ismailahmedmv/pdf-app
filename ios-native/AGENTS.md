@@ -11,10 +11,10 @@ work on the device, no server, no account, few parts to maintain, our own words 
 | --- | --- |
 | `Config` | The name people see, the version and the app id (`App.xcconfig`), and `Info.plist` |
 | `PDFApp/App` | Start, `AppState` (tabs, opening files, starting tools), keyboard shortcuts, colours and small shared views |
-| `PDFApp/Files` | The app's folder, recent files, reading files from other apps, and Apple's own windows |
+| `PDFApp/Files` | The app's folder, recent files, unsaved work, the search inside saved files, reading files from other apps, and Apple's own windows |
 | `PDFApp/Home` | The four tabs, and the windows that open from them |
 | `PDFApp/Reader` | `ReaderModel` holds one open PDF, its changes and undo. `PDFScreen` holds Apple's PDF view and the gestures |
-| `PDFApp/Marks` | Comments, placed text and ticks, signatures |
+| `PDFApp/Marks` | Comments, placed text and ticks, signatures, and the details that the person keeps for forms |
 | `PDFApp/Tools` | Arrange, crop, combine, make smaller, password, save as pictures or text, recognise words |
 | `PDFApp/Engine` | `PDFWork`: everything that makes a new PDF. `PageEditor`: changes words and pictures that are part of a page. No screen code |
 
@@ -49,8 +49,22 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
   somebody zooms in, and a shape doesn't.
 - **Unsaved work is written down by itself.** `ReaderModel.draftSoon` does it a few seconds after every change, and
   `leftTheScreen` when the app goes out of sight. Arrange and Crop take part through `coverDraft`. `Drafts` holds one file
-  for each start of the app, which a save or a decision to leave removes. What an earlier start left behind is moved to
-  Files and the app says so.
+  for each start of the app, which a save or a decision to leave removes. What an earlier start left behind stays there, out of
+  backups and out of the Files app, and the app asks whether to open, save or delete it. Never move it to the app's folder without
+  that yes: it can be somebody else's file. Opened work (`ReaderModel.recovered`) goes from there when it is saved, given up, or
+  in a newer draft.
+- **Working copies belong to a `WorkingFiles`,** which deletes their folder when nothing uses it any more. Hold on to it for as long as
+  PDFKit or another app reads the file. Everything there is protected until the device is first unlocked. Full protection would stop
+  a long save when the screen locks. `removeWorkingFolder` leaves files from every other place alone.
+- **A list that can't be read is never written over.** `Library` takes the recent files one by one, puts a damaged list aside, and
+  writes nothing while the list is there but can't be read.
+- **A form and attached files are lost with the password,** because PDFKit can only take it off by moving the pages.
+  `PDFWork.unlocked` refuses that until the person has said yes. The copy for the printer needs no question.
+- **The person's details are kept only when they ask for it** (`DetailsStore`), in the window for text in "Fill in and sign" or in the
+  row over the keyboard in a field of a form (`FieldDetails`). Settings shows and deletes them.
+- **The search inside saved files keeps nothing on the disk.** `SavedTexts` reads copies away from the screen and holds the words in
+  memory until the person leaves the Search tab. It finds words in the same way as PDFKit (`WordSearch`), so that the reader can
+  go on with the match that was chosen. Locked and damaged files are counted and not searched.
 - **It is written away from the screen.** PDFKit can't write a document that changes, so everything in `ReaderModel` that
   changes one calls `waitForDraft` first. PDFKit changes forms by itself, so those are written on the main thread.
 - **Save, Share and a copy are made in the same queue** (`ReaderModel.fileToSend`). The file is finished in a working folder
@@ -77,11 +91,14 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **`PageLines` decides what a line is.** A page has only pieces of text at places. Columns, table cells and boxes to tick
   stay apart: it looks at rules and colours between them, at the room, and at what the rows above and below do. The shared
   app has the same rules in `page_lines.dart`, so change both. Lines come in the order in which the page draws them.
+- **The lines around a line count too** (`LineWay`, which is `waysOf` in the shared app). A number in a column that ends at the right keeps
+  that end (`EditLine.endsInColumn`), and a line with more English than Dhivehi letters goes from right to left among lines that do.
 - **`LineText` decides what a line says**, from the places of its letters and the order in which they are drawn. A vowel sign
   of Dhivehi goes with the letter drawn beside it. Office programs say at each place which letters a shape stands for
   (`/ActualText`), and that wins over the font's list when it is the same letter. Brackets are turned in pairs, and wide room
   becomes several spaces. Numbers, their signs and brackets follow the rules of Unicode for two directions (UAX #9): a date
-  with "-" is seen turned round after Dhivehi and Arabic words, but not after Hebrew ones. `dhivehi.txt`, `signs.txt` and
+  with "-" is seen turned round after Dhivehi and Arabic words, but not after Hebrew ones. "<" and ">" beside a number are no brackets and go with the line. In a line from right to left a file without
+  `/ActualText` says what they look like, so they are turned, or the line would look different when it is written again. `dhivehi.txt`, `signs.txt` and
   `numbers.txt` in `test/fixtures/edit` say how the samples must read.
 - **PDFKit's copy forgets letters.** A shape that stands for a letter and its vowel sign is not in the lists of letters of the
   copy, and `/ActualText` is gone. So `OriginalPage` reads the original page through Core Graphics, and `PageInstructions`
@@ -165,6 +182,7 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 - **After the app has saved a file from an office program, the Dhivehi in it can no longer be edited,** because PDFKit drops the
   letters. In the same way, a line that was changed in the other app can then only be deleted, and search doesn't
   find it any more, because PDFKit drops its unseen words with every save. Until the file is closed, both can still be edited. A few lines that mix Dhivehi and English still read in the wrong order.
+- **Whole numbers that are all as wide as each other** don't show on which side they are aligned, so they keep their left end.
 - **Bookmarks are kept in the app**, not in the PDF.
 - **Recognise words uses PDFKit's own way** (`saveTextFromOCROption`), on the device. It can't read Dhivehi.
 - **The Dhivehi texts were written by an AI.** Someone who speaks it well must read them through before a store release.
@@ -174,12 +192,13 @@ the screen. And a tap in the middle of a page of `turned.pdf` can hit a field th
 
 ## What is left
 
-1. Try it on a real iPhone and iPad: finger and pencil drawing, the scanner, printing, sharing, VoiceOver, a large file.
-   None of this can be tested in a simulator or was tried yet.
+1. Try the rest on a real iPhone and iPad: the pencil, the scanner, printing, VoiceOver and a large file. None of this can be
+   tested in a simulator. Opening, a note, a signature, saving and sharing were tried on a real device and work. A typed signature
+   looked coarse there, and is a shape since then. That repair has not been seen on a device yet.
 2. Open saved files in other PDF apps on other systems.
 3. Try the oldest system it supports, iOS 16.4. GitHub's Macs only have newer ones.
-4. The second test version. Everything after 72c4d2b needs a security review and a full test first. Sending it needs no yes,
-   but the owner was asked for first impressions of the first version, so that they can go in.
+4. The second test version. Everything after 72c4d2b needs a security review and a full test first. Sending it needs no yes.
+   `PRIVACY.md` has to name the details for forms before that.
 5. App Store: screenshots, texts and the answers that the store asks for. The account, the signing and TestFlight work.
 
 What the owner has to choose, what needs no question, and the ideas that are not chosen yet are in

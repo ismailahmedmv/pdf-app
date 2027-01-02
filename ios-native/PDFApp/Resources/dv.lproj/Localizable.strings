@@ -106,9 +106,7 @@
 "More for %@" = "%@ އާ ބެހޭ އިތުރު ކަންތައްތައް";
 "Delete “%@”?" = "“%@” ފޮހެލަންވީތަ؟";
 "It is deleted from this device. This can't be undone." = "މި ޑިވައިހުން އެ ފޮހެވޭނެއެވެ. އެއަށްފަހު އަނބުރާ ނުގެނެވޭނެއެވެ.";
-"File or tool name" = "ފައިލެއްގެ ނުވަތަ ޓޫލެއްގެ ނަން";
 "Find a file or a tool" = "ފައިލެއް ނުވަތަ ޓޫލެއް ހޯދާ";
-"To search inside a PDF, open it first." = "ޕީޑީއެފް އެއްގެ ތެރެއިން ހޯދުމަށް ފުރަތަމަ އެ ހުޅުއްވާށެވެ.";
 "Nothing found" = "އެއްޗެއް ނުފެނުނު";
 "Check the spelling, or look for the file in Files." = "އިމްލާ ބައްލަވާށެވެ. ނުވަތަ ފައިލްތަކުން ފައިލް ހޯއްދަވާށެވެ.";
 "Recent" = "ފަހުން ހުޅުވި";
@@ -375,6 +373,8 @@
 "Pictures are fine on a screen" = "ސްކްރީނުން ބަލަން ފޮޓޯތައް އެކަށީގެންވާ ވަރަށް ސާފު";
 "Open this link?" = "މި ލިންކް ހުޅުވަންވީތަ؟";
 "This kind of link can't be opened here." = "މި ބާވަތުގެ ލިންކެއް މިތަނުން ނުހުޅުވޭނެއެވެ.";
+"%lld pages are cropped" = "%lld ޞަފްޙާގެ ކައިރިތައް ކަނޑައިފި";
+"Each page keeps its own frame. Pages with a frame: %lld" = "ކޮންމެ ޞަފްޙާއަކަށް އަމިއްލަ ފްރޭމެއް އޮންނާނެއެވެ. ފްރޭމު ޖަހާފައިވާ ޞަފްޙާތައް: %lld";
 "Every page is cropped" = "ހުރިހާ ޞަފްޙާއެއްގެ ކައިރިތައް ކަނޑައިފި";
 "Page %lld is cropped" = "ޞަފްޙާ %lld ގެ ކައިރިތައް ކަނޑައިފި";
 "The app can't keep your unsaved work safe. There may be too little free space. Save your work soon." = "ސޭވްނުކޮށް ހުރި މަސައްކަތް ރައްކާކޮށެއް ނުބެހެއްޓޭނެއެވެ. ހުސްޖާގަ މަދުވެފައި އޮތުން އެކަށީގެންވެއެވެ. މަސައްކަތް އަވަހަށް ސޭވްކުރައްވާށެވެ.";
@@ -408,3 +408,28 @@
 "Someone signed it with a certificate. If you edit it, the signature is no longer valid in your copy. The original stays as it is." = "މި ފައިލުގައި ޑިޖިޓަލް ސެޓްފިކެޓަކުން ސޮއިކޮށްފައިވެއެވެ. އެޑިޓްކޮށްފިނަމަ، ތިޔަ ކޮޕީގައި އެ ސޮއި ސައްޙައެއް ނުވާނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.";
 "Go back" = "އެނބުރި ދޭ";
 "Go on" = "ކުރިއަށް ދޭ";
+
+/* Search results, and details for forms */
+"Search results" = "ހޯދުމުން ފެނުނު ތަންތަން";
+"Type a word, and every place where it stands is listed here." = "ބަހެއް ލިޔުއްވާށެވެ. އެ ބަސް އޮތް ހުރިހާ ތަނެއް މިތަނުން ފެންނާނެއެވެ.";
+"Check the spelling. A scan has no words before they are recognised." = "އިމްލާ ބައްލަވާށެވެ. ސްކޭނެއްގައި ބަސްތައް ހުންނާނީ އެ ބަސްތައް ދެނެގަތުމުންނެވެ.";
+"Words, file or tool" = "ބަސް، ފައިލް ނުވަތަ ޓޫލް";
+"This also finds words inside the PDFs that are saved in this app." = "މި އެޕުގައި ސޭވްކޮށްފައިވާ ޕީޑީއެފްތަކުގެ ތެރޭގައިވާ ބަސްތައް ވެސް މިތަނުން ހޯދޭނެއެވެ.";
+"Show %lld more" = "އިތުރު %lld ދައްކާ";
+"Inside “%@”" = "“%@” ގެ ތެރެއިން";
+"There are more in this file. Open it to see all of them." = "މި ފައިލުގައި އިތުރަށް އެބަހުއްޓެވެ. ހުރިހާ އެއްޗެއް ބެއްލެވުމަށް ފައިލް ހުޅުއްވާށެވެ.";
+"Searching inside your saved PDFs" = "ސޭވްކޮށްފައިވާ ޕީޑީއެފްތަކުގެ ތެރެއިން ހޯދަނީ";
+"Files with a password and damaged files were not searched: %lld" = "ޕާސްވޯޑް ޖަހާފައިވާ އަދި ހަލާކުވެފައިވާ ފައިލްތަކުގެ ތެރެއިން ނުހޯދޭ: %lld";
+"Your details" = "ތިޔަބޭފުޅާގެ މަޢުލޫމާތު";
+"Your details for forms" = "ފޯމުތަކަށް ބޭނުންވާ ތިޔަބޭފުޅާގެ މަޢުލޫމާތު";
+"Keep for the next form" = "ދެން އަންނަ ފޯމަށް ރައްކާކުރޭ";
+"Kept" = "ރައްކާކުރެވިއްޖެ";
+"Kept only inside this app. You can delete it in Settings." = "ރައްކާކުރެވޭނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ. އެ ފޮހެލެވޭނީ ސެޓިންގްސްއިންނެވެ.";
+"Kept only inside this app, to fill in forms with a tap." = "މި މަޢުލޫމާތު ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ. އެއީ އެއް ޖެހުމުން ފޯމުތައް ފުރިހަމަކުރެވޭނެހެންނެވެ.";
+"None yet. You can keep your name or address when you fill in a form." = "އަދި އެއްޗެއް ނެތެވެ. ފޯމެއް ފުރިހަމަކުރައްވާއިރު ނަން ނުވަތަ އެޑްރެސް ރައްކާކުރެވިދާނެއެވެ.";
+"Delete all" = "ހުރިހާ އެއްޗެއް ފޮހެލާ";
+"Delete “%@”" = "“%@” ފޮހެލާ";
+"Delete all your details?" = "ތިޔަބޭފުޅާގެ ހުރިހާ މަޢުލޫމާތެއް ފޮހެލަންވީތަ؟";
+"This couldn't be deleted." = "މިއެއް ފޮހެއެއް ނުލެވުނެވެ.";
+"This text is too long to keep for the next form." = "މި ލިޔުން ދިގުކަމުން ދެން އަންނަ ފޯމަށް ރައްކައެއް ނުކުރެވޭނެއެވެ.";
+"This couldn't be kept for the next form." = "މިއެއް ދެން އަންނަ ފޯމަށް ރައްކައެއް ނުކުރެވުނެވެ.";

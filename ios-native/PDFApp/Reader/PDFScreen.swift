@@ -7,6 +7,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     let pdfView = MarkablePDFView()
     private let overlay = Overlay()
     private lazy var editOverlay = EditOverlay(screen: self)
+    private lazy var fieldDetails = FieldDetails(screen: self)
     private let liveStroke = CAShapeLayer()
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
     private lazy var drag = UIPanGestureRecognizer(target: self, action: #selector(dragged))
@@ -32,6 +33,7 @@ final class PDFScreen: UIViewController, UIGestureRecognizerDelegate, PDFViewDel
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .secondarySystemBackground
+        _ = fieldDetails
         pdfView.backgroundColor = .secondarySystemBackground
         pdfView.frame = view.bounds
         pdfView.autoresizingMask = [.flexibleWidth, .flexibleHeight]

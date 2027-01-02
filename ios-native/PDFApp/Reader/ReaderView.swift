@@ -23,12 +23,14 @@ struct ReaderView: View {
                 }
                 pages
                 // Comments that change while the pages are edited would be lost with the version from before.
-                if wide, model.sidePanelShown, model.mode != .edit {
+                if wide, model.searching ? model.resultsShown : model.sidePanelShown, model.mode != .edit {
                     Divider().ignoresSafeArea()
-                    PanelView(model: model) { model.sidePanelShown = false }
-                        .padding(.top, model.barsShown ? topHeight : 0)
-                        .frame(width: 330)
-                        .transition(.move(edge: .trailing))
+                    Group {
+                        if model.searching { SearchResults(model: model) { model.resultsShown = false } } else { PanelView(model: model) { model.sidePanelShown = false } }
+                    }
+                    .padding(.top, model.barsShown ? topHeight : 0)
+                    .frame(width: 330)
+                    .transition(.move(edge: .trailing))
                 }
             }
             if model.barsShown { topBar.transition(.move(edge: .top).combined(with: .opacity)) }
@@ -51,9 +53,11 @@ struct ReaderView: View {
         .glides(model.barsShown)
         .glides(model.allToolsShown)
         .glides(model.sidePanelShown)
+        .glides(model.resultsShown)
         // Both panels together leave too little for the page on a small iPad.
         .onChange(of: model.allToolsShown) { if $0, room < 1000 { model.sidePanelShown = false } }
         .onChange(of: model.sidePanelShown) { if $0, room < 1000 { model.allToolsShown = false } }
+        .onChange(of: model.resultsShown) { if $0, room < 1000 { model.allToolsShown = false } }
         .onChange(of: room) { if $0 < 1000, model.allToolsShown, model.sidePanelShown { model.allToolsShown = false } }
         .onChange(of: model.cover) { cover in
             // A file that came from another app while pages were being arranged or cropped.
@@ -352,10 +356,13 @@ private struct SearchBar: View {
             .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
             IconButton(name: String(localized: "Previous match"), symbol: "chevron.up") { model.showMatch(model.matchIndex - 1) }.disabled(model.matches.isEmpty)
             IconButton(name: String(localized: "Next match"), symbol: "chevron.down") { model.showMatch(model.matchIndex + 1) }.disabled(model.matches.isEmpty)
+            IconButton(name: String(localized: "Show as a list"), symbol: "list.bullet") { model.showResults() }
+                .disabled(model.matches.isEmpty && !model.resultsShown).accessibilityIdentifier("search-results")
             Button("Done") { model.closeSearch() }.keyboardShortcut(".").padding(.trailing, 6).frame(minHeight: 44)
         }
         .padding(.leading, 6)
-        .onAppear { typing = true }
+        // Words that were searched in all files are there already, and the keyboard would hide the page.
+        .onAppear { typing = model.query.isEmpty }
         .task(id: model.query) {
             // Wait until the person stops typing.
             try? await Task.sleep(for: .milliseconds(400))

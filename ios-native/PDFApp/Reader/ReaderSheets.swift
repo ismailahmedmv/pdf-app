@@ -11,13 +11,14 @@ struct ReaderSheetView: View {
             WordsView(title: String(localized: "New note"), words: "", action: String(localized: "Add")) { model.addNote($0, at: spot) }
         case .comment(let entry): CommentView(model: model, entry: entry)
         case .newText(let spot):
-            WordsView(title: String(localized: "Add text"), words: "", action: String(localized: "Place")) { words in
+            WordsView(title: String(localized: "Add text"), words: "", action: String(localized: "Place"), offersDetails: model.mode == .fill) { words in
                 if !words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { model.place(.text(words), at: spot) }
             }
         case .editText(let item):
             WordsView(title: String(localized: "Change the words"), words: item.contents ?? "", action: String(localized: "Done")) { model.setText($0, on: item) }
         case .signature(let spot): SignatureView(model: model, spot: spot)
         case .panel: PanelView(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
+        case .results: SearchResults(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .allTools: AllToolsList(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .save: SaveView(model: model)
         case .share(let files): ShareSheet(files: files).presentationDetents([.medium, .large])
@@ -42,24 +43,39 @@ struct WordsView: View {
     let title: String
     @State var words: String
     let action: String
+    /// Whether what the person kept for forms can be put in here, and these words kept too.
+    var offersDetails = false
     let done: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @FocusState private var typing: Bool
     @State private var before: String?
+    @State private var details: [String] = []
+    @State private var keeps = false
+    @State private var message: String?
 
     var body: some View {
         NavigationStack {
-            TextEditor(text: $words)
-                .focused($typing)
-                .font(.body)
-                .padding(12)
-                .accessibilityIdentifier("words")
+            VStack(spacing: 0) {
+                TextEditor(text: $words)
+                    .focused($typing)
+                    .font(.body)
+                    .padding(12)
+                    .accessibilityIdentifier("words")
+                if offersDetails { detailsRow }
+            }
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(action) {
+                            if keeps {
+                                do { try DetailsStore.add(words) } catch {
+                                    keeps = false
+                                    message = error.localizedDescription
+                                    return
+                                }
+                            }
                             dismiss()
                             done(words)
                         }
@@ -67,12 +83,43 @@ struct WordsView: View {
                     }
                 }
         }
+        .problem($message)
         .onAppear {
             before = words
             typing = true
+            if offersDetails { details = DetailsStore.load() }
         }
         .interactiveDismissDisabled(before != nil && before != words)
-        .presentationDetents([.height(260), .medium])
+        .presentationDetents([.height(offersDetails ? 340 : 260), offersDetails ? .large : .medium])
+    }
+
+    private var detailsRow: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if !details.isEmpty {
+                Text("Your details").font(.caption).foregroundStyle(.secondary)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(details, id: \.self) { text in
+                            Button { words = text } label: {
+                                Text(verbatim: FieldDetails.line(text)).lineLimit(1).frame(maxWidth: 220).fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 12).frame(minHeight: 36)
+                                    .background(Color(.secondarySystemBackground), in: Capsule())
+                                    .frame(minHeight: 44)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            // Never for what is kept already.
+            Toggle("Keep for the next form", isOn: $keeps).tint(.accentColor)
+                .disabled(words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || details.contains(words))
+                .accessibilityIdentifier("keep-details")
+            if keeps { Text("Kept only inside this app. You can delete it in Settings.").font(.caption).foregroundStyle(.secondary) }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
 }
 

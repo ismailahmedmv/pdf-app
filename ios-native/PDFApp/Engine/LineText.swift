@@ -66,7 +66,8 @@ struct LineText: Equatable {
     }
 
     /// `shapes` are in the order in which the page draws them. Nil when some letters aren't known.
-    init?(_ shapes: [Shape], size: CGFloat, isFixed: Bool = false) {
+    /// `isAmongLeftwards` is for a line that the lines around it show to run from right to left, when its own words don't.
+    init?(_ shapes: [Shape], size: CGFloat, isFixed: Bool = false, isAmongLeftwards: Bool = false) {
         var places: [Place] = [], marks: [(text: String, at: CGFloat, owner: Int?)] = []
         /// The place of each shape among `places`.
         var known: [Int: Int] = [:]
@@ -107,7 +108,7 @@ struct LineText: Equatable {
         if left > 0 { places = places.enumerated().sorted { ($0.element.middle, $0.offset) < ($1.element.middle, $1.offset) }.map(\.element) }
         var seen = LineText.spaced(places, size: size, isFixed: isFixed)
         let turned = LineText.turnedPair(seen)
-        isLeftwards = LineText.wayOfBrackets(seen) ?? (left > right || left > 0 && (LineText.startsWithNumber(seen) || !turned.isEmpty))
+        isLeftwards = LineText.wayOfBrackets(seen) ?? (left > right || left > 0 && (isAmongLeftwards || LineText.startsWithNumber(seen) || !turned.isEmpty))
         if left == 0 { for at in turned { seen[at].text = LineText.turned(seen[at].text) } }
         text = LineText.written(LineText.inOrder(seen, isLeftwards: isLeftwards))
     }
@@ -247,7 +248,9 @@ struct LineText: Equatable {
             // does a file that says what it is where the font doesn't.
             var open: [[Int]] = Array(repeating: [], count: LineText.brackets.count / 2), looks: [Int: Bool] = [:], paired = Set<Int>()
             let isSure = places.contains(where: \.isSure)
-            for right in brackets {
+            // "<" and ">" beside a number are "less than" and "more than". They are no pair, prove nothing and go with the line.
+            func isCompared(_ at: Int) -> Bool { ["<", ">"].contains(places[at].text) && [at - 1, at + 1].contains { seen.indices.contains($0) && isNumber(seen[$0].text) } }
+            for right in brackets where !isCompared(right) {
                 let kind = kind(places[right].text)
                 guard let left = open[kind].last, places[left].text == turned(places[right].text) else { open[kind].append(right); continue }
                 for kind in open.indices { while let one = open[kind].last, one >= left { open[kind].removeLast() } }

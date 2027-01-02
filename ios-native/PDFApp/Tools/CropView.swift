@@ -1,29 +1,65 @@
 import PDFKit
 import SwiftUI
 
+/// What stays of each page: a frame of its own for every page, or one frame for all of them. Frames are parts of the
+/// page from 0 to 1, from the top left as shown.
+struct CropPlan: Equatable, Sendable {
+    static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+    private(set) var everyPage = false
+    private var frames: [Int: CGRect] = [:]
+    private var shared = CropPlan.whole
+
+    func frame(of page: Int) -> CGRect { everyPage ? shared : frames[page] ?? Self.whole }
+
+    mutating func set(_ frame: CGRect, on page: Int) {
+        if everyPage { shared = frame } else { frames[page] = frame == Self.whole ? nil : frame }
+    }
+
+    /// The page in sight keeps its frame. The other pages get theirs back when they no longer share one.
+    mutating func setEveryPage(_ on: Bool, showing page: Int) {
+        guard on != everyPage else { return }
+        let now = frame(of: page)
+        everyPage = on
+        set(now, on: page)
+    }
+
+    var isChanged: Bool { everyPage ? shared != Self.whole : !frames.isEmpty }
+    /// Pages with a frame of their own, in order.
+    var pages: [Int] { frames.keys.sorted() }
+
+    func cropped(_ copy: PDFDocument) throws -> Data {
+        var boxes: [Int: CGRect] = [:]
+        for index in everyPage ? Array(0..<copy.pageCount) : pages {
+            if let page = copy.page(at: index) { boxes[index] = page.box(showing: frame(of: index)) }
+        }
+        return try PDFWork.crop(copy, boxes: boxes)
+    }
+}
+
 struct CropView: View {
     @ObservedObject var model: ReaderModel
     @Environment(\.dismiss) private var dismiss
     @State private var index = 0
     @State private var picture: UIImage?
-    /// What to keep, as parts of the page from 0 to 1, from the top left as shown.
-    @State private var keep = CGRect(x: 0, y: 0, width: 1, height: 1)
+    @State private var plan = CropPlan()
     @State private var start: CGRect?
-    @State private var everyPage = false
     @State private var leaving = false
     @State private var busy = false
     @State private var message: String?
 
-    private let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+    private let whole = CropPlan.whole
+    /// The frame of the page in sight.
+    private var keep: CGRect { plan.frame(of: index) }
 
     var body: some View {
         VStack(spacing: 0) {
             ZStack {
                 Text("Crop pages").font(.headline)
                 HStack {
-                    IconButton(name: String(localized: "Close"), symbol: "xmark") { if keep == whole { dismiss() } else { leaving = true } }.keyboardShortcut(.cancelAction)
+                    IconButton(name: String(localized: "Close"), symbol: "xmark") { if plan.isChanged { leaving = true } else { dismiss() } }.keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Done", action: finish).keyboardShortcut(.return).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44).disabled(keep == whole)
+                    Button("Done", action: finish).keyboardShortcut(.return).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44).disabled(!plan.isChanged)
                 }
             }
             .padding(.horizontal, 6)
@@ -52,9 +88,16 @@ struct CropView: View {
                     Text("Page \(index + 1) of \(model.pageCount)").font(.subheadline.monospacedDigit())
                     IconButton(name: String(localized: "Next page"), symbol: "chevron.forward") { show(index + 1) }.disabled(index >= model.pageCount - 1)
                     Spacer()
-                    Button("Whole page") { keep = whole }.disabled(keep == whole).frame(minHeight: 44)
+                    Button("Whole page") { plan.set(whole, on: index) }.disabled(keep == whole).frame(minHeight: 44)
                 }
-                Toggle("Crop every page in the same way", isOn: $everyPage).tint(.accentColor)
+                if model.pageCount > 1 {
+                    Toggle("Crop every page in the same way", isOn: Binding(get: { plan.everyPage }, set: { plan.setEveryPage($0, showing: index) })).tint(.accentColor)
+                    // Always there, or the page would move under the finger.
+                    if !plan.everyPage {
+                        Text("Each page keeps its own frame. Pages with a frame: \(plan.pages.count)")
+                            .font(.caption).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
                 Text("Cropping hides the edges. What was there is still inside the file, so don't use it to remove private details.")
                     .font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -72,8 +115,7 @@ struct CropView: View {
             Button("Keep working", role: .cancel) {}
         }
         .onAppear { show(model.pageIndex) }
-        .onChange(of: keep) { _ in noteDraft() }
-        .onChange(of: everyPage) { _ in noteDraft() }
+        .onChange(of: plan) { _ in noteDraft() }
         .onDisappear { model.coverClosed() }
         .problem($message)
     }
@@ -81,7 +123,7 @@ struct CropView: View {
     private func show(_ next: Int) {
         guard let page = model.document.page(at: next) else { return }
         index = next
-        if !everyPage { keep = whole }
+        start = nil
         picture = DarkPage.withoutDark { PDFWork.picture(of: page, longestSide: 1400) }
     }
 
@@ -136,7 +178,7 @@ struct CropView: View {
                         let maxX = left ? keep.maxX : max(min(keep.maxX + step, 1), keep.minX + 0.08)
                         let minY = top ? min(max(keep.minY - step, 0), keep.maxY - 0.08) : keep.minY
                         let maxY = top ? keep.maxY : max(min(keep.maxY + step, 1), keep.minY + 0.08)
-                        keep = CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+                        plan.set(CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY), on: index)
                     }
                     .accessibilityLabel(cornerName(top: top, left: left))
                     .accessibilityIdentifier("corner-\(corner)")
@@ -149,7 +191,7 @@ struct CropView: View {
             .onChanged { drag in
                 let from = start ?? keep
                 start = from
-                keep = change(from, drag.translation.width / size.width, drag.translation.height / size.height)
+                plan.set(change(from, drag.translation.width / size.width, drag.translation.height / size.height), on: index)
             }
             .onEnded { _ in start = nil }
     }
@@ -159,23 +201,14 @@ struct CropView: View {
         return left ? String(localized: "Bottom left corner") : String(localized: "Bottom right corner")
     }
 
-    /// `page` is nil for every page.
-    nonisolated static func cropped(_ copy: PDFDocument, page: Int?, keep: CGRect) throws -> Data {
-        var boxes: [Int: CGRect] = [:]
-        for place in page.map({ [$0] }) ?? Array(0..<copy.pageCount) {
-            if let page = copy.page(at: place) { boxes[place] = page.box(showing: keep) }
-        }
-        return try PDFWork.crop(copy, boxes: boxes)
-    }
-
     private func noteDraft() {
-        let page = everyPage ? nil : index, keep = keep
-        model.coverDraft = keep == whole ? nil : { try Self.cropped($0, page: page, keep: keep) }
+        let plan = plan
+        model.coverDraft = plan.isChanged ? { try plan.cropped($0) } : nil
         model.draftSoon()
     }
 
     private func finish() {
-        let page = everyPage ? nil : index, keep = keep
+        let plan = plan
         busy = true
         Task {
             // Shows that the app is busy first, because a long file takes a moment.
@@ -183,10 +216,11 @@ struct CropView: View {
             defer { busy = false }
             do {
                 let copy = try model.workingCopy(placedItems: false)
-                let data = try await Task.detached { Result { try Self.cropped(copy, page: page, keep: keep) } }.value.get()
+                let data = try await Task.detached { Result { try plan.cropped(copy) } }.value.get()
                 model.replace(with: data, page: index)
                 dismiss()
-                model.toast = page == nil ? String(localized: "Every page is cropped") : String(localized: "Page \(index + 1) is cropped")
+                model.toast = plan.everyPage ? String(localized: "Every page is cropped")
+                    : plan.pages.count == 1 ? String(localized: "Page \(plan.pages[0] + 1) is cropped") : String(localized: "\(plan.pages.count) pages are cropped")
             } catch { message = error.localizedDescription }
         }
     }

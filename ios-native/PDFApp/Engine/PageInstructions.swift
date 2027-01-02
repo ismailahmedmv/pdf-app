@@ -320,7 +320,7 @@ struct PageInstructions {
     }
 
     /// The letters of a line, or nil if the file doesn't say what they are.
-    static func text(of line: [Words]) -> LineText? {
+    static func text(of line: [Words], isAmongLeftwards: Bool = false) -> LineText? {
         guard let first = line.first, let turn = first.turn else { return nil }
         // How it is drawn says which letter a vowel sign belongs to.
         let shapes = line.sorted { $0.place.lowerBound < $1.place.lowerBound }.flatMap { piece in
@@ -328,7 +328,7 @@ struct PageInstructions {
             let shift = [away.x, away.y, -away.x, -away.y][Int(turn) / 90]
             return piece.shapes.map { LineText.Shape(text: $0.text, from: $0.from + shift, to: $0.to + shift, isSure: $0.isSure) }
         }
-        return LineText(shapes, size: line.map(\.size).max() ?? 1, isFixed: first.isFixed)
+        return LineText(shapes, size: line.map(\.size).max() ?? 1, isFixed: first.isFixed, isAmongLeftwards: isAmongLeftwards)
     }
 
     /// The names of pictures, facts and fonts of changed lines that the page doesn't use once these ones are gone.
