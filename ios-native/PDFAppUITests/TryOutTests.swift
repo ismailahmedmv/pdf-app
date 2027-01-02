@@ -43,6 +43,27 @@ final class TryOutTests: XCTestCase {
         button.tap()
     }
 
+    /// A tap can get lost, above all just after a file opens. Then the next ones would do something else.
+    private func tap(_ name: String, until isDone: () -> Bool, file: StaticString = #filePath, line: UInt = #line) {
+        func waits() -> Bool {
+            for _ in 0..<20 where !isDone() { Thread.sleep(forTimeInterval: 0.25) }
+            return isDone()
+        }
+        tap(name, file: file, line: line)
+        if !waits() { tap(name, file: file, line: line) }
+        XCTAssertTrue(waits(), "\(name) does nothing", file: file, line: line)
+    }
+
+    /// Opens a tool from the bar.
+    private func startTool(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(name, until: { app.buttons["Done"].firstMatch.exists }, file: file, line: line)
+    }
+
+    /// Chooses what the open tool places.
+    private func choose(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(name, until: { app.buttons[name].firstMatch.isSelected }, file: file, line: line)
+    }
+
     private var pages: XCUIElement { app.otherElements["pages"].firstMatch.exists ? app.otherElements["pages"].firstMatch : app.scrollViews.firstMatch }
 
     /// A place on the screen, as parts of its width and height.
@@ -122,16 +143,16 @@ final class TryOutTests: XCTestCase {
     func test03Comments() throws {
         start(open: "guide.pdf")
         waitForReader()
-        tap("Highlight")
+        startTool("Highlight")
         place(isPad ? 0.35 : 0.2, 0.38).press(forDuration: 0.05, thenDragTo: place(isPad ? 0.6 : 0.7, 0.44))
         shot("20-highlight")
         XCTAssertTrue(app.buttons["Undo"].isEnabled, "The words were marked")
         tap("Done")
-        tap("Draw")
+        startTool("Draw")
         place(0.4, 0.55).press(forDuration: 0.05, thenDragTo: place(0.7, 0.65))
         shot("21-draw")
         tap("Done")
-        tap("Comment")
+        startTool("Comment")
         place(0.6, 0.3).tap()
         XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
         app.typeText("Check this part")
@@ -165,7 +186,7 @@ final class TryOutTests: XCTestCase {
     func test04FillAndSign() {
         start(open: "form.pdf")
         waitForReader()
-        tap("Fill in and sign")
+        startTool("Fill in and sign")
         Thread.sleep(forTimeInterval: 1.5)
         place(0.3, isPad ? 0.456 : 0.23).tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "The field takes words")
@@ -173,10 +194,10 @@ final class TryOutTests: XCTestCase {
         shot("30-field")
         XCTAssertFalse(app.textViews["words"].exists, "The words go in the field itself")
         endOnKeys()
-        tap("Tick")
+        choose("Tick")
         place(0.6, 0.5).tap()
         shot("31-tick")
-        tap("Text")
+        choose("Text")
         place(0.35, 0.6).tap()
         if !app.textViews["words"].waitForExistence(timeout: 3) { place(0.35, 0.6).tap() }
         XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5))
@@ -258,7 +279,7 @@ final class TryOutTests: XCTestCase {
     func test07TurnedPages() {
         start(open: "turned.pdf")
         waitForReader()
-        tap("Text")
+        choose("Text")
         shot("59-turned-tool")
         startTyping(at: isPad ? [0.6, 0.65] : [0.4, 0.6])
         app.typeText("Upright text")
@@ -268,7 +289,7 @@ final class TryOutTests: XCTestCase {
         // The next page is turned by a quarter.
         place(0.5, 0.7).press(forDuration: 0.05, thenDragTo: place(0.5, 0.25))
         Thread.sleep(forTimeInterval: 1)
-        tap("Text")
+        choose("Text")
         startTyping(at: [0.45, 0.6, 0.3])
         app.typeText("On a turned page")
         tap("Place")
@@ -320,7 +341,7 @@ final class TryOutTests: XCTestCase {
         start(open: "guide.pdf", extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         waitForReader()
         shot("90-large-text")
-        tap("Fill in and sign")
+        startTool("Fill in and sign")
         shot("91-large-text-tool")
         tap("Done")
         tap("Back")
@@ -329,14 +350,14 @@ final class TryOutTests: XCTestCase {
         shot("93-turned-home")
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'guide'")).firstMatch.tap()
         waitForReader()
-        tap("Highlight")
+        startTool("Highlight")
         shot("94-turned-reader")
     }
 
     func test11WorkIsKeptWhenTheAppStops() {
         start(open: "guide.pdf")
         waitForReader()
-        tap("Draw")
+        startTool("Draw")
         place(0.4, 0.55).press(forDuration: 0.05, thenDragTo: place(0.7, 0.65))
         XCTAssertTrue(app.buttons["Undo"].isEnabled, "The line was drawn")
         // Nothing is saved or closed, and the app does not hear that it ends.
@@ -398,7 +419,7 @@ final class TryOutTests: XCTestCase {
         Thread.sleep(forTimeInterval: 1)
         XCTAssertFalse(app.buttons["Rubber"].exists, "Command full stop closes the tool")
         app.typeKey("5", modifierFlags: .command)
-        tap("Tick")
+        choose("Tick")
         place(0.6, 0.7).tap()
         let item = app.descendants(matching: .any)["chosen-item"]
         XCTAssertTrue(item.waitForExistence(timeout: 5))
@@ -447,7 +468,7 @@ final class TryOutTests: XCTestCase {
         shot("99f-link")
         app.alerts.buttons["Cancel"].tap()
         Thread.sleep(forTimeInterval: 1)
-        tap("Comment")
+        startTool("Comment")
         for spot in [link, jump] {
             spot.tap()
             XCTAssertTrue(app.textViews["words"].waitForExistence(timeout: 5), "A note can go on a link")
