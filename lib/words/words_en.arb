@@ -2862,6 +2862,10 @@
     }
   },
   "detailNotKept": "This could not be remembered.",
+  "detailTooLong": "This place has no room for all of that text, so it was not added.",
+  "@detailTooLong": {
+    "description": "After choosing one of the details that the person keeps, such as a long address"
+  },
   "detailsKept": "{count, plural, =1{1 text, kept because you asked for it} other{{count} texts, kept because you asked for it}}",
   "@detailsKept": {
     "placeholders": {

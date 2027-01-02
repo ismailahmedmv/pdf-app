@@ -78,7 +78,8 @@ class FileService {
   bool get canSaveFiles => kIsWeb || Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
   /// Asks for a folder and puts [files] into it, each as soon as it is made. What is there already stays. A browser
-  /// downloads them instead. Returns false when the person cancels.
+  /// downloads them instead. Returns false when the person cancels. Leaves none of them when [files] breaks off or the disk
+  /// is full.
   Future<bool> saveFiles(Stream<PdfFile> files, {required String mimeType}) async {
     if (kIsWeb) {
       await for (final file in files) {
@@ -88,8 +89,18 @@ class FileService {
     }
     final folder = await FilePicker.pickDirectory(dialogTitle: currentWords.chooseFolder);
     if (folder == null) return false;
-    await for (final file in files) {
-      await writeWhole(await _freeFile(folder.toFilePath(), file.name), file.bytes);
+    final written = <File>[];
+    try {
+      await for (final file in files) {
+        final target = await _freeFile(folder.toFilePath(), file.name);
+        await writeWhole(target, file.bytes);
+        written.add(target);
+      }
+    } on Object {
+      for (final file in written) {
+        await file.delete().then<void>((_) {}, onError: (_) {});
+      }
+      rethrow;
     }
     return true;
   }

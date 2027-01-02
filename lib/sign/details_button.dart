@@ -22,6 +22,10 @@ class DetailsButton extends StatelessWidget {
     }
   }
 
+  void _use(BuildContext context, String text) {
+    if (!session.typeInstead(text)) showMessage(context, context.words.detailTooLong);
+  }
+
   static String _short(String text) {
     final line = text.trim().replaceAll(RegExp(r'\s+'), ' ');
     return line.characters.length <= 40 ? line : '${line.characters.take(39)}…';
@@ -43,7 +47,7 @@ class DetailsButton extends StatelessWidget {
         final texts = detailsStore.texts.value;
         return [
           for (final text in texts)
-            PopupMenuItem(value: () => session.typeInstead(text), child: NameText(text, maxLines: 2)),
+            PopupMenuItem(value: () => _use(context, text), child: NameText(text, maxLines: 2)),
           if (texts.isNotEmpty && detailsStore.takes(typed)) const PopupMenuDivider(),
           if (detailsStore.takes(typed))
             PopupMenuItem(

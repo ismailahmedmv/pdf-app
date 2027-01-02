@@ -252,6 +252,9 @@ class WorkingFile extends ChangeNotifier {
   /// For each password of an owner that lifted limits, the one before it. Null for a file that opens without any.
   final _liftedFrom = <String, String?>{};
   DraftSeal? _seal;
+
+  /// The passwords that [_seal] was last asked for.
+  Set<String> _sealedWith = const {};
   bool _isClosed = false;
 
   /// Whether the person changes the file although there may be too little memory for that.
@@ -526,6 +529,9 @@ class WorkingFile extends ChangeNotifier {
       }
       if (password == null) return null;
     }
+    // A password that the file no longer has opens nothing new.
+    if (!passwords.containsAll(_sealedWith)) _seal = null;
+    _sealedWith = passwords;
     final seal = _seal ??= DraftSeal();
     passwords.forEach(seal.add);
     return seal;

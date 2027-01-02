@@ -144,7 +144,7 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
 | Folder | What it holds |
 | --- | --- |
 | `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, `tool_frame.dart` the screen of a tool, and `last_files.dart` what was open last on a computer |
-| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers, and `icon_shortcuts.dart` starts what the shortcuts on Android's icon say |
+| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers, and `icon_shortcuts.dart` starts what the shortcuts on the icon say, on Android, Windows and Linux |
 | `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write, `draft_seal.dart` locks the work on a file with a password, and `draft_stay.dart` says when old work goes |
 | `lib/words` | Every text that a person can see, in `words_en.arb` and `words_dv.arb`. `words.dart` has the ways to reach them |
 | `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices, and `search_results.dart` the list of what a search has found |
@@ -242,7 +242,8 @@ never mirrored.
 - **Locking the answers of a form never goes through PDFium's own way,** which writes the pages again. `form_locker.dart` adds
   instructions behind those of the page, which draw the looks that the fields have in the file. A field whose look borrows
   its fonts from the form, or has none, becomes a picture. The fields and all that they hold go, and so does what points to
-  them. Each page is compared with how it looked. Only the saved or shared copy is locked. The open file stays a form.
+  them. Each page is compared with how it looked. Only the saved or shared copy is locked. The open file stays a form, and
+  stays open when the person was about to close it. A field that only shows on paper becomes a stamp.
   Fields for certificate signatures stay. `new_objects.dart` has what this and Edit share, such as new parts of a locked file.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.

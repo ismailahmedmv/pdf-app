@@ -129,9 +129,12 @@ Set<int> _lockPage(
   final annotations = file.follow(page['Annots'])! as List<Object?>;
   final result = {...page};
 
-  final looks = <int, _Look>{}, others = <int>{};
+  final looks = <int, _Look>{}, others = <int>{}, onPaper = <int, Map<String, Object?>>{};
   for (final MapEntry(key: i, value: widget) in widgets.entries) {
-    if (_isHidden(plain, widget)) continue;
+    if (_isHidden(plain, widget)) {
+      if (_forPaper(plain, widget) case final stamp?) onPaper[i] = stamp;
+      continue;
+    }
     if (asPictures) {
       others.add(i);
       continue;
@@ -195,7 +198,7 @@ Set<int> _lockPage(
 
   final left = [
     for (final (i, item) in annotations.indexed)
-      if (!widgets.containsKey(i)) item,
+      if (!widgets.containsKey(i)) item else if (onPaper[i] case final stamp?) item is Ref ? item : stamp,
   ];
   if (page['Annots'] case Ref(number: final list) when left.isNotEmpty) {
     work.changed[list] = left;
@@ -206,7 +209,7 @@ Set<int> _lockPage(
   }
   for (final i in widgets.keys) {
     // Other parts of the file can point to it, such as the structure for screen readers.
-    if (annotations[i] case Ref(number: final widget)) work.changed[widget] = null;
+    if (annotations[i] case Ref(number: final widget)) work.changed[widget] = onPaper[i];
   }
   work.changed[number] = result;
   if (pictures.isEmpty) return const {};
@@ -252,6 +255,22 @@ int _flagsOf(SavedFile file, Map<String, Object?> widget) => int.tryParse('${fil
 bool _isHidden(SavedFile file, Map<String, Object?> widget) {
   const hidden = 0x2, noView = 0x20;
   return _flagsOf(file, widget) & (hidden | noView) != 0;
+}
+
+/// A stamp with the look of a field that is only there when the page is printed. Null for any other.
+Map<String, Object?>? _forPaper(SavedFile file, Map<String, Object?> widget) {
+  const hidden = 0x2, print = 0x4, noView = 0x20, readOnly = 0x40, locked = 0x80;
+  if (_flagsOf(file, widget) & (hidden | print) != print) return null;
+  return switch (_lookOf(file, widget)) {
+    _Shows(:final look) => {
+      'Type': '/Annot',
+      'Subtype': '/Stamp',
+      'Rect': widget['Rect'],
+      'F': '${print | noView | readOnly | locked}',
+      'AP': {'N': look.drawing},
+    },
+    _ => null,
+  };
 }
 
 /// The drawing with which a field shows its answer, as the standard says it is placed (ISO 32000-2, 12.5.5).
@@ -305,27 +324,38 @@ List<double>? _numbers(SavedFile file, Object? value, int count) {
   return numbers.length == count && numbers.every((number) => number.isFinite) ? numbers : null;
 }
 
-/// Takes the fields out of the form, also those that no page shows. False when there were none.
+/// No real form comes near this.
+const _mostFields = 200000;
+
+/// Takes the fields out of the form, also those that no page shows. What a page has in their place already stays. False when there were none.
 bool _removeFields(SavedFile plain, SavedFile file, Map<int, Object?> changed) {
   final rootNumber = (file.trailer['Root']! as Ref).number;
   final root = (changed[rootNumber] ?? file[rootNumber])! as Map<String, Object?>;
   final form = file.follow(root['AcroForm']);
   if (form is! Map<String, Object?>) return false;
   final seen = <int>{};
-  var removed = 0;
+  var removed = 0, looks = 0;
 
   /// Whether [field] is one for a signature, or has one below it.
   bool keeps(Object? field, {required bool isInSignature, required int depth}) {
     if (field is Ref && !seen.add(field.number)) return false;
+    if (++looks > _mostFields) {
+      throw const EngineFailure(PdfEditReason.pageUnchangeable, page: 1, detail: 'It has too many fields.');
+    }
     final facts = plain.follow(field);
     if (facts is! Map) return false;
     final type = plain.follow(facts['FT']);
     final isForSignature = type == null ? isInSignature : type == '/Sig';
-    final kids = plain.follow(facts['Kids']);
+    // A list that leads back to itself would never end.
+    final isNew = switch (facts['Kids']) {
+      Ref(number: final list) => seen.add(list),
+      _ => true,
+    };
+    final kids = isNew ? plain.follow(facts['Kids']) : null;
     if (kids is! List<Object?> || kids.isEmpty || depth > 100) {
       if (!isForSignature) {
         removed++;
-        if (field is Ref) changed[field.number] = null;
+        if (field is Ref) changed.putIfAbsent(field.number, () => null);
       }
       return isForSignature;
     }

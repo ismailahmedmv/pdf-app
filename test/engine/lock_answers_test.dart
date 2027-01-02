@@ -253,6 +253,84 @@ void main() {
     expect(said, isNot(contains('/V(Zahid)')));
   });
 
+  test('fields that lead back to themselves come to an end', () async {
+    final file = await opened(await filled(form));
+    final free = file.numbers.reduce((a, b) => a > b ? a : b) + 1;
+    final fields = file.follow(rootOf(file)['AcroForm'])! as Map<String, Object?>;
+    final endless = withObjects(file, {
+      (file.trailer['Root']! as Ref).number: {
+        ...rootOf(file),
+        'AcroForm': {
+          ...fields,
+          'Fields': [
+            ...file.follow(fields['Fields'])! as List<Object?>,
+            {'Kids': Ref(free)},
+          ],
+        },
+      },
+      free: [
+        {'Subtype': '/Widget'},
+        {'Kids': Ref(free)},
+        {'Kids': Ref(free)},
+      ],
+    });
+    expect(await pdfEditor.readFields(await lock(endless)), isEmpty);
+  }, timeout: const Timeout(Duration(seconds: 30)));
+
+  test('a field that is only on paper stays there', () async {
+    final file = await opened(await filled(form));
+    final widget = file.numbers.firstWhere((number) => has(file[number], 'V', '(Zahid)'));
+    final facts = file[widget]! as Map<String, Object?>;
+    for (final (flags, stays) in [('36', true), ('32', false), ('38', false)]) {
+      final after = await opened(
+        await lock(
+          withObjects(file, {
+            widget: {...facts, 'F': flags},
+          }),
+        ),
+      );
+      final stamps = [
+        for (final number in after.numbers)
+          if (has(after[number], 'Subtype', '/Stamp')) after[number]! as Map<String, Object?>,
+      ];
+      expect(stamps, hasLength(stays ? 1 : 0), reason: flags);
+      if (!stays) continue;
+      expect(stamps.single.keys, isNot(contains('V')));
+      final look = (after.follow(stamps.single['AP'])! as Map)['N'] as Ref;
+      expect(latin1.decode(unpackStream(after, look.number)), contains('Zahid'));
+    }
+  });
+
+  test('fields that need more memory than a dozen pages are refused', () async {
+    final file = await opened(form);
+    final free = file.numbers.reduce((a, b) => a > b ? a : b) + 1;
+    final page = pageNumbers(file).first;
+    const box = ['0', '0', '595', '842'];
+    final large = withObjects(
+      file,
+      {
+        page: {
+          ...file[page]! as Map<String, Object?>,
+          'Annots': [for (var i = 1; i <= 16; i++) Ref(free + i)],
+        },
+        for (var i = 1; i <= 16; i++)
+          free + i: {
+            'Type': '/Annot',
+            'Subtype': '/Widget',
+            'FT': '/Tx',
+            'T': '(f$i)',
+            'F': '4',
+            'Rect': box,
+            'AP': {'N': Ref(free)},
+          },
+      },
+      {
+        free: ({'Type': '/XObject', 'Subtype': '/Form', 'BBox': box}, '1 0 0 rg 0 0 595 842 re f'),
+      },
+    );
+    await expectLater(pdfEditor.lockAnswers(large), refusedFor(PdfEditReason.pageUnchangeable));
+  });
+
   test('a form that is there twice keeps neither', () async {
     final after = await lock(fixture('engine/second_form.pdf'));
     expect(allIn(await opened(after)), isNot(contains('/XF')));

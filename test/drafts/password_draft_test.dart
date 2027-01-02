@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/crop/crop_work.dart';
+import 'package:pdf_app/drafts/draft_seal.dart';
 import 'package:pdf_app/edit/edit_session.dart';
 import 'package:pdf_app/engine/editor_provider.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
@@ -413,6 +414,60 @@ void main() {
     expect(device.turns, [1, 0, 0]);
     expect(app.controller.file.file.password, _password);
     await expectSafe(device, pdfs: 2);
+  });
+
+  testWidgets('a file that was added is kept again after its password was undone', (tester) async {
+    final device = DraftTester(tester);
+    var app = await device.start(size: tablet);
+    await app.openFile(AppTester.read('test/fixtures/form.pdf'));
+    Future<void> addBeta() async {
+      app.controller.open(arrangeTool).ignore();
+      await app.until(() => app.controller.tool == arrangeTool);
+      await app.settle();
+      app.files.chosen = [AppTester.read('test/fixtures/beta.pdf')];
+      await app.press('Add PDF files');
+      await app.until(() => app.controller.work!.hasChanges);
+    }
+
+    app.controller.keep(await locked(tester, 'form.pdf'), 'locked').ignore();
+    await app.until(() => app.controller.file.file.password != null);
+    await addBeta();
+    await device.wait();
+    expect(device.files.where((file) => file.path.endsWith('.locked')), hasLength(1));
+    app.controller.dropTool().ignore();
+    await app.settle();
+    // At once, before the next draft would be written.
+    await tester.tap(find.text(englishWords.throwAway));
+    final file = app.controller.file;
+    for (var i = 0; i < 50 && file.file.password != null; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 20));
+      if (app.controller.tool == null) app.controller.undo();
+    }
+    expect(file.file.password, isNull);
+    await app.settle();
+    await addBeta();
+    await device.wait();
+    expect(find.text(englishWords.workNotKept), findsNothing);
+    expect(device.drafts, 1);
+    app = await device.stopAndStart(size: tablet);
+    await device.goOn();
+    await app.until(() => app.names.isNotEmpty && (app.controller.work?.hasChanges ?? false));
+    await app.until(() => tile(2, 'beta').evaluate().isNotEmpty);
+  });
+
+  testWidgets('a password that was changed does not open later work', (tester) async {
+    final device = DraftTester(tester);
+    final app = await device.start();
+    await app.openFile(await locked(tester, 'form.pdf'));
+    final file = app.controller.file;
+    final first = file.seal!;
+    expect(identical(file.seal, first), isTrue);
+    app.controller.keep(await locked(tester, 'form.pdf', password: 'Another-9'), 'locked').ignore();
+    await app.until(() => file.file.password == 'Another-9');
+    final locks = file.seal!.locks;
+    expect(DraftSeal.open(locks, 'Another-9'), isNotNull);
+    expect(DraftSeal.open(locks, _password), isNull);
   });
 
   testWidgets('a photo of a signature on a locked file is kept locked, and comes back', (tester) async {

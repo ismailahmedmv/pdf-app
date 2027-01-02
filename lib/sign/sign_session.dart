@@ -760,21 +760,22 @@ class SignSession extends ChangeNotifier {
     _ => null,
   };
 
-  /// Puts [text] in the place of [typedText], as a step of its own to undo. Cuts off what the field has no room for.
-  void typeInstead(String text) {
+  /// Puts [text] in the place of [typedText], as a step of its own to undo. Changes nothing and returns false when there
+  /// is no room for all of it.
+  bool typeInstead(String text) {
     endGesture();
     if (editing != null) {
-      if (hasRoomFor(text)) editText(text);
+      if (!hasRoomFor(text)) return false;
+      editText(text);
     } else if (activeField case final field? when field.kind == PdfFieldKind.text) {
       // Only some fields have more than one line.
       final fitting = field.isMultiline ? text : text.replaceAll(RegExp(r'\s*\n\s*'), ' ');
       final longest = field.maxLength ?? 0;
-      setText(
-        field,
-        longest > 0 && fitting.characters.length > longest ? '${fitting.characters.take(longest)}' : fitting,
-      );
+      if (longest > 0 && fitting.characters.length > longest) return false;
+      setText(field, fitting);
     }
     endGesture();
+    return true;
   }
 
   void finishEditing() {

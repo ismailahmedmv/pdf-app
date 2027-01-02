@@ -250,7 +250,9 @@ typedef FieldPicture = ({Picture picture, List<double> rect, List<double> matrix
 
 /// The looks of the fields of a page by their numbers on it. Fields that show nothing are left out.
 Map<int, FieldPicture> picturesOfFields(OpenPdf form, int index, {Set<int>? only}) {
-  const pixelsPerPoint = 4, largest = 4000;
+  // Together they get room for a dozen whole pages, which no real form needs.
+  const pixelsPerPoint = 4, largest = 4000, most = 100 * 1000 * 1000;
+  var total = 0;
   final pdfium = form.pdfium;
   return form.withPage(index, (page) {
     final geometry = readGeometry(pdfium, page);
@@ -269,6 +271,13 @@ Map<int, FieldPicture> picturesOfFields(OpenPdf form, int index, {Set<int>? only
         pdfium.drawForm(form.form, bitmap, page, -pixels(x), -pixels(y), wholeWidth, wholeHeight, 0, 0);
       });
       if (!picture.isClear) {
+        if ((total += picture.width * picture.height) > most) {
+          throw EngineFailure(
+            PdfEditReason.pageUnchangeable,
+            page: index + 1,
+            detail: 'Its fields are too large.',
+          );
+        }
         pictures[i] = (
           picture: picture,
           rect: [x, y, width, height],

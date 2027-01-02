@@ -7,6 +7,7 @@ import 'package:pdf_app/sign/sign_session.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 
 import '../app_tester.dart';
+import '../drafts/draft_tester.dart';
 
 /// Saving and sharing a form that has answers.
 void main() {
@@ -66,6 +67,29 @@ void main() {
     expect(await saving, isTrue);
     expect(await fieldsOf(tester, app.files.saved!), isNotEmpty);
     expect(app.controller.file.isChanged, isFalse);
+  });
+
+  testWidgets('closing with a locked copy keeps the form open', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.openFile(AppTester.read('test/fixtures/form.pdf'));
+    final answered = await filled(tester, 'form.pdf');
+    app.controller.keep(answered, 'filled in').ignore();
+    await app.until(() => app.controller.file.isChanged);
+    for (final (answer, closes) in [('Lock the answers', false), ('Keep the form', true)]) {
+      app.files.saved = null;
+      final closing = app.controller.closeFile();
+      await app.settle();
+      await app.tap(find.text('Save a copy').last);
+      await choose(app, answer);
+      await app.until(() => app.files.saved != null);
+      expect(await closing, closes);
+      await app.settle();
+      expect(app.names, hasLength(closes ? 0 : 1));
+      if (!closes) {
+        expect(find.textContaining('The form here stays open'), findsOneWidget);
+        expect(app.controller.file.isChanged, isTrue);
+      }
+    }
   });
 
   testWidgets('sharing asks too', (tester) async {

@@ -187,6 +187,8 @@ class DraftKeeper {
     final toolDraft = name != null && (work?.hasChanges ?? false) ? work!.draft : null;
     if (toolDraft == null && !_file.isChanged) return null;
     final sealed = toolDraft == null || seal == null ? null : await _seal(toolDraft, seal);
+    // What was locked before the password went cannot be read without it.
+    if (sealed == null && _sealed != null) _toolFiles = const [];
     final files = [
       if (sealed == null)
         for (final file in toolDraft?.files ?? const <PdfFile>[])

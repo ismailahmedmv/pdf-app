@@ -142,6 +142,20 @@ void main() {
     expect(editor.stamps, hasLength(1));
   });
 
+  testWidgets('says so when there is no room for all of it', variant: onComputer, (tester) async {
+    await tester.runAsync(() => detailsStore.add('Road\n' * 90));
+    await open(tester, size: computer);
+    final session = app.controller.work! as SignSession
+      ..chooseTool(SignTool.text)
+      ..placeAt(0, const Offset(300, 400));
+    await app.settle();
+    session.editText('Malé');
+    await app.tap(find.byType(DetailsButton));
+    await app.tap(find.textContaining('Road').last);
+    expect(find.textContaining('has no room for all of that text'), findsOneWidget);
+    expect(session.typedText, 'Malé');
+  });
+
   testWidgets('fits a small phone with large letters', variant: onAndroid, (tester) async {
     await tester.runAsync(() => detailsStore.add('Mariyam Ali, 12 Palm Road, Malé, Maldives ' * 3));
     await open(tester, size: smallPhone, text: 2);

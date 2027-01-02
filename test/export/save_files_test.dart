@@ -59,6 +59,14 @@ void main() {
     await expectLater(writeWhole(gone, Uint8List(9)), throwsA(isA<FileSystemException>()));
   });
 
+  test('leaves none of them when one cannot be made', () async {
+    FilePickerPlatform.instance = _FolderPicker(folder.path);
+    File(p.join(folder.path, 'page 1.jpg')).writeAsBytesSync([9]);
+    final files = Stream.fromIterable([1, 2, 3]).map((n) => n == 3 ? throw StateError('broken') : picture(n));
+    await expectLater(const FileService().saveFiles(files, mimeType: 'image/jpeg'), throwsStateError);
+    expect((folder.listSync().single as File).readAsBytesSync(), [9]);
+  });
+
   test('takes the longest names', () async {
     FilePickerPlatform.instance = _FolderPicker(folder.path);
     final name = '${'a' * 251}.jpg';

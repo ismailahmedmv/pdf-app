@@ -3196,6 +3196,11 @@
   "@detailNotKept": {
     "source_text": "This could not be remembered."
   },
+  "detailTooLong": "މި ލިޔުން މިތަނަށްވުރެ ދިގުކަމުން އިތުރެއް ނުކުރެވުނެވެ.",
+  "@detailTooLong": {
+    "source_text": "This place has no room for all of that text, so it was not added.",
+    "description": "After choosing one of the details that the person keeps, such as a long address"
+  },
   "detailsKept": "{count, plural, =1{1 ލިޔުން. ތިޔަބޭފުޅާގެ އެދިވަޑައިގަތުމުން ރައްކާކޮށްފައިވާ} other{{count} ލިޔުން. ތިޔަބޭފުޅާގެ އެދިވަޑައިގަތުމުން ރައްކާކޮށްފައިވާ}}",
   "@detailsKept": {
     "source_text": "{count, plural, =1{1 text, kept because you asked for it} other{{count} texts, kept because you asked for it}}"

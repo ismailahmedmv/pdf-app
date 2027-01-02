@@ -653,7 +653,7 @@ class _FileViewState extends State<FileView> implements FileController {
     if (copy == null) {
       final (:goesOn, :locked) = await _askToLock();
       if (!goesOn) return false;
-      if (locked != null) return _saveLocked(locked, isClosing: isClosing);
+      if (locked != null) return await _saveLocked(locked) && !isClosing;
     }
     final offered = copy ?? file.copy;
     final name = await _save(offered);
@@ -682,12 +682,11 @@ class _FileViewState extends State<FileView> implements FileController {
     return true;
   }
 
-  /// The file that is open stays as it is, with its changes, because only there the answers can still be changed.
-  Future<bool> _saveLocked(PdfFile locked, {required bool isClosing}) async {
+  /// The file that is open stays as it is, with its changes, because only there the answers can still be changed. So it
+  /// also stays open when the person was about to close it.
+  Future<bool> _saveLocked(PdfFile locked) async {
     final name = await _save(locked);
     if (name == null) return false;
-    if (!mounted) return true;
-    if (isClosing) widget.tab.savedAs = name;
     _tell((words) => kIsWeb ? words.downloaded(words.apart(name)) : words.lockedCopySaved);
     return true;
   }
