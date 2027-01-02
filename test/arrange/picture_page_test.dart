@@ -135,7 +135,7 @@ void main() {
     }
   });
 
-  test('photos of every common shape get a full A4 page', () async {
+  test('photos of every common shape get a whole sheet of paper with a white edge', () async {
     for (final (width, height) in [
       (720, 1600),
       (1080, 1920),
@@ -145,13 +145,34 @@ void main() {
       (50, 50),
     ]) {
       final photo = PdfFile(name: 'photo.png', bytes: await png(width, height, const ui.Color(0xFF0000FF)));
-      final pdf = await pictureAsPdf(photo, pages: PhotoPages.a4);
-      final document = await PdfDocument.openData(pdf.bytes);
-      final page = document.pages.single;
-      final isWide = width > height;
-      expect(page.width, closeTo(isWide ? 841.89 : 595.28, 0.01), reason: '$width x $height');
-      expect(page.height, closeTo(isWide ? 595.28 : 841.89, 0.01), reason: '$width x $height');
-      await document.dispose();
+      for (final (pages, short, long) in [(PhotoPages.a4, 595.28, 841.89), (PhotoPages.letter, 612, 792)]) {
+        final reason = '$width x $height on ${pages.name}';
+        final pdf = await pictureAsPdf(photo, pages: pages);
+        final document = await PdfDocument.openData(pdf.bytes);
+        final page = document.pages.single;
+        final isWide = width > height;
+        expect(page.width, closeTo(isWide ? long : short, 0.01), reason: reason);
+        expect(page.height, closeTo(isWide ? short : long, 0.01), reason: reason);
+        // One pixel for each point.
+        final drawn = (await page.render(backgroundColor: 0xFFFFFFFF))!;
+        bool isWhite(int x, int y) => drawn.pixels[(y * drawn.width + x) * 4 + 1] > 200;
+        final middleX = drawn.width ~/ 2, middleY = drawn.height ~/ 2;
+        final edge = paperEdge.toInt();
+        for (final (x, y) in [
+          (edge - 2, middleY),
+          (drawn.width - edge + 1, middleY),
+          (middleX, edge - 2),
+          (middleX, drawn.height - edge + 1),
+        ]) {
+          expect(isWhite(x, y), isTrue, reason: '$reason at $x, $y');
+        }
+        expect(isWhite(middleX, middleY), isFalse, reason: reason);
+        // As large as there is room, so two sides touch the edge.
+        final touches = !isWhite(edge + 2, middleY) || !isWhite(middleX, edge + 2);
+        expect(touches, isTrue, reason: reason);
+        drawn.dispose();
+        await document.dispose();
+      }
     }
   });
 }

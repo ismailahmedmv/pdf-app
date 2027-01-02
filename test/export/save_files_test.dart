@@ -43,6 +43,30 @@ void main() {
     );
   });
 
+  test('a file is whole or not there at all', () async {
+    final target = File(p.join(folder.path, 'page 1.jpg'));
+    await writeWhole(target, Uint8List(3000000));
+    expect(target.lengthSync(), 3000000);
+    expect(folder.listSync(), hasLength(1));
+
+    // Nothing can take the place of a folder, so the last step fails.
+    final taken = Directory(p.join(folder.path, 'page 2.jpg'))..createSync();
+    File(p.join(taken.path, 'something')).createSync();
+    await expectLater(writeWhole(File(taken.path), Uint8List(9)), throwsA(isA<FileSystemException>()));
+    expect({for (final entry in folder.listSync()) p.basename(entry.path)}, {'page 1.jpg', 'page 2.jpg'});
+
+    final gone = File(p.join(folder.path, 'gone', 'page.jpg'));
+    await expectLater(writeWhole(gone, Uint8List(9)), throwsA(isA<FileSystemException>()));
+  });
+
+  test('takes the longest names', () async {
+    FilePickerPlatform.instance = _FolderPicker(folder.path);
+    final name = '${'a' * 251}.jpg';
+    final files = Stream.value(PdfFile(name: name, bytes: Uint8List(9)));
+    expect(await const FileService().saveFiles(files, mimeType: 'image/jpeg'), isTrue);
+    expect(p.basename(folder.listSync().single.path), name);
+  });
+
   test('makes nothing when the person cancels', () async {
     FilePickerPlatform.instance = _FolderPicker(null);
     var made = 0;

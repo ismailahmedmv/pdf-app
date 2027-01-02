@@ -2740,6 +2740,16 @@
     "source_text": "White around the photo, good for printing",
     "description": "Below photoOnA4"
   },
+  "photoOnLetter": "ފުރިހަމަ US Letter ޞަފްޙާ",
+  "@photoOnLetter": {
+    "source_text": "Full US Letter page",
+    "description": "Answer. The page has the size of a sheet of paper in the USA. See photoOnA4"
+  },
+  "photoOnLetterHint": "ފޮޓޯގެ ވަށައިގެން ހުދު، އެމެރިކާއާއި ކެނެޑާގެ ކަރުދާހަށް",
+  "@photoOnLetterHint": {
+    "source_text": "White around the photo, for paper in the USA and Canada",
+    "description": "Below photoOnLetter"
+  },
   "dropHere": "ހުޅުއްވުމަށް ޕީޑީއެފްތައް މިތަނަށް ދޫކޮށްލައްވާ",
   "@dropHere": {
     "source_text": "Drop your PDFs here to open them",

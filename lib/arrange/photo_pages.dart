@@ -1,35 +1,53 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../files/reading_memory.dart';
 import '../words/words.dart';
 import 'picture_page.dart';
 
 /// Asks what the pages of photos should look like, or something else with [title] and [text] that has the same answers.
-/// Null when the person turns back.
-Future<PhotoPages?> askForPhotoPages(BuildContext context, {String? title, String? text}) =>
-    showDialog<PhotoPages>(
-      context: context,
-      builder: (context) {
-        final words = context.words;
-        return AlertDialog(
-          scrollable: true,
-          title: Text(title ?? words.photoPagesTitle),
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 12,
-            children: [
-              for (final (pages, name, hint) in [
-                (PhotoPages.ownShape, words.photoOwnShape, words.photoOwnShapeHint),
-                (PhotoPages.a4, words.photoOnA4, words.photoOnA4Hint),
-              ])
-                _Choice(pages, name, hint, onTap: () => Navigator.pop(context, pages)),
-              // Below them, so that a small phone has a choice in sight.
-              if (text != null) Text(text),
-            ],
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel))],
-        );
-      },
-    );
+/// Null when the person turns back. The last answer comes first the next time.
+Future<PhotoPages?> askForPhotoPages(BuildContext context, {String? title, String? text}) async {
+  final last = readingMemory.current.value.photoPages;
+  final answer = await showDialog<PhotoPages>(
+    context: context,
+    builder: (context) {
+      final words = context.words;
+      return AlertDialog(
+        scrollable: true,
+        title: Text(title ?? words.photoPagesTitle),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            for (final pages in {?last, ...PhotoPages.values})
+              _Choice(
+                pages,
+                switch (pages) {
+                  PhotoPages.ownShape => words.photoOwnShape,
+                  PhotoPages.a4 => words.photoOnA4,
+                  PhotoPages.letter => words.photoOnLetter,
+                },
+                switch (pages) {
+                  PhotoPages.ownShape => words.photoOwnShapeHint,
+                  PhotoPages.a4 => words.photoOnA4Hint,
+                  PhotoPages.letter => words.photoOnLetterHint,
+                },
+                onTap: () => Navigator.pop(context, pages),
+              ),
+            // Below them, so that a small phone has a choice in sight.
+            if (text != null) Text(text),
+          ],
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(words.cancel))],
+      );
+    },
+  );
+  if (answer != null && answer != last) {
+    // When it cannot be kept, the order is the old one the next time.
+    readingMemory.changeSettings((old) => old.copyWith(photoPages: answer)).ignore();
+  }
+  return answer;
+}
 
 class _Choice extends StatelessWidget {
   const _Choice(this.pages, this.name, this.hint, {required this.onTap});
@@ -102,7 +120,7 @@ class _Drawing extends StatelessWidget {
       child: Center(
         child: switch (pages) {
           PhotoPages.ownShape => photo,
-          PhotoPages.a4 => DecoratedBox(
+          PhotoPages.a4 || PhotoPages.letter => DecoratedBox(
             // Paper is white in the dark too.
             decoration: BoxDecoration(
               color: Colors.white,

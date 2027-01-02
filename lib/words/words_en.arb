@@ -2465,6 +2465,14 @@
   "@photoOnA4Hint": {
     "description": "Below photoOnA4"
   },
+  "photoOnLetter": "Full US Letter page",
+  "@photoOnLetter": {
+    "description": "Answer. The page has the size of a sheet of paper in the USA. See photoOnA4"
+  },
+  "photoOnLetterHint": "White around the photo, for paper in the USA and Canada",
+  "@photoOnLetterHint": {
+    "description": "Below photoOnLetter"
+  },
   "dropHere": "Drop your PDFs here to open them",
   "@dropHere": {
     "description": "Shown while files are dragged over the window with the mouse"

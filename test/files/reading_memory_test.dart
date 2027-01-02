@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/arrange/picture_page.dart';
 import 'package:pdf_app/files/app_storage_native.dart';
 import 'package:pdf_app/files/content_key.dart';
 import 'package:pdf_app/files/reading_memory.dart';
@@ -55,6 +56,17 @@ void main() {
     expect(notes.page, 7);
     expect(marks(notes), [(2, ''), (9, 'Rent')]);
     expect((await open().notesOf('b')).isEmpty, isTrue);
+  });
+
+  test('remembers what the pages of photos should look like', () async {
+    expect((await open().settings()).photoPages, isNull);
+    await open().changeSettings((old) => old.copyWith(photoPages: PhotoPages.letter));
+    await open().changeSettings((old) => old.copyWith(darkPages: true));
+    final settings = await open().settings();
+    expect((settings.photoPages, settings.language), (PhotoPages.letter, null));
+    // A later version may have another kind of paper.
+    File('${dir.path}/reading_settings.json').writeAsStringSync('{"photoPages": "a3"}');
+    expect((await open().settings()).photoPages, isNull);
   });
 
   test('knows whether a language was chosen, also from older settings', () async {
