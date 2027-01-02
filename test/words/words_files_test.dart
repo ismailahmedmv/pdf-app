@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf_app/core/app_info.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/words/words.dart';
 
@@ -152,6 +153,8 @@ void main() {
       ...{'Arial', 'Helvetica', 'Liberation Sans', 'Roboto', 'Times New Roman', 'Times', 'Noto Serif'},
       ...{'Liberation Serif', 'DejaVu Serif', 'Courier New', 'Courier', 'Noto Sans Mono', 'Liberation Mono'},
       'DejaVu Sans Mono',
+      // The app's name is the same in every language.
+      appName,
       // For the texts to choose from.
       ...{'Dhivehi', 'Arabic'},
       // On the keys of a keyboard.
