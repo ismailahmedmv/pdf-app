@@ -2036,6 +2036,10 @@
   "@nextMatch": {
     "description": "Button"
   },
+  "searchResults": "Search results",
+  "@searchResults": {
+    "description": "Title of a list of what a search in a file has found, and name of the button that shows it"
+  },
   "@_problems": {
     "description": "What can go wrong with a PDF"
   },

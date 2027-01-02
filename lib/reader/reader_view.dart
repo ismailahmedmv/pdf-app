@@ -19,10 +19,12 @@ import '../workspace/pages_frame.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/quick_bar.dart';
 import '../workspace/side_lists.dart';
+import '../workspace/side_panel.dart';
 import '../workspace/view_place.dart';
 import '../workspace/working_file.dart';
 import 'dark_pages.dart';
 import 'even_width_layout.dart';
+import 'find_place.dart';
 import 'link_address.dart';
 import 'one_page_view.dart';
 import 'page_controls.dart';
@@ -30,6 +32,7 @@ import 'reader_bar.dart';
 import 'reader_dialogs.dart';
 import 'reader_search_bar.dart';
 import 'reading_session.dart';
+import 'search_results.dart';
 
 /// The pages of the open file, to read.
 ///
@@ -82,6 +85,9 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
 
   bool _ready = false;
   bool _searching = false;
+
+  /// Whether the matches are in a list beside the pages, on a wide screen.
+  bool _listsMatches = false;
 
   /// Off while a phone or a tablet shows nothing but the pages.
   bool _showsBars = true;
@@ -329,8 +335,15 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
   void _closeSearch() {
     if (!_searching) return;
     _searcher.resetTextSearch();
-    setState(() => _searching = false);
+    setState(() => _searching = _listsMatches = false);
     takeFocus();
+  }
+
+  void _listMatches() {
+    if (ScreenKind.of(context) != ScreenKind.phone) return setState(() => _listsMatches = !_listsMatches);
+    // The keyboard would come back with the pages.
+    _searchFocus.unfocus();
+    showSearchResults(context, _searcher, _document).ignore();
   }
 
   @override
@@ -642,6 +655,8 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                 searcher: _searcher,
                 focusNode: _searchFocus,
                 currentPage: _page,
+                onList: _listMatches,
+                isListed: !isPhone && _listsMatches,
                 onClose: _closeSearch,
               ),
             Expanded(
@@ -650,6 +665,17 @@ class _ReaderViewState extends State<ReaderView> implements ReaderActions {
                 pages: pages,
                 left: widget.left,
                 lightPages: lightPages,
+                results: _searching && _listsMatches
+                    ? SidePanel(
+                        title: context.words.searchResults,
+                        onClose: _listMatches,
+                        child: SearchResults(
+                          searcher: _searcher,
+                          document: _document,
+                          onOpen: (index) => _searcher.goToMatchOfIndex(index),
+                        ),
+                      )
+                    : null,
                 hasQuickBar: showsBars,
                 child: _buildViewer(),
               ),

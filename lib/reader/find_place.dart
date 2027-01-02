@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
 
 import '../tools/document_tools.dart';
 import '../words/words.dart';
@@ -6,6 +7,7 @@ import '../workspace/file_controller.dart';
 import '../workspace/pages_handle.dart';
 import '../workspace/side_lists.dart';
 import 'dark_pages.dart';
+import 'search_results.dart';
 
 /// The contents, the pages and the bookmarks behind three tabs, for a phone and a tablet.
 class FindPlace extends StatefulWidget {
@@ -156,6 +158,24 @@ Future<void> showComments(BuildContext context, ReaderActions reader) {
     ),
   );
 }
+
+/// What a search has found, on a phone.
+Future<void> showSearchResults(BuildContext context, PdfTextSearchSession searcher, PdfDocument document) =>
+    _showSheet(
+      context,
+      title: context.words.searchResults,
+      child: Builder(
+        builder: (context) => SearchResults(
+          searcher: searcher,
+          document: document,
+          margin: 24,
+          onOpen: (index) {
+            Navigator.pop(context);
+            searcher.goToMatchOfIndex(index);
+          },
+        ),
+      ),
+    );
 
 /// A sheet has its own place in the tree, so it needs the controller handed over.
 Future<void> _showSheet(BuildContext context, {required String title, required Widget child}) {

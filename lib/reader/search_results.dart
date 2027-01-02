@@ -1,0 +1,202 @@
+import 'dart:math';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:pdfrx/pdfrx.dart';
+
+import '../read_aloud/reading_text.dart';
+import '../sign/text_direction.dart';
+import '../words/words.dart';
+
+/// What a search has found, with the words around it and the page. The one in sight is marked.
+class SearchResults extends StatefulWidget {
+  const SearchResults({
+    super.key,
+    required this.searcher,
+    required this.document,
+    required this.onOpen,
+    this.margin = 16,
+  });
+  final PdfTextSearchSession searcher;
+  final PdfDocument document;
+
+  /// Gets the place of a match among all of them.
+  final ValueChanged<int> onOpen;
+
+  /// Beside each row.
+  final double margin;
+
+  @override
+  State<SearchResults> createState() => _SearchResultsState();
+}
+
+class _SearchResultsState extends State<SearchResults> {
+  /// The texts of the pages in sight. A large file has too many to keep them all.
+  final _texts = <int, Future<String>>{};
+  static const _mostTexts = 30;
+
+  final _scroll = ScrollController();
+  int? _shown;
+
+  PdfTextSearchSession get _searcher => widget.searcher;
+
+  @override
+  void initState() {
+    super.initState();
+    _searcher.addListener(_follow);
+    _follow();
+  }
+
+  @override
+  void dispose() {
+    _searcher.removeListener(_follow);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Keeps the match in sight when the person steps to another one.
+  void _follow() {
+    final index = _searcher.currentIndex;
+    if (index == _shown) return;
+    _shown = index;
+    if (index == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients || index >= _searcher.matches.length) return;
+      final position = _scroll.position;
+      // All rows are as high as each other.
+      final height = (position.maxScrollExtent + position.viewportDimension) / _searcher.matches.length;
+      final top = index * height;
+      if (top >= position.pixels && top + height <= position.pixels + position.viewportDimension) return;
+      _scroll.jumpTo(
+        (top - (position.viewportDimension - height) / 2).clamp(0.0, max(0.0, position.maxScrollExtent)),
+      );
+    });
+  }
+
+  Future<String> _textOf(int page) {
+    final text = _texts.remove(page) ?? _load(page);
+    _texts[page] = text;
+    if (_texts.length > _mostTexts) _texts.remove(_texts.keys.first);
+    return text;
+  }
+
+  Future<String> _load(int page) async {
+    final text = await widget.document.pages[page - 1].loadStructuredText();
+    return inReadingOrder(PdfPageRawText(text.fullText, text.charRects));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _searcher,
+    builder: (context, _) {
+      final matches = _searcher.matches;
+      if (matches.isEmpty) {
+        // The bar says how the search goes, and a sheet lies over it.
+        return Padding(
+          padding: EdgeInsets.symmetric(horizontal: widget.margin, vertical: 16),
+          child: Text(_searcher.isSearching ? context.words.searching : context.words.noMatches),
+        );
+      }
+      return Scrollbar(
+        controller: _scroll,
+        child: ListView.builder(
+          controller: _scroll,
+          itemCount: matches.length,
+          // So that a list of many thousands needs to measure only one.
+          prototypeItem: _buildRow(context, 0, const TextSpan(text: 'Ag\nޑު')),
+          itemBuilder: (context, index) {
+            final match = matches[index];
+            return FutureBuilder(
+              key: ValueKey((match.pageNumber, match.start)),
+              future: _textOf(match.pageNumber),
+              builder: (context, text) => _buildRow(
+                context,
+                index,
+                text.data == null ? const TextSpan() : _wordsAround(context, text.data!, match),
+              ),
+            );
+          },
+        ),
+      );
+    },
+  );
+
+  Widget _buildRow(BuildContext context, int index, TextSpan words) {
+    final colors = Theme.of(context).colorScheme;
+    final isShown = index == _searcher.currentIndex;
+    return MergeSemantics(
+      child: Semantics(
+        button: true,
+        selected: isShown,
+        child: InkWell(
+          onTap: () => widget.onOpen(index),
+          child: Ink(
+            color: isShown ? colors.secondaryContainer : null,
+            padding: EdgeInsets.symmetric(horizontal: widget.margin, vertical: 8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text.rich(
+                  words,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: directionOf(words.toPlainText()),
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                Text(
+                  context.words.pageNumber(_searcher.matches[index].pageNumber),
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  TextSpan _wordsAround(BuildContext context, String text, PdfTextSearchResult match) {
+    final (:before, :found, :after) = wordsAround(text, match.start, match.end);
+    return TextSpan(
+      children: [
+        TextSpan(text: before),
+        TextSpan(
+          text: found,
+          style: TextStyle(fontWeight: FontWeight.bold, color: Theme.of(context).colorScheme.primary),
+        ),
+        TextSpan(text: after),
+      ],
+    );
+  }
+}
+
+/// The part of [text] from [start] to [end] with a few whole words on each side, in one line.
+({String before, String found, String after}) wordsAround(String text, int start, int end) {
+  // Little before it, so that the match is in sight where there is not much room.
+  const mostBefore = 24, mostAfter = 90;
+  final from = min(start, text.length), to = min(max(end, from), text.length);
+  String clean(String part) => part.replaceAll(_hyphen, '-').replaceAll(_gap, ' ');
+
+  var first = max(0, from - mostBefore);
+  if (first > 0) {
+    // A word that is cut goes, unless it is all there is.
+    final gap = text.indexOf(_gap, first);
+    if (gap >= 0 && gap < from) first = gap + 1;
+  }
+  var last = min(text.length, to + mostAfter);
+  if (last < text.length) {
+    final gap = text.lastIndexOf(_gap, last);
+    if (gap > to) last = gap;
+  }
+  return (
+    before: '${first > 0 ? '…' : ''}${clean(text.substring(first, from)).trimLeft()}',
+    found: clean(text.substring(from, to)),
+    after: '${clean(text.substring(to, last)).trimRight()}${last < text.length ? '…' : ''}',
+  );
+}
+
+final _gap = RegExp(r'[\s\x00-\x1f]+');
+
+/// What PDFium has in place of the hyphen of a word that goes on in the next line.
+final _hyphen = RegExp('[\u00ad\ufffe\u0002]');

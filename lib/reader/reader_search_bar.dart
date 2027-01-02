@@ -13,12 +13,18 @@ class ReaderSearchBar extends StatefulWidget {
     required this.searcher,
     required this.focusNode,
     required this.currentPage,
+    required this.onList,
+    required this.isListed,
     required this.onClose,
   });
 
   final PdfTextSearchSession searcher;
   final FocusNode focusNode;
   final ValueListenable<int> currentPage;
+
+  /// Shows the matches as a list. A wide screen also takes it away again, when it [isListed].
+  final VoidCallback onList;
+  final bool isListed;
   final VoidCallback onClose;
 
   @override
@@ -167,7 +173,7 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
       onPressed: widget.onClose,
     );
     final field = Expanded(child: _buildField(const InputDecoration(border: InputBorder.none)));
-    final forText = constraints.maxWidth - 4 * kMinInteractiveDimension;
+    final forText = constraints.maxWidth - 5 * kMinInteractiveDimension;
     final isOneRow = forText >= 150 * MediaQuery.textScalerOf(context).scale(1);
     return Column(
       children: [
@@ -241,6 +247,12 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
         tooltip: context.words.nextMatch,
         icon: const Icon(Icons.keyboard_arrow_down),
         onPressed: canStep ? _next : null,
+      ),
+      IconButton(
+        tooltip: context.words.searchResults,
+        isSelected: widget.isListed,
+        icon: const Icon(Icons.format_list_bulleted),
+        onPressed: canStep || widget.isListed ? widget.onList : null,
       ),
     ];
   }

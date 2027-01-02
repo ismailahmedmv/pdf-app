@@ -2318,6 +2318,11 @@
     "source_text": "Next match",
     "description": "Button"
   },
+  "searchResults": "ހޯދުމުން ފެނުނު ތަންތަން",
+  "@searchResults": {
+    "source_text": "Search results",
+    "description": "Title of a list of what a search in a file has found, and name of the button that shows it"
+  },
   "@_problems": {
     "description": "What can go wrong with a PDF"
   },

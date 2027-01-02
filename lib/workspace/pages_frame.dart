@@ -22,6 +22,7 @@ class PagesFrame extends StatelessWidget {
     this.left,
     this.comments,
     this.right,
+    this.results,
     this.lightPages,
     this.hasQuickBar = true,
   });
@@ -40,6 +41,9 @@ class PagesFrame extends StatelessWidget {
 
   /// Takes the place of any list, for a tool that has something to say or to ask at the right.
   final SidePanel? right;
+
+  /// What a search has found. Takes the place of any list too.
+  final SidePanel? results;
   final LightPages? lightPages;
   final bool hasQuickBar;
 
@@ -57,6 +61,7 @@ class PagesFrame extends StatelessWidget {
     final border = BorderSide(color: Theme.of(context).colorScheme.outlineVariant);
     final panel =
         right ??
+        results ??
         (list == null
             ? null
             : SidePanel(
