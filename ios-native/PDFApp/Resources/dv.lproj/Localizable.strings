@@ -432,4 +432,5 @@
 "Delete all your details?" = "ތިޔަބޭފުޅާގެ ހުރިހާ މަޢުލޫމާތެއް ފޮހެލަންވީތަ؟";
 "This couldn't be deleted." = "މިއެއް ފޮހެއެއް ނުލެވުނެވެ.";
 "This text is too long to keep for the next form." = "މި ލިޔުން ދިގުކަމުން ދެން އަންނަ ފޯމަށް ރައްކައެއް ނުކުރެވޭނެއެވެ.";
+"No more than %lld texts can be kept. Delete one in Settings first." = "%lld ލިޔުމަށްވުރެ ގިނައިން ރައްކައެއް ނުކުރެވޭނެއެވެ. ފުރަތަމަ ސެޓިންގްސްއިން އެކެއް ފޮހެލާށެވެ.";
 "This couldn't be kept for the next form." = "މިއެއް ދެން އަންނަ ފޯމަށް ރައްކައެއް ނުކުރެވުނެވެ.";

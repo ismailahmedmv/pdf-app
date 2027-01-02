@@ -69,6 +69,8 @@ final class CropPlanTests: XCTestCase {
         XCTAssertEqual([0, 1, 2].map(plan.frame), [top, top, top])
         plan.set(CropPlan.whole, on: 2)
         XCTAssertFalse(plan.isChanged, "All pages are whole again")
+        XCTAssertTrue(plan.work.isChanged, "Leaving asks, because the frames from before are still there")
+        XCTAssertEqual([0, 1, 2].map(plan.work.frame), [left, top, CropPlan.whole], "The draft keeps them too")
         plan.setEveryPage(false, showing: 2)
         XCTAssertEqual([0, 1, 2].map(plan.frame), [left, top, CropPlan.whole])
     }
@@ -757,6 +759,31 @@ final class ReaderModelTests: XCTestCase {
         app.library.ownFiles.filter { $0.name.hasPrefix("open recovered") }.forEach { try? app.library.delete($0) }
     }
 
+    func testTheAppGoesOnAskingWhenTheFirstWorkCanNotBeOpened() async throws {
+        Drafts.clearAll()
+        defer { Drafts.clearAll() }
+        for name in ["first recovered.pdf", "second recovered.pdf"] { try Data("no PDF".utf8).write(to: leaveWork(name)) }
+        let app = AppState()
+        app.recoverUnsavedWork()
+        let first = try XCTUnwrap(app.recovered)
+        app.recovered = nil
+        app.open(first)
+        try await wait("The person hears that it can't be opened") { app.message != nil }
+        XCTAssertNil(app.recovered, "One thing at a time")
+        app.message = nil
+        try await wait("Then comes the other one") { app.recovered != nil }
+        XCTAssertNotEqual(app.recovered, first)
+        XCTAssertEqual(Drafts.leftBehind.count, 2, "Both are still there")
+    }
+
+    func testAnEarlierStartLeavesNoWorkingCopies() throws {
+        let folder = try AppFolders.newWorkingFolder().appendingPathComponent("working", isDirectory: true)
+        defer { AppFolders.removeWorkingFolder(of: folder) }
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("old"), withIntermediateDirectories: true)
+        XCTAssertEqual(AppFolders.emptied(folder), folder)
+        XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+    }
+
     func testWorkLeftBehindGoesWhenThePersonLeavesIt() async throws {
         Drafts.clearAll()
         defer { Drafts.clearAll() }
@@ -892,11 +919,16 @@ final class ReaderModelTests: XCTestCase {
         try cut.write(to: store)
         let none = Library(store: store)
         XCTAssertTrue(none.recents.isEmpty)
+        XCTAssertTrue(none.hasList, "The person can still clear what was put aside")
+        let before = try aside().count
+        XCTAssertTrue(Library(store: store).recents.isEmpty)
+        XCTAssertEqual(try aside().count, before, "The next start doesn't put it aside again")
         _ = none.opened(AppFolders.documents.appendingPathComponent("c.pdf"), place: .own("c.pdf"), pageCount: 1, size: 1)
         XCTAssertEqual(Library(store: store).recents.map(\.name), ["c.pdf"])
         XCTAssertTrue(try aside().contains { (try? Data(contentsOf: $0)) == cut })
         none.forgetAll()
         XCTAssertTrue(try aside().isEmpty, "Names of files go with the list")
+        XCTAssertFalse(none.hasList)
     }
 
     func testAListThatCanNotBeReadNowIsNotWrittenOver() throws {

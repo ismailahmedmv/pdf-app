@@ -59,9 +59,10 @@ Xcode picks up new files in these folders by itself. The project file doesn't li
 - **A list that can't be read is never written over.** `Library` takes the recent files one by one, puts a damaged list aside, and
   writes nothing while the list is there but can't be read.
 - **A form and attached files are lost with the password,** because PDFKit can only take it off by moving the pages.
-  `PDFWork.unlocked` refuses that until the person has said yes. The copy for the printer needs no question.
+  `PDFWork.unlocked` refuses that until the person has said yes. Files can be attached to the PDF in two ways, and to a page as a paperclip. The copy for the printer needs no question.
 - **The person's details are kept only when they ask for it** (`DetailsStore`), in the window for text in "Fill in and sign" or in the
   row over the keyboard in a field of a form (`FieldDetails`). Settings shows and deletes them.
+  None goes by itself: a full list refuses the next one, and putting one in takes away nothing that was typed.
 - **The search inside saved files keeps nothing on the disk.** `SavedTexts` reads copies away from the screen and holds the words in
   memory until the person leaves the Search tab. It finds words in the same way as PDFKit (`WordSearch`), so that the reader can
   go on with the match that was chosen. Locked and damaged files are counted and not searched.

@@ -39,10 +39,9 @@ final class FieldDetails: NSObject {
         bar.items = [choose, .flexibleSpace(), keep]
     }
 
-    private func put(_ text: String) {
+    /// At the cursor, as typed words, so that PDFKit hears of it and nothing goes that was there already.
+    func put(_ text: String) {
         guard let field else { return }
-        field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
-        // Typed, so that PDFKit hears of it.
         field.insertText(Self.line(text))
     }
 

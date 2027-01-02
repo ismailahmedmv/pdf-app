@@ -3,11 +3,12 @@ import Foundation
 /// A name, an address and the like, for the next form. Nothing gets here unless the person asks for it.
 enum DetailsStore {
     enum Problem: LocalizedError {
-        case tooLong, notKept
+        case tooLong, full, notKept
 
         var errorDescription: String? {
             switch self {
             case .tooLong: return String(localized: "This text is too long to keep for the next form.")
+            case .full: return String(localized: "No more than \(DetailsStore.limit) texts can be kept. Delete one in Settings first.")
             case .notKept: return String(localized: "This couldn't be kept for the next form.")
             }
         }
@@ -33,7 +34,15 @@ enum DetailsStore {
         guard text.count <= longest else { throw Problem.tooLong }
         // What can't be read now is not written over.
         guard let old = try? read(file) else { throw Problem.notKept }
-        try write(Array(([text] + old.filter { $0 != text }).prefix(limit)), to: file)
+        let others = old.filter { $0 != text }
+        // None goes without the person's knowledge.
+        guard others.count < limit else { throw Problem.full }
+        try write([text] + others, to: file)
+    }
+
+    /// Takes nothing away that was typed already.
+    static func putting(_ text: String, into words: String) -> String {
+        words.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? text : words + (words.last?.isNewline == true ? "" : "\n") + text
     }
 
     static func remove(_ text: String, from file: URL = file) throws {

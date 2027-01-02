@@ -165,7 +165,7 @@ struct SettingsView: View {
                             }
                         }
                     Button(role: .destructive) { asking = true } label: { DeleteLabel("Clear the recent files") }
-                        .disabled(library.recents.isEmpty)
+                        .disabled(!library.hasList)
                 }
                 Section {
                     Picker("Language", selection: $language) {

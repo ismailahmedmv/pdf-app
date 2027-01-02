@@ -16,13 +16,14 @@ enum AppFolders {
         return folder
     }()
 
-    /// Working copies, removed when the app starts.
-    static let working: URL = {
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("working", isDirectory: true)
+    /// Working copies. `AppState` asks for the folder when the app starts, which removes what an earlier start left there.
+    static let working = emptied(FileManager.default.temporaryDirectory.appendingPathComponent("working", isDirectory: true))
+
+    static func emptied(_ folder: URL) -> URL {
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: protection)
         return folder
-    }()
+    }
 
     /// Files that are made in a folder get its protection: nobody can read them from a device that was not unlocked since
     /// it started. Stronger protection would stop the app while a long file is saved and the screen locks.

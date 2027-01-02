@@ -100,7 +100,7 @@ struct WordsView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(details, id: \.self) { text in
-                            Button { words = text } label: {
+                            Button { words = DetailsStore.putting(text, into: words) } label: {
                                 Text(verbatim: FieldDetails.line(text)).lineLimit(1).frame(maxWidth: 220).fixedSize(horizontal: true, vertical: false)
                                     .padding(.horizontal, 12).frame(minHeight: 36)
                                     .background(Color(.secondarySystemBackground), in: Capsule())

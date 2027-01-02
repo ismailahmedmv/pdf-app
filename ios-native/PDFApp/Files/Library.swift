@@ -246,7 +246,8 @@ final class Library: ObservableObject {
         hasRead = true
         let entries = try? JSONDecoder().decode([Entry].self, from: data)
         let saved = (entries ?? []).compactMap(\.file)
-        if entries == nil || saved.count < entries?.count ?? 0 {
+        let isDamaged = entries == nil || saved.count < entries?.count ?? 0
+        if isDamaged {
             let aside = FileNames.free(Self.unreadableName + ".json", in: store.deletingLastPathComponent())
             do { try data.write(to: aside, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch {
                 // Without a second copy, the first one must stay.
@@ -255,7 +256,12 @@ final class Library: ObservableObject {
         }
         // Files may have been opened before the list could be read.
         recents += saved.filter { old in !recents.contains { $0.place == old.place } }
+        // Otherwise the next start would put the same list aside again.
+        if isDamaged, hasRead { write() }
     }
+
+    /// Whether there is anything for `forgetAll`, also when none of it can be shown.
+    var hasList: Bool { !recents.isEmpty || !unreadable.isEmpty }
 
     private func write() {
         readRecents()

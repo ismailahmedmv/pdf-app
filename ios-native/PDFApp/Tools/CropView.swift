@@ -25,6 +25,12 @@ struct CropPlan: Equatable, Sendable {
     }
 
     var isChanged: Bool { everyPage ? shared != Self.whole : !frames.isEmpty }
+    /// What would be lost. When all pages share the whole page, the frames that they had before are still there.
+    var work: CropPlan {
+        var plan = self
+        if everyPage, shared == Self.whole { plan.everyPage = false }
+        return plan
+    }
     /// Pages with a frame of their own, in order.
     var pages: [Int] { frames.keys.sorted() }
 
@@ -57,7 +63,7 @@ struct CropView: View {
             ZStack {
                 Text("Crop pages").font(.headline)
                 HStack {
-                    IconButton(name: String(localized: "Close"), symbol: "xmark") { if plan.isChanged { leaving = true } else { dismiss() } }.keyboardShortcut(.cancelAction)
+                    IconButton(name: String(localized: "Close"), symbol: "xmark") { if plan.work.isChanged { leaving = true } else { dismiss() } }.keyboardShortcut(.cancelAction)
                     Spacer()
                     Button("Done", action: finish).keyboardShortcut(.return).fontWeight(.semibold).padding(.horizontal, 8).frame(minHeight: 44).disabled(!plan.isChanged)
                 }
@@ -202,7 +208,7 @@ struct CropView: View {
     }
 
     private func noteDraft() {
-        let plan = plan
+        let plan = plan.work
         model.coverDraft = plan.isChanged ? { try plan.cropped($0) } : nil
         model.draftSoon()
     }

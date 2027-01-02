@@ -939,7 +939,7 @@ final class ReaderModel: ObservableObject {
         if searchStart != nil, !matches.isEmpty {
             searchStart = nil
             showMatch(0)
-        }
+        } else if !matches.isEmpty { colourMatches() }
     }
 
     func pageOfMatch(_ index: Int) -> Int { matches[index].pages.first.map(document.index(for:)) ?? 0 }
@@ -986,13 +986,17 @@ final class ReaderModel: ObservableObject {
     func showMatch(_ index: Int) {
         guard !matches.isEmpty else { return }
         matchIndex = (index + matches.count) % matches.count
+        colourMatches()
+        screen?.pdfView.go(to: matches[matchIndex])
+    }
+
+    private func colourMatches() {
         for (place, match) in matches.enumerated() {
             match.color = place == matchIndex ? UIColor.systemOrange.withAlphaComponent(0.7) : UIColor.systemYellow.withAlphaComponent(0.5)
         }
         // PDFKit goes on with the colours it has drawn already, unless it gets new objects.
         screen?.pdfView.highlightedSelections = nil
         screen?.pdfView.highlightedSelections = matches.map { $0.copy() as? PDFSelection ?? $0 }
-        screen?.pdfView.go(to: matches[matchIndex])
     }
 
     func closeSearch() {

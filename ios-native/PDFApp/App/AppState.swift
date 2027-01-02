@@ -141,11 +141,11 @@ final class AppState: ObservableObject {
     @Published var reader: ReaderModel? { didSet { watchReader() } }
     @Published private(set) var keys = KeyState()
     @Published var sheet: HomeSheet?
-    @Published var locked: LockedFile?
+    @Published var locked: LockedFile? { didSet { if locked == nil, oldValue != nil { askAboutWork() } } }
     @Published var scanning = false
     @Published var choosingPictures = false
     @Published var busy = false
-    @Published var message: String?
+    @Published var message: String? { didSet { if message == nil, oldValue != nil { askAboutWork() } } }
     /// Unsaved work from an earlier time, while the app asks what to do with it. It may come from another app or have a
     /// password, and the Files app shows what is in the app's folder. So it goes there only when the person says so.
     @Published var recovered: URL?
@@ -158,6 +158,7 @@ final class AppState: ObservableObject {
     private var watchingReader: AnyCancellable?
 
     init() {
+        _ = AppFolders.working
         // These messages come just before a change, so look at the new state a moment later.
         objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.updateKeys() }.store(in: &watching)
         updateKeys()
@@ -358,10 +359,10 @@ final class AppState: ObservableObject {
         recovered = leftWork.popLast()
     }
 
-    /// The next question can open only after the one before it has closed.
+    /// The next question can open only after the one before it has closed. Other messages wait 0.6 seconds and come first.
     private func askAboutWork() {
         guard !leftWork.isEmpty else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
             guard self.recovered == nil, self.reader == nil, self.sheet == nil, self.locked == nil, self.message == nil, !self.busy else { return }
             self.recovered = self.leftWork.popLast()
         }

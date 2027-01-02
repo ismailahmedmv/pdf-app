@@ -175,11 +175,42 @@ final class DetailsStoreTests: XCTestCase {
     }
 
     func testThereIsALimit() throws {
-        for number in 0..<30 { try DetailsStore.add("Name \(number)", to: file) }
+        for number in 0..<DetailsStore.limit { try DetailsStore.add("Name \(number)", to: file) }
+        XCTAssertThrowsError(try DetailsStore.add("One more", to: file), "None goes in silence")
         XCTAssertEqual(DetailsStore.load(from: file).count, DetailsStore.limit)
-        XCTAssertEqual(DetailsStore.load(from: file).first, "Name 29")
+        try DetailsStore.add("Name 0", to: file)
+        XCTAssertEqual(DetailsStore.load(from: file).first, "Name 0", "One that is there already can come first again")
         XCTAssertThrowsError(try DetailsStore.add(String(repeating: "a", count: DetailsStore.longest + 1), to: file))
-        XCTAssertEqual(DetailsStore.load(from: file).first, "Name 29")
+        XCTAssertEqual(DetailsStore.load(from: file).first, "Name 0")
+        XCTAssertEqual(DetailsStore.load(from: file).count, DetailsStore.limit)
+    }
+
+    func testADetailTakesNothingAway() {
+        XCTAssertEqual(DetailsStore.putting("Aishath", into: " "), "Aishath")
+        XCTAssertEqual(DetailsStore.putting("Male", into: "Aishath"), "Aishath\nMale")
+        XCTAssertEqual(DetailsStore.putting("Male", into: "Aishath\n"), "Aishath\nMale")
+    }
+
+    @MainActor
+    func testADetailGoesIntoAFieldWhereTheCursorIs() throws {
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "form", withExtension: "pdf"))
+        let model = ReaderModel(document: try XCTUnwrap(PDFDocument(url: source)), file: source, recent: RecentFile(name: "form.pdf", place: .elsewhere(Data())),
+                                password: nil, library: Library(store: file.deletingLastPathComponent().appendingPathComponent("recent.json")))
+        let screen = PDFScreen(model: model), box = UITextField(), secret = UITextField()
+        screen.loadViewIfNeeded()
+        let details = screen.fieldDetails
+        secret.isSecureTextEntry = true
+        for field in [box, secret] { screen.pdfView.addSubview(field) }
+        NotificationCenter.default.post(name: UITextField.textDidBeginEditingNotification, object: secret)
+        XCTAssertNil(secret.inputAccessoryView, "A password is never kept")
+        details.put("Aishath")
+        XCTAssertEqual(secret.text ?? "", "")
+        box.text = "Name: "
+        NotificationCenter.default.post(name: UITextField.textDidBeginEditingNotification, object: box)
+        XCTAssertNotNil(box.inputAccessoryView)
+        box.selectedTextRange = box.textRange(from: box.endOfDocument, to: box.endOfDocument)
+        details.put("Aishath\nMale")
+        XCTAssertEqual(box.text, "Name: Aishath, Male")
     }
 
     func testWhatCanNotBeReadIsNotWrittenOverButCanBeDeleted() throws {

@@ -409,6 +409,32 @@ final class PDFWorkTests: XCTestCase {
         XCTAssertThrowsError(try PDFWork.unlocked(try sample("restricted"), mayLoseParts: true), "A yes does not lift limits")
     }
 
+    /// A file can be attached to the whole PDF in two ways, or to a page as a paperclip.
+    func testAttachedFilesAreNotLostWithThePassword() throws {
+        func made(catalog: String = "", page: String = "") -> Data {
+            let parts = ["<< /Type /Catalog /Pages 2 0 R \(catalog) >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                         "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] \(page) >>",
+                         "<< /Type /Annot /Subtype /FileAttachment /Rect [20 20 40 40] /Contents (notes) /FS 5 0 R >>",
+                         "<< /Type /Filespec /F (notes.txt) /UF (notes.txt) /EF << /F 6 0 R >> >>",
+                         "<< /Type /EmbeddedFile /Length 5 >>\nstream\nhello\nendstream"]
+            var text = "%PDF-1.7\n", places: [Int] = []
+            for (number, part) in parts.enumerated() {
+                places.append(text.utf8.count)
+                text += "\(number + 1) 0 obj\n\(part)\nendobj\n"
+            }
+            let list = text.utf8.count
+            text += "xref\n0 7\n0000000000 65535 f \n" + places.map { String(format: "%010d 00000 n \n", $0) }.joined()
+            return Data((text + "trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n\(list)\n%%EOF\n").utf8)
+        }
+        XCTAssertFalse(PDFWork.hasMoreThanPages(try PDFWork.open(made())), "Otherwise this tests nothing")
+        for file in [made(catalog: "/AF [5 0 R]"), made(catalog: "/Names << /EmbeddedFiles << /Names [(notes.txt) 5 0 R] >> >>"), made(page: "/Annots [4 0 R]")] {
+            XCTAssertThrowsError(try PDFWork.unlocked(PDFWork.open(file))) { XCTAssertEqual($0 as? PDFProblem, .losesParts) }
+        }
+        // The same with a password, as in the app.
+        let locked = try PDFWork.locked(PDFWork.open(made(page: "/Annots [4 0 R]")), password: "sun&sea")
+        XCTAssertThrowsError(try PDFWork.unlocked(PDFWork.open(locked, password: "sun&sea"))) { XCTAssertEqual($0 as? PDFProblem, .losesParts) }
+    }
+
     func testChangingALockedFileKeepsItsPassword() throws {
         let locked = try PDFWork.locked(try sample("beta"), password: "sun&sea")
         let opened = try PDFWork.open(locked, password: "sun&sea")
