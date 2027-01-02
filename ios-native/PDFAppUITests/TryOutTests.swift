@@ -24,25 +24,32 @@ final class TryOutTests: XCTestCase {
 
     /// The colour of the highest match on the screen: orange for the chosen one, yellow for the others.
     private func firstMark() -> String? {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return nil }
-        let bounds = app.windows.firstMatch.frame
-        let width = Int(bounds.width), height = Int(bounds.height)
+        let screen = XCUIScreen.main.screenshot().image
+        let width = Int(screen.size.width), height = Int(screen.size.height)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // An iPad on its side gives a picture that is turned, and only drawing it puts it upright.
+        let upright = UIGraphicsImageRenderer(size: screen.size, format: format).image { context in
+            context.cgContext.interpolationQuality = .none
+            screen.draw(in: CGRect(origin: .zero, size: screen.size))
+        }
+        guard let image = upright.cgImage else { return nil }
         var pixels = [UInt8](repeating: 0, count: width * height * 4)
         pixels.withUnsafeMutableBytes { bytes in
             let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                                     space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            context?.interpolationQuality = .none
             context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
         }
-        // Below the bar with the words.
+        // Below the bar with the words. The edge of a mark is mixed with what is beside it, so a few rows count.
+        var orange = 0, yellow = 0, rows = 0
         for row in 100..<height {
-            var orange = 0, yellow = 0
             for column in 0..<width {
                 let at = (row * width + column) * 4
                 guard pixels[at] > 225, pixels[at + 2] < 175 else { continue }
                 if (130..<195).contains(pixels[at + 1]) { orange += 1 } else if pixels[at + 1] > 205 { yellow += 1 }
             }
-            if max(orange, yellow) >= 6 { return orange > yellow ? "orange" : "yellow" }
+            if max(orange, yellow) >= 6 { rows += 1 }
+            if rows == 4 { return orange > yellow ? "orange" : "yellow" }
         }
         return nil
     }
