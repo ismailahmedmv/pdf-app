@@ -24,8 +24,10 @@ import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/files/open_with.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
+import 'package:pdf_app/home/icon_shortcuts.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/sign/page_overlay.dart';
+import 'package:pdf_app/words/words.dart';
 import 'package:pdf_app/workspace/workspace.dart';
 import 'package:pdfrx/pdfrx.dart';
 
@@ -186,6 +188,21 @@ void main() {
     expect(await registry(list), others);
     expect(await registry('RegisteredApplications'), isNot(contains(id)));
     expect(await registry(id), isNot(contains(id)));
+  });
+
+  testWidgets('Windows takes the shortcuts for the icon', skip: !Platform.isWindows, (tester) async {
+    // Fails when Windows refuses them.
+    await nameIconShortcuts(lookupWords(const Locale('en')));
+    final lists = Directory(
+      p.join(Platform.environment['APPDATA']!, r'Microsoft\Windows\Recent\CustomDestinations'),
+    );
+    bool has(String text) => lists.listSync().whereType<File>().any(
+      // Two bytes for each letter.
+      (file) => latin1.decode(file.readAsBytesSync()).contains(text.split('').join('\x00')),
+    );
+    for (final text in ['--shortcut=open', '--shortcut=sign', 'Open a PDF', 'Fill in and sign']) {
+      expect(has(text), isTrue, reason: text);
+    }
   });
 }
 

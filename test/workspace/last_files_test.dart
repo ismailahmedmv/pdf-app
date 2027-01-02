@@ -30,6 +30,7 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   late Workspace workspace;
+  late FakeIncoming incoming;
   List<String> open() => [for (final tab in workspace.tabs) tab.file.file.name];
   List<String> offered() => [for (final file in workspace.lastFiles.offered) file.name];
 
@@ -65,7 +66,8 @@ void main() {
   Future<void> rest(AppTester app) => done(app, workspace.recentFiles.lastOpen());
 
   /// Ends the app, if wished without a word, and starts it again.
-  Future<void> startAgain(AppTester app, {bool isStopped = false}) async {
+  /// A double click on [file] can do that.
+  Future<void> startAgain(AppTester app, {bool isStopped = false, String? file}) async {
     final tester = app.tester;
     await rest(app);
     if (!isStopped) {
@@ -80,9 +82,13 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: const ValueKey('screen'),
-        child: PdfApp(key: UniqueKey(), workspace: workspace, incomingFiles: FakeIncoming()),
+        child: PdfApp(key: UniqueKey(), workspace: workspace, incomingFiles: incoming = FakeIncoming()),
       ),
     );
+    if (file != null) {
+      incoming.addTogether([AppTester.read('test/fixtures/$file')], startedApp: true);
+      await app.until(() => open().isNotEmpty);
+    }
     await rest(app);
   }
 
@@ -132,6 +138,64 @@ void main() {
     // The new ones count from now on.
     await startAgain(app);
     expect(offered(), ['beta.pdf']);
+  });
+
+  testWidgets('a double click on another file costs the offer nothing', variant: onComputer, (tester) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf', 'beta.pdf']);
+    workspace.show(workspace.tabs.first);
+    await app.settle();
+    for (final isStopped in [true, false, true]) {
+      await startAgain(app, isStopped: isStopped, file: 'engine/turned.pdf');
+      await app.until(() => workspace.recentFiles.files.length == 3);
+      expect(open(), ['turned.pdf']);
+      expect(offered(), ['form.pdf', 'beta.pdf']);
+    }
+    workspace.show(null);
+    await app.settle();
+    await app.tapText('Open all 2');
+    await app.until(() => open().length == 3);
+    expect(workspace.active?.file.file.name, 'form.pdf', reason: 'it was in sight then');
+    // Now all of them are open.
+    await startAgain(app);
+    expect(offered(), ['turned.pdf', 'form.pdf', 'beta.pdf']);
+  });
+
+  testWidgets('a double click on one of the last files keeps its place among them', variant: onComputer, (
+    tester,
+  ) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf', 'beta.pdf']);
+    await startAgain(app, file: 'beta.pdf');
+    expect(offered(), ['form.pdf']);
+    await startAgain(app, file: 'beta.pdf');
+    expect(offered(), ['form.pdf']);
+    await workspace.close(workspace.tabs.single);
+    await app.settle();
+    await startAgain(app);
+    expect(offered(), ['form.pdf'], reason: 'the person has closed the other one');
+  });
+
+  testWidgets('after a double click an answer counts as always', variant: onComputer, (tester) async {
+    final app = await start(tester);
+    await openListed(app, ['form.pdf', 'beta.pdf']);
+    await startAgain(app, file: 'engine/turned.pdf');
+    workspace.show(null);
+    await app.settle();
+    await app.tapText('Not now');
+    await startAgain(app);
+    expect(offered(), ['turned.pdf']);
+
+    await startAgain(app, file: 'form.pdf');
+    await openListed(app, ['beta.pdf']);
+    await startAgain(app);
+    expect(offered(), ['form.pdf', 'beta.pdf'], reason: 'the person has opened one by hand');
+
+    await startAgain(app, file: 'engine/turned.pdf');
+    incoming.add(AppTester.read('test/fixtures/engine/nested.pdf'));
+    await app.until(() => open().length == 2 && workspace.recentFiles.files.length == 4);
+    await startAgain(app);
+    expect(offered(), ['turned.pdf', 'nested.pdf'], reason: 'that one came while the app was open');
   });
 
   testWidgets('does not offer again what the person closes', variant: onComputer, (tester) async {

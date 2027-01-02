@@ -352,7 +352,17 @@ void main() {
         ['first.pdf'],
         ['ދިވެހި 100%.pdf', 'two.pdf'],
       ]);
+      expect(got.arrivals.map((arrival) => arrival.startedApp), [true, false]);
       expect(reasons(got.refused), [('lease.pdf', Refusal.unreadable)]);
+    });
+
+    test('what comes to an app that was started without a file has not started it', () async {
+      final got = listen(IncomingFiles());
+      await settle();
+      waiting.add({'path': write('one.pdf')});
+      await announce();
+      await settle();
+      expect(got.arrivals.single.startedApp, isFalse);
     });
 
     test('tells whether files are held over the window', () async {

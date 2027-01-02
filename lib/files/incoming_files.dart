@@ -49,6 +49,9 @@ class Arrival {
 
   /// Whether the person has chosen them in a window of the system, when Android had stopped the app behind it.
   bool wasChosen = false;
+
+  /// Whether the app was started to open them, as with a double click.
+  bool startedApp = false;
 }
 
 /// Files handed to the app by the system, for example with "Open with", or dropped on its window. Also those that the
@@ -81,6 +84,9 @@ class IncomingFiles {
   void Function()? _stopDrops;
   bool _delivering = false;
   bool _checkAgain = false;
+
+  /// Whether nobody has asked yet what there is.
+  bool _isStart = true;
 
   /// Whether files are held over the window, where the person can drop them.
   ValueListenable<bool> get isDragging => _isDragging;
@@ -130,6 +136,8 @@ class IncomingFiles {
         _checkAgain = false;
         while (_arrivals.hasListener) {
           final arrival = await _nextArrival();
+          arrival?.startedApp = _isStart;
+          _isStart = false;
           if (arrival == null) break;
           _arrivals.add(arrival);
         }

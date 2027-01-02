@@ -11,6 +11,7 @@ import 'package:pdf_app/files/file_service.dart';
 import 'package:pdf_app/files/incoming_files.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
+import 'package:pdf_app/home/icon_shortcuts.dart';
 import 'package:pdf_app/main.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
@@ -28,6 +29,7 @@ const computer = Size(1280, 800);
 
 /// For a test on a computer. A test without it is on an Android device.
 const onComputer = TargetPlatformVariant({TargetPlatform.linux});
+const onWindows = TargetPlatformVariant({TargetPlatform.windows});
 const onAndroid = TargetPlatformVariant({TargetPlatform.android});
 
 /// The kinds of screen on which the parts of the app are looked at in Dhivehi.
@@ -137,7 +139,8 @@ class AppTester {
 
   /// Starts the app on its home screen. [text] is how large the person has set the letters. A device [inDhivehi] has
   /// its own letters, because the boxes that tests draw instead are much wider. Another window of the app would have the
-  /// same [storage]. The person has chosen a language before, unless the app is to ask for it with [asksLanguage].
+  /// same [storage]. The person has chosen a language before, unless the app is to ask for it with [asksLanguage]. In the
+  /// window for a file they take [chosen].
   static Future<AppTester> start(
     WidgetTester tester, {
     Size size = phone,
@@ -146,8 +149,10 @@ class AppTester {
     bool inDhivehi = false,
     MemoryStorage? storage,
     bool asksLanguage = false,
+    IconShortcut? shortcut,
+    List<PdfFile>? chosen,
   }) async {
-    final files = fileService = FakeFileService();
+    final files = fileService = FakeFileService()..chosen = chosen;
     addTearDown(() => fileService = const FileService());
     final kept = storage ?? MemoryStorage();
     if (!asksLanguage) kept.texts.putIfAbsent('reading_settings.json', () => '{"language":"device"}');
@@ -171,6 +176,7 @@ class AppTester {
         child: PdfApp(
           workspace: workspace,
           incomingFiles: IncomingFiles(arguments: const []),
+          shortcut: shortcut,
         ),
       ),
     );

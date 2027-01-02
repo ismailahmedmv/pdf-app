@@ -12,6 +12,7 @@ import 'files/open_with.dart';
 import 'files/reading_memory.dart';
 import 'files/recent_files.dart';
 import 'files/share_folder.dart';
+import 'home/icon_shortcuts.dart';
 import 'words/dhivehi_frame.dart';
 import 'words/words.dart';
 import 'workspace/drop_cover.dart';
@@ -33,6 +34,7 @@ Future<void> main(List<String> arguments) async {
     PdfApp(
       workspace: Workspace(recentFiles: RecentFiles(memory: readingMemory)),
       incomingFiles: IncomingFiles(arguments: arguments),
+      shortcut: IconShortcut.among(arguments),
     ),
   );
   // From the first frame on, [currentWords] are in the language of the person.
@@ -41,10 +43,11 @@ Future<void> main(List<String> arguments) async {
 }
 
 class PdfApp extends StatelessWidget {
-  const PdfApp({super.key, required this.workspace, required this.incomingFiles});
+  const PdfApp({super.key, required this.workspace, required this.incomingFiles, this.shortcut});
 
   final Workspace workspace;
   final IncomingFiles incomingFiles;
+  final IconShortcut? shortcut;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -64,7 +67,7 @@ class PdfApp extends StatelessWidget {
         currentWords = context.words;
         return DropCover(isDragging: incomingFiles.isDragging, child: child!);
       },
-      home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles),
+      home: WorkspacePage(workspace: workspace, incomingFiles: incomingFiles, shortcut: shortcut),
     ),
   );
 }
