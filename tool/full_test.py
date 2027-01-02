@@ -228,6 +228,9 @@ def speed(options):
     def measure(name, folder):
         return flutter_test(name, "integration_test/speed.dart", "-d", options.device or system, folder=folder, before=screen)
 
+    if options.before:
+        # The first run on a computer opens the file in up to twice the time, whatever the version. So it does not count.
+        measure("speed-warm-up", ROOT)
     _, problems, prints = measure("speed", ROOT)
     now = speeds(prints)
     good = ", ".join(f"{name} {value}" for name, value in now.items() if re.search(r"open in|turn a page|memory", name))

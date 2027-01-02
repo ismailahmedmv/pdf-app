@@ -43,7 +43,7 @@ jobs:
     steps:
       - id: list
         env:
-          ONLY: ${{ inputs.only || 'files' }}
+          ONLY: ${{ inputs.only || 'files,speed' }}
         run: echo "list=$(jq --null-input --compact-output '$ENV.ONLY | split(",")')" >> "$GITHUB_OUTPUT"
 
   full:
@@ -96,29 +96,7 @@ jobs:
             build/full-test/summary.txt
             build/full-test/*.log
             build/full-test/look
+            build/full-test/saved
             build/screens
           if-no-files-found: error
           retention-days: 5
-
-  # TEMPORARY: this version against the one before and against itself, to see how much the times differ by chance.
-  speed-trial:
-    if: ${{ !github.event.repository.private }}
-    strategy:
-      fail-fast: false
-      matrix:
-        before: [app-v0.2.0, HEAD]
-        number: [1, 2, 3]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - run: |
-          sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends clang cmake libgtk-3-dev ninja-build pkg-config xvfb python3-pil
-      - uses: ./.github/actions/install-flutter
-      - run: |
-          xvfb-run -a python3 tool/full_test.py --before=${{ matrix.before }} --only=speed || true
-          for log in speed-before speed; do echo "== $log"; grep -o 'SPEED [^"]*' build/full-test/$log.log; done
