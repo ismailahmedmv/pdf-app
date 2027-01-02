@@ -193,7 +193,13 @@ class _ReaderSearchBarState extends State<ReaderSearchBar> {
             padding: const EdgeInsetsDirectional.only(start: 16),
             child: Row(
               children: [
-                Expanded(child: _buildStatus()),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
+                    child: _buildStatus(),
+                  ),
+                ),
                 ..._buildSteps(),
               ],
             ),

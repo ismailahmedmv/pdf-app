@@ -122,6 +122,9 @@ void main() {
         if (tool != null) await app.tapText('Done');
         await app.until(() => app.controller.tool == null);
         await app.saveCopy();
+        final question = find.text(app.words.lockAnswersTitle);
+        await app.until(() => app.files.saved != null || question.evaluate().isNotEmpty);
+        if (question.evaluate().isNotEmpty) await app.chooseLock();
       }
       await app.until(() => app.files.saved != null);
       await checkFile(device, app.files.saved!);

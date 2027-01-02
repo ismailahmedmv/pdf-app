@@ -95,7 +95,12 @@ void main() {
       return find.byKey(const ValueKey('item 1')).evaluate().isNotEmpty;
     });
 
-    final saved = await _save(tester, files);
+    final locked = await _save(tester, files, answer: 'Lock the answers');
+    expect(await pdfEditor.readFields(locked), isEmpty);
+    expect(await _ink(locked, const Rect.fromLTRB(100, 180, 300, 280)), greaterThan(50));
+    // The open file is still a form, and not saved yet.
+    files.saved = null;
+    final saved = await _save(tester, files, answer: 'Keep the form');
     expect((await pdfEditor.readFields(saved)).single.value, 'Aishath');
     expect(await _ink(files.toOpen, const Rect.fromLTRB(100, 180, 300, 280)), 0);
     expect(await _ink(saved, const Rect.fromLTRB(100, 180, 300, 280)), greaterThan(50));
@@ -259,9 +264,11 @@ Future<void> _scrollTo(WidgetTester tester, Finder finder) async {
 }
 
 /// Puts the work into the file, where that is a step of its own, and saves the file.
-Future<PdfFile> _save(WidgetTester tester, _Files files) async {
+/// A form with answers asks whether to lock them, which gets this [answer].
+Future<PdfFile> _save(WidgetTester tester, _Files files, {String? answer}) async {
   if (find.text('Done').hitTestable().evaluate().isNotEmpty) await _tap(tester, find.text('Done'));
   await _tap(tester, find.text('Save a copy'));
+  if (answer != null) await _tap(tester, find.text(answer));
   await _until(tester, 'the copy is saved', () async => files.saved != null);
   return files.saved!;
 }
