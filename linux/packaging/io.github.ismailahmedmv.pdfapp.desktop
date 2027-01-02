@@ -9,3 +9,16 @@ Terminal=false
 Categories=Office;Viewer;
 MimeType=application/pdf;
 StartupWMClass=io.github.ismailahmedmv.pdfapp
+Actions=open;sign;
+
+[Desktop Action open]
+Name=Open a PDF
+Name[dv]=ޕީޑީއެފް އެއް ހުޅުވާ
+Icon=io.github.ismailahmedmv.pdfapp
+Exec=pdf_app --shortcut=open
+
+[Desktop Action sign]
+Name=Fill in and sign
+Name[dv]=ފުރިހަމަކޮށް ސޮއިކުރޭ
+Icon=io.github.ismailahmedmv.pdfapp
+Exec=pdf_app --shortcut=sign

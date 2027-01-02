@@ -34,7 +34,7 @@ device: they work, but a typed signature looks coarse in the app. Nobody has tri
 
 | App | With testers | On `main` since then |
 | --- | --- | --- |
-| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45) |
+| Shared app, Android | 0.2.0 (2), app code 91038ca | Edit keeps numbers and brackets beside Dhivehi words in place (pull request 39). Edit keeps bold words and colours, warns in time, and is in the bar and the menu of a file (45). Locking the answers of a form, details for the next form, search results as a list, a white edge and US Letter for photos, shortcuts on the icon on Windows and Linux, and unfinished work on a locked file is locked too (46) |
 | Swift app, iPhone and iPad | 0.1.0 (1), from 72c4d2b | Saving long files without stopping the screen (23), and all of Edit (25, 30, 34, 38, 40) |
 | Shared app on Mac, Windows, Linux and the web | Never released | The same code as Android |
 
@@ -52,7 +52,7 @@ oldest Android version comes from Flutter's own default, so check it after upgra
 | Arrange: move, turn, delete, extract, combine, add pictures | Done |
 | Crop, make smaller, passwords, pages as pictures or text | Done |
 | Edit: type in a line that is on the page already, delete lines and pictures | Done in both apps. Moving, resizing and replacing pictures is not started |
-| Fill in and sign: form fields, text, ticks, dates, signatures | Done |
+| Fill in and sign: form fields, text, ticks, dates, signatures, details for the next form, a copy with locked answers | Done |
 | Scan paper on phones and tablets, and read aloud | Written. Only tested with stand-ins for the camera and the voices |
 | Builds for Android, iPhone and iPad, Mac, Windows, Linux and web | Pass on GitHub |
 | A separate app for iPhone and iPad, in Swift | In `ios-native`, with its own guide. It takes the place of the Flutter app there, so the iOS parts of the Flutter app get nothing new |
@@ -62,9 +62,9 @@ oldest Android version comes from Flutter's own default, so check it after upgra
 | Placing things with the keyboard (F1 shows the keys) or a screen reader | Done. Tested with real keys and with the actions of a screen reader, but no real screen reader |
 | "Open with" on Windows | Written in `windows/runner/open_with.cpp`. The registry part was tested under Wine, not on Windows |
 | Links in a PDF open after a question, and Settings leads to the privacy policy and a way to ask | Done. Not tried on a real device |
-| Holding the app's icon on Android gives shortcuts to scan, open and sign | Done. Tried on emulators by `tool/try_android.py` |
+| Holding the app's icon on Android gives shortcuts to scan, open and sign. A right click on Windows and Linux gives the last two | Android: done, and tried on emulators by `tool/try_android.py`. Windows: `windows/runner/jump_list.cpp`, and its list is checked by the try-out. Linux: in the menu entry of `linux/packaging`, which has only been checked as a file |
 | A computer offers the files that were open last, and shows where the link under the mouse leads | Done. Tested on Linux only |
-| Photos get pages of their own shape or full A4 pages, as the person chooses | Done |
+| Photos get pages of their own shape, or sheets of A4 or US Letter with a white edge, as the person chooses. The last answer comes first | Done |
 | Photos that are shared with the app become a PDF, and the file in sight comes back after Android has stopped the app, as does a file that was being chosen | Done. Tried on emulators by `tool/try_android.py` |
 | Files dropped on the window, its title, the menu of the Mac | Done. Drops tried on Linux, in Chrome and under Wine, not on a Mac |
 | Automatic try-out on emulators, simulators and desktops | Has passed on every system |
@@ -144,13 +144,13 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
 | Folder | What it holds |
 | --- | --- |
 | `lib/workspace` | The open files. `workspace.dart` holds the tabs, `working_file.dart` one file with its versions for undo, `file_view.dart` the screen around it, `tool_frame.dart` the screen of a tool, and `last_files.dart` what was open last on a computer |
-| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers, and `icon_shortcuts.dart` starts what the shortcuts on Android's icon say |
-| `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write, and `draft_stay.dart` when old work goes |
+| `lib/home` | Home: recent files, the tools and settings. `first_screen.dart` is there until the first file is opened, `kept_view.dart` shows and deletes what the app keeps, `help_view.dart` has the answers, and `icon_shortcuts.dart` starts what the shortcuts on the icon say, on Android, Windows and Linux |
+| `lib/drafts` | Unfinished work on disk. `draft_store.dart` holds the folders, `draft_keeper.dart` decides when to write, `draft_seal.dart` locks the work on a file with a password, and `draft_stay.dart` says when old work goes |
 | `lib/words` | Every text that a person can see, in `words_en.arb` and `words_dv.arb`. `words.dart` has the ways to reach them |
-| `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices |
+| `lib/reader` | Reading, on top of the `pdfrx` viewer. `reading_session.dart` holds the page, the bookmarks and the choices, and `search_results.dart` the list of what a search has found |
 | `lib/comment` | Highlights, drawings and notes. `comment_session.dart` holds the work and undo |
 | `lib/arrange` | The page grid. `arrange_model.dart` holds the order, selection and undo, with no screen code |
-| `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo |
+| `lib/sign` | Filling in and signing. `sign_session.dart` holds the answers, placed items and undo, `details_store.dart` the texts for the next form, and `lock_question.dart` asks about the answers before a form is saved or shared |
 | `lib/edit` | Changing text and pictures that are on the page already. `edit_session.dart` holds the work and undo, `edited_line.dart` where a changed line stands, and `edit_layer.dart` the typing on the page |
 | `lib/crop`, `lib/shrink`, `lib/protect`, `lib/export` | One small tool each |
 | `lib/tools` | The list of all tools, and parts that several of them use |
@@ -239,6 +239,12 @@ never mirrored.
   for each thing on it. A page with more than 20,000 texts and pictures or 5,000 lines cannot be edited. Where such a look
   is needed, `unseen_texts.dart` and `page_links.dart` count what they compare, and refuse the page above a limit.
   `TooMuchInStream` ends it before PDFium reads such a page, which can take longer than all the rest.
+- **Locking the answers of a form never goes through PDFium's own way,** which writes the pages again. `form_locker.dart` adds
+  instructions behind those of the page, which draw the looks that the fields have in the file. A field whose look borrows
+  its fonts from the form, or has none, becomes a picture. The fields and all that they hold go, and so does what points to
+  them. Each page is compared with how it looked. Only the saved or shared copy is locked. The open file stays a form, and
+  stays open when the person was about to close it. A field that only shows on paper becomes a stamp.
+  Fields for certificate signatures stay. `new_objects.dart` has what this and Edit share, such as new parts of a locked file.
 - **PDFium ends the whole app on some pages it cannot read.** Ask `canRead` in `open_pdf.dart` before moving pages. It also
   refuses, without an error, to delete such a page, so `document_arranger.dart` copies the others to a new file instead.
 - **Never leave work without a question.** A window that holds work sets `canPop` to false in its `PopScope`. Then the way
@@ -270,6 +276,10 @@ never mirrored.
   Files that are not in that list, new files and files with unsaved work are never in it. The app offers them and opens
   none by itself. Every window on Windows and Linux is an app of its own: the first one holds `open.lock`, and the others
   neither offer nor keep files until it is gone.
+- **Windows and Linux start the app anew for a shortcut on the icon,** with `--shortcut=` and its name. Only what
+  `IconShortcut.among` knows counts. A start with a file or a shortcut costs the offer of the last files nothing.
+- **The person's details are kept only when they ask for it,** with "Remember" in the tool for signing. Nothing that is typed
+  is kept by itself. They are in `details.json` in the app's private folder, and never in a browser.
 - **Every photo that becomes a page goes through `askForPhotoPages`,** and `openSourceFiles` gets the answer. While that
   question is open for a photo from outside, whatever else comes in waits, because it would close the question.
 - **Unpack every picture with `unpackPicture`,** which asks first whether there is room. A small file can hold one that takes
@@ -286,6 +296,10 @@ never mirrored.
   Flutter's code, neither way works everywhere.
 - **Never write a password or an unlocked copy of a locked file to disk.** `lib/drafts` keeps locked files locked, and
   asks for the password again.
+- **What an open tool has done to a file with a password is locked on the disk,** with `draft_seal.dart`: the content and the
+  files of the tool, in files that end in `.locked`. The key is made by chance and kept beside it, locked with each password
+  that opened the file. A file that opens without a password is not locked, also when its owner has one, because nothing asks
+  for that one when the person goes on. A new tool gets this for free when its work is in its `draft`.
 - **Unfinished work never holds the words of the file.** A line, a comment or an answer that the person changed can keep some
   of its old words. `lib/drafts/old_words.dart` writes down only their places, and the file gives them back. A new tool with
   text has to do the same. `password_draft_test.dart` looks for such words in all that is kept.
@@ -521,16 +535,6 @@ Nothing here stops the faults under "Known limits" from being repaired, or the a
 The owner chose all of this on 1 January 2027, so none of it needs another yes. Phones come first. Each change still gets its
 tests, its review and its checks. Take an entry off this list when it is on `main`.
 
-Shared app:
-
-1. Leave a small white edge around photos on A4 pages, because many printers cut off the edge.
-2. Remember the last answer about the page for photos, and put it first.
-3. Go on offering the last files when the app was started by a double click on a PDF.
-4. The same shortcuts on the app's icon on Windows and Linux.
-5. US Letter beside A4.
-6. Lock the answers in form fields when saving. Placed text and signatures are fixed there already, and the Swift app can
-    already save a copy with everything fixed to the page.
-
 Swift app:
 
 1. Search inside all saved PDFs.
@@ -538,15 +542,12 @@ Swift app:
 3. Type again in a line that was changed in the shared app. Today the Swift app can only delete such a
    line.
 
-Both apps:
-
-1. Show the search results as a list.
-2. Remember the person's name and details for the next form. Only the signature is kept today.
-
 The Swift app only, because the shared app has them on `main`:
 
 1. In Edit, warn when a longer line runs into the next column.
 2. In Edit, say at once, not at Done, that a page cannot be changed.
+3. Show the search results as a list.
+4. Remember the person's name and details for the next form. Only the signature is kept there today.
 
 Moving, resizing and replacing pictures is agreed for later, after text has proved itself.
 

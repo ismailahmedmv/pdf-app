@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:io' show File, Platform;
+import 'dart:io' show File, FileMode, FileSystemException, Platform;
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -78,7 +78,8 @@ class FileService {
   bool get canSaveFiles => kIsWeb || Platform.isWindows || Platform.isMacOS || Platform.isLinux;
 
   /// Asks for a folder and puts [files] into it, each as soon as it is made. What is there already stays. A browser
-  /// downloads them instead. Returns false when the person cancels.
+  /// downloads them instead. Returns false when the person cancels. Leaves none of them when [files] breaks off or the disk
+  /// is full.
   Future<bool> saveFiles(Stream<PdfFile> files, {required String mimeType}) async {
     if (kIsWeb) {
       await for (final file in files) {
@@ -88,8 +89,18 @@ class FileService {
     }
     final folder = await FilePicker.pickDirectory(dialogTitle: currentWords.chooseFolder);
     if (folder == null) return false;
-    await for (final file in files) {
-      await (await _freeFile(folder.toFilePath(), file.name)).writeAsBytes(file.bytes);
+    final written = <File>[];
+    try {
+      await for (final file in files) {
+        final target = await _freeFile(folder.toFilePath(), file.name);
+        await writeWhole(target, file.bytes);
+        written.add(target);
+      }
+    } on Object {
+      for (final file in written) {
+        await file.delete().then<void>((_) {}, onError: (_) {});
+      }
+      rethrow;
     }
     return true;
   }
@@ -211,6 +222,30 @@ Future<File> _freeFile(String folder, String name) async {
     file = File(p.join(folder, '${p.basenameWithoutExtension(name)} ($number)${p.extension(name)}'));
   }
   return file;
+}
+
+/// Puts [bytes] into the new file [target], which is whole or not there at all.
+@visibleForTesting
+Future<void> writeWhole(File target, Uint8List bytes) async {
+  // Hidden, and short, because the name of [target] may be as long as names can be.
+  final next = File(p.join(target.parent.path, '.${DateTime.now().microsecondsSinceEpoch}.new'));
+  try {
+    final file = await next.open(mode: FileMode.writeOnly);
+    try {
+      await file.writeFrom(bytes);
+      await file.flush();
+    } finally {
+      await file.close();
+    }
+    await next.rename(target.path);
+  } on Object {
+    try {
+      await next.delete();
+    } on FileSystemException {
+      // It was not made, or the folder is gone.
+    }
+    rethrow;
+  }
 }
 
 /// Used by the whole app. Tests may replace it.

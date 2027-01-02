@@ -1,6 +1,7 @@
 import 'comments.dart';
 import 'document_arranger.dart';
 import 'form_filler.dart';
+import 'form_locker.dart';
 import 'kept_file.dart';
 import 'open_pdf.dart';
 import 'page_cropper.dart';
@@ -40,6 +41,7 @@ Map<String, Object?> runEngineRequest(PdfiumLibrary pdfium, String method, Map<O
       'fill' => fill(pdfium, PdfSource.fromRequest(request['file']), [
         for (final value in request['values']! as List) FieldChange.fromRequest(value),
       ], Stamp.fromRequests(request['stamps']! as List, request['pictures']! as List)),
+      'lockAnswers' => lockAnswers(pdfium, PdfSource.fromRequest(request['file'])),
       'readComments' => readComments(pdfium, PdfSource.fromRequest(request['file'])),
       'changeComments' => changeComments(
         pdfium,

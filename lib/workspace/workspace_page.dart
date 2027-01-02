@@ -34,9 +34,12 @@ import 'workspace.dart';
 
 /// The whole app: the home screen and the open files.
 class WorkspacePage extends StatefulWidget {
-  const WorkspacePage({super.key, required this.workspace, required this.incomingFiles});
+  const WorkspacePage({super.key, required this.workspace, required this.incomingFiles, this.shortcut});
   final Workspace workspace;
   final IncomingFiles incomingFiles;
+
+  /// The one that has started the app on a computer.
+  final IconShortcut? shortcut;
 
   @override
   State<WorkspacePage> createState() => _WorkspacePageState();
@@ -79,6 +82,9 @@ class _WorkspacePageState extends State<WorkspacePage> {
     );
     unawaited(_quietly(() => listenForLostSaves(_tellLostSave)));
     unawaited(_quietly(() => listenForIconShortcuts(_startShortcut)));
+    if (widget.shortcut case final shortcut?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _startShortcut(shortcut));
+    }
     _incoming = widget.incomingFiles.arrivals.listen(_receive);
     _workspace.onSavedAndClosed = _tellSaved;
   }
@@ -195,8 +201,8 @@ class _WorkspacePageState extends State<WorkspacePage> {
     if (!mounted) return;
     await _stopReturning();
     if (!mounted) return;
-    final Arrival(:pdfs, :pictures, :refused, :wasChosen) = arrival;
-    if (pdfs.isNotEmpty) await _openArrived(pdfs);
+    final Arrival(:pdfs, :pictures, :refused, :wasChosen, :startedApp) = arrival;
+    if (pdfs.isNotEmpty) await _openArrived(pdfs, startedApp: startedApp);
     // A file that comes in sight takes the keyboard, and a question after it needs that.
     if (pdfs.isNotEmpty) await WidgetsBinding.instance.endOfFrame;
     if (!mounted) return;
@@ -224,12 +230,13 @@ class _WorkspacePageState extends State<WorkspacePage> {
     );
   }
 
-  Future<void> _openArrived(List<PdfFile> files) async {
+  Future<void> _openArrived(List<PdfFile> files, {required bool startedApp}) async {
     if (!await _makeRoomFor(files) || !mounted) return;
     // A phone and a tablet show one file at a time.
     if (ScreenKind.hasWindows || files.length == 1) {
       for (final file in files) {
-        if (mounted) await _workspace.open(context, file, closesOthers: !ScreenKind.hasWindows);
+        if (!mounted) return;
+        await _workspace.open(context, file, closesOthers: !ScreenKind.hasWindows, startedApp: startedApp);
       }
       return;
     }
@@ -261,7 +268,7 @@ class _WorkspacePageState extends State<WorkspacePage> {
           previews: _previews,
         );
         if (file == null || !mounted) return;
-        await _workspace.open(context, file, tool: signTool, closesOthers: true);
+        await _workspace.open(context, file, tool: signTool, closesOthers: !ScreenKind.hasWindows);
     }
   }
 

@@ -14,10 +14,12 @@ import '../files/reading_memory.dart';
 import '../files/recent_files.dart';
 import '../files/share_folder.dart';
 import '../shrink/file_size.dart';
+import '../sign/details_store.dart';
 import '../sign/signature_art.dart';
 import '../sign/signature_store.dart';
 import '../words/words.dart';
 import '../workspace/workspace.dart';
+import 'details_dialog.dart';
 import 'recent_dialogs.dart';
 import 'signature_dialog.dart';
 
@@ -27,6 +29,7 @@ enum KeptPart {
   work(Icons.edit_note),
   places(Icons.bookmark_border, writes: true),
   signature(Icons.draw_outlined),
+  details(Icons.badge_outlined, writes: true),
   temporary(Icons.hourglass_empty);
 
   const KeptPart(this.icon, {this.writes = false});
@@ -40,6 +43,7 @@ enum KeptPart {
     work => words.unfinishedWork,
     places => words.readingPlaces,
     signature => words.yourSignature,
+    details => words.yourDetails,
     temporary => words.temporaryCopies,
   };
 }
@@ -63,6 +67,7 @@ class _KeptViewState extends State<KeptView> {
   ({int left, int open})? _work;
   ({int files, int bookmarks, int size})? _places;
   ({SignatureArt? art, int size})? _signature;
+  ({int count, int size})? _details;
   int? _temporary;
 
   /// Those that the last look could not read.
@@ -144,6 +149,10 @@ class _KeptViewState extends State<KeptView> {
           final (art, size) = await (signatureStore.load(), signatureStore.size()).wait;
           _signature = (art: art, size: size);
         }),
+        read(KeptPart.details, () async {
+          final (texts, size) = await (detailsStore.load(), detailsStore.size()).wait;
+          _details = (count: texts.length, size: size);
+        }),
         read(KeptPart.temporary, () async => _temporary = await ShareFolder().size()),
       ],
     ]);
@@ -159,6 +168,7 @@ class _KeptViewState extends State<KeptView> {
     KeptPart.work => _work?.left,
     KeptPart.places => _places?.size,
     KeptPart.signature => _signature?.size,
+    KeptPart.details => _details?.size,
     KeptPart.temporary => _temporary,
   };
 
@@ -182,6 +192,8 @@ class _KeptViewState extends State<KeptView> {
     return switch (part) {
       KeptPart.signature when size > 0 && _signature?.art == null => words.keptNotRead,
       KeptPart.signature => size > 0 ? words.savedSignatureKept : words.savedSignatureNone,
+      KeptPart.details when size > 0 && _details?.count == 0 => words.keptNotRead,
+      KeptPart.details => size > 0 ? words.detailsKept(_details!.count) : words.detailsNone,
       _ when !_has(part) => words.keptNone,
       KeptPart.recent => words.keptCopies(_recent!.count, sizeText),
       KeptPart.work => words.keptWork(_drafts.unfinished.length, sizeText),
@@ -217,6 +229,7 @@ class _KeptViewState extends State<KeptView> {
     KeptPart.work => _deleteWork(),
     KeptPart.places => readingMemory.forgetAll(),
     KeptPart.signature => signatureStore.delete(),
+    KeptPart.details => detailsStore.clear(),
     KeptPart.temporary => ShareFolder().clear(),
   };
 
@@ -309,6 +322,13 @@ class _KeptViewState extends State<KeptView> {
           if (!wantsThat) return;
           await _delete([part], done: words.signatureDeleted);
           return;
+        case KeptPart.details:
+          final wantsThat = (_details?.count ?? 0) > 0
+              ? await showDetails(context)
+              : await ask(words.deleteUnreadableDetails, words.deleteUnreadableDetailsText);
+          // The person may have deleted only some of them.
+          unawaited(_look());
+          if (!wantsThat) return;
         case KeptPart.temporary:
           if (!await ask(words.deleteTemporaryTitle, words.deleteTemporaryText)) return;
       }
@@ -460,7 +480,11 @@ class _KeptViewState extends State<KeptView> {
   Widget _buildPart(BuildContext context, KeptPart part) {
     final words = context.words;
     final title = part.title(words);
-    final isShown = part == KeptPart.signature && _signature?.art != null;
+    final isShown = switch (part) {
+      KeptPart.signature => _signature?.art != null,
+      KeptPart.details => (_details?.count ?? 0) > 0,
+      _ => false,
+    };
     return _KeptTile(
       icon: part.icon,
       title: title,
@@ -474,7 +498,11 @@ class _KeptViewState extends State<KeptView> {
               onPressed: _deleting.isEmpty ? () => _askAndDelete(part) : null,
               child: Text(
                 isShown ? words.show : words.delete,
-                semanticsLabel: isShown ? words.showSignature : words.deleteName(title),
+                semanticsLabel: !isShown
+                    ? words.deleteName(title)
+                    : part == KeptPart.signature
+                    ? words.showSignature
+                    : words.showDetails,
               ),
             ),
     );

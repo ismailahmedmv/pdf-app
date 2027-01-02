@@ -10,12 +10,15 @@ import '../files/app_storage_native.dart';
 import '../files/content_key.dart';
 import 'draft_stay.dart';
 
-/// What is in a PDF: in memory, in a file of the app, or in both.
+/// What is in a PDF, or in another file of a tool: in memory, in a file of the app, or in both.
 class Contents {
-  Contents(Uint8List this._bytes) : size = _bytes.length;
-  Contents.inFile(File this._file, this.size);
+  Contents(Uint8List this._bytes, {this.ending = 'pdf'}) : size = _bytes.length;
+  Contents.inFile(File this._file, this.size) : ending = '';
 
   final int size;
+
+  /// Of the name that a new file gets.
+  final String ending;
   Uint8List? _bytes;
   File? _file;
   String? _key;
@@ -145,7 +148,7 @@ class DraftFolder {
     if (contents._file != null) return;
     _checkOpen();
     final bytes = contents._bytes!;
-    final name = '${DateTime.now().microsecondsSinceEpoch}-${_count++}.pdf';
+    final name = '${DateTime.now().microsecondsSinceEpoch}-${_count++}.${contents.ending}';
     final file = File(p.join((await _folder()).path, name));
     final next = File('${file.path}.new');
     try {

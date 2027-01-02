@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'kept_file.dart';
+import 'new_objects.dart';
 import 'open_pdf.dart';
 import 'page_content.dart';
 import 'page_geometry.dart';
@@ -47,7 +48,7 @@ class PageChange {
 /// PDFium could do both, but it then writes the page again and loses its gradients. So this changes only the
 /// instructions that draw what goes, in the saved file, and leaves every other byte of the page as it was.
 Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> changes) {
-  final work = _NewObjects();
+  final work = _Edits();
   final expected = <int, List<_Look>>{};
   final (file, isLocked) = using(OpenPdf.open(pdfium, source), (pdf) {
     if (pdf.isDynamicForm) throw const EngineFailure(PdfEditReason.formPagesFixed);
@@ -77,8 +78,8 @@ Uint8List editPages(PdfiumLibrary pdfium, PdfSource source, List<PageChange> cha
     return (file, isLocked);
   });
   // PDFium has let go of the old file by now, because the new one takes as much memory again.
-  final places = isLocked ? _lock(pdfium, source, file, work.streams) : _number(file, work.streams);
-  final result = _write(file, work, places);
+  final places = isLocked ? lockNew(pdfium, source, file, work.streams) : numberNew(file, work.streams);
+  final result = writeChanged(file, work, places);
   _check(pdfium, PdfSource(result, source.password), expected);
   return result;
 }
@@ -129,7 +130,7 @@ bool _canChange(
     if (i > 0 && watch.elapsedMilliseconds > 2000) return true;
     try {
       final drawing = _read(plain, number);
-      final work = _NewObjects();
+      final work = _Edits();
       final looks = pdf.withPage(index, (page) {
         final objects = itemObjects(pdfium, page);
         final change = PageChange(
@@ -152,7 +153,7 @@ bool _canChange(
       index,
       (page) => _expectedLooks(pdfium, page, PageChange(page: index, removed: const {}, added: const [])),
     );
-    final work = _NewObjects()..changed[number] = plain[number];
+    final work = _Edits()..changed[number] = plain[number];
     _check(pdfium, PdfSource(_alone(plain, number, work), null), {0: looks});
     return false;
   } on EngineFailure {
@@ -161,8 +162,8 @@ bool _canChange(
 });
 
 /// A file with only the page that has this [number], as [work] has changed it. Its pictures are empty.
-Uint8List _alone(SavedFile plain, int number, _NewObjects work) {
-  final places = _number(plain, work.streams);
+Uint8List _alone(SavedFile plain, int number, _Edits work) {
+  final places = numberNew(plain, work.streams);
   final numbers = {for (final (i, place) in places.indexed) -i - 1: place.number};
   final root = places.length + plain.numbers.reduce(max) + 1, pages = root + 1;
   final page = {...redirect(work.changed[number], numbers)! as Map<String, Object?>}
@@ -215,7 +216,7 @@ Uint8List _alone(SavedFile plain, int number, _NewObjects work) {
       final object = plain[next.number];
       if (object == null || object is Map && const {'/Page', '/Pages'}.contains(object['Type'])) continue;
       if (object is Map && object['Subtype'] == '/Image') {
-        writer.add(next.number, {..._pictureFacts(1, 1, '/DeviceGray'), 'Length': '1'}, Uint8List(1));
+        writer.add(next.number, {...pictureFacts(1, 1, '/DeviceGray'), 'Length': '1'}, Uint8List(1));
         continue;
       }
       writer.addRaw(next.number, plain.rawOf(next.number));
@@ -227,16 +228,9 @@ Uint8List _alone(SavedFile plain, int number, _NewObjects work) {
 
 EngineFailure _unchangeable(String detail) => EngineFailure(PdfEditReason.pageUnchangeable, detail: detail);
 
-/// New streams get their numbers last, because a locked file gives them. Until then, [Ref]s to them are negative.
-class _NewObjects {
-  final streams = <({Map<String, Object?> dictionary, Uint8List bytes})>[];
-  final changed = <int, Object?>{};
+/// With what the changed pages have left behind.
+class _Edits extends NewObjects {
   final left = Leftovers();
-
-  Ref add(Map<String, Object?> dictionary, Uint8List bytes) {
-    streams.add((dictionary: dictionary, bytes: deflate(bytes)));
-    return Ref(-streams.length);
-  }
 }
 
 PageDrawing _read(SavedFile plain, int number) {
@@ -255,7 +249,7 @@ void _changePage(
   SavedFile file,
   int number,
   PageChange change,
-  _NewObjects work,
+  _Edits work,
 ) {
   final pdfium = pdf.pdfium;
   final objects = itemObjects(pdfium, page);
@@ -325,7 +319,7 @@ void _changePage(
       do {
         name = 'New${count++}';
       } while (pictures.containsKey(name));
-      pictures[name] = _addPicture(work, picture);
+      pictures[name] = addPicture(work, picture);
       final [x, y, width, height] = rect;
       final matrix = geometry.pictureMatrix(x, y, width, height).map((value) => value.toStringAsFixed(4));
       final words = line == null || line.letters.isEmpty
@@ -355,10 +349,10 @@ void _changePage(
   if (change.added.isNotEmpty || unused.isNotEmpty || replaced.isNotEmpty || ownFonts.isNotEmpty) {
     // Other pages can share the lists, so this page gets its own.
     if (pdf.isEncrypted && !before.containsKey('Resources') || before['Resources'] is Ref) {
-      if (pdf.isEncrypted && _holdsText(lists)) throw _unchangeable('Its lists hold locked text.');
+      if (pdf.isEncrypted && holdsText(lists)) throw _unchangeable('Its lists hold locked text.');
     }
     for (final (kind, isNew) in [('Font', hasNewFonts), ('Properties', replaced.isNotEmpty)]) {
-      if (isNew && pdf.isEncrypted && lists[kind] is Ref && _holdsText(listed(kind))) {
+      if (isNew && pdf.isEncrypted && lists[kind] is Ref && holdsText(listed(kind))) {
         throw _unchangeable('Its lists hold locked text.');
       }
     }
@@ -387,14 +381,6 @@ void _changePage(
   }
   work.changed[number] = result;
 }
-
-/// Whether [value] itself has a string in it, which in a locked file can only be read where it is.
-bool _holdsText(Object? value) => switch (value) {
-  final Map<Object?, Object?> map => map.values.any(_holdsText),
-  final List<Object?> list => list.any(_holdsText),
-  final String text => text.startsWith('(') || text.startsWith('<'),
-  _ => false,
-};
 
 /// The names of the fonts that only the unseen words in [removed] have.
 Set<String> _ownFonts(PageDrawing drawing, Set<int> removed) {
@@ -447,33 +433,6 @@ Map<Object?, Object?> _factsOf(SavedFile file, PageDrawing drawing, Operand name
   final facts = named is Map ? file.follow(named[drawing.stream.textOf(name).substring(1)]) : null;
   return facts is Map ? facts : const {};
 }
-
-Ref _addPicture(_NewObjects work, Picture picture) {
-  final Picture(:pixels, :width, :height) = picture;
-  if (width <= 0 || height <= 0 || pixels.length != width * height * 4) {
-    throw const EngineFailure.unexpected('The picture is not valid.');
-  }
-  final colors = Uint8List(width * height * 3), strengths = Uint8List(width * height);
-  for (var i = 0; i < strengths.length; i++) {
-    colors[i * 3] = pixels[i * 4];
-    colors[i * 3 + 1] = pixels[i * 4 + 1];
-    colors[i * 3 + 2] = pixels[i * 4 + 2];
-    strengths[i] = pixels[i * 4 + 3];
-  }
-  final mask = strengths.any((strength) => strength < 255)
-      ? work.add(_pictureFacts(width, height, '/DeviceGray'), strengths)
-      : null;
-  return work.add({..._pictureFacts(width, height, '/DeviceRGB'), 'SMask': ?mask}, colors);
-}
-
-Map<String, Object?> _pictureFacts(int width, int height, String colorSpace) => {
-  'Type': '/XObject',
-  'Subtype': '/Image',
-  'Width': '$width',
-  'Height': '$height',
-  'BitsPerComponent': '8',
-  'ColorSpace': colorSpace,
-};
 
 /// The stream of the page without the pieces in [removed].
 Uint8List _without(
@@ -567,122 +526,6 @@ String _widthOf(PdfiumLibrary pdfium, List<int> objects, List<Piece> pieces, int
   ];
   if (kept.length == facts.items.length ~/ 2) return null;
   return (start: facts.start, end: facts.end, text: '<<${kept.join(' ')}>>');
-}
-
-// Writing
-
-typedef _Streams = List<({Map<String, Object?> dictionary, Uint8List bytes})>;
-
-/// The numbers and contents of the new streams.
-typedef _Places = List<({int number, Uint8List bytes, Object filter})>;
-
-_Places _number(SavedFile file, _Streams streams) {
-  final first = file.numbers.reduce(max) + 1;
-  return [
-    for (final (i, stream) in streams.indexed)
-      (number: first + i, bytes: stream.bytes, filter: '/FlateDecode'),
-  ];
-}
-
-/// Lets PDFium lock the new streams, in a separate copy. How that is done can depend on the number of a stream, so they
-/// keep the ones they get there.
-///
-/// The only stream with free contents that PDFium can make is the look of a note, and it holds text. So they travel
-/// as hex digits. PDFium packs those again.
-_Places _lock(PdfiumLibrary pdfium, PdfSource source, SavedFile file, _Streams streams) =>
-    using(OpenPdf.open(pdfium, source), (pdf) {
-      const stamp = 13;
-      for (var i = pdf.pageCount - 1; i >= 0; i--) {
-        pdfium.deletePage(pdf.document, i);
-      }
-      pdfium.closePage(pdfium.newPage(pdf.document, 0, 1, 1));
-      pdf.withPage(0, (page) {
-        for (final stream in streams) {
-          final note = pdfium.newAnnotation(page, stamp);
-          if (note == 0) throw const EngineFailure(PdfEditReason.notWritten);
-          try {
-            // A note of no size cannot have a look.
-            final isSet =
-                pdfium.withFloats([0, 1, 1, 0], (rect) => pdfium.setAnnotationRect(note, rect)) != 0 &&
-                pdfium.withUtf16(_asHex(stream.bytes), (text) => pdfium.setAnnotationLook(note, text)) != 0;
-            if (!isSet) throw const EngineFailure(PdfEditReason.notWritten);
-          } finally {
-            pdfium.closeAnnotation(note);
-          }
-        }
-      });
-      final copy = SavedFile(pdf.save());
-      final page = copy[pageNumbers(copy).first]! as Map;
-      final notes = copy.follow(page['Annots'])! as List;
-      final taken = file.numbers.toSet();
-      final places = [
-        for (final note in notes)
-          if (copy.follow((copy.follow(note)! as Map)['AP']) case {'N': Ref(:final number)}
-              when !taken.contains(number))
-            _locked(copy, number),
-      ];
-      if (places.length != streams.length) throw const EngineFailure(PdfEditReason.notWritten);
-      return places;
-    });
-
-({int number, Uint8List bytes, Object filter}) _locked(SavedFile copy, int number) {
-  final filter = copy.follow((copy[number]! as Map)['Filter']);
-  return (
-    number: number,
-    bytes: copy.streamOf(number),
-    filter: [if (filter is List) ...filter else ?filter, '/ASCIIHexDecode', '/FlateDecode'],
-  );
-}
-
-String _asHex(Uint8List bytes) {
-  const digits = '0123456789ABCDEF';
-  final result = Uint8List(bytes.length * 2);
-  for (var i = 0; i < bytes.length; i++) {
-    result[i * 2] = digits.codeUnitAt(bytes[i] >> 4);
-    result[i * 2 + 1] = digits.codeUnitAt(bytes[i] & 0xf);
-  }
-  return latin1.decode(result);
-}
-
-/// Everything that is still needed, so that what was taken out is not left in the file.
-Uint8List _write(SavedFile file, _NewObjects work, _Places places) {
-  final numbers = {for (final (i, place) in places.indexed) -i - 1: place.number};
-  final changed = <int, Object?>{
-    for (final MapEntry(key: number, value: object) in work.changed.entries)
-      number: redirect(object, numbers),
-  };
-  final added = {
-    for (final (i, place) in places.indexed)
-      place.number: {
-        ...redirect(work.streams[i].dictionary, numbers)! as Map<String, Object?>,
-        'Filter': place.filter,
-        'Length': '${place.bytes.length}',
-      },
-  };
-  final writer = FileWriter();
-  final seen = <int>{};
-  final waiting = <Object?>[file.trailer];
-  while (waiting.isNotEmpty) {
-    final next = waiting.removeLast();
-    if (next is Map) {
-      waiting.addAll(next.values);
-    } else if (next is List) {
-      waiting.addAll(next);
-    } else if (next is Ref && seen.add(next.number)) {
-      final number = next.number;
-      waiting.add(added[number] ?? (changed.containsKey(number) ? changed[number] : file[number]));
-    }
-  }
-  for (final number in file.numbers) {
-    if (!seen.contains(number)) continue;
-    changed.containsKey(number)
-        ? writer.add(number, changed[number])
-        : writer.addRaw(number, file.rawOf(number));
-  }
-  for (final (:number, :bytes, filter: _) in places) {
-    if (seen.contains(number)) writer.add(number, added[number], bytes);
-  }
-  return writer.write(file.trailer);
 }
 
 // Checking

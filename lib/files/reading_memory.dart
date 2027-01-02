@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../arrange/picture_page.dart';
 import '../words/words.dart';
 import 'app_storage.dart';
 
@@ -14,6 +15,7 @@ class ReadingSettings {
     this.language,
     this.keepsFiles = true,
     this.knowsSigning = false,
+    this.photoPages,
   });
 
   ReadingSettings.fromJson(Map<String, Object?> json)
@@ -21,7 +23,8 @@ class ReadingSettings {
       onePage = json['onePage'] == true,
       language = AppLanguage.values.asNameMap()[json['language']],
       keepsFiles = json['keepsFiles'] != false,
-      knowsSigning = json['knowsSigning'] == true;
+      knowsSigning = json['knowsSigning'] == true,
+      photoPages = PhotoPages.values.asNameMap()[json['photoPages']];
 
   final bool darkPages;
 
@@ -37,18 +40,23 @@ class ReadingSettings {
   /// Whether the person has filled in or placed something before, and so needs no hint how to begin.
   final bool knowsSigning;
 
+  /// What the person last wanted the pages of photos to look like. Null when nobody has asked yet.
+  final PhotoPages? photoPages;
+
   ReadingSettings copyWith({
     bool? darkPages,
     bool? onePage,
     AppLanguage? language,
     bool? keepsFiles,
     bool? knowsSigning,
+    PhotoPages? photoPages,
   }) => ReadingSettings(
     darkPages: darkPages ?? this.darkPages,
     onePage: onePage ?? this.onePage,
     language: language ?? this.language,
     keepsFiles: keepsFiles ?? this.keepsFiles,
     knowsSigning: knowsSigning ?? this.knowsSigning,
+    photoPages: photoPages ?? this.photoPages,
   );
 
   Map<String, Object?> toJson() => {
@@ -59,9 +67,11 @@ class ReadingSettings {
     'language': ?language?.name,
     'keepsFiles': keepsFiles,
     if (knowsSigning) 'knowsSigning': true,
+    'photoPages': ?photoPages?.name,
   };
 
-  (bool, bool, AppLanguage?, bool, bool) get _all => (darkPages, onePage, language, keepsFiles, knowsSigning);
+  (bool, bool, AppLanguage?, bool, bool, PhotoPages?) get _all =>
+      (darkPages, onePage, language, keepsFiles, knowsSigning, photoPages);
 
   @override
   bool operator ==(Object other) => other is ReadingSettings && other._all == _all;

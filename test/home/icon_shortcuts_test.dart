@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_app/crop/crop_work.dart';
@@ -74,12 +76,72 @@ void main() {
     ]);
   });
 
-  testWidgets('a computer has none', variant: onComputer, (tester) async {
-    chosen = 'open';
-    final app = await AppTester.start(tester);
-    await app.settle();
+  testWidgets('Windows gets those that work without a scanner', variant: onWindows, (tester) async {
+    await AppTester.start(tester);
+    expect(names, [
+      [
+        ['open', 'Open a PDF'],
+        ['sign', 'Fill in and sign'],
+      ],
+    ]);
+  });
+
+  testWidgets('Linux has them in its own file, in both languages', variant: onComputer, (tester) async {
+    await AppTester.start(tester);
     expect(names, isEmpty);
-    expect(chosen, 'open');
+    const id = 'io.github.ismailahmedmv.pdfapp';
+    final groups = File('linux/packaging/$id.desktop').readAsStringSync().trim().split('\n\n');
+    final shortcuts = [...IconShortcut.values.where((shortcut) => shortcut.isOnComputers)];
+    expect(groups.first, contains('\nActions=${[for (final s in shortcuts) '${s.name};'].join()}'));
+    final dhivehi = lookupWords(AppLanguage.dhivehi.locale!);
+    final english = lookupWords(AppLanguage.english.locale!);
+    expect(groups.skip(1), [
+      for (final shortcut in shortcuts)
+        [
+          '[Desktop Action ${shortcut.name}]',
+          'Name=${shortcut.label(english)}',
+          'Name[dv]=${shortcut.label(dhivehi)}',
+          'Icon=$id',
+          'Exec=pdf_app --shortcut=${shortcut.name}',
+        ].join('\n'),
+    ]);
+  });
+
+  test('the arguments of the app can have one', () {
+    expect(IconShortcut.among(['--shortcut=open']), IconShortcut.open);
+    expect(IconShortcut.among(['--verbose', '--shortcut=sign']), IconShortcut.sign);
+    for (final arguments in [
+      <String>[],
+      ['open'],
+      ['--shortcut='],
+      ['--shortcut=delete'],
+      // No computer has a scanner.
+      ['--shortcut=scan'],
+    ]) {
+      expect(IconShortcut.among(arguments), isNull, reason: '$arguments');
+    }
+  });
+
+  testWidgets('one on a computer opens the window for a file', variant: onComputer, (tester) async {
+    final app = await AppTester.start(
+      tester,
+      size: computer,
+      shortcut: IconShortcut.open,
+      chosen: [AppTester.read('test/fixtures/form.pdf')],
+    );
+    await app.settle();
+    expect(open(app), ['form.pdf']);
+    expect(app.controller.tool, isNull);
+  });
+
+  testWidgets('one on a computer asks for the form to sign', variant: onComputer, (tester) async {
+    final app = await AppTester.start(tester, size: computer, shortcut: IconShortcut.sign);
+    await app.settle();
+    expect(find.text(app.words.promiseSign), findsOneWidget);
+    app.files.chosen = [AppTester.read('test/fixtures/form.pdf')];
+    await app.tapText(app.words.browseDevice);
+    expect(open(app), ['form.pdf']);
+    expect(app.controller.tool, signTool);
   });
 
   testWidgets('one starts the app with the window for a file', variant: onAndroid, (tester) async {

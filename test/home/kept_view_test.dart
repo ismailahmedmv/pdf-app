@@ -14,6 +14,7 @@ import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/share_folder.dart';
 import 'package:pdf_app/home/kept_view.dart';
 import 'package:pdf_app/shrink/file_size.dart';
+import 'package:pdf_app/sign/details_store.dart';
 import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/sign/signature_store.dart';
@@ -91,7 +92,7 @@ class _Device {
   }
 
   /// Three recent files of which one has a star, places in two files with three bookmarks, two pieces of unfinished
-  /// work, a signature and a copy that was shared.
+  /// work, a signature, two details for forms and a copy that was shared.
   Future<void> keep() => tester.runAsync(() async {
     final recent = Directory(p.join(folder.path, 'recent'))..createSync();
     final list = <Object>[];
@@ -114,6 +115,9 @@ class _Device {
     }
     File(p.join(recent.path, 'index.json')).writeAsStringSync(jsonEncode(list));
     await signatureStore.save(const TypedSignature('Mariyam', InkColor.blue));
+    for (final text in ['12 Palm Road', 'Mariyam Ali']) {
+      await detailsStore.add(text);
+    }
     await addWork('Scan 1.pdf');
     await addWork('Scan 2.pdf');
     await ShareFolder().add(PdfFile(name: 'shared.pdf', bytes: Uint8List(5000)));
@@ -234,7 +238,7 @@ void main() {
   }
 
   const recent = 'Recent files', work = 'Unfinished work', places = 'Reading places and bookmarks';
-  const signature = 'Your signature', temporary = 'Temporary copies';
+  const signature = 'Your signature', details = 'Your details', temporary = 'Temporary copies';
 
   testWidgets('shows each part, and how much room everything takes', (tester) async {
     final device = await open(tester);
@@ -245,13 +249,17 @@ void main() {
     int size(String part) => sizeOf(Directory(p.join(device.folder.path, part)));
 
     final notes = device.storage.texts['reading_notes.json']!.length;
-    final own = File(p.join(device.folder.path, 'signature.json')).lengthSync();
+    final own = [
+      for (final name in ['signature.json', 'details.json'])
+        File(p.join(device.folder.path, name)).lengthSync(),
+    ].reduce((a, b) => a + b);
     final copies = size('recent') - File(p.join(device.folder.path, 'recent', 'index.json')).lengthSync();
     expect(device.about(recent), '3 copies, ${fileSizeText(copies)}');
     expect(device.about(work), startsWith('2 files, ${fileSizeText(size('drafts'))}\n'));
     expect(device.about(work), contains('do not touch for 30 days is deleted'));
     expect(device.about(places), 'For 2 files');
     expect(device.about(signature), 'Kept because you asked for it');
+    expect(device.about(details), '2 texts, kept because you asked for it');
     expect(device.about(temporary), startsWith('5 KB\nAnother app may still need'));
     expect(device.total, fileSizeText(copies + size('drafts') + notes + own + size('pdf_app_shared')));
     expect(find.textContaining('Your own files are not part of it.'), findsOneWidget);
@@ -288,6 +296,23 @@ void main() {
       await device.app.tapButton('Back');
       expect(find.text('Garden guide.pdf'), findsNothing);
       expect(find.text('Scan 1.pdf'), findsOneWidget);
+    });
+
+    testWidgets('details for forms, one by one or all', (tester) async {
+      final device = await open(tester);
+      await device.delete(details);
+      await device.app.picture('phone kept details');
+      await device.app.tapButton('Delete 12 Palm Road');
+      expect(find.text('12 Palm Road'), findsNothing);
+      await device.answer('Close');
+      await device.says(details, '1 text, kept because you asked for it');
+      await device.delete(details);
+      await device.answer('Delete all');
+      expect(await device.message(), 'Deleted: $details');
+      await device.says(details, startsWith('None yet.'));
+      expect(device.button(details), findsNothing);
+      expect(File(p.join(device.folder.path, 'details.json')).readAsStringSync(), '[]');
+      expect(device.hasSignature, isTrue);
     });
 
     testWidgets('unfinished work, after it says how much goes', (tester) async {
@@ -364,23 +389,23 @@ void main() {
 
     testWidgets('the signature, after it shows it', (tester) async {
       final device = await open(tester);
-      await device.app.tapText('Show');
+      await device.app.tap(find.text('Show').first);
       expect(find.bySemanticsLabel('Your signature'), findsWidgets);
       await device.app.picture('phone signature');
       await device.answer('Close');
       expect(device.hasSignature, isTrue);
-      await device.app.tapText('Show');
+      await device.app.tap(find.text('Show').first);
       await device.answer('Delete from this device');
       expect(await device.message(), 'Your signature was deleted from this device.');
       await device.says(signature, startsWith('None yet.'));
       expect(device.hasSignature, isFalse);
-      expect(find.text('Show'), findsNothing);
+      expect(find.text('Show'), findsOneWidget, reason: 'only for the details');
     });
 
     testWidgets('and shows it, with nothing else to tap meanwhile', (tester) async {
       final device = await open(tester);
       final patient = signatureStore = _PatientSignature();
-      await device.app.tapText('Show');
+      await device.app.tap(find.text('Show').first);
       await device.answer('Delete from this device');
       expect(device.about(signature), 'Deleting…');
       expect(device.about(recent), startsWith('3 copies, '));

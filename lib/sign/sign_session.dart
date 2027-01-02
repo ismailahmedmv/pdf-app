@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show StringCharacters;
 
 import '../engine/pdf_editor.dart';
 import '../workspace/tool_work.dart';
@@ -750,6 +751,31 @@ class SignSession extends ChangeNotifier {
     final item = editing;
     if (item == null || text == item.text) return;
     _replace(_inside(_keepStart(item, item.copyWith(text: text))), mergeKey: 'item ${item.id}');
+  }
+
+  /// What is in the field or the text that is being typed in. Null when there is none.
+  String? get typedText => switch ((editing, activeField)) {
+    (final item?, _) => item.text,
+    (_, final field?) when field.kind == PdfFieldKind.text => textOf(field),
+    _ => null,
+  };
+
+  /// Puts [text] in the place of [typedText], as a step of its own to undo. Changes nothing and returns false when there
+  /// is no room for all of it.
+  bool typeInstead(String text) {
+    endGesture();
+    if (editing != null) {
+      if (!hasRoomFor(text)) return false;
+      editText(text);
+    } else if (activeField case final field? when field.kind == PdfFieldKind.text) {
+      // Only some fields have more than one line.
+      final fitting = field.isMultiline ? text : text.replaceAll(RegExp(r'\s*\n\s*'), ' ');
+      final longest = field.maxLength ?? 0;
+      if (longest > 0 && fitting.characters.length > longest) return false;
+      setText(field, fitting);
+    }
+    endGesture();
+    return true;
   }
 
   void finishEditing() {

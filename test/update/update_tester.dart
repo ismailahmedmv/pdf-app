@@ -12,6 +12,7 @@ import 'package:pdf_app/drafts/draft_store.dart';
 import 'package:pdf_app/files/app_storage.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/sign/sign_session.dart';
+import 'package:pdf_app/sign/details_store.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/words/words.dart';
@@ -105,6 +106,7 @@ class UpdateTester extends DraftTester {
         DrawnSignature(:final size, :final ink, :final strokes) => '$size ${ink.name} $strokes',
         _ => '$signature',
       },
+      'details': await waitFor(detailsStore.load()),
       'recent': [
         for (final file in app.workspace.recentFiles.files)
           [

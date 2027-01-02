@@ -22,9 +22,11 @@ class FakeIncoming extends Fake implements IncomingFiles {
     List<PdfFile> pictures = const [],
     List<RefusedFile> refused = const [],
     bool wereChosen = false,
+    bool startedApp = false,
   }) => _arrivals.add(
     Arrival()
       ..wasChosen = wereChosen
+      ..startedApp = startedApp
       ..pdfs.addAll(pdfs)
       ..pictures.addAll(pictures)
       ..refused.addAll(refused),

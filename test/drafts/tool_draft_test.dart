@@ -48,6 +48,7 @@ void main() {
 
     app = await device.stopAndStart(size: tablet);
     await device.goOn();
+    await app.until(() => app.controller.work?.hasChanges ?? false);
     expect(app.controller.tool, arrangeTool);
     final work = app.controller.work!;
     expect(work.draft!.content, {

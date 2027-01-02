@@ -24,6 +24,7 @@ import '../workspace/tool_pages.dart';
 import '../workspace/tool_work.dart';
 import '../workspace/working_file.dart';
 import 'date_text.dart';
+import 'details_store.dart';
 import 'field_text.dart';
 import 'form_fields.dart';
 import 'item_box.dart';
@@ -142,6 +143,8 @@ class _SignPageState extends State<SignPage> {
     if (widget.start == QuickTool.text && !_isOnlyForFields) _session.chooseTool(SignTool.text);
     _session.addListener(_sessionChanged);
     unawaited(_readFields());
+    // Without them there is nothing to choose.
+    detailsStore.load().ignore();
   }
 
   @override

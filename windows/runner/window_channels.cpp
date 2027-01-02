@@ -10,11 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "jump_list.h"
 #include "open_with.h"
 #include "utils.h"
 
 namespace {
 
+using flutter::EncodableList;
 using flutter::EncodableMap;
 using flutter::EncodableValue;
 
@@ -72,6 +74,28 @@ EncodableValue OpenWithAnswer() {
       {EncodableValue("path"),
        EncodableValue(Utf8FromUtf16(OpenWithPath().c_str()))},
   });
+}
+
+// The shortcuts in |arguments|, a list with the name and the title of each.
+std::vector<JumpListEntry> ShortcutsIn(const EncodableValue* arguments) {
+  std::vector<JumpListEntry> entries;
+  const auto* list = std::get_if<EncodableList>(arguments);
+  if (!list) {
+    return entries;
+  }
+  for (const EncodableValue& item : *list) {
+    const auto* pair = std::get_if<EncodableList>(&item);
+    if (!pair || pair->size() != 2) {
+      continue;
+    }
+    const auto* name = std::get_if<std::string>(&(*pair)[0]);
+    const auto* title = std::get_if<std::string>(&(*pair)[1]);
+    if (name && title) {
+      entries.push_back(
+          {L"--shortcut=" + Utf16FromUtf8(*name), Utf16FromUtf8(*title)});
+    }
+  }
+  return entries;
 }
 
 // The full paths in |data|, however long they are.
@@ -168,6 +192,8 @@ WindowChannels::WindowChannels(HWND window, HWND view,
       title_(messenger, "app_window",
              &flutter::StandardMethodCodec::GetInstance()),
       open_with_(messenger, "open_with",
+                 &flutter::StandardMethodCodec::GetInstance()),
+      shortcuts_(messenger, "icon_shortcuts",
                  &flutter::StandardMethodCodec::GetInstance()) {
   files_.SetMethodCallHandler([this](const auto& call, auto result) {
     if (call.method_name() != "next") {
@@ -217,6 +243,16 @@ WindowChannels::WindowChannels(HWND window, HWND view,
     }
   });
 
+  shortcuts_.SetMethodCallHandler([](const auto& call, auto result) {
+    if (call.method_name() != "name") {
+      result->NotImplemented();
+    } else if (SetJumpList(ShortcutsIn(call.arguments()))) {
+      result->Success();
+    } else {
+      result->Error("not done");
+    }
+  });
+
   DropTarget* target = new DropTarget(
       [this](bool is_dragging) {
         files_.InvokeMethod("dragging",
@@ -244,4 +280,5 @@ WindowChannels::~WindowChannels() {
   files_.SetMethodCallHandler(nullptr);
   title_.SetMethodCallHandler(nullptr);
   open_with_.SetMethodCallHandler(nullptr);
+  shortcuts_.SetMethodCallHandler(nullptr);
 }

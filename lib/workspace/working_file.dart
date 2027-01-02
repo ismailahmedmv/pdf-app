@@ -10,6 +10,7 @@ import '../core/pdf_file.dart';
 import '../core/theme.dart';
 import '../drafts/draft.dart';
 import '../drafts/draft_folder.dart';
+import '../drafts/draft_seal.dart';
 import '../engine/editor_provider.dart';
 import '../engine/pdf_editor.dart';
 import '../files/content_key.dart';
@@ -17,6 +18,7 @@ import '../files/file_service.dart';
 import '../files/reading_memory.dart';
 import '../files/recent_files.dart';
 import '../reader/reading_session.dart';
+import '../words/words.dart';
 import 'page_order.dart';
 import 'view_place.dart';
 
@@ -46,6 +48,7 @@ class WorkingFile extends ChangeNotifier {
     this.made,
     this._saved,
     this._password,
+    this._seal,
   }) : _savedPages = _saved?.pages ?? _now.pages,
        _nextPage = [..._now.pages, ...?_saved?.pages].fold(0, max) + 1;
 
@@ -85,10 +88,15 @@ class WorkingFile extends ChangeNotifier {
     );
   }
 
-  /// Opens a file as it was when [draft] was kept in [folder]. The open tool is left to the view.
+  /// Opens a file as it was when [draft] was kept in [folder]. The open tool is left to the view, which gets the draft
+  /// with its work unlocked.
   ///
   /// Asks for the password again. Null when the person turned back. Throws when something cannot be read.
-  static Future<WorkingFile?> goOn(BuildContext context, Draft draft, DraftFolder folder) async {
+  static Future<({WorkingFile file, Draft draft})?> goOn(
+    BuildContext context,
+    Draft draft,
+    DraftFolder folder,
+  ) async {
     final (:now, :changes, :saved, :made, :savedPages, :order, :page, :notes) = draft.file;
     final savedBytes = await saved?.contents.read();
     if (savedBytes != null) await saved!.contents.workOutKey(savedBytes);
@@ -101,6 +109,22 @@ class WorkingFile extends ChangeNotifier {
     );
     var opened = await open(kept);
     final password = opened?.file.password;
+    DraftSeal? seal;
+    if (opened != null && draft.sealed != null) {
+      seal = context.mounted ? await _openSeal(context, draft.sealed!, now.name, password) : null;
+      if (seal == null) {
+        await opened.document.dispose();
+        return null;
+      }
+      DraftWork work;
+      try {
+        work = await draft.sealed!.open(seal);
+      } on Object {
+        // The view says that the work of the tool is not there.
+        work = (content: const {}, files: const []);
+      }
+      draft = draft.opened(work);
+    }
     var contents = now.contents;
     if (opened != null && draft.locked != null) {
       await opened.document.dispose();
@@ -152,10 +176,31 @@ class WorkingFile extends ChangeNotifier {
       made: made,
       saved: original,
       password: password,
+      seal: seal,
     );
     if (original != null && result.isChanged) result._before.add(original);
     unawaited(result._putAway());
-    return result;
+    return (file: result, draft: draft);
+  }
+
+  /// A file can have two passwords, and the person may have typed the other one this time. Then only the one from before
+  /// unlocks the work. Null when the person turned back.
+  static Future<DraftSeal?> _openSeal(
+    BuildContext context,
+    SealedWork work,
+    String name,
+    String? password,
+  ) async {
+    var typed = password;
+    while (true) {
+      if (typed != null) {
+        final seal = DraftSeal.open(work.locks, typed);
+        if (seal != null) return seal;
+      }
+      if (!context.mounted) return null;
+      typed = await askForPassword(context, name, problem: context.words.workHasOtherPassword);
+      if (typed == null) return null;
+    }
   }
 
   static List<int> _count(int pages) => List.generate(pages, (index) => index);
@@ -203,6 +248,13 @@ class WorkingFile extends ChangeNotifier {
 
   /// Of what was opened, or saved last.
   String? _password;
+
+  /// For each password of an owner that lifted limits, the one before it. Null for a file that opens without any.
+  final _liftedFrom = <String, String?>{};
+  DraftSeal? _seal;
+
+  /// The passwords that [_seal] was last asked for.
+  Set<String> _sealedWith = const {};
   bool _isClosed = false;
 
   /// Whether the person changes the file although there may be too little memory for that.
@@ -265,6 +317,9 @@ class WorkingFile extends ChangeNotifier {
     // After going back from a saved copy and changing something else.
     return named.name == _saved?.name ? nameCopy(named, _now.changes) : named;
   }
+
+  /// A [copy] with these [bytes], in which the answers of the form are locked.
+  PdfFile lockedCopy(Uint8List bytes) => nameCopy(copy.copyWith(bytes: bytes), const {'final'});
 
   /// Like [copy], for a [changed] file that is only saved or shared. See [keep] for [change].
   PdfFile copyOf(PdfFile changed, String change) => nameCopy(changed, {..._now.changes, change});
@@ -346,6 +401,7 @@ class WorkingFile extends ChangeNotifier {
 
     final saved = _saved;
     if (!await _show(owned(_now))) return;
+    if (password != last) _liftedFrom[password] = last;
     _saved = saved == null ? null : owned(saved);
     _before.setAll(0, _before.map(owned).toList());
     _after.setAll(0, _after.map(owned).toList());
@@ -459,6 +515,27 @@ class WorkingFile extends ChangeNotifier {
 
   /// The password to lock a draft with. Null when the file has one, or never had any.
   String? get passwordForDraft => _now.password == null ? _password : null;
+
+  /// What locks the work of a tool in a draft. Null for a file that everybody can open, also when its owner has a password:
+  /// nothing asks for that one when the person goes on.
+  DraftSeal? get seal {
+    final passwords = <String>{};
+    if (passwordForDraft case final password?) {
+      passwords.add(password);
+    } else {
+      var password = _now.password;
+      while (password != null && passwords.add(password) && _liftedFrom.containsKey(password)) {
+        password = _liftedFrom[password];
+      }
+      if (password == null) return null;
+    }
+    // A password that the file no longer has opens nothing new.
+    if (!passwords.containsAll(_sealedWith)) _seal = null;
+    _sealedWith = passwords;
+    final seal = _seal ??= DraftSeal();
+    passwords.forEach(seal.add);
+    return seal;
+  }
 
   /// For a draft.
   FileState get state {

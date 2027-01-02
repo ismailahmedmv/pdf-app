@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdf_app/arrange/page_grid.dart';
+import 'package:pdf_app/arrange/picture_page.dart';
 import 'package:pdf_app/core/pdf_file.dart';
 import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/reading_memory.dart';
@@ -219,6 +220,29 @@ void main() {
     await app.press('Share');
     expect(app.files.done.last, 'share beta pages.pdf');
     expect(app.controller.tool, arrangeTool);
+  });
+
+  testWidgets('the last answer about the pages of photos comes first the next time', (tester) async {
+    final app = await arrange(tester, 'form.pdf');
+    app.files.chosen = [AppTester.read('test/arrange/sideways.jpg')];
+    List<String> answers() {
+      double top(String text) => tester.getTopLeft(find.text(text)).dy;
+      return ['Same shape as the photo', 'Full A4 page', 'Full US Letter page']
+        ..sort((a, b) => top(a).compareTo(top(b)));
+    }
+
+    await app.press('Add pictures');
+    expect(answers(), ['Same shape as the photo', 'Full A4 page', 'Full US Letter page']);
+    await app.press('Full US Letter page');
+    expect(tile(4, 'sideways.jpg'), findsOneWidget);
+    await app.press('Select none');
+    await app.press('Add pictures');
+    expect(answers(), ['Full US Letter page', 'Same shape as the photo', 'Full A4 page']);
+    // Turning back is no answer.
+    await app.press('Cancel');
+    expect(readingMemory.current.value.photoPages, PhotoPages.letter);
+    await app.press('Done');
+    expect(app.controller.file.document.pages.last.height, closeTo(792, 0.1));
   });
 
   testWidgets('adds pictures and PDFs, and undo takes them away', (tester) async {

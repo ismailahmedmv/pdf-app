@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../core/pdf_file.dart';
 import '../drafts/draft.dart';
 import '../drafts/draft_store.dart';
+import '../files/incoming_files.dart';
 import '../files/recent_files.dart';
 import '../tools/document_tools.dart';
 import 'file_controller.dart';
@@ -14,8 +15,11 @@ import 'working_file.dart';
 
 /// An open file with its view. The key lets the view keep its state wherever it is put.
 class WorkspaceTab {
-  WorkspaceTab(this.file, {this.firstTool, this.draft});
+  WorkspaceTab(this.file, {this.firstTool, this.draft, this.startedApp = false});
   final WorkingFile file;
+
+  /// See [Arrival.startedApp].
+  final bool startedApp;
 
   /// What the person goes on with. The view brings back the tool that was open.
   Draft? draft;
@@ -71,7 +75,7 @@ class Workspace extends ChangeNotifier {
   final _opening = <(String, int)>{};
 
   /// Opens [file], and [tool] on it. Asks for a password when it needs one. Shows a file that is open already.
-  /// See [WorkingFile.open] for [isNew].
+  /// See [WorkingFile.open] for [isNew], and [Arrival.startedApp].
   ///
   /// With [closesOthers] it takes the place of the open files, unless the person wants to stay with those.
   Future<void> open(
@@ -80,6 +84,7 @@ class Workspace extends ChangeNotifier {
     DocumentTool? tool,
     bool isNew = false,
     bool closesOthers = false,
+    bool startedApp = false,
   }) async {
     if (await _tabOf(file) case final known?) {
       show(known);
@@ -96,7 +101,7 @@ class Workspace extends ChangeNotifier {
       if (!context.mounted) return opened.dispose();
       // Only files that can be opened go in the list.
       unawaited(remember(file, isLimited: opened.isLimited));
-      _tabs.add(_active = WorkspaceTab(opened, firstTool: tool));
+      _tabs.add(_active = WorkspaceTab(opened, firstTool: tool, startedApp: startedApp));
       others.forEach(_remove);
       notifyListeners();
     } finally {
@@ -115,7 +120,7 @@ class Workspace extends ChangeNotifier {
   /// Throws a [DraftException] when that does not work.
   Future<void> goOn(BuildContext context, UnfinishedWork work) async {
     final (:draft, :folder) = await drafts.take(work);
-    WorkingFile? opened;
+    ({WorkingFile file, Draft draft})? opened;
     try {
       if (context.mounted) opened = await WorkingFile.goOn(context, draft, folder);
     } on Object {
@@ -124,7 +129,7 @@ class Workspace extends ChangeNotifier {
       if (opened == null) await drafts.giveBack(folder);
     }
     if (opened == null) return;
-    _tabs.add(_active = WorkspaceTab(opened, draft: draft));
+    _tabs.add(_active = WorkspaceTab(opened.file, draft: opened.draft));
     notifyListeners();
   }
 

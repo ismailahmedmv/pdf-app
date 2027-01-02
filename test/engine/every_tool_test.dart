@@ -153,6 +153,10 @@ final _tools = <String, Future<_Result> Function(_Sample sample)>{
       ],
     );
   },
+  'locking the answers': (sample) async => (
+    sample.fields.isEmpty ? sample.file.bytes : await pdfEditor.lockAnswers(sample.file),
+    [for (final page in sample.pages) _Page(page, redrawn: sample.fieldsOf(page))],
+  ),
   'commenting': (sample) async {
     const line = Rect.fromLTWH(30, 40, 60, 12), from = Offset(12, 60), to = Offset(20, 80);
     return (

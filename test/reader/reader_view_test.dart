@@ -15,6 +15,7 @@ import 'package:pdf_app/reader/bookmark_list.dart';
 import 'package:pdf_app/reader/page_controls.dart';
 import 'package:pdf_app/reader/reader_menu.dart';
 import 'package:pdf_app/reader/reader_view.dart';
+import 'package:pdf_app/reader/search_results.dart';
 import 'package:pdf_app/sign/sign_page.dart';
 import 'package:pdf_app/workspace/file_controller.dart';
 import 'package:pdf_app/workspace/pages_handle.dart';
@@ -42,6 +43,12 @@ extension on AppTester {
     await choose('View settings');
     await tapText(choice);
     if (find.byTooltip('Close').evaluate().isNotEmpty) await tapButton('Close');
+  }
+
+  /// What a row of the list of matches says.
+  int pageOfRow(Finder row) {
+    final label = find.descendant(of: row, matching: find.textContaining(RegExp(r'^Page \d+$')));
+    return int.parse(tester.widget<Text>(label).data!.split(' ').last);
   }
 
   Future<void> goToPage(int page) async {
@@ -160,6 +167,72 @@ void main() {
     await tester.enterText(find.byType(TextField), 'walrus');
     await app.settle();
     expect(find.text('No matches'), findsOneWidget);
+  });
+
+  testWidgets('a phone lists what a search has found, and goes there', (tester) async {
+    final app = await AppTester.start(tester);
+    await app.openGuide();
+    await app.search('Guide,');
+    await app.until(() => find.byType(LinearProgressIndicator).evaluate().isEmpty);
+    await app.tapButton('Search results');
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(find.byType(SearchResults), findsOneWidget);
+    await app.picture('search results phone');
+    final rows = find.descendant(of: find.byType(SearchResults), matching: find.byType(InkWell));
+    final page = app.pageOfRow(rows.at(2));
+    expect(page, greaterThan(1));
+    await tester.tap(rows.at(2));
+    await app.settle();
+    expect(find.byType(SearchResults), findsNothing);
+    expect(app.page, page);
+    expect(find.textContaining('3 of'), findsOneWidget);
+  });
+
+  testWidgets('a computer has the list of matches beside the pages', variant: onComputer, (tester) async {
+    final app = await AppTester.start(tester, size: computer);
+    await app.openGuide();
+    await app.search('Guide,');
+    await app.until(() => find.byType(LinearProgressIndicator).evaluate().isEmpty);
+    await app.tapButton('Search results');
+    await app.picture('search results computer');
+    final rows = find.descendant(of: find.byType(SearchResults), matching: find.byType(InkWell));
+    final page = app.pageOfRow(rows.at(3));
+    expect(page, greaterThan(1));
+    await tester.tap(rows.at(3));
+    await app.settle();
+    expect(app.page, page);
+    expect(find.byType(SearchResults), findsOneWidget, reason: 'there is room for both');
+    // The list follows the buttons, also from the first match to the last.
+    for (var i = 0; i < 4; i++) {
+      await app.tapButton('Previous match');
+    }
+    expect(app.page, 12);
+    final last = find.descendant(of: rows, matching: find.text('Page 12')).hitTestable();
+    expect(last, findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'walrus');
+    await app.settle();
+    expect(
+      find.descendant(of: find.byType(SearchResults), matching: find.text('No matches')),
+      findsOneWidget,
+    );
+    await app.tapButton('Close search');
+    expect(find.byType(SearchResults), findsNothing);
+  });
+
+  test('the words around a match are whole, and in one line', () {
+    const text = 'The quick brown fox\r\njumps over the lazy dog';
+    final start = text.indexOf('lazy');
+    expect(wordsAround(text, start, start + 4), (
+      before: '…fox jumps over the ',
+      found: 'lazy',
+      after: ' dog',
+    ));
+    expect(wordsAround(text, 0, 3).before, '');
+    final long = '${'a' * 300} b';
+    final inside = wordsAround(long, 100, 110);
+    expect((inside.before, inside.after), ('…${'a' * 24}', '${'a' * 90}…'));
+    // A page that reads otherwise the second time.
+    expect(wordsAround('ab', 5, 9), (before: 'ab', found: '', after: ''));
   });
 
   testWidgets('a match on a small screen stays in view at the same zoom', (tester) async {

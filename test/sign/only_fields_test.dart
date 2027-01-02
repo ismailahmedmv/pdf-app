@@ -72,7 +72,7 @@ void main() {
     await app.tapText('Done');
     await waitForReader(app);
     // The copy has the limits still.
-    await app.saveCopy();
+    await app.saveForm();
     final saved = app.files.saved!;
     final (limited, owned, fields) = (await tester.runAsync(
       () async => (

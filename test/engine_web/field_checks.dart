@@ -33,4 +33,13 @@ Future<void> runFieldChecks(
   final stamps = await drawStamps(session.items);
   final moved = result('moved', await pdfEditor.fill(file, values: values(), stamps: stamps));
   check('other fields after moving', (await pdfEditor.readFields(moved)).last.value, 'plain');
+
+  final locked = result('locked', await pdfEditor.lockAnswers(moved));
+  check('no fields after locking', (await pdfEditor.readFields(locked)).length, 0);
+  try {
+    await pdfEditor.lockAnswers(locked);
+    check('locking without fields', 'saved', 'refused');
+  } on PdfEditException catch (problem) {
+    check('reason', problem.reason, PdfEditReason.noFields);
+  }
 }

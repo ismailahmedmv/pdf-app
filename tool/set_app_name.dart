@@ -36,7 +36,11 @@ const namePlaces = [
     count: 5,
   ),
   NamePlace('linux/runner/my_application.cc', r'(gtk_window_set_title\(window, ")([^"]*)(")'),
-  NamePlace('linux/packaging/io.github.ismailahmedmv.pdfapp.desktop', r'^(Name=)(.*)()$'),
+  // Not the names of the shortcuts below it.
+  NamePlace(
+    'linux/packaging/io.github.ismailahmedmv.pdfapp.desktop',
+    r'(\[Desktop Entry\]\nType=Application\nName=)(.*)()$',
+  ),
   NamePlace('windows/runner/main.cpp', r'(window\.Create\(L")([^"]*)(")'),
   NamePlace('windows/runner/Runner.rc', r'(VALUE "FileDescription", ")([^"]*)(")'),
   NamePlace('windows/runner/Runner.rc', r'(VALUE "ProductName", ")([^"]*)(")'),

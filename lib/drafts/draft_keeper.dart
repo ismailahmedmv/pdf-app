@@ -16,6 +16,7 @@ import '../workspace/tool_work.dart';
 import '../workspace/working_file.dart';
 import 'draft.dart';
 import 'draft_folder.dart';
+import 'draft_seal.dart';
 
 /// The tools that a draft can go on with, by the names it has for them. A panel has nothing to go on with.
 final draftTools = {
@@ -63,7 +64,11 @@ class DraftKeeper {
   Set<Contents> _wanted = const {};
 
   /// The files of the open tool, so that none is written twice.
-  List<Contents> _toolFiles = const [];
+  List<({Uint8List bytes, Contents contents})> _toolFiles = const [];
+
+  /// The work of the open tool as it was locked last, and what it was before that. It stays the same while nothing
+  /// changes, so that it is not written again.
+  ({DraftSeal seal, String plain, Uint8List text})? _sealed;
 
   /// See [Draft.locked].
   ({Contents open, Contents locked})? _locked;
@@ -136,6 +141,9 @@ class DraftKeeper {
           if (!isLast()) return;
         }
         _locked?.locked.release();
+        for (final file in draft.sealed?.files ?? const <Contents>[]) {
+          file.release();
+        }
         // A long drawing makes a long text, so another isolate writes it.
         final text = await compute(jsonEncode, draft.toJson());
         await folder.writeIndex(text, draft.contents, isWanted: isLast);
@@ -173,15 +181,23 @@ class DraftKeeper {
     final state = _file.state;
     final open = _file.file;
     final password = _file.passwordForDraft;
+    final seal = _file.seal;
     final (:tool, :quickTool, :work) = _toolState();
     final name = draftTools.keys.where((name) => draftTools[name] == tool).firstOrNull;
     final toolDraft = name != null && (work?.hasChanges ?? false) ? work!.draft : null;
     if (toolDraft == null && !_file.isChanged) return null;
+    final sealed = toolDraft == null || seal == null ? null : await _seal(toolDraft, seal);
+    // What was locked before the password went cannot be read without it.
+    if (sealed == null && _sealed != null) _toolFiles = const [];
     final files = [
-      for (final file in toolDraft?.files ?? const <PdfFile>[])
-        (name: file.name, contents: _contentsOf(file.bytes)),
+      if (sealed == null)
+        for (final file in toolDraft?.files ?? const <PdfFile>[])
+          (name: file.name, contents: _known(file.bytes) ?? Contents(file.bytes)),
     ];
-    _toolFiles = [for (final file in files) file.contents];
+    if (sealed == null) {
+      _sealed = null;
+      _toolFiles = [for (final (name: _, :contents) in files) (bytes: contents.bytes!, contents: contents)];
+    }
 
     if (password == null) {
       _locked = null;
@@ -194,13 +210,44 @@ class DraftKeeper {
       locked: _locked?.locked,
       tool: name,
       start: quickTool?.name,
-      work: toolDraft == null ? null : (content: toolDraft.content, files: files),
+      work: toolDraft == null || sealed != null ? null : (content: toolDraft.content, files: files),
+      sealed: sealed,
     );
   }
 
-  Contents _contentsOf(Uint8List bytes) =>
-      _toolFiles.where((known) => known.size == bytes.length && listEquals(known.bytes, bytes)).firstOrNull ??
-      Contents(bytes);
+  /// What was made of the same [bytes] the last time.
+  Contents? _known(Uint8List bytes) => _toolFiles
+      .where((known) => known.bytes.length == bytes.length && listEquals(known.bytes, bytes))
+      .firstOrNull
+      ?.contents;
+
+  /// Another isolate does the slow parts.
+  Future<SealedWork> _seal(ToolDraft draft, DraftSeal seal) async {
+    final key = seal.key, locks = seal.locks;
+    // What is known from before the file had a password is not locked.
+    if (!identical(_sealed?.seal, seal)) _toolFiles = const [];
+    final files = <({Uint8List bytes, Contents contents})>[];
+    for (final PdfFile(:bytes) in draft.files) {
+      final known =
+          files.where((file) => identical(file.bytes, bytes)).firstOrNull?.contents ?? _known(bytes);
+      files.add((
+        bytes: bytes,
+        contents: known ?? Contents(await compute(_lock, (bytes, key)), ending: 'locked'),
+      ));
+    }
+    final names = [for (final file in draft.files) file.name];
+    final plain = await compute(_textOf, (draft.content, names));
+    final last = _sealed;
+    final text = last != null && identical(last.seal, seal) && last.plain == plain
+        ? last.text
+        : await compute(_lock, (utf8.encode(plain), key));
+    _sealed = (seal: seal, plain: plain, text: text);
+    _toolFiles = files;
+    return SealedWork(text, locks, [for (final file in files) file.contents]);
+  }
+
+  static Uint8List _lock((Uint8List, Uint8List) task) => DraftSeal.lock(task.$1, task.$2);
+  static String _textOf((Map<String, Object?>, List<String>) work) => SealedWork.textOf(work.$1, work.$2);
 
   static bool get _isTyping => primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
 

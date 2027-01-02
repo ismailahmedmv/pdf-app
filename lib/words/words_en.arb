@@ -894,7 +894,7 @@
       }
     }
   },
-  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
+  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and details and, for a short time, files you shared",
   "@keepRecentOff": {
     "description": "Below the switch while it is off"
   },
@@ -2036,6 +2036,10 @@
   "@nextMatch": {
     "description": "Button"
   },
+  "searchResults": "Search results",
+  "@searchResults": {
+    "description": "Title of a list of what a search in a file has found, and name of the button that shows it"
+  },
   "@_problems": {
     "description": "What can go wrong with a PDF"
   },
@@ -2465,6 +2469,14 @@
   "@photoOnA4Hint": {
     "description": "Below photoOnA4"
   },
+  "photoOnLetter": "Full US Letter page",
+  "@photoOnLetter": {
+    "description": "Answer. The page has the size of a sheet of paper in the USA. See photoOnA4"
+  },
+  "photoOnLetterHint": "White around the photo, for paper in the USA and Canada",
+  "@photoOnLetterHint": {
+    "description": "Below photoOnLetter"
+  },
   "dropHere": "Drop your PDFs here to open them",
   "@dropHere": {
     "description": "Shown while files are dragged over the window with the mouse"
@@ -2824,6 +2836,59 @@
     "description": "A switch, for the signature"
   },
   "rememberSignatureHint": "Kept only inside this app. You can delete it later.",
+  "yourDetails": "Your details",
+  "@yourDetails": {
+    "description": "The name, address and the like that the person fills in again in the next form. A title, and the name of a button"
+  },
+  "rememberDetail": "Remember {text} for the next form",
+  "@rememberDetail": {
+    "description": "In a menu. The text is what the person has just typed, such as a name",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "detailsHint": "Type your name or address first. Then you can keep it here for the next form.",
+  "@detailsHint": {
+    "description": "In a menu with nothing in it yet"
+  },
+  "detailKept": "{text} is kept only inside this app. “What this app keeps” in the settings deletes it.",
+  "@detailKept": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "detailNotKept": "This could not be remembered.",
+  "detailTooLong": "This place has no room for all of that text, so it was not added.",
+  "@detailTooLong": {
+    "description": "After choosing one of the details that the person keeps, such as a long address"
+  },
+  "detailsKept": "{count, plural, =1{1 text, kept because you asked for it} other{{count} texts, kept because you asked for it}}",
+  "@detailsKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailsNone": "None yet. You can keep your name or address when you fill in a form.",
+  "detailsKeptText": "Kept only inside this app, to fill in forms with a tap.",
+  "deleteAllDetails": "Delete all",
+  "@deleteAllDetails": {
+    "description": "Button. Deletes all of yourDetails"
+  },
+  "showDetails": "Show your details",
+  "@showDetails": {
+    "description": "For screen readers, on a button that only says Show"
+  },
+  "deleteUnreadableDetails": "Delete your details?",
+  "deleteUnreadableDetailsText": "They cannot be read. You can keep new ones when you fill in a form.",
+  "@deleteUnreadableDetailsText": {
+    "description": "Below deleteUnreadableDetails, when the file with them is damaged"
+  },
   "aboutSignature": "This adds a picture of your signature. It is not a certificate signature.",
   "addToPage": "Add to the page",
   "@addToPage": {
@@ -3122,6 +3187,34 @@
   },
   "fileSaved": "Your file is saved and open.",
   "copySaved": "Your copy is saved and open. The original is not changed.",
+  "lockAnswersTitle": "Should the answers be locked?",
+  "@lockAnswersTitle": {
+    "description": "A question when the person saves or shares a form with answers"
+  },
+  "answersStayOpen": "Keep the form",
+  "@answersStayOpen": {
+    "description": "An answer to lockAnswersTitle"
+  },
+  "answersStayOpenHint": "The answers in the form fields can be changed in the copy",
+  "@answersStayOpenHint": {
+    "description": "Below answersStayOpen"
+  },
+  "lockAnswers": "Lock the answers",
+  "@lockAnswers": {
+    "description": "An answer to lockAnswersTitle. It makes the answers an ordinary part of the pages"
+  },
+  "lockAnswersHint": "In the copy they become part of the pages. The form that is open here stays as it is.",
+  "@lockAnswersHint": {
+    "description": "Below lockAnswers"
+  },
+  "lockingAnswers": "Locking the answers…",
+  "@lockingAnswers": {
+    "description": "While the copy is made"
+  },
+  "lockedCopySaved": "The copy with locked answers is saved. The form here stays open, so that you can still change it.",
+  "@lockedCopySaved": {
+    "description": "After saving"
+  },
   "newFileSaved": "Your new file is saved. This one is still open.",
   "downloaded": "{name} was downloaded.",
   "@downloaded": {
@@ -3312,6 +3405,10 @@
   "workNeedsOwner": "Your unfinished work needs the owner password again, because this app does not keep that password.",
   "@workNeedsOwner": {
     "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
+  "workHasOtherPassword": "This work was done with another password of this file. Type that one.",
+  "@workHasOtherPassword": {
+    "description": "Below the field for the password, when the person goes on with unfinished work on a file that has two passwords and has typed the other one"
   },
   "workNotOpened": "This work could not be opened. It is still here.",
   "@workNotOpened": {

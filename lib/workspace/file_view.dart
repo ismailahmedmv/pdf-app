@@ -18,12 +18,14 @@ import '../drafts/draft.dart';
 import '../drafts/draft_keeper.dart';
 import '../edit/edit_session.dart';
 import '../engine/editor_provider.dart';
+import '../engine/pdf_editor.dart';
 import '../files/file_service.dart';
 import '../reader/dark_pages.dart';
 import '../reader/reader_note.dart';
 import '../reader/reader_view.dart';
 import '../sign/form_fields.dart';
 import '../sign/form_note.dart';
+import '../sign/lock_question.dart';
 import '../sign/sign_draft.dart';
 import '../tools/document_tools.dart';
 import '../tools/tool_list.dart';
@@ -648,6 +650,11 @@ class _FileViewState extends State<FileView> implements FileController {
 
   Future<bool> _saveCopy({PdfFile? copy, bool isClosing = false}) async {
     if (copy == null && (_refusesToSave() || !await _finishTool())) return false;
+    if (copy == null) {
+      final (:goesOn, :locked) = await _askToLock();
+      if (!goesOn) return false;
+      if (locked != null) return await _saveLocked(locked) && !isClosing;
+    }
     final offered = copy ?? file.copy;
     final name = await _save(offered);
     if (name == null) return false;
@@ -673,6 +680,51 @@ class _FileViewState extends State<FileView> implements FileController {
     }
     _closeTool();
     return true;
+  }
+
+  /// The file that is open stays as it is, with its changes, because only there the answers can still be changed. So it
+  /// also stays open when the person was about to close it.
+  Future<bool> _saveLocked(PdfFile locked) async {
+    final name = await _save(locked);
+    if (name == null) return false;
+    _tell((words) => kIsWeb ? words.downloaded(words.apart(name)) : words.lockedCopySaved);
+    return true;
+  }
+
+  /// Asks about the answers of a form before a copy of it goes out, and makes the copy when they should be locked. The
+  /// person does not go on when they turn back, or when that failed.
+  Future<({bool goesOn, PdfFile? locked})> _askToLock() async {
+    const goesOn = (goesOn: true, locked: null), turnsBack = (goesOn: false, locked: null);
+    final facts = file.facts;
+    if (!mounted || (facts?.isDynamicForm ?? false)) return goesOn;
+    final bool isAnswered;
+    try {
+      isAnswered = hasAnswers(await _during((words) => words.oneMoment, () => formFieldsOf(file)));
+    } on Object {
+      return goesOn;
+    }
+    if (!isAnswered) return goesOn;
+    if (!mounted) return turnsBack;
+    final locks = await askToLock(_context);
+    if (locks == null || !mounted) return turnsBack;
+    if (!locks) return goesOn;
+    // The answers go onto the pages, for which it is not enough that fields may be filled in.
+    final mayLock = await mayChange(
+      _context,
+      file,
+      isAllowed: facts == null || facts.isKnown && (facts.allowsChanging || facts.allowsCommenting),
+      liftLimits: () => _liftLimits(problem: limitOn(_context.words, facts, signTool)),
+    );
+    if (!mayLock || !mounted) return turnsBack;
+    try {
+      final bytes = await _during((words) => words.lockingAnswers, () => pdfEditor.lockAnswers(file.file));
+      return (goesOn: true, locked: file.lockedCopy(bytes));
+    } on PdfEditException catch (problem) {
+      _tell((words) => words.problem(problem));
+    } on Object {
+      _tell((words) => words.didNotWork);
+    }
+    return turnsBack;
   }
 
   @override
@@ -711,9 +763,15 @@ class _FileViewState extends State<FileView> implements FileController {
     final box = button.mounted ? button.findRenderObject() as RenderBox? : null;
     final origin = box == null || !box.hasSize ? null : box.localToGlobal(Offset.zero) & box.size;
     if (copy == null && (_refusesToSave() || !await _finishTool())) return;
+    var shared = copy;
+    if (copy == null) {
+      final (:goesOn, :locked) = await _askToLock();
+      if (!goesOn || !mounted) return;
+      shared = locked;
+    }
     if (copy == null || identical(copy.bytes, file.file.bytes)) _setKnown();
     await _handOver(
-      () => fileService.share(copy ?? file.copy, origin: origin),
+      () => fileService.share(shared ?? file.copy, origin: origin),
       (words) => words.sharingFailedSave,
     );
   });
