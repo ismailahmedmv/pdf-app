@@ -42,11 +42,14 @@ void main() {
   Future<void> isAsBefore(UpdateTester device, Object? before) async {
     final now = jsonDecode(jsonEncode(await device.describe())) as Map<String, Object?>;
     final then = before! as Map<String, Object?>;
-    // There may be new settings.
-    expect(now, {
-      ...then,
-      'settings': {...now['settings']! as Map, ...then['settings']! as Map},
-    });
+    // There may be new settings, and new things that the version before has not kept.
+    expect(
+      {for (final key in then.keys) key: now[key]},
+      {
+        ...then,
+        'settings': {...now['settings']! as Map, ...then['settings']! as Map},
+      },
+    );
   }
 
   testWidgets('files with their places, settings and the signature are still there', (tester) async {

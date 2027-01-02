@@ -1028,9 +1028,9 @@
     "source_text": "{system, select, android{The app keeps private copies of them, the page where you stopped and your bookmarks} iOS{The app keeps private copies of them, the page where you stopped and your bookmarks} other{The app keeps private copies of them, the page where you stopped, your bookmarks and which ones were open}}",
     "description": "Below the switch while it is on"
   },
-  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއި، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
+  "keepRecentOff": "ފައިލްތަކުގެ ކޮޕީއެއް، ޞަފްޙާއެއްގެ ހަނދާނެއް ނުވަތަ ބުކްމާކެއް މި އެޕަކު ރައްކައެއް ނުކުރޭ. ރައްކާކުރަނީ ހަމައެކަނި ނުނިމި ހުރި މަސައްކަތާއި، ތިޔަބޭފުޅާގެ ސޮއްޔާއި މަޢުލޫމާތު، އަދި ކުޑަ އިރުކޮޅަކަށް، ޝެއަރކުރެއްވި ފައިލްތައް",
   "@keepRecentOff": {
-    "source_text": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
+    "source_text": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and details and, for a short time, files you shared",
     "description": "Below the switch while it is off"
   },
   "settingNotKept": "މި އިޚްތިޔާރެއް ދެން އޮންނަ ފަހަރަށް ރައްކައެއް ނުކުރެވުނެވެ.",
@@ -3173,6 +3173,60 @@
   "@rememberSignatureHint": {
     "source_text": "Kept only inside this app. You can delete it later."
   },
+  "yourDetails": "ތިޔަބޭފުޅާގެ މަޢުލޫމާތު",
+  "@yourDetails": {
+    "source_text": "Your details",
+    "description": "The name, address and the like that the person fills in again in the next form. A title, and the name of a button"
+  },
+  "rememberDetail": "ދެން އަންނަ ފޯމަށް {text} ރައްކާކުރޭ",
+  "@rememberDetail": {
+    "source_text": "Remember {text} for the next form",
+    "description": "In a menu. The text is what the person has just typed, such as a name"
+  },
+  "detailsHint": "ފުރަތަމަ ނަން ނުވަތަ އެޑްރެސް ޖައްސަވާށެވެ. އޭރުން ދެން އަންނަ ފޯމަށް އެ މިތަނުގައި ރައްކާކުރެވޭނެއެވެ.",
+  "@detailsHint": {
+    "source_text": "Type your name or address first. Then you can keep it here for the next form.",
+    "description": "In a menu with nothing in it yet"
+  },
+  "detailKept": "{text} ރައްކާކުރެވިފައިވަނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ. އެ ފޮހެލެވޭނީ ސެޓިންގްސްގެ \"މި އެޕުގައި ރައްކާކުރެވޭ ތަކެތި\" އިންނެވެ.",
+  "@detailKept": {
+    "source_text": "{text} is kept only inside this app. “What this app keeps” in the settings deletes it."
+  },
+  "detailNotKept": "މިއެއް ރައްކައެއް ނުކުރެވުނެވެ.",
+  "@detailNotKept": {
+    "source_text": "This could not be remembered."
+  },
+  "detailsKept": "{count, plural, =1{1 ލިޔުން. ތިޔަބޭފުޅާގެ އެދިވަޑައިގަތުމުން ރައްކާކޮށްފައިވާ} other{{count} ލިޔުން. ތިޔަބޭފުޅާގެ އެދިވަޑައިގަތުމުން ރައްކާކޮށްފައިވާ}}",
+  "@detailsKept": {
+    "source_text": "{count, plural, =1{1 text, kept because you asked for it} other{{count} texts, kept because you asked for it}}"
+  },
+  "detailsNone": "އަދި އެއްޗެއް ނެތެވެ. ފޯމެއް ފުރިހަމަކުރައްވާއިރު ނަން ނުވަތަ އެޑްރެސް ރައްކާކުރެވިދާނެއެވެ.",
+  "@detailsNone": {
+    "source_text": "None yet. You can keep your name or address when you fill in a form."
+  },
+  "detailsKeptText": "މި މަޢުލޫމާތު ރައްކާކޮށްފައިވަނީ ހަމައެކަނި މި އެޕުގެ ތެރޭގައެވެ. އެއީ އެއް ޖެހުމުން ފޯމުތައް ފުރިހަމަކުރެވޭނެހެންނެވެ.",
+  "@detailsKeptText": {
+    "source_text": "Kept only inside this app, to fill in forms with a tap."
+  },
+  "deleteAllDetails": "ހުރިހާ އެއްޗެއް ފޮހެލާ",
+  "@deleteAllDetails": {
+    "source_text": "Delete all",
+    "description": "Button. Deletes all of yourDetails"
+  },
+  "showDetails": "ތިޔަބޭފުޅާގެ މަޢުލޫމާތު ދައްކާ",
+  "@showDetails": {
+    "source_text": "Show your details",
+    "description": "For screen readers, on a button that only says Show"
+  },
+  "deleteUnreadableDetails": "ތިޔަބޭފުޅާގެ މަޢުލޫމާތު ފޮހެލަންވީތަ؟",
+  "@deleteUnreadableDetails": {
+    "source_text": "Delete your details?"
+  },
+  "deleteUnreadableDetailsText": "އެ މަޢުލޫމާތެއް ނުކިޔުނެވެ. ފޯމެއް ފުރިހަމަކުރައްވާއިރު އަލުން އެއްޗެހި ރައްކާކުރެވިދާނެއެވެ.",
+  "@deleteUnreadableDetailsText": {
+    "source_text": "They cannot be read. You can keep new ones when you fill in a form.",
+    "description": "Below deleteUnreadableDetails, when the file with them is damaged"
+  },
   "aboutSignature": "މިއިން ޖެހެނީ ސޮއީގެ ފޮޓޯއެކެވެ. އެއީ ޑިޖިޓަލް ސެޓްފިކެޓަކުން ކުރާ ސޮއެއް ނޫނެވެ.",
   "@aboutSignature": {
     "source_text": "This adds a picture of your signature. It is not a certificate signature."
@@ -3709,6 +3763,11 @@
   "@workNeedsOwner": {
     "source_text": "Your unfinished work needs the owner password again, because this app does not keep that password.",
     "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
+  "workHasOtherPassword": "މި މަސައްކަތް ކޮށްފައިވަނީ މި ފައިލުގެ އެހެން ޕާސްވޯޑަކުންނެވެ. އެ ޕާސްވޯޑު ޖައްސަވާށެވެ.",
+  "@workHasOtherPassword": {
+    "source_text": "This work was done with another password of this file. Type that one.",
+    "description": "Below the field for the password, when the person goes on with unfinished work on a file that has two passwords and has typed the other one"
   },
   "workNotOpened": "މި މަސައްކަތެއް ނުހުޅުވުނެވެ. އެ އަދިވެސް މިތަނުގައި އެބައޮތެވެ.",
   "@workNotOpened": {

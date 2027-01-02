@@ -507,7 +507,7 @@ void main() {
       await app.press('Show');
       await app.press('Delete from this device');
       expect(find.text('Your signature was deleted from this device.'), findsOneWidget);
-      expect(find.textContaining('None yet.'), findsOneWidget);
+      expect(find.textContaining('You can keep one when you sign'), findsOneWidget);
       expect(await tester.runAsync(signatureStore.load), isNull);
       await app.pressButton('Back');
       await app.press('Licences');

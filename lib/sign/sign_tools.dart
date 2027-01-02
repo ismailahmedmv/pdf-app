@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../core/theme.dart';
 import '../engine/pdf_editor.dart';
 import '../words/words.dart';
+import 'details_button.dart';
+import 'details_store.dart';
 import 'field_text.dart';
 import 'ink_color.dart';
 import 'placed_item.dart';
@@ -451,12 +453,15 @@ class FieldSteps extends StatelessWidget {
                     ),
                   ),
                 )
-              else if (isInBar && field?.kind == PdfFieldKind.text)
-                IconButton(
-                  tooltip: words.hideKeyboard,
-                  onPressed: () => session.activateField(null),
-                  icon: const Icon(Icons.keyboard_hide_outlined),
-                ),
+              else if (field?.kind == PdfFieldKind.text) ...[
+                DetailsButton(session: session),
+                if (isInBar)
+                  IconButton(
+                    tooltip: words.hideKeyboard,
+                    onPressed: () => session.activateField(null),
+                    icon: const Icon(Icons.keyboard_hide_outlined),
+                  ),
+              ],
             ],
           ),
         );
@@ -556,9 +561,14 @@ List<({IconData icon, String label, VoidCallback action})> _pageActions(
 List<Widget> _itemButtons(Words words, SignSession session, SignActions actions, {bool canEditText = true}) {
   final item = session.selected;
   return [
-    if (item is TextItem && session.editing != null)
-      IconButton(tooltip: words.finishTyping, onPressed: session.finishEditing, icon: const Icon(Icons.check))
-    else if (item is TextItem && canEditText)
+    if (item is TextItem && session.editing != null) ...[
+      if (detailsStore.isAvailable) DetailsButton(session: session),
+      IconButton(
+        tooltip: words.finishTyping,
+        onPressed: session.finishEditing,
+        icon: const Icon(Icons.check),
+      ),
+    ] else if (item is TextItem && canEditText)
       IconButton(
         tooltip: words.editText,
         onPressed: () => session.startEditing(item.id),

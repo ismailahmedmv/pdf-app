@@ -262,6 +262,18 @@ class _TextBoxState extends State<TextBox> {
   }
 
   @override
+  void didUpdateWidget(TextBox old) {
+    super.didUpdateWidget(old);
+    final text = widget.item.text;
+    // Such as after the name was chosen from the details.
+    if (_controller.text == text) return;
+    _controller.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  @override
   void dispose() {
     _controller.dispose();
     _focus.dispose();

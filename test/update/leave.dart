@@ -20,6 +20,7 @@ import 'package:pdf_app/engine/pdf_editor.dart';
 import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/sign/ink_color.dart';
 import 'package:pdf_app/sign/sign_session.dart';
+import 'package:pdf_app/sign/details_store.dart';
 import 'package:pdf_app/sign/signature_art.dart';
 import 'package:pdf_app/sign/signature_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
@@ -117,6 +118,7 @@ Future<void> _leave(WidgetTester tester, LeftBehind left) async {
   await leave('comments');
 
   await tester.runAsync(() => signatureStore.save(_signature));
+  await tester.runAsync(() => detailsStore.add('Mariyam Ali'));
   await open(_file('form.pdf', 'answers.pdf'), signTool, QuickTool.fill);
   SignSession session() => app.controller.work! as SignSession;
   await app.until(() => session().editableFields.isNotEmpty);
@@ -232,6 +234,7 @@ Future<void> _leave(WidgetTester tester, LeftBehind left) async {
     startsWith('{darkPages: true, onePage: true, language: dhivehi, keepsFiles: true'),
   );
   expect(there['signature'], startsWith('Size(200.0, 50.0) blue'));
+  expect(there['details'], ['Mariyam Ali']);
   expect(there['unfinished'], hasLength(works.length));
   final recent = there['recent']! as List<Object?>;
   expect(recent.first, containsAllInOrder(['read.pdf', 'page 3', 'bookmark 2 Drawing', 'bookmark 4 ']));

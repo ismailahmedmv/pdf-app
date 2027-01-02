@@ -894,7 +894,7 @@
       }
     }
   },
-  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and, for a short time, files you shared",
+  "keepRecentOff": "The app keeps no copies, pages or bookmarks of your files, only unfinished work, your signature and details and, for a short time, files you shared",
   "@keepRecentOff": {
     "description": "Below the switch while it is off"
   },
@@ -2836,6 +2836,55 @@
     "description": "A switch, for the signature"
   },
   "rememberSignatureHint": "Kept only inside this app. You can delete it later.",
+  "yourDetails": "Your details",
+  "@yourDetails": {
+    "description": "The name, address and the like that the person fills in again in the next form. A title, and the name of a button"
+  },
+  "rememberDetail": "Remember {text} for the next form",
+  "@rememberDetail": {
+    "description": "In a menu. The text is what the person has just typed, such as a name",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "detailsHint": "Type your name or address first. Then you can keep it here for the next form.",
+  "@detailsHint": {
+    "description": "In a menu with nothing in it yet"
+  },
+  "detailKept": "{text} is kept only inside this app. “What this app keeps” in the settings deletes it.",
+  "@detailKept": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "detailNotKept": "This could not be remembered.",
+  "detailsKept": "{count, plural, =1{1 text, kept because you asked for it} other{{count} texts, kept because you asked for it}}",
+  "@detailsKept": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "detailsNone": "None yet. You can keep your name or address when you fill in a form.",
+  "detailsKeptText": "Kept only inside this app, to fill in forms with a tap.",
+  "deleteAllDetails": "Delete all",
+  "@deleteAllDetails": {
+    "description": "Button. Deletes all of yourDetails"
+  },
+  "showDetails": "Show your details",
+  "@showDetails": {
+    "description": "For screen readers, on a button that only says Show"
+  },
+  "deleteUnreadableDetails": "Delete your details?",
+  "deleteUnreadableDetailsText": "They cannot be read. You can keep new ones when you fill in a form.",
+  "@deleteUnreadableDetailsText": {
+    "description": "Below deleteUnreadableDetails, when the file with them is damaged"
+  },
   "aboutSignature": "This adds a picture of your signature. It is not a certificate signature.",
   "addToPage": "Add to the page",
   "@addToPage": {
@@ -3324,6 +3373,10 @@
   "workNeedsOwner": "Your unfinished work needs the owner password again, because this app does not keep that password.",
   "@workNeedsOwner": {
     "description": "Below notAllowedTitle, when the person goes on with work on a file with limits"
+  },
+  "workHasOtherPassword": "This work was done with another password of this file. Type that one.",
+  "@workHasOtherPassword": {
+    "description": "Below the field for the password, when the person goes on with unfinished work on a file that has two passwords and has typed the other one"
   },
   "workNotOpened": "This work could not be opened. It is still here.",
   "@workNotOpened": {

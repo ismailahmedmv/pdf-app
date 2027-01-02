@@ -13,6 +13,7 @@ import 'package:pdf_app/files/reading_memory.dart';
 import 'package:pdf_app/files/recent_files.dart';
 import 'package:pdf_app/home/icon_shortcuts.dart';
 import 'package:pdf_app/main.dart';
+import 'package:pdf_app/sign/details_store.dart';
 import 'package:pdf_app/tools/document_tools.dart';
 import 'package:pdf_app/words/words.dart';
 import 'package:pdf_app/workspace/computer_bar.dart';
@@ -154,6 +155,8 @@ class AppTester {
   }) async {
     final files = fileService = FakeFileService()..chosen = chosen;
     addTearDown(() => fileService = const FileService());
+    // Its queue would make the next test wait for this one, which has ended.
+    addTearDown(() => detailsStore = DetailsStore());
     final kept = storage ?? MemoryStorage();
     if (!asksLanguage) kept.texts.putIfAbsent('reading_settings.json', () => '{"language":"device"}');
     readingMemory = ReadingMemory(storage: kept);
