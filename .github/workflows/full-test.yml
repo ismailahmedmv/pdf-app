@@ -6,8 +6,9 @@ name: Full test of the shared app
 #
 #   gh workflow run full-test.yml --ref main -f before=app-v1.0.0
 #
-# The results are on the page of the run. A green part can still name something to look at, after LOOK. The logs are in the downloads at the bottom of that page, and the sheets with
-# the pictures that changed are in "full-test-pictures". RELEASING.md says what is still to do after it.
+# The results are on the page of the run. A green part can still name something to look at, after LOOK. The logs are in
+# the downloads at the bottom of that page, the sheets with the pictures that changed in "full-test-pictures", and the
+# PDFs that the engine tests saved in "full-test-files". RELEASING.md says what is still to do after it.
 #
 # The condition at the start of every job is explained in build.yml.
 
