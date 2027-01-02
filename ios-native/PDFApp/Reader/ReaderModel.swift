@@ -989,7 +989,9 @@ final class ReaderModel: ObservableObject {
         for (place, match) in matches.enumerated() {
             match.color = place == matchIndex ? UIColor.systemOrange.withAlphaComponent(0.7) : UIColor.systemYellow.withAlphaComponent(0.5)
         }
-        screen?.pdfView.highlightedSelections = matches
+        // PDFKit goes on with the colours it has drawn already, unless it gets new objects.
+        screen?.pdfView.highlightedSelections = nil
+        screen?.pdfView.highlightedSelections = matches.map { $0.copy() as? PDFSelection ?? $0 }
         screen?.pdfView.go(to: matches[matchIndex])
     }
 

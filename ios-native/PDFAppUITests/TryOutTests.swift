@@ -22,6 +22,31 @@ final class TryOutTests: XCTestCase {
 
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
 
+    /// The colour of the highest match on the screen: orange for the chosen one, yellow for the others.
+    private func firstMark() -> String? {
+        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return nil }
+        let bounds = app.windows.firstMatch.frame
+        let width = Int(bounds.width), height = Int(bounds.height)
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        pixels.withUnsafeMutableBytes { bytes in
+            let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                    space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            context?.interpolationQuality = .none
+            context?.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        // Below the bar with the words.
+        for row in 100..<height {
+            var orange = 0, yellow = 0
+            for column in 0..<width {
+                let at = (row * width + column) * 4
+                guard pixels[at] > 225, pixels[at + 2] < 175 else { continue }
+                if (130..<195).contains(pixels[at + 1]) { orange += 1 } else if pixels[at + 1] > 205 { yellow += 1 }
+            }
+            if max(orange, yellow) >= 6 { return orange > yellow ? "orange" : "yellow" }
+        }
+        return nil
+    }
+
     private func shot(_ name: String) {
         // Let movement end first.
         Thread.sleep(forTimeInterval: 0.9)
@@ -115,7 +140,11 @@ final class TryOutTests: XCTestCase {
         words.tap()
         app.typeText("garden\n")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' of '")).firstMatch.waitForExistence(timeout: 10))
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(firstMark(), "orange", "The first match is the chosen one")
         tap("Next match")
+        Thread.sleep(forTimeInterval: 1)
+        XCTAssertEqual(firstMark(), "yellow", "The next match is the chosen one now, one line lower")
         shot("12-search")
         tap("search-results")
         let result = app.buttons["result-1"].firstMatch
