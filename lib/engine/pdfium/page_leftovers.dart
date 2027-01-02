@@ -153,10 +153,7 @@ Set<int> _stillUsed(
             if (letterNamesOf(kind, value) case final number? when numbers.contains(number)) '$key': number,
       };
     });
-    return (
-      here: here,
-      borrows: here.isNotEmpty && borrowers.areIn(all),
-    );
+    return (here: here, borrows: here.isNotEmpty && borrowers.areIn(all));
   }
 
   final shared = <int, Object?>{}, known = <Object, ({Map<String, int> here, bool borrows})>{};
@@ -256,9 +253,8 @@ class Borrowers {
   bool areIn(Map<Object?, Object?> lists) =>
       _any('XObject', lists['XObject'], _isDrawing) || _any('Font', lists['Font'], _isFont);
 
-  bool _once(String kind, Object? value, bool Function(Object? object) find) => value is Ref
-      ? _known[(kind, value.number)] ??= find(file.follow(value))
-      : find(value);
+  bool _once(String kind, Object? value, bool Function(Object? object) find) =>
+      value is Ref ? _known[(kind, value.number)] ??= find(file.follow(value)) : find(value);
 
   /// Whether [map] has such a thing. Its items must not be read again for each page either.
   bool _any(String kind, Object? map, bool Function(Object? item) find) =>
@@ -286,7 +282,8 @@ class Borrowers {
     try {
       final bytes = unpackStream(file, item.number, limit: _room);
       _room -= bytes.length;
-      return PageStream(bytes).instructions.any((instruction) => const {'Do', 'Tf', 'BDC'}.contains(instruction.name));
+      return PageStream(bytes).instructions
+          .any((instruction) => const {'Do', 'Tf', 'BDC'}.contains(instruction.name));
     } on UnknownStream {
       return true;
     }

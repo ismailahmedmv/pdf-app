@@ -202,9 +202,10 @@ never mirrored.
   of the unseen words has to go too, because it says which letters they were. `page_leftovers.dart` then takes the same
   words and pictures out of the rest of the file: descriptions for screen readers, named lists, and unseen words over a
   scan. `unseen_texts.dart` finds the copies of a line that nobody sees, over it, elsewhere or beside the page. Those in a
-  nested drawing stay, and `leavesWords` says so. `Borrowers` there finds old drawings and
-  fonts that borrow a picture from the list of the page, which the page itself does not show. `page_links.dart` takes off a link whose words went or say something
-  else, and never a comment or a form field. Think of all this when a new kind of thing can go. `test/fixtures/edit`
+  nested drawing stay, and `leavesWords` says so. `Borrowers` in `page_leftovers.dart` finds old drawings and fonts that
+  borrow a picture from the list of a page, because the page itself does not show that. `page_links.dart` takes off a
+  link whose words went or say something else, and never a comment or a form field. Think of all this when a new kind of
+  thing can go. `test/fixtures/edit`
   has a list of what is on each sample page (`.json`), which the tests of the Swift app read too.
   `WRITE_EDIT_FIXTURES=1 flutter test test/engine/edit_test.dart` writes it again.
 - **When it is not clear whether texts are one line, they stay two.** A PDF only says where each text stands.
