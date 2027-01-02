@@ -206,6 +206,10 @@ python3 tool/ios_test_log.py start                     the Swift app, on a Mac a
 python3 tool/ios_test_log.py <run> --before <run>      what came out of it
 ```
 
+The first one also runs on free Linux computers at GitHub, one for each part at the same time:
+`gh workflow run full-test.yml --ref main -f before=app-v1.0.0`. The results are on the page of the run, and its downloads have
+the logs and, in `full-test-pictures`, the sheets, for five days. Give `-f only=taps` to repeat one part.
+
 `--before` takes the last version that was released, or a run of it. Then only the pictures that changed are put side by
 side, on a few sheets, and the part `update` starts from that version. For the pictures of the Swift app, give the run of the
 checks of this commit and that of the last version. After a failure, repeat only that part: `--only taps`.

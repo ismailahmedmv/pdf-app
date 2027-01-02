@@ -107,8 +107,8 @@ In force on 1 January 2027. Several replace older ones. When the owner says some
 
 - Builds, simulators and the try-outs run on GitHub's free machines, not on the owner's Mac, also when you work there. Small things such as
   `flutter analyze` or the tests of one file are fine. For the rest, push the branch and open a draft pull request.
-- `tool/full_test.py`, which a release of the shared app needs, has no workflow on GitHub. It ran on a Linux cloud computer so far. Ask the
-  owner before you run it on the Mac.
+- `tool/full_test.py`, which a release of the shared app needs, runs on GitHub too: the workflow "Full test of the shared app"
+  (`full-test.yml`), only by hand. Do not run it on the Mac.
 - Ask before you use the Mac's simulators. It is shared: one project at a time, and delete nothing that belongs to another.
 - Ask before you install anything on a phone of the owner.
 
@@ -383,6 +383,10 @@ seconds for it. A fixed number of rounds with `app.settle` is only enough for wh
 side by side. `python3 tool/update_test.py --before app-v1.0.0` updates from that version, with the code of both: run it with
 the last release after a change to what is kept. These and `tool/ios_test_log.py` for the Swift app end in a few lines: read
 those, not the logs. Do not test by hand what a script can: write the test.
+
+`gh workflow run full-test.yml --ref main -f before=app-v0.2.0` starts all parts of `tool/full_test.py` on GitHub, and
+`-f only=pictures,taps` only some. The results are on the page of the run, and the sheets to look at are in its
+download `full-test-pictures`.
 
 The whole suite takes about 12 minutes. To save time, run it in parts at once, each in its own `git worktree`, never two in
 one folder. Worktrees share one `git stash`, so commit instead.
