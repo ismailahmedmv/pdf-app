@@ -57,9 +57,6 @@ final class Library: ObservableObject {
 
     init(store: URL = AppFolders.support.appendingPathComponent("recent.json")) {
         self.store = store
-        if let data = try? Data(contentsOf: store), let saved = try? JSONDecoder().decode([RecentFile].self, from: data) {
-            recents = saved
-        }
         refresh()
     }
 
@@ -68,6 +65,7 @@ final class Library: ObservableObject {
     // MARK: Files in the app
 
     func refresh() {
+        readRecents()
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey, .isRegularFileKey]
         var found: [OwnFile] = []
         if let walker = FileManager.default.enumerator(at: AppFolders.documents, includingPropertiesForKeys: keys,
@@ -94,9 +92,13 @@ final class Library: ObservableObject {
     }
 
     /// A copy shares its room on the disk with the first file, so it takes no time and fits on a full device.
+    /// It gets its name only when it is whole, so that a problem on the way never leaves half a file.
     func save(copyOf file: URL, name: String) throws -> URL {
-        let url = FileNames.free(FileNames.clean(name), in: AppFolders.documents)
-        try FileManager.default.copyItem(at: file, to: url)
+        let next = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(name))
+        defer { AppFolders.removeWorkingFolder(of: next) }
+        try FileManager.default.copyItem(at: file, to: next)
+        let url = FileNames.free(next.lastPathComponent, in: AppFolders.documents)
+        try FileManager.default.moveItem(at: next, to: url)
         changedNow(url)
         return url
     }
@@ -116,20 +118,10 @@ final class Library: ObservableObject {
         refresh()
     }
 
-    /// Puts a file of the app's own in the app's folder. Needs no extra room.
-    func move(_ url: URL) throws -> URL {
-        let target = FileNames.free(FileNames.clean(url.lastPathComponent), in: AppFolders.documents)
-        try FileManager.default.moveItem(at: url, to: target)
-        refresh()
-        return target
-    }
-
     /// For files that another app only lends for a moment.
     func adopt(_ url: URL) throws -> URL {
-        let target = FileNames.free(FileNames.clean(url.lastPathComponent), in: AppFolders.documents)
-        try FileManager.default.copyItem(at: url, to: target)
+        let target = try save(copyOf: url, name: url.lastPathComponent)
         try? FileManager.default.removeItem(at: AppFolders.documents.appendingPathComponent("Inbox").appendingPathComponent(url.lastPathComponent))
-        refresh()
         return target
     }
 
@@ -222,11 +214,52 @@ final class Library: ObservableObject {
     func forgetAll() {
         recents.forEach { Thumbnails.shared.forget($0.id) }
         recents = []
+        // Also when the list could not be read, or it would come back.
+        hasRead = true
+        unreadable.forEach { try? FileManager.default.removeItem(at: $0) }
         write()
     }
 
+    /// False while the list is on the disk but can't be read, as before the device was first unlocked.
+    private var hasRead = false
+
+    /// Lists, or parts of one, that the app could not read. They may hold names of files, so they go with the list.
+    private var unreadable: [URL] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: store.deletingLastPathComponent(), includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.lastPathComponent.hasPrefix(Self.unreadableName) }
+    }
+    private static let unreadableName = "recent unreadable"
+
+    private struct Entry: Decodable {
+        let file: RecentFile?
+        init(from decoder: Decoder) throws { file = try? RecentFile(from: decoder) }
+    }
+
+    /// One entry that can't be read doesn't cost the others. What can't be read is put aside, never written over.
+    private func readRecents() {
+        guard !hasRead else { return }
+        let data: Data
+        do { data = try Data(contentsOf: store) } catch {
+            hasRead = !FileManager.default.fileExists(atPath: store.path)
+            return
+        }
+        hasRead = true
+        let entries = try? JSONDecoder().decode([Entry].self, from: data)
+        let saved = (entries ?? []).compactMap(\.file)
+        if entries == nil || saved.count < entries?.count ?? 0 {
+            let aside = FileNames.free(Self.unreadableName + ".json", in: store.deletingLastPathComponent())
+            do { try data.write(to: aside, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) } catch {
+                // Without a second copy, the first one must stay.
+                hasRead = false
+            }
+        }
+        // Files may have been opened before the list could be read.
+        recents += saved.filter { old in !recents.contains { $0.place == old.place } }
+    }
+
     private func write() {
-        guard let data = try? JSONEncoder().encode(recents) else { return }
+        readRecents()
+        guard hasRead, let data = try? JSONEncoder().encode(recents) else { return }
         try? data.write(to: store, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 }

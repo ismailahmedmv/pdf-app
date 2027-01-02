@@ -11,6 +11,7 @@ enum PDFProblem: LocalizedError, Equatable {
     case noPagesLeft
     case cannotWrite
     case nothingToRead
+    case losesParts
 
     var errorDescription: String? {
         switch self {
@@ -21,6 +22,7 @@ enum PDFProblem: LocalizedError, Equatable {
         case .noPagesLeft: return String(localized: "A PDF needs at least one page.")
         case .cannotWrite: return String(localized: "The new file couldn't be made. Check that there is enough free space.")
         case .nothingToRead: return String(localized: "There is no text in this PDF. It may be a scan or a picture.")
+        case .losesParts: return String(localized: "Only the pages, comments and contents go into the copy. Form fields, attached files, page numbers of the file and some links may be left out. Your own file stays as it is.")
         }
     }
 }
@@ -96,7 +98,10 @@ enum PDFWork {
     private static func onDisk(_ write: (URL) throws -> Bool) throws -> Data {
         let file = AppFolders.working.appendingPathComponent(UUID().uuidString).appendingPathExtension("pdf")
         defer { try? FileManager.default.removeItem(at: file) }
-        guard try write(file), let data = try? Data(contentsOf: file, options: .alwaysMapped), !data.isEmpty else { throw PDFProblem.cannotWrite }
+        guard try write(file) else { throw PDFProblem.cannotWrite }
+        // The printer's copy has no password.
+        AppFolders.protect(file)
+        guard let data = try? Data(contentsOf: file, options: .alwaysMapped), !data.isEmpty else { throw PDFProblem.cannotWrite }
         return data
     }
 
@@ -259,10 +264,12 @@ enum PDFWork {
         return try write(document, options: [.userPasswordOption: password, .ownerPasswordOption: password])
     }
 
-    /// Moves every page to a new file, which has no password.
-    static func unlocked(_ document: PDFDocument) throws -> Data {
+    /// Moves every page to a new file, which has no password. A form and attached files would stay behind, so that
+    /// needs the person's yes.
+    static func unlocked(_ document: PDFDocument, mayLoseParts: Bool = false) throws -> Data {
         guard !document.isLocked else { throw PDFProblem.wrongPassword }
         guard mayChangeProtection(document) else { throw PDFProblem.restricted }
+        guard mayLoseParts || !hasMoreThanPages(document) else { throw PDFProblem.losesParts }
         return try withoutPassword(document)
     }
 

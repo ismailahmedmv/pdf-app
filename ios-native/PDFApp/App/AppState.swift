@@ -111,7 +111,7 @@ enum HomeSheet: Identifiable {
     case add
     case combine
     case settings
-    case share(URL)
+    case share(WorkingFiles)
 
     var id: String {
         switch self {
@@ -127,7 +127,7 @@ enum HomeSheet: Identifiable {
 struct LockedFile: Identifiable {
     let id = UUID()
     let document: PDFDocument
-    let copy: URL
+    let copy: WorkingFiles
     let original: URL
     let tool: Tool?
     /// When the app's own file was last written before it was read.
@@ -146,8 +146,10 @@ final class AppState: ObservableObject {
     @Published var choosingPictures = false
     @Published var busy = false
     @Published var message: String?
-    /// Unsaved work from an earlier time that is now in Files, until the person has seen the message.
+    /// Unsaved work from an earlier time, while the app asks what to do with it. It may come from another app or have a
+    /// password, and the Files app shows what is in the app's folder. So it goes there only when the person says so.
     @Published var recovered: URL?
+    private var leftWork: [URL] = []
     private var waiting: (URL, Tool?)?
     private var opening: Task<Void, Never>?
     private var openings = 0
@@ -215,9 +217,9 @@ final class AppState: ObservableObject {
             do {
                 if hadSheet { try await Task.sleep(for: .milliseconds(600)) }
                 let written = AppFolders.isOwn(url) ? AppFolders.changeDate(url) : nil
-                let copy = try await FileReading.workingCopy(of: url)
+                let copy = WorkingFiles([try await FileReading.workingCopy(of: url)])
                 try Task.checkCancellation()
-                guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
+                guard let document = PDFDocument(url: copy.urls[0]) else { throw PDFProblem.unreadable }
                 if document.isLocked {
                     locked = LockedFile(document: document, copy: copy, original: url, tool: tool, written: written)
                 } else {
@@ -257,23 +259,32 @@ final class AppState: ObservableObject {
         return true
     }
 
-    private func show(_ document: PDFDocument, copy: URL, original: URL, password: String?, tool: Tool?, written: Date?, wait: Double = 0.3) throws {
+    private func show(_ document: PDFDocument, copy: WorkingFiles, original: URL, password: String?, tool: Tool?, written: Date?, wait: Double = 0.3) throws {
         guard document.pageCount > 0 else { throw PDFProblem.unreadable }
+        let file = copy.urls[0]
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        let isRecovered = Drafts.isLeftBehind(original)
         var original = original, written = written
-        // Some apps lend a file for a moment only. Keep that one, or it could never be opened again.
-        let place: RecentFile.Place
-        if let known = placeFor(original) { place = known } else {
-            original = try library.adopt(copy)
-            written = nil
-            guard let own = library.place(for: original) else { throw PDFProblem.unreadable }
-            place = own
+        let recent: RecentFile
+        if isRecovered {
+            // Not among the recent files before it is saved.
+            recent = RecentFile(name: original.lastPathComponent, place: .elsewhere(Data()), pageCount: document.pageCount, size: size)
+        } else {
+            // Some apps lend a file for a moment only. Keep that one, or it could never be opened again.
+            let place: RecentFile.Place
+            if let known = placeFor(original) { place = known } else {
+                original = try library.adopt(file)
+                written = nil
+                guard let own = library.place(for: original) else { throw PDFProblem.unreadable }
+                place = own
+            }
+            recent = library.opened(original, place: place, pageCount: document.pageCount, size: size)
         }
-        let size = (try? copy.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        let recent = library.opened(original, place: place, pageCount: document.pageCount, size: size)
-        let model = ReaderModel(document: document, file: copy, recent: recent, password: password, library: library, written: written)
+        let model = ReaderModel(document: document, file: file, recent: recent, password: password, library: library, written: written,
+                                keeping: copy, recovered: isRecovered ? original : nil)
         // A save can end after its PDF was closed. It must not close the next one.
         model.leave = { [weak self, weak model] in if let self, let model, self.reader === model { self.closeReader() } }
-        Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil)
+        if !isRecovered { Thumbnails.shared.store(document, for: recent.id, isSecret: password != nil) }
         reader = model
         if let tool { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { if model.isInFront { model.start(tool) } } }
     }
@@ -288,13 +299,14 @@ final class AppState: ObservableObject {
 
     func closeReader() {
         reader?.dropDraft()
+        reader?.forgetRecovered()
         reader = nil
         DarkPage.isOn = false
         library.refresh()
         if let (url, tool) = waiting {
             waiting = nil
             open(url, with: tool)
-        }
+        } else { askAboutWork() }
     }
 
     var isWaiting: Bool { waiting != nil }
@@ -330,11 +342,40 @@ final class AppState: ObservableObject {
         // Later, a file here belongs to the PDF that is open.
         guard !lookedForWork else { return }
         lookedForWork = true
-        // What can't be moved stays for the next start.
-        let moved = Drafts.leftBehind.compactMap { try? library.move($0) }
         Drafts.removeEmptyFolders()
-        recovered = moved.last
+        leftWork = Drafts.leftBehind
+        recovered = leftWork.popLast()
     }
+
+    /// The next question can open only after the one before it has closed.
+    private func askAboutWork() {
+        guard !leftWork.isEmpty else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard self.recovered == nil, self.reader == nil, self.sheet == nil, self.locked == nil, self.message == nil, !self.busy else { return }
+            self.recovered = self.leftWork.popLast()
+        }
+    }
+
+    /// Puts unsaved work in the app's folder, where the Files app shows it. It stays where it is when that fails.
+    func saveRecovered(_ work: URL) {
+        do {
+            _ = try library.save(copyOf: work, name: work.lastPathComponent)
+            Drafts.remove(work)
+            if reader == nil { tab = .files }
+            askAboutWork()
+        } catch {
+            // The question is still closing.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { self.message = PDFProblem.cannotWrite.errorDescription }
+        }
+    }
+
+    func deleteRecovered(_ work: URL) {
+        Drafts.remove(work)
+        askAboutWork()
+    }
+
+    /// The work stays in the app's own folder, and the app asks again at its next start.
+    func keepRecovered() { askAboutWork() }
 
     // MARK: Tools
 

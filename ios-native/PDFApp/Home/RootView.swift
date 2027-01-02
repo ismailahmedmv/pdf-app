@@ -41,7 +41,7 @@ struct RootView: View {
             case .add: AddView()
             case .combine: CombineView()
             case .settings: SettingsView()
-            case .share(let url): ShareSheet(items: [url]).presentationDetents([.medium, .large])
+            case .share(let files): ShareSheet(files: files).presentationDetents([.medium, .large])
             }
         }
         .sheet(item: $app.locked) { UnlockView(file: $0) }
@@ -73,8 +73,10 @@ struct RootView: View {
         .problem($app.message)
         .alert(AppInfo.name, isPresented: Binding(get: { app.recovered != nil }, set: { if !$0 { app.recovered = nil } }), presenting: app.recovered) { work in
             Button("Open it") { app.open(work) }
-            Button("OK", role: .cancel) {}
-        } message: { Text("The app was closed before you saved. Your work is in Files, as “\($0.lastPathComponent)”.") }
+            Button("Save in Files") { app.saveRecovered(work) }
+            Button("Delete", role: .destructive) { app.deleteRecovered(work) }
+            Button("Ask me later", role: .cancel) { app.keepRecovered() }
+        } message: { Text("The app was closed before you saved “\(FileNames.base($0.lastPathComponent))”. What do you want to do with this work?") }
     }
 
     @ViewBuilder private var tabs: some View {

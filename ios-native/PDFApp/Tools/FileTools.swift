@@ -95,6 +95,7 @@ struct PasswordView: View {
     @State private var second = ""
     @State private var busy = false
     @State private var message: String?
+    @State private var asksAboutParts = false
 
     private var hasPassword: Bool { model.document.isEncrypted }
 
@@ -103,7 +104,7 @@ struct PasswordView: View {
             Form {
                 if hasPassword {
                     Section {
-                        Button { make("unlocked") { try PDFWork.unlocked($0) } } label: { Label("Save a copy without a password", systemImage: "lock.open") }
+                        Button { unlock(mayLoseParts: false) } label: { Label("Save a copy without a password", systemImage: "lock.open") }
                     } footer: { Text("Anyone who gets the copy can open it.") }
                 }
                 Section(hasPassword ? "New password" : "Password") {
@@ -125,10 +126,19 @@ struct PasswordView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() }.disabled(busy) } }
             .problem($message)
+            .background {
+                // Two questions in one place would hide each other.
+                Color.clear.alert("Leave parts of the file out?", isPresented: $asksAboutParts) {
+                    Button("Save the copy") { unlock(mayLoseParts: true) }
+                    Button("Cancel", role: .cancel) {}
+                } message: { Text(PDFProblem.losesParts.localizedDescription) }
+            }
         }
         .interactiveDismissDisabled(busy)
         .presentationDetents([.large])
     }
+
+    private func unlock(mayLoseParts: Bool) { make("unlocked") { try PDFWork.unlocked($0, mayLoseParts: mayLoseParts) } }
 
     private func make(_ word: String, _ work: @escaping (PDFDocument) throws -> Data) {
         busy = true
@@ -141,7 +151,7 @@ struct PasswordView: View {
                 let url = try model.library.save(data, name: FileNames.base(model.name) + " " + word)
                 dismiss()
                 model.toast = String(localized: "Saved as \(url.lastPathComponent)")
-            } catch { message = error.localizedDescription }
+            } catch PDFProblem.losesParts { asksAboutParts = true } catch { message = error.localizedDescription }
         }
     }
 }
@@ -195,24 +205,28 @@ struct ExportView: View {
             let base = FileNames.base(model.name), png = png
             busy = true
             Task {
-                let result = await Task.detached { () -> Result<[URL], Error> in
+                let result = await Task.detached { () -> Result<WorkingFiles, Error> in
                     Result {
                         let folder = try AppFolders.newWorkingFolder()
-                        return try indexes.compactMap { index in
+                        // Pictures that were made before a problem go too.
+                        let started = WorkingFiles([folder.appendingPathComponent("pictures")])
+                        let urls: [URL] = try indexes.compactMap { index in
                             try autoreleasepool {
                                 guard let page = document.page(at: index) else { return nil }
                                 let picture = PDFWork.picture(of: page, longestSide: 2200)
                                 guard let data = png ? picture.pngData() : picture.jpegData(compressionQuality: 0.9) else { throw PDFProblem.cannotWrite }
                                 let url = folder.appendingPathComponent(FileNames.clean("\(base) page \(index + 1)", extension: png ? "png" : "jpg"))
-                                try data.write(to: url)
+                                try data.write(to: url, options: .completeFileProtectionUntilFirstUserAuthentication)
                                 return url
                             }
                         }
+                        started.keep()
+                        return WorkingFiles(urls)
                     }
                 }.value
                 busy = false
                 switch result {
-                case .success(let urls): next(share ? .share(urls) : .elsewhere(urls, savesDocument: false))
+                case .success(let files): next(share ? .share(files) : .elsewhere(files, savesDocument: false))
                 case .failure(let error): message = error.localizedDescription
                 }
             }
@@ -227,9 +241,9 @@ struct ExportView: View {
             do {
                 let copy = try model.workingCopy()
                 let text = try await Task.detached { Result { try PDFWork.text(of: copy) } }.value.get()
-                let url = try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(FileNames.base(model.name), extension: "txt"))
-                try Data(text.utf8).write(to: url)
-                next(.elsewhere([url], savesDocument: false))
+                let file = WorkingFiles([try AppFolders.newWorkingFolder().appendingPathComponent(FileNames.clean(FileNames.base(model.name), extension: "txt"))])
+                try Data(text.utf8).write(to: file.urls[0], options: .completeFileProtectionUntilFirstUserAuthentication)
+                next(.elsewhere(file, savesDocument: false))
             } catch { message = error.localizedDescription }
         }
     }

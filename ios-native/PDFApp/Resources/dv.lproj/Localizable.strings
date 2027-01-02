@@ -74,7 +74,10 @@
 "“%@” can't be found. It may have been moved or deleted." = "“%@” ނުފެނުނު. އެއީ އެހެން ތަނަކަށް ބަދަލުކޮށްފައިވާ ނުވަތަ ފޮހެލާފައިވާ ފައިލަކަށް ވެދާނެއެވެ.";
 "“%@” can't be found." = "“%@” ނުފެނުނެވެ.";
 "Open it" = "އެ ހުޅުވާ";
-"The app was closed before you saved. Your work is in Files, as “%@”." = "ސޭވްކުރުމުގެ ކުރިން އެޕް ބަންދުވެއްޖެއެވެ. ތިޔަ މަސައްކަތް ފައިލްތަކުގައި “%@” ގެ ނަމުގައި އެބަހުއްޓެވެ.";
+"The app was closed before you saved “%@”. What do you want to do with this work?" = "“%@” ސޭވްކުރުމުގެ ކުރިން އެޕް ބަންދުވެއްޖެއެވެ. މި މަސައްކަތް ކުރަންވީ ކިހިނެއްތޯއެވެ؟";
+"Save in Files" = "ފައިލްތަކުގައި ސޭވްކުރޭ";
+"Ask me later" = "ފަހުން އަހާ";
+"Save this work first" = "ފުރަތަމަ މި މަސައްކަތް ސޭވްކުރައްވާ";
 "This device can't scan paper. Take photos instead, then use Pictures to PDF." = "މި ޑިވައިހަކުން ކަރުދާސް ސްކޭނެއް ނުކުރެވޭނެއެވެ. އޭގެ ބަދަލުގައި ފޮޓޯ ނަގައިގެން ”ފޮޓޯތަކުން ޕީޑީއެފް“ ބޭނުންކުރައްވާށެވެ.";
 "This file can't be opened. It may be damaged, or not a PDF." = "މި ފައިލެއް ނުހުޅުވޭ. އެއީ ހަލާކުވެފައިވާ ފައިލެއް ނުވަތަ ޕީޑީއެފް އެއް ނޫން އެއްޗަކަށް ވެދާނެއެވެ.";
 "“%@” has a password. Open it, remove the password, and try again." = "“%@” އަށް ޕާސްވޯޑެއް ޖަހާފައި އެބައޮތެވެ. އެ ހުޅުވައި، ޕާސްވޯޑް ނައްޓުވައި، އަލުން މަސައްކަތްކުރައްވާށެވެ.";
@@ -339,6 +342,9 @@
 "The same password again" = "އެ ޕާސްވޯޑް އަލުން";
 "Save a locked copy" = "ތަޅުލެވިފައިވާ ކޮޕީއެއް ސޭވްކުރޭ";
 "Save a copy without a password" = "ޕާސްވޯޑް ނެތް ކޮޕީއެއް ސޭވްކުރޭ";
+"Leave parts of the file out?" = "ފައިލުގެ ބައެއް ބައިތައް ދޫކޮށްލަންވީތަ؟";
+"Save the copy" = "ކޮޕީ ސޭވްކުރޭ";
+"Only the pages, comments and contents go into the copy. Form fields, attached files, page numbers of the file and some links may be left out. Your own file stays as it is." = "ކޮޕީއަށް ދާނީ ހަމައެކަނި ޞަފްޙާތަކާއި ކޮމެންޓްތަކާއި ފިހުރިސްތެވެ. ފޯމުގެ ފީލްޑްތަކާއި، ގުޅުވާފައިވާ ފައިލްތަކާއި، ފައިލުގެ ޞަފްޙާ ނަންބަރުތަކާއި ބައެއް ލިންކްތައް ނުހިމެނިދާނެއެވެ. އަސްލު ފައިލް ހުންނާނީ ހުރި ގޮތަކަށެވެ.";
 "Anyone who gets the copy can open it." = "އެ ކޮޕީ ލިބޭ ކޮންމެ މީހަކަށް އެ ހުޅުވޭނެއެވެ.";
 "The two passwords are not the same." = "ދެ ޕާސްވޯޑް އެއްގޮތެއް ނޫނެވެ.";
 "Write the password down. It can't be recovered. A long password protects better than a short one." = "ޕާސްވޯޑް ލިޔުއްވައިގެން ބަހައްޓަވާށެވެ. އެ ހަނދާންނެތިއްޖެނަމަ އަނބުރާ ނުހޯދޭނެއެވެ. ކުރު ޕާސްވޯޑަކަށްވުރެ ދިގު ޕާސްވޯޑެއް ރައްކާތެރިއެވެ.";

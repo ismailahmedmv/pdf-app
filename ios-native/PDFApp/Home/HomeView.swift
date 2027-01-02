@@ -217,7 +217,7 @@ struct RecentMenu: View {
     private func share() {
         guard let url = library.url(for: file) else { app.message = String(localized: "“\(file.name)” can't be found."); return }
         Task {
-            do { app.sheet = .share(try await FileReading.workingCopy(of: url)) } catch { app.message = String(localized: "“\(file.name)” can't be found. It may have been moved or deleted.") }
+            do { app.sheet = .share(WorkingFiles([try await FileReading.workingCopy(of: url)])) } catch { app.message = String(localized: "“\(file.name)” can't be found. It may have been moved or deleted.") }
         }
     }
 }

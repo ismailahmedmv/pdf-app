@@ -108,6 +108,8 @@ struct ArrangeView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var arrange = ArrangeModel(pageCount: 0)
     @State private var files: [PDFDocument] = []
+    /// What was added is read from these until the window closes.
+    @State private var copies: [WorkingFiles] = []
     @State private var addingFile = false
     @State private var addingPictures = false
     @State private var photos: [PhotosPickerItem] = []
@@ -278,11 +280,12 @@ struct ArrangeView: View {
             defer { busy = false }
             for url in urls {
                 do {
-                    let copy = try await FileReading.workingCopy(of: url)
-                    guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
+                    let copy = WorkingFiles([try await FileReading.workingCopy(of: url)])
+                    guard let document = PDFDocument(url: copy.urls[0]) else { throw PDFProblem.unreadable }
                     if document.isLocked { throw PDFProblem.locked(url.lastPathComponent) }
                     // Its limits would be lost in another file.
                     guard document.allowsDocumentAssembly, PDFWork.mayChangeProtection(document) else { throw PDFProblem.restricted }
+                    copies.append(copy)
                     append(document)
                 } catch { message = error.localizedDescription }
             }

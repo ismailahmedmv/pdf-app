@@ -7,6 +7,8 @@ struct CombineView: View {
         let id = UUID()
         let name: String
         let document: PDFDocument
+        /// PDFKit reads from the copy for as long as the file is in the list.
+        var copy: WorkingFiles?
     }
 
     @EnvironmentObject private var app: AppState
@@ -93,19 +95,19 @@ struct CombineView: View {
             defer { busy = false }
             for url in urls {
                 do {
-                    let copy = try await FileReading.workingCopy(of: url)
-                    guard let document = PDFDocument(url: copy) else { throw PDFProblem.unreadable }
+                    let copy = WorkingFiles([try await FileReading.workingCopy(of: url)])
+                    guard let document = PDFDocument(url: copy.urls[0]) else { throw PDFProblem.unreadable }
                     if document.isLocked { throw PDFProblem.locked(url.lastPathComponent) }
                     // Its limits would be lost in another file.
                     guard document.allowsDocumentAssembly, PDFWork.mayChangeProtection(document) else { throw PDFProblem.restricted }
-                    parts.append(Part(name: url.lastPathComponent, document: document))
+                    parts.append(Part(name: url.lastPathComponent, document: document, copy: copy))
                 } catch { message = error.localizedDescription }
             }
         }
     }
 
     private func combine() {
-        let documents = parts.map(\.document)
+        let documents = parts.map(\.document), copies = parts.compactMap(\.copy)
         busy = true
         Task {
             let result = await Task.detached { () -> Result<Data, Error> in
@@ -116,6 +118,8 @@ struct CombineView: View {
                     return try PDFWork.arrange(files, pages: pages)
                 }
             }.value
+            // The person may have closed the window meanwhile.
+            withExtendedLifetime(copies) {}
             busy = false
             switch result {
             case .success(let data):

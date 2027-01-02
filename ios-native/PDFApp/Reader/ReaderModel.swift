@@ -69,9 +69,9 @@ enum ReaderSheet: Identifiable {
     case panel
     case allTools
     case save
-    case share([Any])
+    case share(WorkingFiles)
     /// `savesDocument` is false for pictures and text, which don't keep the person's changes.
-    case elsewhere([URL], savesDocument: Bool)
+    case elsewhere(WorkingFiles, savesDocument: Bool)
     case password
     case smaller
     case export
@@ -154,11 +154,14 @@ final class ReaderModel: ObservableObject {
     @Published private(set) var recent: RecentFile
     let library: Library
     /// The file as it was opened. Used as it is when nothing was changed.
-    private var savedFile: URL
+    private var savedFile: URL { saved.urls[0] }
+    private var saved: WorkingFiles
     /// The file as it was opened. Copies by PDFKit say less about the letters on the pages.
     private(set) var source: OriginalPage.Source?
     /// The document may still be read from this one.
-    private let openedFile: URL
+    private let opened: WorkingFiles
+    /// Work from an earlier time that is open here. It stays on the disk until it is saved or given up.
+    private(set) var recovered: URL?
     /// Kept in memory only, to read the changed file again after arranging.
     private(set) var password: String?
     private let helper = DocumentHelper()
@@ -278,12 +281,15 @@ final class ReaderModel: ObservableObject {
     @Published private(set) var searchRunning = false
     @Published private(set) var searchedFor: String?
 
-    init(document: PDFDocument, file: URL, recent: RecentFile, password: String?, library: Library, written: Date? = nil) {
+    init(document: PDFDocument, file: URL, recent: RecentFile, password: String?, library: Library, written: Date? = nil,
+         keeping: WorkingFiles? = nil, recovered: URL? = nil) {
         self.document = document
         self.name = recent.name
         self.recent = recent
-        self.savedFile = file
-        self.openedFile = file
+        let first = keeping ?? WorkingFiles([file])
+        self.opened = first
+        self.saved = first
+        self.recovered = recovered
         self.password = password
         self.library = library
         // Not read before it is needed.
@@ -296,6 +302,11 @@ final class ReaderModel: ObservableObject {
         signature = SignatureStore.load()
         DarkPage.isOn = dark
         prepare(document)
+        if recovered != nil {
+            // No change is the one that was saved.
+            savedMark = UUID()
+            isChanged = true
+        }
         fileDate = written ?? dateOfOwnFile()
         certificateCheck = Task { [weak self] in
             let found = await Task.detached(priority: .utility) { PDFWork.hasCertificate(file) }.value
@@ -465,6 +476,7 @@ final class ReaderModel: ObservableObject {
     var isStarred: Bool { library.recents.first { $0.id == recent.id }?.starred ?? false }
 
     func toggleBookmark(_ index: Int? = nil) {
+        guard !asksToSaveFirst() else { return }
         let page = index ?? pageIndex
         library.update(recent.id) { entry in
             if let place = entry.bookmarks.firstIndex(of: page) { entry.bookmarks.remove(at: place) } else {
@@ -475,7 +487,14 @@ final class ReaderModel: ObservableObject {
         objectWillChange.send()
     }
 
+    /// Bookmarks and stars belong to a file in the list, and work from an earlier time is no file yet.
+    private func asksToSaveFirst() -> Bool {
+        if recovered != nil { toast = String(localized: "Save this work first") }
+        return recovered != nil
+    }
+
     func toggleStar() {
+        guard !asksToSaveFirst() else { return }
         library.update(recent.id) { $0.starred.toggle() }
         objectWillChange.send()
     }
@@ -528,7 +547,7 @@ final class ReaderModel: ObservableObject {
         noteAnswers()
         guard isChanged || coverDraft != nil else { done(); return }
         let document = document, password = password, cover = coverDraft, isChanged = isChanged
-        let name = FileNames.base(name) + " recovered", round = Drafts.currentRound
+        let base = FileNames.base(name), name = base.hasSuffix(" recovered") ? base : base + " recovered", round = Drafts.currentRound
         let work: @Sendable () -> Void = { [weak self] in
             let began = Date()
             let kept = DarkPage.withoutDark { () -> Bool in
@@ -540,6 +559,8 @@ final class ReaderModel: ObservableObject {
             let cost = Date().timeIntervalSince(began)
             DispatchQueue.main.async {
                 self?.draftCost = cost
+                // The new draft has the recovered work in it, and nobody should be asked about both.
+                if kept, let recovered = self?.recovered { Drafts.remove(recovered) }
                 // By now the work may be saved.
                 if !kept, let self, self.isChanged || self.coverDraft != nil { self.tellAboutRoom() }
                 done()
@@ -561,6 +582,12 @@ final class ReaderModel: ObservableObject {
     func coverClosed() {
         coverDraft = nil
         if isChanged { keepDraft() } else { dropDraft() }
+    }
+
+    /// The person has saved the work from an earlier time, or left it.
+    func forgetRecovered() {
+        if let recovered { Drafts.remove(recovered) }
+        recovered = nil
     }
 
     func waitForDraft() { Drafts.queue.sync {} }
@@ -1052,9 +1079,9 @@ final class ReaderModel: ObservableObject {
 
     /// `mark` is the last change that is in the file. `document` is the file itself, when it differs from what is on the screen.
     private func nowShowing(_ url: URL, copy: URL, mark: UUID?, isNew: Bool, document shown: PDFDocument?) {
-        // Many saves of a large file would fill the device.
-        if savedFile != openedFile { AppFolders.removeWorkingFolder(of: savedFile) }
-        savedFile = copy
+        // The one before goes. Many saves of a large file would fill the device.
+        saved = WorkingFiles([copy])
+        forgetRecovered()
         let marks = bookmarks
         if let place = library.place(for: url) {
             let size = (try? FileManager.default.attributesOfItem(atPath: copy.path))?[.size] as? Int
@@ -1084,6 +1111,7 @@ final class ReaderModel: ObservableObject {
 
     /// The person has their changes in a file now. Leaving no longer asks.
     func markSaved() {
+        forgetRecovered()
         savedMark = undoList.last?.id
         isChanged = false
         dropDraft()
@@ -1109,8 +1137,10 @@ final class ReaderModel: ObservableObject {
         let work: @Sendable () -> Result<Void, Error> = {
             Result {
                 try DarkPage.withoutDark {
-                    if let known { try FileManager.default.copyItem(at: known, to: url); return }
-                    try (final ? PDFWork.flattened(document, password: password) : PDFWork.write(document)).write(to: url)
+                    if let known { try FileManager.default.copyItem(at: known, to: url) } else {
+                        try (final ? PDFWork.flattened(document, password: password) : PDFWork.write(document)).write(to: url, options: .completeFileProtectionUntilFirstUserAuthentication)
+                    }
+                    AppFolders.protect(url)
                 }
             }
         }
@@ -1125,7 +1155,7 @@ final class ReaderModel: ObservableObject {
         return url
     }
 
-    func share() { settle { self.working { self.sheet = .share([try await self.fileToSend()]) } } }
+    func share() { settle { self.working { self.sheet = .share(WorkingFiles([try await self.fileToSend()])) } } }
 
     func printIt() {
         guard mayPrint else { message = String(localized: "The owner of this PDF doesn't allow printing."); return }

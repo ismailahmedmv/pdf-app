@@ -646,7 +646,223 @@ final class ReaderModelTests: XCTestCase {
         XCTAssertFalse(draft.allowsCopying)
     }
 
-    func testWorkLeftBehindIsMovedAndNeverWrittenOver() throws {
+    private func leaveWork(_ name: String) throws -> URL {
+        let old = AppFolders.support.appendingPathComponent("unsaved/\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        try FileManager.default.copyItem(at: source, to: old.appendingPathComponent(name))
+        return try XCTUnwrap(Drafts.leftBehind.first { $0.lastPathComponent == name })
+    }
+
+    private func wait(_ what: String, until isTrue: () -> Bool) async throws {
+        for _ in 0..<100 where !isTrue() { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertTrue(isTrue(), what)
+    }
+
+    func testWorkLeftBehindGoesToFilesOnlyWhenThePersonSaysSo() async throws {
+        Drafts.clearAll()
+        defer { Drafts.clearAll() }
+        let first = try leaveWork("one recovered.pdf"), second = try leaveWork("two recovered.pdf")
+        let app = AppState()
+        defer { app.library.ownFiles.filter { $0.name.contains(" recovered") }.forEach { try? app.library.delete($0) } }
+        let files = app.library.ownFiles.count
+        app.recoverUnsavedWork()
+        let asked = try XCTUnwrap(app.recovered), other = asked.lastPathComponent == first.lastPathComponent ? second : first
+        app.library.refresh()
+        XCTAssertEqual(app.library.ownFiles.count, files, "Nothing is moved without a question")
+        app.recovered = nil
+        app.saveRecovered(asked)
+        XCTAssertEqual(app.library.ownFiles.count, files + 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: asked.path))
+        try await wait("The app asks about the other one too") { app.recovered != nil }
+        XCTAssertEqual(app.recovered?.lastPathComponent, other.lastPathComponent)
+        app.recovered = nil
+        app.keepRecovered()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: other.path), "Later keeps it")
+        app.deleteRecovered(other)
+        XCTAssertTrue(Drafts.leftBehind.isEmpty)
+        XCTAssertEqual(app.library.ownFiles.count, files + 1)
+    }
+
+    func testWorkLeftBehindCanBeOpenedAndStaysUntilItIsSaved() async throws {
+        Drafts.clearAll()
+        defer { Drafts.clearAll() }
+        let work = try leaveWork("open recovered.pdf"), app = AppState()
+        let files = app.library.ownFiles.count, recents = app.library.recents.count
+        app.open(work)
+        try await wait("It opens") { app.reader != nil }
+        let model = try XCTUnwrap(app.reader)
+        XCTAssertTrue(model.isChanged, "Leaving asks whether to save it")
+        XCTAssertFalse(model.mayReplace)
+        XCTAssertEqual(model.name, "open recovered.pdf")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: work.path))
+        XCTAssertEqual(app.library.recents.count, recents)
+        XCTAssertEqual(app.library.ownFiles.count, files)
+        model.toggleStar()
+        XCTAssertFalse(model.isStarred)
+        try await model.save(as: "open recovered", final: false, replacing: false)
+        XCTAssertFalse(model.isChanged)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: work.path))
+        XCTAssertEqual(app.library.ownFiles.count, files + 1)
+        app.closeReader()
+        app.library.ownFiles.filter { $0.name.hasPrefix("open recovered") }.forEach { try? app.library.delete($0) }
+    }
+
+    func testWorkLeftBehindGoesWhenThePersonLeavesIt() async throws {
+        Drafts.clearAll()
+        defer { Drafts.clearAll() }
+        let work = try leaveWork("left recovered.pdf"), app = AppState()
+        app.open(work)
+        try await wait("It opens") { app.reader != nil }
+        // The newest version is enough, and it has the same name.
+        let model = try XCTUnwrap(app.reader)
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        model.keepDraft()
+        try await wait("The older version goes") { !FileManager.default.fileExists(atPath: work.path) }
+        XCTAssertEqual(Drafts.files.map(\.lastPathComponent), ["left recovered.pdf"])
+        app.closeReader()
+        XCTAssertTrue(Drafts.files.isEmpty && Drafts.leftBehind.isEmpty)
+    }
+
+    func testWorkingCopiesGoWithWhatUsedThem() async throws {
+        func copy() throws -> URL {
+            let file = try AppFolders.newWorkingFolder().appendingPathComponent("a.pdf")
+            try Data("x".utf8).write(to: file)
+            return file
+        }
+        func isThere(_ file: URL) -> Bool { FileManager.default.fileExists(atPath: file.deletingLastPathComponent().path) }
+        // A window for sharing that closed, one where something was copied, and one where the person gave up a choice.
+        let sent = try copy(), copied = try copy(), stopped = try copy()
+        ShareSheet.ended(.mail, completed: true, WorkingFiles([sent]))
+        ShareSheet.ended(.copyToPasteboard, completed: true, WorkingFiles([copied]))
+        XCTAssertFalse(isThere(sent))
+        XCTAssertTrue(isThere(copied), "The clipboard may still need it")
+        var open: WorkingFiles? = WorkingFiles([stopped])
+        ShareSheet.ended(.mail, completed: false, open!)
+        XCTAssertTrue(isThere(stopped), "The person can choose another app")
+        open = nil
+        XCTAssertFalse(isThere(stopped))
+        AppFolders.removeWorkingFolder(of: copied)
+        // Files of the person are never in a working folder.
+        let own = try library.save(Data("x".utf8), name: "shared")
+        do { _ = WorkingFiles([own]) }
+        AppFolders.removeWorkingFolder(of: AppFolders.working.appendingPathComponent("loose"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: own.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: AppFolders.working.path))
+        try FileManager.default.removeItem(at: own)
+    }
+
+    private func workingFolders() -> Set<String> {
+        Set((try? FileManager.default.contentsOfDirectory(atPath: AppFolders.working.path)) ?? [])
+    }
+
+    func testAClosedPDFLeavesNoCopies() async throws {
+        let app = AppState()
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        let own = try app.library.save(Data(contentsOf: source), name: "closing")
+        let before = workingFolders()
+        app.open(own)
+        try await wait("It opens") { app.reader != nil }
+        XCTAssertEqual(workingFolders().subtracting(before).count, 1)
+        var model = app.reader
+        model?.place(.tick, at: Spot(page: model!.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        try await model?.save(as: "closing saved", final: false, replacing: false)
+        let sent = try await model?.fileToSend()
+        AppFolders.removeWorkingFolder(of: try XCTUnwrap(sent))
+        model = nil
+        app.closeReader()
+        try await wait("Nothing stays behind") { self.workingFolders().subtracting(before).isEmpty }
+        app.library.ownFiles.filter { $0.name.hasPrefix("closing") }.forEach { try? app.library.delete($0) }
+    }
+
+    func testAFileThatCanNotBeOpenedLeavesNoCopy() async throws {
+        let app = AppState(), before = workingFolders()
+        let broken = try app.library.save(Data("no PDF".utf8), name: "broken")
+        app.open(broken)
+        try await wait("The person hears it") { app.message != nil }
+        try await wait("Nothing stays behind") { self.workingFolders().subtracting(before).isEmpty }
+        do {
+            _ = try await FileReading.workingCopy(of: AppFolders.documents.appendingPathComponent("missing.pdf"))
+            XCTFail("There is no such file")
+        } catch {}
+        XCTAssertTrue(workingFolders().subtracting(before).isEmpty)
+        // Locked, and the person gives up.
+        let source = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "beta", withExtension: "pdf"))
+        let locked = try app.library.save(PDFWork.locked(PDFWork.open(Data(contentsOf: source)), password: "secret"), name: "broken locked")
+        app.message = nil
+        app.open(locked)
+        try await wait("It asks for the password") { app.locked != nil }
+        app.locked = nil
+        try await wait("Nothing stays behind") { self.workingFolders().subtracting(before).isEmpty }
+        app.library.ownFiles.filter { $0.name.hasPrefix("broken") }.forEach { try? app.library.delete($0) }
+    }
+
+    /// The simulator may say nothing about protection. Where it does, it must be right.
+    func testWhatTheAppWritesForAMomentIsProtected() async throws {
+        let model = try open("beta")
+        model.place(.tick, at: Spot(page: model.document.page(at: 0)!, point: CGPoint(x: 100, y: 300)))
+        let sent = WorkingFiles([try await model.fileToSend()])
+        for path in [AppFolders.working.path, sent.urls[0].deletingLastPathComponent().path, sent.urls[0].path] {
+            let found = try FileManager.default.attributesOfItem(atPath: path)[.protectionKey] as? FileProtectionType
+            print("PROTECTION \(found?.rawValue ?? "unknown")")
+            if let found { XCTAssertEqual(found, .completeUntilFirstUserAuthentication) }
+        }
+    }
+
+    func testACopyIsWholeOrNotThere() throws {
+        func names() throws -> Set<String> { Set(try FileManager.default.contentsOfDirectory(atPath: AppFolders.documents.path)) }
+        let files = try names(), working = workingFolders()
+        XCTAssertThrowsError(try library.save(copyOf: AppFolders.working.appendingPathComponent("missing.pdf"), name: "half"))
+        XCTAssertEqual(try names(), files)
+        let source = try AppFolders.newWorkingFolder().appendingPathComponent("whole.pdf")
+        try Data("whole".utf8).write(to: source)
+        let first = try library.save(copyOf: source, name: "whole"), second = try library.save(copyOf: source, name: "whole")
+        defer { [first, second].forEach { try? FileManager.default.removeItem(at: $0) } }
+        XCTAssertNotEqual(first, second, "No file is written over")
+        XCTAssertEqual(try Data(contentsOf: first), Data("whole".utf8))
+        XCTAssertEqual(try Data(contentsOf: second), Data("whole".utf8))
+        AppFolders.removeWorkingFolder(of: source)
+        XCTAssertEqual(workingFolders(), working)
+    }
+
+    func testADamagedListOfRecentFilesIsPutAside() throws {
+        let store = try AppFolders.newWorkingFolder().appendingPathComponent("recent.json")
+        func aside() throws -> [URL] {
+            try FileManager.default.contentsOfDirectory(at: store.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+                .filter { $0.lastPathComponent != "recent.json" }
+        }
+        // One entry that means nothing doesn't cost the others.
+        try Data(#"[{"name":"a.pdf","place":{"own":{"_0":"a.pdf"}}},{"name":7},{"name":"b.pdf","place":{"own":{"_0":"b.pdf"}}}]"#.utf8).write(to: store)
+        let some = Library(store: store)
+        XCTAssertEqual(some.recents.map(\.name), ["a.pdf", "b.pdf"])
+        XCTAssertEqual(try aside().count, 1)
+        some.toggleStar(some.recents[0])
+        XCTAssertEqual(try JSONDecoder().decode([RecentFile].self, from: Data(contentsOf: store)).count, 2)
+        // A list that is cut short is still there after the next change.
+        let cut = Data(#"[{"name":"a.pdf","pla"#.utf8)
+        try cut.write(to: store)
+        let none = Library(store: store)
+        XCTAssertTrue(none.recents.isEmpty)
+        _ = none.opened(AppFolders.documents.appendingPathComponent("c.pdf"), place: .own("c.pdf"), pageCount: 1, size: 1)
+        XCTAssertEqual(Library(store: store).recents.map(\.name), ["c.pdf"])
+        XCTAssertTrue(try aside().contains { (try? Data(contentsOf: $0)) == cut })
+        none.forgetAll()
+        XCTAssertTrue(try aside().isEmpty, "Names of files go with the list")
+    }
+
+    func testAListThatCanNotBeReadNowIsNotWrittenOver() throws {
+        // A folder in its place can't be read, as a file before the device is unlocked for the first time.
+        let store = try AppFolders.newWorkingFolder().appendingPathComponent("recent.json")
+        try FileManager.default.createDirectory(at: store, withIntermediateDirectories: true)
+        let library = Library(store: store)
+        _ = library.opened(AppFolders.documents.appendingPathComponent("new.pdf"), place: .own("new.pdf"), pageCount: 1, size: 1)
+        try FileManager.default.removeItem(at: store)
+        try Data(#"[{"name":"old.pdf","place":{"own":{"_0":"old.pdf"}}}]"#.utf8).write(to: store)
+        library.refresh()
+        XCTAssertEqual(library.recents.map(\.name), ["new.pdf", "old.pdf"])
+    }
+
+    func testWorkLeftBehindIsNeverWrittenOver() throws {
         let old = AppFolders.support.appendingPathComponent("unsaved/earlier", isDirectory: true)
         try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
         try Data("work".utf8).write(to: old.appendingPathComponent("beta recovered.pdf"))
@@ -656,8 +872,8 @@ final class ReaderModelTests: XCTestCase {
         model.waitForDraft()
         Drafts.clear()
         let left = try XCTUnwrap(Drafts.leftBehind.first { $0.lastPathComponent == "beta recovered.pdf" }, "A new draft must not remove it")
-        let saved = try library.move(left)
-        XCTAssertEqual(try Data(contentsOf: saved), Data("work".utf8))
+        XCTAssertEqual(try Data(contentsOf: left), Data("work".utf8))
+        Drafts.remove(left)
         XCTAssertFalse(FileManager.default.fileExists(atPath: left.path))
     }
 

@@ -20,18 +20,29 @@ enum AppFolders {
     static let working: URL = {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("working", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: protection)
         return folder
     }()
 
+    /// Files that are made in a folder get its protection: nobody can read them from a device that was not unlocked since
+    /// it started. Stronger protection would stop the app while a long file is saved and the screen locks.
+    private static let protection: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]
+
     static func newWorkingFolder() throws -> URL {
         let folder = working.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: protection)
         return folder
     }
 
-    /// For a file that was put in a folder of its own by `newWorkingFolder`.
-    static func removeWorkingFolder(of file: URL) { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+    /// For files that come from elsewhere or are written by PDFKit. A copy keeps the protection of the first file.
+    static func protect(_ file: URL) { try? FileManager.default.setAttributes(protection, ofItemAtPath: file.path) }
+
+    /// Removes a file that was put in a folder of its own by `newWorkingFolder`, with that folder. Leaves every other file alone.
+    static func removeWorkingFolder(of file: URL) {
+        let folder = file.deletingLastPathComponent()
+        guard folder.deletingLastPathComponent().resolvingSymlinksInPath().path == working.resolvingSymlinksInPath().path else { return }
+        try? FileManager.default.removeItem(at: folder)
+    }
 
     static func changeDate(_ url: URL) -> Date? {
         (try? FileManager.default.attributesOfItem(atPath: url.path))?[.modificationDate] as? Date
@@ -40,6 +51,18 @@ enum AppFolders {
     static func isOwn(_ url: URL) -> Bool {
         url.resolvingSymlinksInPath().path.hasPrefix(documents.resolvingSymlinksInPath().path + "/")
     }
+}
+
+/// Files in one working folder, which goes as soon as nothing uses them any more. Files from other places stay.
+final class WorkingFiles {
+    let urls: [URL]
+    private var stay = false
+
+    init(_ urls: [URL]) { self.urls = urls }
+    deinit { if !stay, let file = urls.first { AppFolders.removeWorkingFolder(of: file) } }
+
+    /// For a copy on the clipboard, which may be read later. It goes when the app starts again.
+    func keep() { stay = true }
 }
 
 enum FileNames {

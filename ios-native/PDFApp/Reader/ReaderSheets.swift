@@ -20,7 +20,7 @@ struct ReaderSheetView: View {
         case .panel: PanelView(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .allTools: AllToolsList(model: model) { model.sheet = nil }.presentationDetents([.medium, .large])
         case .save: SaveView(model: model)
-        case .share(let items): ShareSheet(items: items).presentationDetents([.medium, .large])
+        case .share(let files): ShareSheet(files: files).presentationDetents([.medium, .large])
         case .elsewhere(let files, let savesDocument):
             SaveElsewhere(files: files) { places in
                 model.sheet = nil
@@ -152,12 +152,12 @@ private struct SaveView: View {
                     Button { finish { model.working { try await model.save(as: name, final: final, replacing: false) } } } label: {
                         Label("Save a copy in the app", systemImage: "square.and.arrow.down")
                     }
-                    Button { finish { model.working { model.sheet = .elsewhere([try await model.fileToSend(final: final, name: name)], savesDocument: true) } } } label: {
+                    Button { finish { model.working { model.sheet = .elsewhere(WorkingFiles([try await model.fileToSend(final: final, name: name)]), savesDocument: true) } } } label: {
                         Label("Save to another place", systemImage: "folder")
                     }
                     Button { finish { model.working {
                         model.leaveAfterSaving = false
-                        model.sheet = .share([try await model.fileToSend(final: final, name: name)])
+                        model.sheet = .share(WorkingFiles([try await model.fileToSend(final: final, name: name)]))
                     } } } label: {
                         Label("Share", systemImage: "square.and.arrow.up")
                     }
@@ -185,7 +185,7 @@ private struct SaveView: View {
         .onAppear {
             let base = FileNames.base(model.name), ending = model.isChanged ? " changed" : " copy"
             // Saving again adds a number, not the same word again.
-            name = base.hasSuffix(ending) ? base : base + ending
+            name = base.hasSuffix(ending) || model.recovered != nil ? base : base + ending
         }
         .presentationDetents([.large])
     }

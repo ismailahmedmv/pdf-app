@@ -31,7 +31,7 @@ struct FilesView: View {
                     HStack {
                         Button { app.open(file.url) } label: { OwnFileLabel(file: file) }.buttonStyle(.plain)
                         Menu {
-                            Button { app.sheet = .share(file.url) } label: { Label("Share", systemImage: "square.and.arrow.up") }
+                            Button { app.sheet = .share(WorkingFiles([file.url])) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                             Button { newName = FileNames.base(file.name); renaming = file } label: { Label("Rename", systemImage: "pencil") }
                             Button(role: .destructive) { deleting = file } label: { Label("Delete", systemImage: "trash") }
                         } label: {

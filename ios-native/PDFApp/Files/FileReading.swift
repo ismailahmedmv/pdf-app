@@ -14,7 +14,12 @@ enum FileReading {
             coordinator.coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { place in
                 do { try FileManager.default.copyItem(at: place, to: copy) } catch { copyError = error }
             }
-            if let error = coordinationError ?? copyError { throw error }
+            if let error = coordinationError ?? copyError {
+                // Half a file may be there.
+                AppFolders.removeWorkingFolder(of: copy)
+                throw error
+            }
+            AppFolders.protect(copy)
             return copy
         }
         // Without this, a download goes on after the person gave up.

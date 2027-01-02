@@ -41,7 +41,20 @@ enum Drafts {
         contents(of: all).filter { $0.lastPathComponent != folder.lastPathComponent }.flatMap { contents(of: $0) }
     }
 
-    /// Removes the work of this time. What was left behind stays until it is in Files.
+    static func isLeftBehind(_ file: URL) -> Bool {
+        let folder = file.deletingLastPathComponent()
+        return folder.lastPathComponent != self.folder.lastPathComponent
+            && folder.deletingLastPathComponent().resolvingSymlinksInPath().path == all.resolvingSymlinksInPath().path
+    }
+
+    /// For work from an earlier time that the person saved or doesn't want.
+    static func remove(_ file: URL) {
+        guard isLeftBehind(file) else { return }
+        try? FileManager.default.removeItem(at: file)
+        removeEmptyFolders()
+    }
+
+    /// Removes the work of this time. What was left behind stays until the person has decided.
     static func clear() {
         lock.withLock {
             round += 1

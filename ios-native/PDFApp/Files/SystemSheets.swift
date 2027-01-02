@@ -3,12 +3,19 @@ import SwiftUI
 import UniformTypeIdentifiers
 import VisionKit
 
-/// The system's share sheet.
+/// The system's share sheet. Working copies go when it has closed and the other app has them.
 struct ShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
+    let files: WorkingFiles
 
     func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
+        let controller = UIActivityViewController(activityItems: files.urls, applicationActivities: nil)
+        // Holds on to the files until the system is done with them.
+        controller.completionWithItemsHandler = { [files] activity, completed, _, _ in Self.ended(activity, completed: completed, files) }
+        return controller
+    }
+
+    nonisolated static func ended(_ activity: UIActivity.ActivityType?, completed: Bool, _ files: WorkingFiles) {
+        if completed, activity == .copyToPasteboard { files.keep() }
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
@@ -16,21 +23,26 @@ struct ShareSheet: UIViewControllerRepresentable {
 
 /// The system's window for saving files to any folder or cloud drive.
 struct SaveElsewhere: UIViewControllerRepresentable {
-    let files: [URL]
+    let files: WorkingFiles
     var done: ([URL]) -> Void
 
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
-        let picker = UIDocumentPickerViewController(forExporting: files, asCopy: true)
+        let picker = UIDocumentPickerViewController(forExporting: files.urls, asCopy: true)
         picker.delegate = context.coordinator
         return picker
     }
 
     func updateUIViewController(_ controller: UIDocumentPickerViewController, context: Context) {}
-    func makeCoordinator() -> Coordinator { Coordinator(done: done) }
+    func makeCoordinator() -> Coordinator { Coordinator(files: files, done: done) }
 
     final class Coordinator: NSObject, UIDocumentPickerDelegate {
+        /// They stay until the window has gone.
+        let files: WorkingFiles
         let done: ([URL]) -> Void
-        init(done: @escaping ([URL]) -> Void) { self.done = done }
+        init(files: WorkingFiles, done: @escaping ([URL]) -> Void) {
+            self.files = files
+            self.done = done
+        }
         func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { done(urls) }
         func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { done([]) }
     }

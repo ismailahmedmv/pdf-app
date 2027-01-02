@@ -396,6 +396,19 @@ final class PDFWorkTests: XCTestCase {
         XCTAssertEqual(after.outlineRoot?.numberOfChildren, opened.outlineRoot?.numberOfChildren)
     }
 
+    /// A new file made from the pages has no form and no attached files, so nobody loses those without a yes.
+    func testAFormIsNotLostWithThePassword() throws {
+        let locked = try PDFWork.locked(try sample("form"), password: "sun&sea")
+        let opened = try PDFWork.open(locked, password: "sun&sea")
+        XCTAssertTrue(PDFWork.hasMoreThanPages(opened), "Otherwise this tests nothing")
+        XCTAssertThrowsError(try PDFWork.unlocked(opened)) { XCTAssertEqual($0 as? PDFProblem, .losesParts) }
+        let free = try PDFWork.open(PDFWork.unlocked(PDFWork.open(locked, password: "sun&sea"), mayLoseParts: true))
+        XCTAssertFalse(free.isEncrypted)
+        XCTAssertEqual(free.pageCount, opened.pageCount)
+        XCTAssertNoThrow(try PDFWork.unlockedForPrinting(opened), "Printing keeps no file, so it goes on")
+        XCTAssertThrowsError(try PDFWork.unlocked(try sample("restricted"), mayLoseParts: true), "A yes does not lift limits")
+    }
+
     func testChangingALockedFileKeepsItsPassword() throws {
         let locked = try PDFWork.locked(try sample("beta"), password: "sun&sea")
         let opened = try PDFWork.open(locked, password: "sun&sea")
